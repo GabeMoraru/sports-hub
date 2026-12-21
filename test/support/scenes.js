@@ -35,6 +35,35 @@ export function showScene(name) {
     for (const market of markets.slice(0, count)) toggleSelection(market.id, 'home');
   };
   const home = {screen: 'home'};
+  loadSample(null);
+  /** puts another sample scenario's season (T.buildState) on screen; null: back to the one the page opened with */
+  function loadSample(scenario) {
+    window.openedWith ??= {...hub};
+    let shown = window.openedWith;
+    if (scenario) {
+      const state = T.buildState(scenario, 1, Date.now());
+      const isClosed = state.week.status !== 'open';
+      const {members, week, chips, myBets, standings, bracket, headToHead} = state;
+      const games = [...state.world.games.values()];
+      const otherBets = state.otherBets.flatMap((bet) => T.publicCopy(bet, week, games, Date.now()) ?? []);
+      const mine = chips[hub.memberId];
+      const bankrolls = isClosed ? chips : {[hub.memberId]: mine};
+      shown = {members, week, chips: mine, bankrolls, myBets, otherBets, standings, bracket, headToHead};
+    }
+    for (const key of [
+      'members',
+      'week',
+      'chips',
+      'bankrolls',
+      'myBets',
+      'otherBets',
+      'standings',
+      'bracket',
+      'headToHead',
+    ])
+      hub[key] = shown[key];
+    T.standingsView.tab = 'week';
+  }
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -72,6 +101,29 @@ export function showScene(name) {
       break;
     case 'allIn':
       navigator.resetTo(home, {screen: 'allIn', betId: hub.myBets.find((bet) => bet.status === 'open').id});
+      break;
+    case 'standingsSeason':
+      T.standingsView.tab = 'season';
+      navigator.resetTo(home, {screen: 'standings'});
+      break;
+    case 'standingsClosed':
+    case 'standingsFifty':
+      loadSample(name === 'standingsClosed' ? 'bettingClosed' : 'fiftyMembers');
+      T.markBankrollsWatched();
+      navigator.resetTo(home, {screen: 'standings'});
+      break;
+    case 'bracketProjected':
+      navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
+      break;
+    case 'bracket':
+    case 'bracketClosed':
+      loadSample(name === 'bracket' ? 'playoffs' : 'playoffsClosed');
+      navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
+      break;
+    case 'champion':
+      loadSample('championship');
+      T.markCrownWatched();
+      navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
     case 'settings':
       navigator.resetTo(home, {screen: 'profile'});
@@ -116,4 +168,11 @@ export const SCENES = [
   'chooseUsername',
   'posted',
   'practice',
+  'standingsSeason',
+  'standingsClosed',
+  'standingsFifty',
+  'bracketProjected',
+  'bracket',
+  'bracketClosed',
+  'champion',
 ];

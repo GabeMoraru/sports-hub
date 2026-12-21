@@ -39,3 +39,6 @@ materials mean is in DESIGN.md.
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
 - `BoardGame`: one game on the odds board, its two teams and their prices.
 - `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.
+
+**`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);
+`BracketTree` and `MatchPlate` draw the bracket; `Champion` puts the winner on the 3D board (`src/ui/scenes/bracketWall.ts`).
