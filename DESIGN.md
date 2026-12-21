@@ -8,7 +8,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
 - **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
-- Everything else is plain Archivo on enamel. If a thing is none of the three, it gets no material.
+- **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
+- Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
 screen (a list of your open tickets counts as one). Never canary for a link, a label or decoration. It also sits close
