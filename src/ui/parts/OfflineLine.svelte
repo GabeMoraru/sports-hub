@@ -8,7 +8,7 @@
 </script>
 
 {#if isShown}
-  <p class="problem" role="status" transition:fold|global>
+  <p class="problem" role="status" transition:fold>
     {hub.isOffline ? 'You’re offline.' : 'Getting the latest prices.'}
     {hub.updatedAt ? `Showing prices from ${time(hub.updatedAt)}.` : ''}
     {hub.isOffline ? 'Betting reopens when you’re back.' : ''}

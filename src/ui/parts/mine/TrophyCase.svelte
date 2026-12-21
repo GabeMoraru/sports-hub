@@ -6,7 +6,7 @@
   import {fade, fly} from 'svelte/transition';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
-  import {popOut, rise} from '../../../kit/transitions.ts';
+  import {fold, popOut, rise} from '../../../kit/transitions.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
   import {HELD_FOOT, layoutCase, OUTLINES} from '../../scenes/trophyShapes.ts';
@@ -189,7 +189,7 @@
   {/if}
 </div>
 {#if tilt === 'refused'}
-  <p class="note" in:rise>Motion is off for this app. Move a finger over the case instead.</p>
+  <p class="note" in:fold>Motion is off for this app. Move a finger over the case instead.</p>
 {/if}
 
 <style>

@@ -114,6 +114,13 @@ const RULES = [
     only: ['src/app/', 'src/ui/'],
     find: (file) => /\bsetTimeout\(/.test(codeOf(file.text)),
   },
+  {
+    what: 'a |global exit in a screen keeps the whole screen on the page, above the next one, until it ends: use in:x|global out:x',
+    only: ['src/ui/'],
+    // mounted once by the shell, not inside a screen
+    allowed: ['src/ui/parts/SlipDock.svelte', 'src/ui/screens/Welcome.svelte'],
+    find: (file) => /\b(out|transition):\w+\|global/.test(codeOf(file.text)),
+  },
 ];
 
 const broken = [];

@@ -44,7 +44,7 @@
     ]);
 </script>
 
-<article class={['held', held]} transition:fold|global>
+<article class={['held', held]} transition:fold>
   {#key held === 'checking' ? 'held' : held}
     <div class="body" {@attach land}>
       <div class="top">
@@ -88,7 +88,7 @@
           <button class="button" disabled={answering} onclick={() => answer(false)}>Pass</button>
           <button class="button primary" disabled={answering} onclick={() => answer(true)}>Accept {terms.price}</button>
         </div>
-        {#if problem}<p class="problem" role="alert" transition:fold|global>{problem}</p>{/if}
+        {#if problem}<p class="problem" role="alert" transition:fold>{problem}</p>{/if}
       {/if}
     </div>
   {/key}
