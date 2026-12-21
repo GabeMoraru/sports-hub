@@ -6,7 +6,7 @@
   import {fade, fly} from 'svelte/transition';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
-  import {fold, popOut, rise} from '../../../kit/transitions.ts';
+  import {popIn, popOut, rise} from '../../../kit/transitions.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
   import {HELD_FOOT, layoutCase, OUTLINES} from '../../scenes/trophyShapes.ts';
@@ -184,13 +184,19 @@
 
 <div class="under">
   {@render children?.()}
-  {#if tilt === 'off' && !isStill && !reducedMotion.matches}
-    <button class="button" onclick={turnOnTilt} out:popOut>Follow phone tilt</button>
+  {#if mustAskForTilt() && !isStill && !reducedMotion.matches}
+    <!-- the answer is said in the button's own place, so nothing below moves -->
+    <div class="tilt">
+      {#if tilt === 'off'}
+        <button class="button" onclick={turnOnTilt} out:popOut>Follow phone tilt</button>
+      {:else}
+        <p class="note" role="status" in:popIn>
+          {tilt === 'on' ? 'Tilt your phone to move the light.' : 'Motion is off. Move a finger over the case instead.'}
+        </p>
+      {/if}
+    </div>
   {/if}
 </div>
-{#if tilt === 'refused'}
-  <p class="note" in:fold>Motion is off for this app. Move a finger over the case instead.</p>
-{/if}
 
 <style>
   .case {
@@ -297,8 +303,15 @@
     padding-inline: var(--space-2);
     font: var(--font-team);
   }
+  .tilt {
+    flex: 1;
+    display: grid;
+  }
+  .tilt > * {
+    grid-area: 1 / 1;
+  }
   .note {
-    margin-top: var(--space-3);
+    align-self: center;
     text-align: center;
     font: var(--font-caption);
     color: var(--color-text-muted);
