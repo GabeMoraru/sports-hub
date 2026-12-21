@@ -15,7 +15,7 @@ import {
   type StoredWeek,
 } from '../server.ts';
 import {changeBet} from './changeBet.ts';
-import {isOver, settlementDue, type Settlement} from './settlementDue.ts';
+import {isCalledOff, isOver, settlementDue, type Settlement} from './settlementDue.ts';
 
 const GAMES_PER_RUN = 20;
 /** how long after each grading to look again for corrected statistics */
@@ -24,6 +24,11 @@ const NEXT_LOOKS = [10 * MINUTE, HOUR, 6 * HOUR, 12 * HOUR];
 export const AUDIT_AFTER = 5 * MINUTE;
 /** a game this long after its start should have been graded */
 export const OVERDUE_AFTER = 5 * HOUR;
+/** A void is final and feeds make mistakes: a game counts as called off only after an hour of saying so without a break,
+    looked at this often. After a longer gap between two looks the hour starts again. */
+const CALLED_OFF_FOR = HOUR;
+const CALLED_OFF_LOOK = 10 * MINUTE;
+const CALLED_OFF_GAP = 20 * MINUTE;
 
 const bets = (server: Server) => server.firestore.collection('bets');
 const settlements = (server: Server) => server.firestore.collection('settlements');
@@ -90,6 +95,12 @@ async function nextLook(server: Server, checks: number, gameBets: readonly Store
   return now < lastLook ? lastLook : null;
 }
 
+function calledOffNow({calledOff}: Settlement, game: Game, now: number): Settlement['calledOff'] {
+  if (!isCalledOff(game)) return null;
+  const isUnbroken = calledOff?.state === game.state && now - calledOff.seenAt <= CALLED_OFF_GAP;
+  return {state: game.state, since: isUnbroken ? calledOff.since : now, seenAt: now};
+}
+
 export async function settleGame(server: Server, settlement: Settlement): Promise<void> {
   const {gameId, checks} = settlement;
   const reference = settlements(server).doc(gameId);
@@ -104,11 +115,19 @@ export async function settleGame(server: Server, settlement: Settlement): Promis
   }
   const read = await readFacts(server, settlement, gameBets);
   if (!read) {
-    await reference.update({dueAt: server.now() + 15 * MINUTE, unfinishedAt: server.now()});
+    await reference.update({dueAt: server.now() + 15 * MINUTE, unfinishedAt: server.now(), calledOff: null});
     return;
   }
   const {game, facts, isWaitingForBoxScore} = read;
   await server.firestore.doc('games/' + gameId).set(game);
+  const calledOff = calledOffNow(settlement, game, server.now());
+  if (calledOff) {
+    const left = calledOff.since + CALLED_OFF_FOR - server.now();
+    if (left > 0) {
+      await reference.update({dueAt: server.now() + Math.min(left, CALLED_OFF_LOOK), calledOff});
+      return;
+    }
+  }
   const hasLiveBets = gameBets.some((bet) => bet.hasLiveLeg);
   const scoredAt = hasLiveBets ? await readScoredAt(server, [game]) : new Map<string, number[]>();
   if (hasLiveBets && !scoredAt.has(gameId)) throw new Error('its plays cannot be read');
@@ -127,7 +146,7 @@ export async function settleGame(server: Server, settlement: Settlement): Promis
   const boxScoreAt = server.now() + 2 ** Math.min(checks + 1, 6) * MINUTE;
   const dueAt = isWaitingForBoxScore ? boxScoreAt : await nextLook(server, checks, gameBets);
   if (dueAt === null) await reference.delete();
-  else await reference.update({dueAt, checks: checks + 1});
+  else await reference.update({dueAt, checks: checks + 1, calledOff});
 }
 
 export async function settleDueGames(server: Server): Promise<void> {
@@ -184,6 +203,6 @@ export async function findOverdueGames(server: Server): Promise<void> {
   const games: Game[] = await readGames(server, [...gameIds]);
   if (!games.length) return;
   const batch = server.firestore.batch();
-  for (const game of games) settlementDue(server, batch, game);
+  for (const game of games) settlementDue(server, batch, game, {isReminder: true});
   await batch.commit();
 }

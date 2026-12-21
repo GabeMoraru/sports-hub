@@ -196,6 +196,17 @@ test('the end of a game closes its markets and asks for grading', async () => {
   assert.equal(await codeOf(placeBet(server, 'ann', liveSlip())), 'marketClosed');
 });
 
+test('a game suspended by the league locks its markets at once and turns held bets away', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  passTime(31 * SECOND);
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), state: 'postponed'});
+  await pollLive(server, 'a');
+  assert.equal((await node()).markets[0].status, 'suspended');
+  assert.equal((await storedBet(bet.id)).status, 'rejected');
+  assert.equal(await codeOf(placeBet(server, 'ann', liveSlip())), 'marketSuspended');
+});
+
 test('a feed that is down leaves the game as it was and the bet waiting', async () => {
   await setUp();
   const bet = await placeBet(server, 'ann', liveSlip());

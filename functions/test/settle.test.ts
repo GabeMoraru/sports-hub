@@ -12,6 +12,7 @@ import {
   addMember,
   addWeek,
   chipsOf,
+  codeOf,
   feeds,
   isLedgerRight,
   ledgerOf,
@@ -27,6 +28,15 @@ import {
 
 const finish = (id: string, homeScore: number, awayScore: number, change: Partial<Game> = {}) =>
   feeds.games.set(id, {...(feeds.games.get(id) as Game), state: 'final', homeScore, awayScore, ...change});
+
+/** the server's minutes, one after another, with its hourly search for overdue games */
+async function watchFor(minutes: number) {
+  for (let minute = 1; minute <= minutes; minute++) {
+    passTime(MINUTE);
+    if (minute % 15 === 0) await findOverdueGames(server);
+    await settleDueGames(server);
+  }
+}
 
 async function setUp() {
   await addWeek();
@@ -100,9 +110,50 @@ test('a canceled game gives the stake back', async () => {
   setClock(THURSDAY + 9 * HOUR);
   finish('401', 0, 0, {state: 'canceled', homeScore: null, awayScore: null});
   await findOverdueGames(server);
-  await settleDueGames(server);
+  await watchFor(50);
+  assert.equal((await storedBet(bet.id)).status, 'open', 'it may be back on');
+  await watchFor(20);
   assert.equal((await storedBet(bet.id)).status, 'void');
   assert.equal(await chipsOf('ann'), 1000);
+});
+
+test('a game called off by mistake, or in turns, voids nothing until it stays off for an hour', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', slip('401'));
+  setClock(THURSDAY + 9 * HOUR);
+  const callOff = (state: Game['state']) => finish('401', 0, 0, {state, homeScore: null, awayScore: null});
+  callOff('postponed');
+  await findOverdueGames(server);
+  await watchFor(40);
+  callOff('live');
+  await watchFor(20);
+  callOff('postponed');
+  await watchFor(45);
+  callOff('canceled');
+  await watchFor(45);
+  assert.equal((await storedBet(bet.id)).status, 'open');
+  finish('401', 110, 100);
+  await watchFor(20);
+  assert.equal((await storedBet(bet.id)).status, 'won');
+  // and a graded bet is not undone by a passing "postponed" either
+  callOff('postponed');
+  passTime(2 * HOUR);
+  await settleDueGames(server);
+  assert.equal((await storedBet(bet.id)).status, 'won');
+});
+
+test('a postponed game takes no bets from the moment it is known', async () => {
+  await setUp();
+  const memory = createBoardMemory();
+  await refreshBoards(server, memory);
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), state: 'postponed'});
+  passTime(6 * MINUTE);
+  await refreshBoards(server, memory);
+  assert.equal(await codeOf(placeBet(server, 'ann', slip('401'))), 'marketSuspended');
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), state: 'scheduled'});
+  passTime(31 * MINUTE);
+  await refreshBoards(server, memory);
+  assert.equal(await codeOf(placeBet(server, 'ann', slip('401'))), 'accepted');
 });
 
 test('a prop waits for the final box score; a player who sat out gives the stake back', async () => {
@@ -185,5 +236,5 @@ test('a bet on a canceled game is not looked at again every two minutes', async 
   setClock(THURSDAY + 4 * HOUR);
   await revealBets(server);
   const {revealAt} = (await storedBet(bet.id)) as StoredBet;
-  assert.ok(revealAt > server.now() + HOUR);
+  assert.ok(revealAt >= server.now() + HOUR);
 });

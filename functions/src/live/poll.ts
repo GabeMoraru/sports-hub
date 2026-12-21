@@ -2,7 +2,7 @@
    reads every such game about every 10 seconds, writes what changed to the Realtime Database and ends the holds that
    are over, until the next run takes over. */
 import type {Game, League, Market} from '../../../src/model/types.ts';
-import {isOver, settlementDue} from '../bets/settlementDue.ts';
+import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
 import {carryOver} from '../feeds/index.ts';
 import {isGameId, readAll, readGames, runAll, SECOND, type Server, type StoredBet} from '../server.ts';
 import {endHolds} from './holds.ts';
@@ -101,12 +101,14 @@ async function readGame(
   // a market the source no longer lists is locked while the game goes on
   for (const old of before.markets)
     if (!markets.some(({id}) => id === old.id)) markets.push({...old, status: 'suspended', checkedAt: server.now()});
+  // a game called off may be back on
+  const stopped = isCalledOff(current) ? 'suspended' : 'closed';
   const readAt = server.now();
   const isGap = before.checkedAt > 0 && readAt - before.checkedAt > LONGEST_GAP;
   const node: LiveNode = {
     gameId: game.id,
     game: current,
-    markets: isPlaying ? markets : markets.map((market): Market => ({...market, status: 'closed'})),
+    markets: isPlaying ? markets : markets.map((market): Market => ({...market, status: stopped})),
     checkedAt: readAt,
     followedSince: isGap || !before.followedSince ? readAt : before.followedSince,
   };
