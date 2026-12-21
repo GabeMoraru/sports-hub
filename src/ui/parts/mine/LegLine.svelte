@@ -135,7 +135,7 @@
     background: var(--color-text-muted);
     color: var(--color-background);
   }
-  .mark :global(svg) {
+  .mark :global(.icon) {
     width: 14px;
     height: 14px;
     stroke-width: 3;

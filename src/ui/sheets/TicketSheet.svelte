@@ -77,7 +77,9 @@
     </dl>
     {#if canShare}
       <div class="share">
-        <button class="button" disabled={isSharing} onclick={share}><Icon name="share" />Share to the feed</button>
+        <button class="button" disabled={isSharing || hub.isOffline} onclick={share}>
+          <Icon name="share" />Share to the feed
+        </button>
         <p>Everyone sees the pick. Your stake stays hidden until betting closes.</p>
       </div>
     {:else if bet.isShared}

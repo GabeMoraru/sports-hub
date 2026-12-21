@@ -2,7 +2,7 @@
      page scrolling by all move the light. A tap picks a trophy up; another puts it back. Places not earned yet are cut
      outlines with what they take. The foil is one canvas (scenes/trophyCase.ts); everything readable is on the page. -->
 <script lang="ts">
-  import type {Snippet} from 'svelte';
+  import {tick, type Snippet} from 'svelte';
   import {fly} from 'svelte/transition';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
@@ -40,6 +40,8 @@
   const placeCount = $derived(places.length);
 
   let controls: CaseControls | null = null;
+  /** no WebGL: a still print, with no light to move */
+  let isStill = $state(false);
   const scene = $derived.by(() => {
     const shown = JSON.parse(artKey) as CasePiece[];
     const count = placeCount;
@@ -53,13 +55,19 @@
       );
   });
 
-  function hold(id: string | null) {
+  /** the finger or key that picked it up is on a button that is now behind it: the story takes the focus, then gives it back */
+  let pickedFrom: HTMLElement | null = null;
+  async function hold(id: string | null) {
     haptic();
+    if (id) pickedFrom = document.activeElement as HTMLElement | null;
     heldId = id;
     controls?.hold(id);
     // a case taller than the screen may have its top, where a trophy is held up, scrolled away
     if (id && box.getBoundingClientRect().top < 0)
       box.scrollIntoView({block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+    await tick();
+    if (id) box.querySelector<HTMLElement>('.story h3')?.focus({preventScroll: true});
+    else pickedFrom?.focus({preventScroll: true});
   }
 
   let box: HTMLElement;
@@ -123,7 +131,9 @@
     <div class="foil">
       {#key artKey}
         <Stage {scene} {label}>
-          {#snippet fallback()}<TrophyStill {pieces} places={places.length} {width} />{/snippet}
+          {#snippet fallback()}
+            <TrophyStill {pieces} places={places.length} {width} {heldId} onshown={() => (isStill = true)} />
+          {/snippet}
         </Stage>
       {/key}
     </div>
@@ -158,7 +168,7 @@
       out:fly={{y: reducedMotion.matches ? 0 : 10, duration: 140}}
       aria-live="polite"
     >
-      <h3>{held.title}</h3>
+      <h3 tabindex="-1">{held.title}</h3>
       <p>{held.story}</p>
       <div class="actions">
         {#if held.betId}
@@ -172,7 +182,7 @@
 
 <div class="under">
   {@render children?.()}
-  {#if tilt === 'off'}
+  {#if tilt === 'off' && !isStill && !reducedMotion.matches}
     <button class="button" onclick={turnOnTilt} out:popOut>Follow phone tilt</button>
   {/if}
 </div>
@@ -257,6 +267,7 @@
     text-align: center;
   }
   h3 {
+    outline: none;
     font: var(--font-title);
   }
   .story p {

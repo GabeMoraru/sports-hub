@@ -2,7 +2,7 @@
      live ones, and the ones still to come), and the settled ones by week. -->
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
-  import {myOpenBets, mySettledWeeks} from '../../app/mySeason.ts';
+  import {myOpenBets, mySettledWeeks, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {fold, rise} from '../../kit/transitions.ts';
@@ -22,6 +22,8 @@
   let tab = $state<'open' | 'settled'>('open');
   const open = $derived(myOpenBets());
   const settled = $derived(mySettledWeeks());
+  /** out of chips with nothing in play: no way to bet, so nothing asks for one */
+  const isOut = $derived(!!myWeek()?.isOut);
   const waiting = $derived(unseenResults().length);
   const openCount = $derived(open.offers.length + open.held.length + open.live.length + open.upcoming.length);
   const sections = $derived(
@@ -69,9 +71,13 @@
           </ul>
         </section>
       {:else}
-        <EmptyState title="No open tickets" text="Pick a price on the odds board and your ticket prints here.">
-          {#snippet action()}<button class="button" onclick={() => openTab('odds')}>See the odds</button>{/snippet}
-        </EmptyState>
+        {#if isOut}
+          <EmptyState title="No open tickets" text="That’s your week. How each ticket went is under Settled." />
+        {:else}
+          <EmptyState title="No open tickets" text="Pick a price on the odds board and your ticket prints here.">
+            {#snippet action()}<button class="button" onclick={() => openTab('odds')}>See the odds</button>{/snippet}
+          </EmptyState>
+        {/if}
       {/each}
     </div>
   {:else}
