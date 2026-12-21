@@ -1,7 +1,7 @@
 // An in-memory stand-in for the app's data backend (src/kit/backend/backend.ts DataBackend), set as
 // window.dataStandIn before the app starts. Use: page.addInitScript(fakeData, seed).
 // seed: uid = signed in (null: signed out), docs = {path: data}, values = {path: realtime value}.
-// In the page: standIn.set(path, data) changes a document, standIn.calls lists callable requests,
+// In the page: standIn.set(path, data) changes a document, standIn.setValue(path, value) a realtime value, standIn.calls lists callable requests,
 // standIn.present lists the realtime paths held, sessionStorage 'standInOffline' = '1' makes the next launch hear
 // nothing back. standIn.answers[name] = (input) => result, or {throw: {...error fields}}, answers a callable.
 export default function fakeData(seed = {}) {
@@ -18,7 +18,12 @@ export default function fakeData(seed = {}) {
   const calls = [];
   const present = new Set();
   const answers = {};
+  const values = structuredClone(seed.values ?? {});
   window.standIn = {
+    setValue(path, value) {
+      values[path] = value;
+      watchers.forEach((watcher) => later(watcher));
+    },
     calls,
     present,
     answers,
@@ -53,7 +58,7 @@ export default function fakeData(seed = {}) {
       if (answer?.throw) throw Object.assign(new Error(name), answer.throw);
       return answer;
     },
-    watchValue: (path, next) => listen(() => next(structuredClone(seed.values?.[path] ?? null))),
+    watchValue: (path, next) => listen(() => next(structuredClone(values[path] ?? null))),
     setWhileConnected(path) {
       present.add(path);
       return () => present.delete(path);

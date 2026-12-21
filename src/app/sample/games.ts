@@ -118,7 +118,7 @@ export function boxScore(world: SampleWorld, gameId: string, random: Random): Re
   for (const market of world.markets.values()) {
     if (market.gameId !== gameId || !market.prop) continue;
     const line = market.selections[0]?.line ?? 0.5;
-    const player = (players[market.prop.playerId] ??= {didPlay: true, stats: {}});
+    const player = (players[market.prop.playerId] ??= {played: true, stats: {}});
     player.stats[market.prop.stat] = Math.max(0, Math.round(line * (0.6 + random() * 0.8)));
   }
   return players;

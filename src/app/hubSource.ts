@@ -100,6 +100,8 @@ export const CALL_CODES = [
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
+  'usernameChangedRecently',
+  'tooManyRequests',
 ] as const;
 /** offline: the request never got an answer (retry with the same requestId); unknown: anything else */
 export type CallCode = (typeof CALL_CODES)[number] | 'offline' | 'unknown';

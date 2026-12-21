@@ -18,6 +18,13 @@ const listOf = <Value>(stored: unknown): Value[] =>
 const fieldsOf = (stored: unknown) => (stored ?? {}) as Record<string, unknown>;
 const withId = <Value>({id, data}: {id: string; data: unknown}) => ({...fieldsOf(data), id}) as Value;
 
+/** the Realtime Database drops nulls and may key a list: a live market comes back whole */
+const wholeMarket = (market: Market): Market => ({
+  ...market,
+  selections: listOf<Market['selections'][number]>(market.selections).map((one) => ({...one, line: one.line ?? null})),
+  prop: market.prop ?? null,
+});
+
 export function callErrorFrom(error: unknown): CallError {
   const {message, details} = fieldsOf(error);
   const said = [fieldsOf(details).code, message].find((value): value is CallCode =>
@@ -135,7 +142,11 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           if (!value) return next(null);
           const stored = fieldsOf(value);
           const game = (stored.game ?? {...stored, id: gameId, markets: undefined}) as Game;
-          next({gameId, game, markets: listOf<Market>(stored.markets)});
+          next({
+            gameId,
+            game: {...game, homeScore: game.homeScore ?? null, awayScore: game.awayScore ?? null},
+            markets: listOf<Market>(stored.markets).map(wholeMarket),
+          });
         },
         failed('live/' + gameId),
       ),

@@ -28,17 +28,31 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   const storeGames = (games: Game[]) => {
     for (const game of games) hub.games[game.id] = game;
   };
+  /** games/{id} changes only with the state: a board's or a live copy has the newer score and clock */
+  const storeGameDocuments = (games: Game[]) =>
+    storeGames(
+      games.filter(
+        (game) =>
+          game.state === 'final' ||
+          !(hub.liveMarkets[game.id] || hub.boards[game.league]?.games.some((one) => one.id === game.id)),
+      ),
+    );
 
   // asked for by screens before the source is ready: the watches start then
   const propWatches = refCounted((gameId) => source.watchProps(gameId, (markets) => (hub.props[gameId] = markets)));
-  const liveWatches = refCounted((gameId) =>
-    source.watchLive(gameId, (live) => {
+  const liveWatches = refCounted((gameId) => {
+    const stop = source.watchLive(gameId, (live) => {
       if (!live) return void delete hub.liveMarkets[gameId];
       hub.liveMarkets[gameId] = live.markets;
       // the live score and clock are newer than the board's
       storeGames([{...hub.games[gameId], ...live.game, id: gameId}]);
-    }),
-  );
+    });
+    return () => {
+      stop();
+      // nobody is listening: old live prices must not stay on screen
+      delete hub.liveMarkets[gameId];
+    };
+  });
   /** tells the server a live board is on screen, only while the app is in front */
   const presence = refCounted((gameId) => {
     let release: Stop = () => {};
@@ -84,7 +98,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     watchedBetGames = key;
     const previous = gameStops;
     gameStops = [
-      ...(all.length ? [source.watchGames(all, storeGames)] : []),
+      ...(all.length ? [source.watchGames(all, storeGameDocuments)] : []),
       // no presence: the server already reads games with live bets
       ...open.map((gameId) => liveWatches.hold(gameId)),
     ];

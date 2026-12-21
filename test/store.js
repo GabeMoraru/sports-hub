@@ -256,6 +256,24 @@ try {
   assert.equal(ids.length, 3);
   assert.equal(ids[1], ids[2]);
 
+  // a live node as the Realtime Database gives it back: keyed lists, no nulls
+  const {docs} = smallHub();
+  await page.evaluate((board) => {
+    window.release = T.showLive('401');
+    standIn.setValue('live/401', {
+      game: {...board.games[0], state: 'live', clockLabel: 'Q1 10:00'},
+      markets: {
+        m: {...board.markets[0], id: '401:moneyline:live', phase: 'live', selections: {0: {side: 'home', price: -150}}},
+      },
+    });
+  }, docs['boards/nfl']);
+  await until(page, () => T.hub.liveMarkets['401']?.length === 1);
+  assert.deepEqual(
+    await page.evaluate(() => [T.gameById('401').state, T.marketById('401:moneyline:live').selections[0].line]),
+    ['live', null],
+  );
+  await page.evaluate(() => window.release());
+
   // the copy kept for next time: a relaunch with nothing from the server still shows it
   await setPace(page, 0.01);
   await page.waitForFunction(() => localStorage.getItem('sports-hub.lastSeen.v1')?.includes('Rival'));
