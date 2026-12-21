@@ -37,20 +37,20 @@ Each market has one owner, so the feeds never disagree on a price.
 There are no groups and no approval: whoever signs in with Google and picks a username is a member, and everyone is in the
 same season. Firestore, readable by members only (signed in, with a member document), written only by the server:
 
-| Path                                  | Holds                                                                    | Who reads                                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                              | nobody                                                                                                         |
-| `members/{memberId}`                  | `Member`                                                                 | members                                                                                                        |
-| `games/{gameId}`                      | `Game`                                                                   | members                                                                                                        |
-| `boards/{league}`                     | today's games and their pregame game lines, one small document           | members                                                                                                        |
-| `props/{gameId}`                      | that game's prop markets                                                 | members                                                                                                        |
-| `weeks/{weekId}`                      | `Week`, and at the end `results`                                         | members                                                                                                        |
-| `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                               | that member; everyone once betting closes                                                                      |
-| `bets/{betId}`                        | `Bet`                                                                    | the bettor; others when shared, once every leg's game has started (stake hidden), or once betting closes (all) |
-| `publicBets/{betId}`                  | the copy of a bet others may see now, without stake until betting closes | members                                                                                                        |
-| `ledger/{entryId}`                    | `LedgerEntry`                                                            | that member                                                                                                    |
-| `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                         | members                                                                                                        |
-| `feed/{itemId}`                       | `FeedItem`                                                               | members; reactions go through the server                                                                       |
+| Path                                  | Holds                                                                                                                      | Who reads                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                                                                                | nobody                                    |
+| `members/{memberId}`                  | `Member`                                                                                                                   | members                                   |
+| `games/{gameId}`                      | `Game`                                                                                                                     | members                                   |
+| `boards/{league}`                     | today's games and their pregame game lines, one small document                                                             | members                                   |
+| `props/{gameId}`                      | that game's prop markets                                                                                                   | members                                   |
+| `weeks/{weekId}`                      | `Week`, and at the end `results`                                                                                           | members                                   |
+| `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                                                                                 | that member; everyone once betting closes |
+| `bets/{betId}`                        | `Bet`                                                                                                                      | the bettor                                |
+| `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then) | members                                   |
+| `ledger/{entryId}`                    | `LedgerEntry`                                                                                                              | that member                               |
+| `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                                                                           | members                                   |
+| `feed/{itemId}`                       | `FeedItem`                                                                                                                 | members; reactions go through the server  |
 
 The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, when each
 game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
