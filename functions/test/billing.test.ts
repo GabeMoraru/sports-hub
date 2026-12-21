@@ -55,3 +55,15 @@ test('another currency is held to its own budget', async () => {
   assert.equal(await run({...over, currencyCode: 'ILS', costAmount: 18, budgetAmount: 18}), 'disconnected');
   assert.equal(await run({...over, currencyCode: 'ILS', costAmount: 18, budgetAmount: undefined}), 'kept');
 });
+
+test('not knowing whether billing is on is no reason to leave it on', async () => {
+  let unlinks = 0;
+  const billing = {
+    isLinked: async () => {
+      throw new Error('permission denied');
+    },
+    unlink: async () => void unlinks++,
+  };
+  assert.equal(await handleBudget(over, NOW, NOW, billing), 'disconnected');
+  assert.equal(unlinks, 1);
+});

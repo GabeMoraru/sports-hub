@@ -40,7 +40,9 @@ const projectNumber = ask('projects', 'describe', PROJECT, '--format=value(proje
 step('The Google services it uses');
 const services =
   'cloudfunctions run cloudbuild artifactregistry eventarc pubsub cloudscheduler secretmanager firestore ' +
-  'firebasedatabase firebaserules firebasehosting identitytoolkit cloudbilling billingbudgets cloudresourcemanager';
+  'firebasedatabase firebaserules firebasehosting identitytoolkit cloudbilling billingbudgets cloudresourcemanager ' +
+  // makes the account the functions run as
+  'compute';
 gcloud('services', 'enable', ...services.split(' ').map((name) => name + '.googleapis.com'));
 
 step('The databases');

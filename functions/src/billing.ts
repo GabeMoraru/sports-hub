@@ -64,7 +64,11 @@ export async function handleBudget(
     console.warn('Billing stays on: ' + review.why);
     return 'kept';
   }
-  if (!(await billing.isLinked())) return 'alreadyOff';
+  const isLinked = await billing.isLinked().catch((error: unknown) => {
+    console.error('Asking whether billing is on failed: cutting it all the same', error);
+    return true;
+  });
+  if (!isLinked) return 'alreadyOff';
   console.error('Disconnecting billing: ' + review.why);
   await billing.unlink();
   return 'disconnected';
