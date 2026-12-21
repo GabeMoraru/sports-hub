@@ -1,0 +1,207 @@
+// The live poller, the hold on live bets and the past-posting audit.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import type {Game} from '../../src/model/types.ts';
+import {answerOddsChange, placeBet} from '../src/bets/placeBet.ts';
+import {auditLiveBets} from '../src/bets/settle.ts';
+import {holdLease} from '../src/live/lease.ts';
+import {pollLive, type LiveNode} from '../src/live/poll.ts';
+import {HOUR, MINUTE, SECOND, type StoredBet} from '../src/server.ts';
+import {
+  addGame,
+  addMember,
+  addWeek,
+  chipsOf,
+  codeOf,
+  feeds,
+  isLedgerRight,
+  passTime,
+  read,
+  server,
+  setClock,
+  setSpread,
+  slip,
+  storedBet,
+  THURSDAY,
+} from './support/hub.ts';
+
+const TIP_OFF = THURSDAY + 3 * HOUR;
+const START = TIP_OFF + HOUR;
+const live = {line: -3.5, live: true};
+const liveSlip = (change = {}) => slip('401', {stake: 50, ...change}, {marketId: '401:spread:live'});
+const play = (at: number, homeScore: number) => ({
+  id: 'p' + at,
+  at,
+  isScoring: true,
+  homeScore,
+  awayScore: 0,
+  text: '',
+});
+
+async function setUp() {
+  await addWeek();
+  await addMember('ann');
+  await addGame('401', {startsAt: TIP_OFF, state: 'live', homeScore: 40, awayScore: 38, clockLabel: 'Q2 4:12'});
+  setSpread('401', -110, live);
+  setClock(START);
+}
+const watch = (gameId = '401', memberId = 'ann') => server.realtime.ref(`watching/${gameId}/${memberId}`).set(true);
+const node = async () => (await server.realtime.ref('live/401').get()).val() as LiveNode;
+
+test('with nobody watching a run leaves without reading anything', async () => {
+  await setUp();
+  assert.equal(await pollLive(server, 'a'), 'idle');
+  assert.deepEqual(feeds.reads, {scoreboard: 0, gameOdds: 0, props: 0});
+  assert.equal((await server.realtime.ref('server/pollerLease').get()).val(), null);
+});
+
+test('a watched game is read about every ten seconds for a minute, and only changes are written', async () => {
+  await setUp();
+  await watch();
+  assert.equal(await pollLive(server, 'a'), 'done');
+  assert.equal(feeds.reads.gameOdds, 6);
+  assert.equal(feeds.reads.scoreboard, 6);
+  const stored = await node();
+  assert.equal(stored.game.homeScore, 40);
+  assert.equal(stored.markets[0].movedAt, START, 'the line has not moved since it was first read');
+  assert.ok(stored.markets[0].checkedAt === START, 'and an unchanged market is not written again');
+  assert.equal(stored.checkedAt, START + 50 * SECOND);
+  assert.equal((await server.realtime.ref('server/pollerLease').get()).val(), null, 'the lease is given back');
+});
+
+test('watching a game that is not being played reads nothing', async () => {
+  await setUp();
+  await addGame('402');
+  await watch('402');
+  await watch('999');
+  assert.equal(await pollLive(server, 'a'), 'done');
+  assert.equal(feeds.reads.gameOdds, 0);
+});
+
+test('two pollers never run at once, and a crashed one is replaced', async () => {
+  await setUp();
+  await watch();
+  assert.ok(await holdLease(server, 'other'));
+  assert.equal(await holdLease(server, 'a'), false);
+  const [one, two] = await Promise.all(['b', 'c'].map((holder) => holdLease(server, holder)));
+  assert.ok(!one && !two);
+  // "other" is still at work after the waiting time
+  const renewing = {...server, sleep: async (ms: number) => (await server.sleep(ms), void (await holdLease(server, 'other')))};
+  assert.equal(await pollLive(renewing, 'a'), 'busy');
+  assert.equal(feeds.reads.gameOdds, 0);
+  // it crashed: its lease runs out
+  passTime(26 * SECOND);
+  assert.equal(await pollLive(server, 'a'), 'done');
+});
+
+test('a live bet is pending for its hold, then stands at the fresh price', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  assert.equal(bet.status, 'pending');
+  assert.equal(await chipsOf('ann'), 950);
+  assert.equal(await read('publicBets/' + bet.id), undefined, 'a held bet is nobody else’s business');
+  setSpread('401', 100, live);
+  // no one is watching: the bet itself brings the poller
+  await pollLive(server, 'a');
+  const stored = (await storedBet(bet.id)) as StoredBet;
+  assert.equal(stored.status, 'open');
+  assert.equal(stored.legs[0].price, 100);
+  assert.ok((stored.acceptedAt ?? 0) >= START + 30 * SECOND);
+  assert.ok(await read('publicBets/' + bet.id));
+});
+
+test('a worse price asks the bettor; walking away returns the stake', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  setSpread('401', -130, live);
+  feeds.duringOdds = null;
+  const once = {...server, sleep: async (ms: number) => server.sleep(ms)};
+  // stop the run as soon as the offer is made
+  let isAnswered = false;
+  once.sleep = async (ms) => {
+    await server.sleep(ms);
+    const now = await storedBet(bet.id);
+    if (now.status !== 'oddsChanged' || isAnswered) return;
+    isAnswered = true;
+    assert.equal(now.offeredPrice, -130);
+    const accepted = await answerOddsChange(server, 'ann', {betId: bet.id, accept: true});
+    assert.equal(accepted.status, 'pending');
+  };
+  await pollLive(once, 'a');
+  await pollLive(server, 'b');
+  assert.ok(isAnswered);
+  assert.equal((await storedBet(bet.id)).status, 'open');
+  assert.equal((await storedBet(bet.id)).legs[0].price, -130);
+
+  const second = await placeBet(server, 'ann', liveSlip({}));
+  assert.equal(second.status, 'pending');
+}, );
+
+test('an unanswered offer runs out and the stake comes back', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  setSpread('401', -130, live);
+  await pollLive(server, 'a');
+  await pollLive(server, 'b');
+  assert.equal((await storedBet(bet.id)).status, 'rejected');
+  assert.equal(await chipsOf('ann'), 1000);
+  assert.ok(await isLedgerRight('ann'));
+  assert.equal(await read('publicBets/' + bet.id), undefined);
+});
+
+test('a market locked at the end of the hold turns the bet away', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  setSpread('401', -110, {...live, status: 'suspended'});
+  await pollLive(server, 'a');
+  assert.equal((await storedBet(bet.id)).status, 'rejected');
+  assert.equal(await chipsOf('ann'), 1000);
+});
+
+test('a bet placed after a score its price had not noticed is void; one before it stands', async () => {
+  await setUp();
+  await watch();
+  await pollLive(server, 'a');
+  const scoredAt = server.now() + 5 * SECOND;
+  const before = await placeBet(server, 'ann', liveSlip());
+  setClock(scoredAt + 2 * SECOND);
+  const after = await placeBet(server, 'ann', liveSlip());
+  await pollLive(server, 'b');
+  for (const {id} of [before, after]) assert.equal((await storedBet(id)).status, 'open');
+  feeds.plays.set('401', [play(scoredAt, 42)]);
+  await auditLiveBets(server);
+  assert.equal((await storedBet(after.id)).status, 'open', 'the play-by-play gets time to catch up');
+  passTime(6 * MINUTE);
+  await auditLiveBets(server);
+  assert.equal((await storedBet(before.id)).status, 'open');
+  assert.equal((await storedBet(after.id)).status, 'void');
+  assert.equal(await chipsOf('ann'), 950);
+  assert.equal(((await storedBet(before.id)) as StoredBet).auditAt, null);
+});
+
+test('the end of a game closes its markets and asks for grading', async () => {
+  await setUp();
+  await watch();
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), state: 'final', homeScore: 110, awayScore: 100});
+  await pollLive(server, 'a');
+  assert.deepEqual(
+    (await node()).markets.map(({status}) => status),
+    ['closed'],
+  );
+  assert.equal((await read<Game>('games/401'))?.state, 'final');
+  assert.ok(await read('settlements/401'));
+  assert.equal(await codeOf(placeBet(server, 'ann', liveSlip())), 'marketClosed');
+});
+
+test('a feed that is down leaves the game as it was and the bet waiting', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', liveSlip());
+  feeds.isDown = true;
+  await pollLive(server, 'a');
+  assert.equal((await storedBet(bet.id)).status, 'pending');
+  await pollLive(server, 'b');
+  await pollLive(server, 'c');
+  await pollLive(server, 'd');
+  assert.equal((await storedBet(bet.id)).status, 'rejected', 'but not for ever');
+  assert.equal(await chipsOf('ann'), 1000);
+});
