@@ -22,12 +22,15 @@ Each market has one owner, so the feeds never disagree on a price.
 | Data                                       | Owner                                                                                   |
 | ------------------------------------------ | --------------------------------------------------------------------------------------- |
 | Games, scores, box scores                  | ESPN                                                                                    |
+| Situation (football and baseball)          | ESPN's scoreboard, with the score: no read of its own                                   |
 | Spread, total, moneyline, pregame and live | ESPN, provider "DraftKings" (id 100) pregame and "DraftKings - Live Odds" (id 200) live |
 | NBA and MLB player props                   | ESPN                                                                                    |
 | NFL and college player props               | SportsGameOdds, its `draftkings` price only                                             |
 
 - ESPN's plain odds address may serve a copy up to 15 minutes old. Add a changing query parameter to every read.
 - A missing value on either side of an ESPN live market means it is suspended.
+- ESPN's situation is shown only when it holds together (`parseSituation`): out of range, against its own words, or left
+  over from before a break means none. Basketball has none: ESPN's fields for the bonus and timeouts stay at zero.
 - SportsGameOdds: 2,500 games every 30 days, 10 requests a minute. Header `x-api-key`, on the server only.
 - Measured on one college football game (December 21, 2026): the live line reacted to a score in 14 to 19 seconds; the
   play-by-play showed plays a median of 35 seconds late, and once over 4 minutes.
@@ -58,10 +61,17 @@ Google account became, under a SHA-256 of Google's account number; never the ema
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
 changes when a game's state, start or final score does; the running score is on the board and in `live/`.
 
-Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince}`, `playing/{league}/{gameId}` is true
+Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince, players}`, `playing/{league}/{gameId}` is true
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
 (its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone
 while it shows a live board (removed on disconnect). The live poller reads only games someone watches or has a live bet on.
+
+- `game.situation` (`GameSituation`) is only here, never on a board: it changes with every play. No situation, no key.
+- `players/{playerId}` is `PlayerStats`, for players somebody has an open prop bet on and only the statistics bet on, never
+  who or how many. The box score is read every 30 seconds at most, and once more as the game ends. Who to follow is
+  looked up once a game and noted in `server/propSubjects/{gameId}`: props close at the start.
+- A graded prop keeps its number with the bet (`BetLeg.statValue`), so its reason needs no box score. A bet without it, or
+  a live node without either field, shows what it showed before.
 
 ## What the phone can ask
 

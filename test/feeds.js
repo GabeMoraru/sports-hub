@@ -14,6 +14,7 @@ import {
   parseProps,
   parseRoster,
   parseScoreboard,
+  statsSoFar,
 } from '../functions/src/feeds/index.ts';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url)));
@@ -32,6 +33,73 @@ assert.equal(byState.scheduled.clockLabel, '');
 assert.equal(byState.canceled.clockLabel, 'Canceled');
 assert.match(byState.final.clockLabel, /^Final/);
 assert.throws(() => parseScoreboard('nba', {}), /no events/);
+
+// the situation: what is sure is shown, and anything odd is nothing
+const liveEvent = fixture('espn-scoreboard-ncaab').events.find((one) => one.competitions[0].status.type.state === 'in');
+function situationOf(league, situation, clock = {}) {
+  const event = structuredClone(liveEvent);
+  const [competition] = event.competitions;
+  Object.assign(competition.status, {period: 3, displayClock: '4:12'});
+  Object.assign(competition.status.type, {shortDetail: '4:12 - 3rd', detail: '4:12 - 3rd'}, clock);
+  competition.competitors.forEach(({homeAway, team}) => {
+    Object.assign(team, homeAway === 'home' ? {id: '16', abbreviation: 'MIN'} : {id: '8', abbreviation: 'DET'});
+  });
+  competition.situation = situation;
+  const [game] = parseScoreboard(league, {events: [event]});
+  assert.equal(game.state, 'live', 'an odd situation never costs the game');
+  return game.situation;
+}
+const drive = {
+  down: 2,
+  distance: 7,
+  yardLine: 66,
+  possession: '16',
+  possessionText: 'DET 34',
+  isRedZone: false,
+  homeTimeouts: 2,
+  awayTimeouts: 3,
+};
+const secondAndSeven = {kind: 'football', possession: 'home', down: 2, distance: 7, yardLine: 66};
+assert.deepEqual(situationOf('nfl', drive), {...secondAndSeven, homeTimeouts: 2, awayTimeouts: 3});
+assert.deepEqual(situationOf('ncaaf', {...drive, homeTimeouts: -1, awayTimeouts: undefined}), secondAndSeven);
+for (const [why, odd] of Object.entries({
+  'a kickoff': {down: 0, distance: 0},
+  'a try': {down: -1},
+  'nobody has the ball': {possession: undefined},
+  'somebody else’s ball': {possession: '99'},
+  'the words say another spot': {possessionText: 'MIN 34'},
+  'off the field': {yardLine: 100},
+  'not a number': {yardLine: '66'},
+}))
+  assert.equal(situationOf('nfl', {...drive, ...odd}), undefined, why);
+for (const junk of [undefined, null, 'x', [], {lastPlay: {}}]) assert.equal(situationOf('nfl', junk), undefined);
+assert.equal(
+  situationOf('nfl', drive, {
+    name: 'STATUS_HALFTIME',
+    description: 'Halftime',
+    shortDetail: 'Halftime',
+    detail: 'Halftime',
+  }),
+  undefined,
+);
+const athlete = (shortName) => ({playerId: 1, athlete: {shortName}});
+const inning = {shortDetail: 'Bot 6th', detail: 'Bottom 6th'};
+const pitch = {balls: 2, strikes: 1, outs: 1, onFirst: true, onSecond: false, onThird: {athlete: {}}};
+assert.deepEqual(situationOf('mlb', {...pitch, batter: athlete('R. Quist'), pitcher: athlete('W. Lockhart')}, inning), {
+  kind: 'baseball',
+  onFirst: true,
+  onSecond: false,
+  onThird: true,
+  balls: 2,
+  strikes: 1,
+  outs: 1,
+  batter: 'R. Quist',
+  pitcher: 'W. Lockhart',
+});
+assert.equal(situationOf('mlb', pitch, inning).batter, undefined);
+assert.equal(situationOf('mlb', {...pitch, outs: 3}, inning), undefined, 'the sides are changing');
+assert.equal(situationOf('mlb', pitch, {shortDetail: 'Mid 6th', detail: 'Middle 6th'}), undefined);
+assert.equal(situationOf('nba', drive), undefined);
 
 // game lines
 const oddsSample = fixture('espn-odds-live');
@@ -127,6 +195,12 @@ const mlb = parseBoxScore('mlb', mlbSample).players;
 assert.deepEqual(mlb['4917869'].stats, {hits: 2, homeRuns: 0, totalBases: 3});
 assert.deepEqual(mlb['40937'].stats, {strikeouts: 3});
 assert.ok(!('totalBases' in parseBoxScore('mlb', {...mlbSample, plays: []}).players['4917869'].stats));
+// so far: who has not come on yet is left out, except in football, where it means nothing yet
+const soFar = (league, name, ids) => statsSoFar(league, parseBoxScore(league, fixture(name)), ids);
+assert.equal(soFar('nba', 'espn-summary-nba', ['6583', '2581184'])['6583'].points, 23);
+assert.deepEqual(Object.keys(soFar('nba', 'espn-summary-nba', ['6583', '2581184', '1'])), ['6583']);
+assert.equal(soFar('nfl', 'espn-summary-nfl', ['1'])['1'].receptions, 0);
+assert.deepEqual(statsSoFar('nfl', {players: {}}, ['1']), {}, 'no box score yet');
 assert.deepEqual(parseDidNotPlay({entries: [{playerId: 7, didNotPlay: true}, {playerId: 8}]}), ['7']);
 
 // plays, both shapes
