@@ -39,7 +39,12 @@ const statuses = [week.opensAt, week.bettingClosesAt, week.finalizesAt].map((at)
 same(statuses, ['open', 'bettingClosed', 'final']);
 
 // ---- all-play weeks
-const summary = (memberId, profit, settledBets = 5) => ({memberId, profit, settledBets});
+const summary = (memberId, profit, settledBets = 5, settledChips = settledBets * 150) => ({
+  memberId,
+  profit,
+  settledBets,
+  settledChips,
+});
 const recordsOf = (results) => Object.fromEntries(results.map((r) => [r.memberId, [r.wins, r.losses, r.ties]]));
 same(recordsOf(playWeek('w1', [summary('a', 300), summary('b', -50), summary('c', -50), summary('d', -1000)])), {
   a: [3, 0, 0],
@@ -65,6 +70,18 @@ same(recordsOf(mixed), {
   oneBadBet: [0, 5, 0],
   stoppedAtFour: [1, 4, 0],
 });
+const thin = playWeek('w1', [
+  summary('a', -300),
+  summary('b', -400),
+  summary('c', -10, 5, 749),
+  summary('d', -20, 5, 750),
+]);
+same(
+  thin.map(({isCounted}) => isCounted),
+  [true, true, false, true],
+  'five bets count only with 750 chips on them',
+);
+same(recordsOf(thin).d, [2, 0, 0], 'a week short of chips is nobody’s opponent');
 same(recordsOf(playWeek('w1', [summary('a', -5), summary('b', 0, 0)])), {a: [1, 0, 0], b: [0, 1, 0]}, 'alone');
 
 // ---- standings

@@ -199,7 +199,7 @@ export interface WeekResult {
   weekId: string;
   profit: number;
   settledBets: number;
-  /** five settled bets, voids aside */
+  /** five settled bets with 750 chips on them, voids aside */
   isCounted: boolean;
   /** against everyone else that week */
   wins: number;

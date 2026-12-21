@@ -170,6 +170,8 @@ export interface WeekSummary {
   profit: number;
   /** won, lost or pushed; voids and practice bets aside */
   settledBets: number;
+  /** the stakes of those bets, added up */
+  settledChips: number;
 }
 /** a member's week in numbers. Chips on unsettled bets count as gone, so close the bets out before the final one. */
 export function summarizeWeek(
@@ -186,5 +188,10 @@ export function summarizeWeek(
       ['won', 'lost', 'push'].includes(bet.status),
   );
   const betEntries = ledger.filter((entry) => entry.kind !== 'weeklyBankroll');
-  return {memberId, profit: bankrollOf(betEntries, memberId, weekId), settledBets: counted.length};
+  return {
+    memberId,
+    profit: bankrollOf(betEntries, memberId, weekId),
+    settledBets: counted.length,
+    settledChips: counted.reduce((sum, bet) => sum + bet.stake, 0),
+  };
 }

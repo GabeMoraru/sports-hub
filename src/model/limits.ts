@@ -12,6 +12,11 @@ export const ALL_INS_PER_WEEK = 1;
 export const MAX_LEGS = 6;
 /** settled bets that make a week count */
 export const BETS_FOR_A_COUNTED_WEEK = 5;
+/**
+ * and the chips on them, added up. Without it, betting next to nothing beats everyone who loses normally and wins half
+ * again its share of titles; at 750 it wins its fair share (scripts/simulate-season.js).
+ */
+export const CHIPS_FOR_A_COUNTED_WEEK = 750;
 export {BOOST_PERCENT};
 
 /** a bet that never stood (or was called off) uses up nothing: not a limit, a boost, or the All In */

@@ -1,5 +1,5 @@
 /* The season: seven all-play weeks, standings, head-to-head records, playoffs and tiers. */
-import {BETS_FOR_A_COUNTED_WEEK} from './limits.ts';
+import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from './limits.ts';
 import type {WeekSummary} from './settlement.ts';
 import type {HeadToHead, PlayoffMatch, Standing, Tier, WeekResult} from './types.ts';
 
@@ -31,15 +31,19 @@ function weekShare(result: WeekResult): number {
   return isMissed ? FORFEIT_SHARE : Math.min(FORFEIT_SHARE, winShare(result));
 }
 
+/** enough bets, and enough chips on them, for the week to count */
+export function isCountedWeek({settledBets, settledChips}: Pick<WeekSummary, 'settledBets' | 'settledChips'>): boolean {
+  return settledBets >= BETS_FOR_A_COUNTED_WEEK && settledChips >= CHIPS_FOR_A_COUNTED_WEEK;
+}
+
 /**
  * Everyone against everyone whose week counts, by the week's profit. One summary per member, zeros for one who did not
  * play. Weeks that do not count are nobody's opponent, so empty accounts cannot pad a record.
- * A missed week is a 40% record. A short one (some bets, under five) gets 40% or what its profit really earned,
+ * A missed week is a 40% record. A short one (some bets, but under five or under 750 chips) gets 40% or what its profit really earned,
  * whichever is worse: otherwise losing everything on one bet, or stopping at four when behind, would be a free 40%.
  */
 export function playWeek(weekId: string, summaries: readonly WeekSummary[]): WeekResult[] {
-  const isCounted = (summary: WeekSummary) => summary.settledBets >= BETS_FOR_A_COUNTED_WEEK;
-  const field = summaries.filter(isCounted);
+  const field = summaries.filter(isCountedWeek);
   return summaries.map((mine) => {
     const {memberId, profit, settledBets} = mine;
     const opponents = field.filter((other) => other.memberId !== memberId);
@@ -50,10 +54,10 @@ export function playWeek(weekId: string, summaries: readonly WeekSummary[]): Wee
       ties: countIf((gap) => gap === 0),
     };
     // the only one who played wins the week by forfeit
-    if (isCounted(mine) && opponents.length === 0) record = {wins: 1, losses: 0, ties: 0};
-    const isForfeit = !isCounted(mine) && (settledBets === 0 || winShare(record) > FORFEIT_SHARE);
+    if (isCountedWeek(mine) && opponents.length === 0) record = {wins: 1, losses: 0, ties: 0};
+    const isForfeit = !isCountedWeek(mine) && (settledBets === 0 || winShare(record) > FORFEIT_SHARE);
     if (isForfeit) record = forfeitRecord(opponents.length);
-    return {memberId, weekId, profit, settledBets, isCounted: isCounted(mine), ...record};
+    return {memberId, weekId, profit, settledBets, isCounted: isCountedWeek(mine), ...record};
   });
 }
 

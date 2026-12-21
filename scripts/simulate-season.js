@@ -3,6 +3,7 @@
 // Every bet goes through decideBet, settleBet and the ledger. What is assumed, not measured: how members bet (createMember)
 // and how often a line is wrong (createSchedule). The rest follows from the rules.
 import {decideBet} from '../src/model/betting.ts';
+import {CHIPS_FOR_A_COUNTED_WEEK} from '../src/model/limits.ts';
 import {createBracket, championOf, playRound, playWeek, rankStandings, REGULAR_WEEKS} from '../src/model/season.ts';
 import {bankrollOf, ledgerFor, settleBet, summarizeWeek, weeklyBankrollEntry} from '../src/model/settlement.ts';
 import {createRandom, makeFacts, makeGame, makeMarket, makeSlip, NOW, WEEK} from '../test/support/model.js';
@@ -47,6 +48,12 @@ function createSchedule() {
     schedule.picks.push({market: spread, sides: goodSide}, {market: winner, sides: goodSide});
     schedule.picks.push({market: points, sides: totalError > 0 ? ['over', 'under'] : ['under', 'over']});
   }
+  const shortest = ({selections}) => Math.min(...selections.map(({price}) => price));
+  schedule.heavyFavorites = schedule.markets
+    .filter(({kind}) => kind === 'moneyline')
+    .sort((a, b) => shortest(a) - shortest(b))
+    .slice(0, 8)
+    .map((market) => ({market, side: market.selections.find(({price}) => price === shortest(market)).side}));
   return schedule;
 }
 
@@ -61,8 +68,9 @@ const createMember = (index) => ({
   missedShare: next() * 0.12,
 });
 /** bets the least a week needs, `stake` each time, and hopes the others lose */
-const createSitter = (id, stake) => ({
+const createSitter = (id, stake, onFavorites) => ({
   id,
+  onFavorites,
   isSitter: true,
   stake,
   eye: 0.5,
@@ -74,16 +82,22 @@ const createSitter = (id, stake) => ({
 
 function playMemberWeek(member, schedule) {
   const memberId = member.id;
-  if (chance(member.missedShare)) return {memberId, profit: 0, settledBets: 0};
+  if (chance(member.missedShare)) return {memberId, profit: 0, settledBets: 0, settledChips: 0};
   const ledger = [weeklyBankrollEntry(memberId, WEEK.id, NOW)];
   const bets = [];
   let bankroll = bankrollOf(ledger, memberId, WEEK.id);
   const isAllInWeek = chance(member.allInShare);
   let boosts = member.isSitter ? 0 : 3;
-  // a few more tries than bets: some are refused (the same game again, a limit)
-  for (let tries = member.bets * 2; tries > 0 && bets.length < member.bets && bankroll >= 25; tries--) {
+  // everyone bets until their week counts. More tries than bets: some are refused (the same game again, a limit).
+  const wantsMore = () =>
+    bets.length < member.bets || bets.reduce((sum, {stake}) => sum + stake, 0) < CHIPS_FOR_A_COUNTED_WEEK;
+  for (let tries = member.bets * 2 + 20; tries > 0 && wantsMore() && bankroll >= 25; tries--) {
     const legCount = chance(member.parlayShare) ? whole(2, 4) : 1;
     const picks = Array.from({length: legCount}, () => {
+      if (member.onFavorites) {
+        const {market, side} = pick(schedule.heavyFavorites);
+        return [market, side];
+      }
       const {market, sides} = pick(schedule.picks);
       return [market, sides[chance(member.eye) ? 0 : 1]];
     });
@@ -166,17 +180,24 @@ console.log(
 
 // is doing next to nothing a winning plan?
 const sitterSeasons = Math.ceil(seasons / 5);
-for (const stake of [25, 100, 200]) {
+const LEAST_STAKE = CHIPS_FOR_A_COUNTED_WEEK / 5;
+for (const [stake, onFavorites] of [
+  [LEAST_STAKE, false],
+  [LEAST_STAKE, true],
+  [200, false],
+]) {
   let titles = 0;
   let topThrees = 0;
   for (let season = 0; season < sitterSeasons; season++) {
     const members = Array.from({length: memberCount}, (_, i) => createMember(i));
-    members[0] = createSitter(members[0].id, stake);
+    members[0] = createSitter(members[0].id, stake, onFavorites);
     const {champion, topThree} = playSeason(members);
     titles += Number(champion === members[0].id);
     topThrees += Number(topThree.includes(members[0].id));
   }
   const share = `${percent(titles, sitterSeasons)} titles, ${percent(topThrees, sitterSeasons)} top 3`;
-  console.log(`One member betting only five times ${stake} a week: ${share} (${sitterSeasons} seasons)`);
+  console.log(
+    `One member betting only five times ${stake}${onFavorites ? ' on heavy favorites' : ''} a week: ${share} (${sitterSeasons} seasons)`,
+  );
 }
 console.log(`Took ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
