@@ -101,7 +101,10 @@ try {
   const {errors} = page;
   page.on('requestfailed', (request) => {
     // a navigation the test itself abandons is not the app's failure
-    if (!request.url().endsWith(BASE)) errors.push('failed ' + request.url());
+    if (request.url().endsWith(BASE)) return;
+    // the tab icon: the browser asks for it whenever it likes, so going offline can cut it off (assets.js checks the file)
+    if (request.url().endsWith('/icons/icon-192.png')) return;
+    errors.push('failed ' + request.url());
   });
   await page.goto(appUrl);
   await page.waitForSelector(HOME, {timeout: 15000});
