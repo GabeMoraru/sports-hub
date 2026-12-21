@@ -80,7 +80,14 @@
     {#if !isSearching}
       <div class="markets" role="group" aria-label="Market" transition:fold>
         {#each stats as one (one)}
-          <button aria-pressed={stat === one} aria-label={STAT_NAMES[one]} onclick={() => (chosenStat = one)}>
+          <button
+            aria-pressed={stat === one}
+            aria-label={STAT_NAMES[one]}
+            onclick={() => (chosenStat = one)}
+            animate:reorder
+            in:popIn
+            out:popOut
+          >
             {SHORT_STAT_NAMES[one]}
           </button>
         {:else}
@@ -95,16 +102,16 @@
       </p>
     {/if}
 
-    <div class="heads" aria-hidden="true">
-      <span>{isSearching ? `${found.length} ${found.length === 1 ? 'line' : 'lines'}` : 'Player'}</span>
-      {#if isAllOneWay}
-        <span class="wide">{wayOffered}</span>
-      {:else}
-        <span>Over</span><span>Under</span>
-      {/if}
-    </div>
     {#key `${stat}|${teamId}|${isSearching}`}
       <div class="rows" {@attach reveal}>
+        <div class="heads" aria-hidden="true">
+          <span>{isSearching ? `${found.length} ${found.length === 1 ? 'line' : 'lines'}` : 'Player'}</span>
+          {#if isAllOneWay}
+            <span class="wide">{wayOffered}</span>
+          {:else}
+            <span>Over</span><span>Under</span>
+          {/if}
+        </div>
         {#if props === null}
           {#each {length: LOADING_ROWS}, row (row)}<div><PropRow market={null} {game} /></div>{/each}
         {:else}
@@ -172,8 +179,8 @@
     white-space: nowrap;
     color: var(--color-text-muted);
     transition:
-      background-color var(--duration-base) var(--ease-out),
-      color var(--duration-base) var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
   }
   .teams button:active,
   .markets button:active {

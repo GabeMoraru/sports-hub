@@ -63,7 +63,10 @@
     </Stage>
   </div>
 </div>
-<p class="srOnly" role="status">{game.state === 'live' ? spokenGame(game, 0) : ''}</p>
+<!-- the score alone: a clock read out every few seconds would never let anyone listen to the rest -->
+<p class="srOnly" role="status">
+  {game.state === 'live' ? `${game.away.name} ${game.awayScore ?? 0}, ${game.home.name} ${game.homeScore ?? 0}` : ''}
+</p>
 
 <style>
   .arena {
@@ -90,7 +93,7 @@
   }
   .live {
     opacity: 0;
-    transition: opacity var(--duration-base) var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   .ready {
     opacity: 1;
