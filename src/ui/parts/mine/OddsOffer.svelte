@@ -113,4 +113,8 @@
   .answers + .problem {
     margin-top: var(--space-3);
   }
+  /* turning off while the answer is on its way fades the words too */
+  .answers .button {
+    transition-property: transform, background-color, opacity, color;
+  }
 </style>

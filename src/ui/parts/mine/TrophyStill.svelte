@@ -58,4 +58,9 @@
   .dimmed {
     opacity: 0.12;
   }
+  @media (prefers-reduced-motion: reduce) {
+    canvas {
+      transition: opacity 140ms var(--ease-out);
+    }
+  }
 </style>

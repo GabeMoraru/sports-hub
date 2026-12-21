@@ -20,6 +20,9 @@ export function showScene(name) {
     for (const market of markets.slice(0, count)) toggleSelection(market.id, 'home');
   };
   const home = {screen: 'home'};
+  /** open or settled: the screen keeps the tab the scene before left it on */
+  const showBetsTab = (index) =>
+    requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -47,7 +50,7 @@ export function showScene(name) {
       break;
     case 'betsSettled':
       navigator.resetTo(home, {screen: 'bets'});
-      requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[1]?.click());
+      showBetsTab(1);
       break;
     case 'betsOffer': {
       // a live bet come back from its hold at another number (the sample's own hold may be over by now)
@@ -59,10 +62,12 @@ export function showScene(name) {
         offer: {legs: [{line: leg.line + 1, price: -118}], expiresAt: Date.now() + 24000},
       });
       navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(0);
       break;
     }
     case 'ticket':
       navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(0);
       void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && !bet.isShared).id);
       break;
     case 'trophyHeld':

@@ -118,6 +118,9 @@
     display: grid;
     gap: var(--space-2);
   }
+  .share .button {
+    transition-property: transform, background-color, opacity, color;
+  }
   .share p,
   .shared {
     font: var(--font-caption);

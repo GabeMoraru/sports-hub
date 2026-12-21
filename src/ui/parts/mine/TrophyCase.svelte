@@ -3,7 +3,7 @@
      outlines with what they take. The foil is one canvas (scenes/trophyCase.ts); everything readable is on the page. -->
 <script lang="ts">
   import {tick, type Snippet} from 'svelte';
-  import {fly} from 'svelte/transition';
+  import {fade, fly} from 'svelte/transition';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
   import {popOut, rise} from '../../../kit/transitions.ts';
@@ -81,6 +81,9 @@
     controls?.lean(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
   }
   const letGo = () => controls?.lean(0, 0);
+
+  const leave = (node: Element) =>
+    reducedMotion.matches ? fade(node, {duration: 140}) : fly(node, {y: 10, duration: 140});
 
   let tilt = $state<'off' | 'on' | 'refused'>(mustAskForTilt() ? 'off' : 'on');
   $effect(() => {
@@ -160,14 +163,13 @@
   </div>
 
   {#if held}
-    <button class="putBack" aria-label="Put the trophy back" onclick={() => hold(null)}></button>
-    <div
-      class="story"
-      style:top="{HELD_FOOT}px"
-      in:rise
-      out:fly={{y: reducedMotion.matches ? 0 : 10, duration: 140}}
-      aria-live="polite"
-    >
+    <button
+      class="putBack"
+      aria-label="Put the trophy back"
+      onclick={() => hold(null)}
+      transition:fade={{duration: 140}}
+    ></button>
+    <div class="story" style:top="{HELD_FOOT}px" in:rise out:leave aria-live="polite">
       <h3 tabindex="-1">{held.title}</h3>
       <p>{held.story}</p>
       <div class="actions">
@@ -300,5 +302,11 @@
     text-align: center;
     font: var(--font-caption);
     color: var(--color-text-muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fittings,
+    .words {
+      transition-duration: 140ms;
+    }
   }
 </style>
