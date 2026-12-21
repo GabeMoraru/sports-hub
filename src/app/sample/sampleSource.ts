@@ -4,6 +4,7 @@ import {afterPaced} from '../../kit/pace.svelte.ts';
 import {decideBet} from '../../model/betting.ts';
 import {feedItemsFor, sharedBetItem} from '../../model/feed.ts';
 import {answerOffer, decideHold, holdEndsAt} from '../../model/liveHold.ts';
+import {usernameKey, usernameProblem} from '../../model/username.ts';
 import {publicCopy} from '../../model/visibility.ts';
 import {ledgerFor, settleBet} from '../../model/settlement.ts';
 import {LEAGUES} from '../../model/types.ts';
@@ -19,8 +20,6 @@ const TICK_MS = 2500;
 const CALL_MS = 400;
 /** the sample's live hold, shorter than the real one */
 const HOLD_MS = 6000;
-/** what the server enforces (model/types.ts Member.username) */
-const USERNAME = /^\w{3,16}$/;
 
 export function createSampleSource(parameters: URLSearchParams): HubSource {
   const asked = parameters.get('scenario') as Scenario;
@@ -120,8 +119,9 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
 
   const me = () => state.members.find((one) => one.id === ME);
   function claim(username: string) {
-    if (!USERNAME.test(username)) throw new CallError('usernameNotAllowed');
-    const taken = state.members.some((one) => one.id !== ME && one.username.toLowerCase() === username.toLowerCase());
+    const problem = usernameProblem(username);
+    if (problem) throw new CallError(problem);
+    const taken = state.members.some((one) => one.id !== ME && usernameKey(one.username) === usernameKey(username));
     if (taken) throw new CallError('usernameTaken');
   }
 

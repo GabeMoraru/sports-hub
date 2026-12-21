@@ -1,4 +1,4 @@
-/* The sample slate: which games are on, and how each stands when the app opens. Teams are real clubs; players are made
+/* The sample slate: which games are on, and how each stands when the app opens. Teams are real; players are made
    up, so no real person gets invented numbers. Times are minutes from launch. */
 import type {GameState, League} from '../../model/types.ts';
 

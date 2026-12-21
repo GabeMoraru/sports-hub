@@ -48,7 +48,7 @@ export interface DataQuery {
   limit?: number;
 }
 /** An app's shared data: documents, live values and server calls. firebase.ts implements it with the SDK; a test puts
-    a stand-in at window.dataStandIn (test/support/club.js). Watches return their stop. */
+    a stand-in at window.dataStandIn (test/support/store.js). Watches return their stop. */
 export interface DataBackend {
   onUserChanged(callback: (user: DataUser | null) => void): () => void;
   /** null when the document does not exist; fromCache while it is this device's copy, not yet the server's */

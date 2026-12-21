@@ -113,7 +113,7 @@ export function myBets(world: SampleWorld, now: number): Bet[] {
 
 export function otherBets(world: SampleWorld, now: number): Bet[] {
   const bet = (username: string, picks: Picks, stake: number, status: BetStatus, options?: BetOptions) =>
-    sampleBet(world, now, idOf(username), picks[0]![0], picks, stake, status, options);
+    sampleBet(world, now, idOf(username), picks[0][0], picks, stake, status, options);
   return [
     bet('ParlayPenguin', [['nba-mia-mil:spread', 'home']], 150, 'open', {shared: true}),
     bet('ChalkWitch', [['nfl-buf-kc:moneyline', 'away']], 100, 'open', {placedAgo: 4 * HOUR}),

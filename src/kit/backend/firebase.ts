@@ -57,7 +57,7 @@ function createServices(config: FirebaseOptions, emulatorHost: string | null) {
   return {app, auth, firestore};
 }
 
-// sync and the club's data share one app: Firebase refuses to initialize twice
+// sync and the shared data use one app: Firebase refuses to initialize twice
 let services: ReturnType<typeof createServices> | null = null;
 const servicesFor = (config: FirebaseOptions, emulatorHost: string | null) =>
   (services ??= createServices(config, emulatorHost));

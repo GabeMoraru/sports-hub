@@ -1,7 +1,7 @@
 /* The sample games being played: the clock runs, teams score, live lines suspend and come back somewhere else, prices
    drift, and a finished game settles its bets (with the model's grading). */
 import type {PlayerLine} from '../../model/settlement.ts';
-import type {Game, League, Market, PropStat} from '../../model/types.ts';
+import type {Game, League, Market} from '../../model/types.ts';
 import {labelOf, readClock, stepClock} from './clock.ts';
 import type {Clock} from './clock.ts';
 import type {Random} from './random.ts';
@@ -43,7 +43,7 @@ function reprice(market: Market, game: Game, points: number, random: Random, now
   const lead = (game.homeScore ?? 0) - (game.awayScore ?? 0);
   if (market.kind === 'moneyline') {
     const step = game.league === 'nba' || game.league === 'ncaab' ? 4 : game.league === 'mlb' ? 1 : 3;
-    const [favorite, underdog] = MONEYLINES[Math.min(MONEYLINES.length - 1, Math.ceil(Math.abs(lead) / step))]!;
+    const [favorite, underdog] = MONEYLINES[Math.min(MONEYLINES.length - 1, Math.ceil(Math.abs(lead) / step))];
     for (const selection of market.selections)
       selection.price = (selection.side === 'home') === lead >= 0 ? favorite : underdog;
   } else {
@@ -119,7 +119,7 @@ export function boxScore(world: SampleWorld, gameId: string, random: Random): Re
     if (market.gameId !== gameId || !market.prop) continue;
     const line = market.selections[0]?.line ?? 0.5;
     const player = (players[market.prop.playerId] ??= {didPlay: true, stats: {}});
-    player.stats[market.prop.stat as PropStat] = Math.max(0, Math.round(line * (0.6 + random() * 0.8)));
+    player.stats[market.prop.stat] = Math.max(0, Math.round(line * (0.6 + random() * 0.8)));
   }
   return players;
 }

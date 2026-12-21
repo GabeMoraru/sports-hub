@@ -84,7 +84,7 @@ function playoffBracket(seeds: Standing[]): PlayoffMatch[] {
   const results = ids.map((memberId, index) => ({
     memberId,
     weekId: WEEK_ID,
-    profit: profits[index]!,
+    profit: profits[index],
     settledBets: 6,
     isCounted: true,
     wins: 0,

@@ -33,6 +33,7 @@
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended. `&seed=7` changes the dice. Hold it still with pace.scale. */
 import type {Game, HeadToHead, Market, Reaction} from '../model/types.ts';
+import {usernameKey} from '../model/username.ts';
 import type {HubSource} from './hubSource.ts';
 import {emptyHub} from './hubState.ts';
 import type {HubState} from './hubState.ts';
@@ -49,7 +50,7 @@ export const hub: HubState = $state({
 });
 
 export const memberById = (id: string) => hub.members?.find((member) => member.id === id) ?? null;
-export const sameUsername = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const sameUsername = (a: string, b: string) => usernameKey(a) === usernameKey(b);
 export const memberByUsername = (username: string) =>
   hub.members?.find((member) => sameUsername(member.username, username)) ?? null;
 /** my record against another member; zeros when we have not met in a counted week */
@@ -70,6 +71,7 @@ export const gameById = (id: string): Game | null => hub.games[id] ?? null;
 
 /** a game's markets: live ones first, then the pregame lines and props */
 export function marketsOfGame(gameId: string): Market[] {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch for one lookup, never state
   const found = new Map<string, Market>();
   const board = Object.values(hub.boards).flatMap((one) => one.markets.filter((market) => market.gameId === gameId));
   // the later copy of the same market wins

@@ -20,6 +20,7 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   usernameTaken: 'That username is taken. Try another.',
   usernameNotAllowed: 'Use 3 to 16 letters, numbers or underscores.',
   signUpsFull: 'Sign-ups are full right now.',
+  noOtherSide: 'This one is only offered one way, so it can’t be faded.',
   offline: 'No connection. Nothing was confirmed: try again.',
   unknown: 'Something went wrong. Try again.',
 };

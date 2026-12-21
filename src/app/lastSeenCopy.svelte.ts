@@ -1,4 +1,5 @@
 /* Puts the last copy into the store at launch, and keeps it current while the store is live. */
+import {untrack} from 'svelte';
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {KEPT_BETS, KEPT_FEED, lastSeen} from './lastSeen.svelte.ts';
 import {emptyHub} from './hubState.ts';
@@ -35,17 +36,22 @@ export function keepCopy(hub: HubState) {
   let cancel = () => {};
   $effect.root(() => {
     $effect(() => {
-      if (hub.status === 'signedOut' || hub.status === 'choosingUsername') return void (lastSeen.value = {copy: null});
+      if (hub.status === 'signedOut' || hub.status === 'choosingUsername') {
+        // only when there is one: an empty write would sync before the person has a profile to sync into
+        if (untrack(() => lastSeen.value.copy)) lastSeen.value = {copy: null};
+        return;
+      }
       if (hub.status !== 'ready' || hub.isStale || !hub.members || !hub.myBets) return;
       const myBets = hub.myBets.slice(0, KEPT_BETS);
-      const gameIds = new Set(myBets.flatMap((bet) => bet.legs.map((leg) => leg.gameId)));
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch to drop repeats, never state
+      const gameIds = [...new Set(myBets.flatMap((bet) => bet.legs.map((leg) => leg.gameId)))].sort();
       const copy = $state.snapshot({
         memberId: hub.memberId!,
         members: hub.members,
         week: hub.week ?? null,
         chips: hub.chips,
         myBets,
-        games: [...gameIds].flatMap((id) => hub.games[id] ?? []),
+        games: gameIds.flatMap((id) => hub.games[id] ?? []),
         standings: hub.standings ?? [],
         headToHead: hub.headToHead ?? [],
         feed: (hub.feed ?? []).slice(0, KEPT_FEED),

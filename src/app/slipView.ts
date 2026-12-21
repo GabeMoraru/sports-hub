@@ -16,7 +16,7 @@ export interface SlipContext {
   now: number;
 }
 
-const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[marketId.split(':')[0]!] ?? null;
+const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[marketId.split(':')[0]] ?? null;
 
 /** the line and price a pick takes right now */
 export function currentNumbers(pick: SlipPick, market: Market | null) {
@@ -143,7 +143,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     totalStake += unit.stake;
     payout += unitPayout;
     if (!isParlay)
-      Object.assign(views[0]!, {
+      Object.assign(views[0], {
         stake: unit.stake,
         payout: unitPayout,
         toWin: unitPayout - unit.stake,
@@ -166,8 +166,8 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
           !!market &&
           !!other &&
           areOpposite(
-            {gameId: market.gameId, marketKind: market.kind, side: slip.picks[i]!.side, prop: market.prop},
-            {gameId: other.gameId, marketKind: other.kind, side: slip.picks[j]!.side, prop: other.prop},
+            {gameId: market.gameId, marketKind: market.kind, side: slip.picks[i].side, prop: market.prop},
+            {gameId: other.gameId, marketKind: other.kind, side: slip.picks[j].side, prop: other.prop},
           ),
       ),
     );

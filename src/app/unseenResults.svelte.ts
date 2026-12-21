@@ -1,7 +1,9 @@
 /* Bets settled since the person last looked: `unseenResults()` is the queue to reveal, the losses and pushes first
    (quick and honest), then the wins from the smallest to the biggest, which comes last. `markSeen(betId)` as each one
    is shown; `markAllSeen()` to skip. Seen marks follow the account. */
+import {untrack} from 'svelte';
 import {persisted} from '../kit/persisted.svelte.ts';
+import {loadSaved, storageKey} from '../kit/storage.ts';
 import type {Bet} from '../model/types.ts';
 import {hub} from './hub.svelte.ts';
 
@@ -16,6 +18,17 @@ const seen = persisted('seenResults', 1, (saved) => {
     since: typeof since === 'number' ? since : Date.now() - FIRST_LOOK_MS,
     ids: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(-REMEMBERED) : [],
   };
+});
+
+// remembered from the first look on, so a result from before an absence is still waiting after it
+const isFirstLook = loadSaved(storageKey('seenResults', 1)) === null;
+$effect.root(() => {
+  let written = false;
+  $effect(() => {
+    if (written || !isFirstLook || hub.status !== 'ready' || !hub.myBets) return;
+    written = true;
+    untrack(() => (seen.value = {...seen.value}));
+  });
 });
 
 const wonChips = (bet: Bet) => (bet.status === 'won' ? bet.payout - bet.stake : 0);

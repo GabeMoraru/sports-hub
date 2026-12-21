@@ -1,6 +1,6 @@
 /* Firebase behind HubSource: Firestore, the Realtime Database and callable functions (docs/architecture.md), all
    through the kit's DataBackend. Reads are whatever the server wrote; lists may arrive as arrays or keyed records. */
-import {pace, afterPaced} from '../kit/pace.svelte.ts';
+import {afterPaced} from '../kit/pace.svelte.ts';
 import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
@@ -61,7 +61,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
         (data, fromCache) => {
           cancelGrace();
           if (fromCache) {
-            if (pace.scale < 100) cancelGrace = afterPaced(OFFLINE_AFTER_MS, offline);
+            cancelGrace = afterPaced(OFFLINE_AFTER_MS, offline);
           } else say({isOffline: false});
           if (data) return say({state: 'ready', memberId: signedIn.uid});
           // a cache without the document says nothing: only the server's "not there" is a new person

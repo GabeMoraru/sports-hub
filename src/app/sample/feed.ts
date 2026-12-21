@@ -18,9 +18,7 @@ export function feed(now: number): FeedItem[] {
     betId,
     text,
     at: now - minutesAgo * MINUTE,
-    reactions: Object.fromEntries(
-      Object.entries(reactions).map(([reaction, names]) => [reaction, names.map(idOf)]),
-    ) as FeedItem['reactions'],
+    reactions: Object.fromEntries(Object.entries(reactions).map(([reaction, names]) => [reaction, names.map(idOf)])),
   });
   return [
     item(

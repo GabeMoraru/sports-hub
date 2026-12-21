@@ -96,6 +96,7 @@ export const CALL_CODES = [
   'allInUsed',
   'bettingClosed',
   'notAMember',
+  'noOtherSide',
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
