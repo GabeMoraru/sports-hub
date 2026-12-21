@@ -16,8 +16,8 @@
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import BoardGame from '../parts/BoardGame.svelte';
-  import CountedWeek from '../parts/CountedWeek.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
+  import CountedWeek from '../parts/home/CountedWeek.svelte';
   import Feed from '../parts/home/Feed.svelte';
   import MatchBoard from '../parts/home/MatchBoard.svelte';
   import MyTickets from '../parts/home/MyTickets.svelte';
@@ -104,7 +104,7 @@
         </p>
       </div>
     {/if}
-    {#if mine && !(playoffs && !playoffs.match)}<CountedWeek week={mine} />{/if}
+    {#if mine && !(playoffs && !playoffs.match)}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
 
     {#if openBets.length}
       <MyTickets bets={openBets} />

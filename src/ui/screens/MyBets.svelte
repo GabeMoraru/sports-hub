@@ -10,7 +10,6 @@
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
   import OpenTicket from '../parts/mine/OpenTicket.svelte';
-  import {signed} from '../parts/mine/progressWords.ts';
   import WeekPanel from '../parts/mine/WeekPanel.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
@@ -18,6 +17,7 @@
   import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {openTicket} from '../sheets/index.ts';
+  import {signed} from '../parts/figures.ts';
 
   let tab = $state<'open' | 'settled'>('open');
   const open = $derived(myOpenBets());

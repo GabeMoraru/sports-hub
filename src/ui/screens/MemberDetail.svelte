@@ -8,12 +8,12 @@
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
-  import {ordinal, recordWords, signed} from '../parts/mine/progressWords.ts';
   import SeenBet from '../parts/mine/SeenBet.svelte';
   import {finishWords, honourList, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
   import WeekBars from '../parts/mine/WeekBars.svelte';
   import OfflineLine from '../parts/OfflineLine.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
+  import {ordinal, recordWords, signed} from '../parts/figures.ts';
 
   let {memberId}: {memberId: string} = $props();
   const member = $derived(memberById(memberId));

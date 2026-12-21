@@ -3,7 +3,7 @@
   import {hub, memberById} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import Icon from '../Icon.svelte';
-  import {recordWords} from './progressWords.ts';
+  import {recordWords} from '../figures.ts';
 
   const rivals = $derived(
     (hub.headToHead ?? [])

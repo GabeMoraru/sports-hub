@@ -71,10 +71,8 @@ try {
     await page.waitForFunction(() => T.hub.feed.some((item) => item.reactions.fire?.includes(T.hub.memberId)));
     await row.getByRole('button', {name: 'Tail'}).click();
     await row.getByRole('button', {name: 'On your slip'}).waitFor();
-    assert.equal(
-      await page.evaluate(() => T.slip.picks.length && T.slip.tailedBetId),
-      'sample-parlaypenguin.nba-mia-mil:spread',
-    );
+    const tailed = await page.evaluate(() => T.slip.picks.length && T.slip.tailedBetId);
+    assert.ok(tailed.startsWith('sample-parlaypenguin.nba-mia-mil:spread.'), tailed);
   });
   await scenario('offline', async (page) => {
     const row = page.locator('.item').first();

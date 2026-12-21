@@ -15,7 +15,7 @@ materials mean is in DESIGN.md.
 
 - `LampDigits`: a score or chips; `countFrom` runs it up.
 - `Bankroll`: my chips, for a screen's bar; dark while results wait to be seen, and then the way to them.
-- `CountedWeek`: the two conditions of a counted week, with more counts under them where a screen has any.
+- `LampCounts`: counts as rows of lamps with their numbers: settled bets of five, boosts left.
 - `PropCount`: a prop's player against the bet's number, "18 of 24.5 points"; also as plain type, on paper.
 
 **Paper: your bet**

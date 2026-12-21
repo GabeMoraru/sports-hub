@@ -174,16 +174,21 @@ export function showScene(name) {
       showHome({chips: 0, myBets: loaded.myBets.filter((bet) => bet.status === 'lost')});
       break;
     case 'homeClosed':
-      showHome({
-        week: {...loaded.week, status: 'bettingClosed', bettingClosesAt: Date.now() - 60_000},
-        bankrolls: Object.fromEntries(
-          loaded.standings.map((one, index) => [
-            one.memberId,
-            one.memberId === hub.memberId ? 420 : 1660 - index * 130,
-          ]),
-        ),
-      });
+      loadSample('bettingClosed');
+      T.markBankrollsWatched();
+      navigator.resetTo(home);
       break;
+    // the longest numbers a week can make
+    case 'standingsFortune':
+    case 'memberFortune': {
+      loadSample('bettingClosed');
+      T.markBankrollsWatched();
+      const {memberId} = loaded.standings[0];
+      hub.bankrolls = {...hub.bankrolls, [memberId]: 1000000};
+      if (name === 'standingsFortune') navigator.resetTo(home, {screen: 'standings'});
+      else navigator.resetTo(home, {screen: 'member', memberId});
+      break;
+    }
     case 'homePlayoffs': {
       const [first, , , , fifth] = loaded.standings.map((one) => one.memberId);
       const match = {round: 1, higherSeedProfit: 210, lowerSeedProfit: 90, winnerId: null};
@@ -298,6 +303,8 @@ export const SCENES = [
   'standingsSeason',
   'standingsClosed',
   'standingsFifty',
+  'standingsFortune',
+  'memberFortune',
   'bracketProjected',
   'bracket',
   'bracketClosed',

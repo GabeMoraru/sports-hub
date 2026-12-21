@@ -12,7 +12,7 @@ import {allInsLeft, boostsLeft, isBroke, isGameBoostLeft, isUnsettled} from '../
 import {relabel} from '../model/labels.ts';
 import {payoutOf} from '../model/odds.ts';
 import {isBetLive, nextStart} from '../model/progress.ts';
-import {isCountedWeek} from '../model/season.ts';
+import {canWeekCount, isCountedWeek} from '../model/season.ts';
 import type {Bet, Game} from '../model/types.ts';
 import {gameById, hub} from './hub.svelte.ts';
 import {MY_BETS_LIMIT} from './hubSource.ts';
@@ -35,6 +35,9 @@ export function myWeek() {
   const open = weekBets.filter((bet) => isUnsettled(bet) && !bet.isPractice);
   const summary = settledWeek(memberId, week.id, weekBets);
   const isHeld = isMyWeekHeld();
+  const isOut = !isHeld && isOutOfChips();
+  const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
+  const more = {openBets: open.length, openChips: chipsInPlay, canBetMore: week.status === 'open' && !isOut};
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,
@@ -42,12 +45,13 @@ export function myWeek() {
     profit: isHeld ? null : summary.profit,
     isHeld,
     isCounted: isCountedWeek(summary),
+    canCount: canWeekCount(summary, more),
     openBets: open.length,
-    chipsInPlay: open.reduce((sum, bet) => sum + bet.stake, 0),
+    chipsInPlay,
     boostsLeft: boostsLeft(weekBets, boostedGameId),
     isGameBoostLeft: isGameBoostLeft(weekBets, boostedGameId),
     allInsLeft: allInsLeft(weekBets),
-    isOut: !isHeld && isOutOfChips(),
+    isOut,
   };
 }
 

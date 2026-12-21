@@ -1,11 +1,11 @@
-<!-- My week on one board: what the settled bets have made (in lamps), what is still in play, what the week needs to
-     count, and what is left to use on it: boosts, the boosted game's own, and the All In. -->
+<!-- My week on one board: what the settled bets have made (in lamps), what is still in play, and
+     what is left to use on it: boosts, the boosted game's own, and the All In. -->
 <script lang="ts">
   import {boostedGame, myWeek} from '../../../app/mySeason.ts';
   import {ALL_INS_PER_WEEK, BOOSTS_PER_WEEK} from '../../../model/limits.ts';
-  import CountedWeek, {type CountRow} from '../CountedWeek.svelte';
+  import LampCounts, {type CountRow} from '../LampCounts.svelte';
   import LampDigits from '../LampDigits.svelte';
-  import {signed} from './progressWords.ts';
+  import {signed} from '../figures.ts';
 
   const week = $derived(myWeek());
   const chips = (count: number) => count.toLocaleString('en-US');
@@ -56,7 +56,7 @@
   {#if week?.isOut}
     <p class="note">You’re out of chips for this week. A fresh 1,000 arrives Tuesday.</p>
   {/if}
-  {#if week}<CountedWeek {week} extras={left} />{/if}
+  {#if week}<div class="left"><LampCounts rows={left} /></div>{/if}
 </section>
 
 <style>
@@ -83,6 +83,9 @@
     display: block;
     font: var(--font-headline);
     color: var(--color-text);
+  }
+  .left {
+    margin-top: var(--space-4);
   }
   .note {
     margin-top: var(--space-3);

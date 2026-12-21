@@ -119,13 +119,14 @@ try {
     assert.equal(await page.locator('.weeks li').count(), 7);
     assert.match(await page.locator('.past').innerText(), /Season 1\s+\w+ of 12\. You won it\./);
 
-    // ---- the two conditions of a counted week read the same on Home and on My bets
-    const conditions = () => page.locator('.countedWeek > div dl').first().innerText();
+    // ---- what a counted week needs is on Home, with what happens otherwise; My bets has what is left to use
     await go(page, 'home');
-    const onHome = await conditions();
+    assert.match(
+      await page.locator('.countedWeek').innerText(),
+      /needs both:[\s\S]*Settled bets[\s\S]*Chips on them[\s\S]*40% record, or worse if your profit earned less/,
+    );
     await go(page, 'bets');
-    assert.equal(await conditions(), onHome);
-    assert.match(await page.locator('.extras').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);
+    assert.match(await page.locator('.week dl').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);
   });
 
   // ---- the boosted game's own boost: shown where it can be used, gone once it has been

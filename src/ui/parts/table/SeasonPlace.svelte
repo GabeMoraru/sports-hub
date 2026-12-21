@@ -1,10 +1,11 @@
-<!-- My season in one look: in or out and by how much, and what this week can still do to it. -->
+<!-- My season in one look: inside the playoffs or not, and by how many games, and what this week can still do to it. -->
 <script lang="ts">
   import {hub} from '../../../app/hub.svelte.ts';
   import {REGULAR_WEEKS} from '../../../model/season.ts';
   import {reachOfOneWeek, type SeasonTable} from '../../../model/table.ts';
   import MyPlace from './MyPlace.svelte';
-  import {count, ordinal, placeFace} from './tableFaces.ts';
+  import {placeFace} from './tableFaces.ts';
+  import {count, ordinal} from '../figures.ts';
 
   let {table}: {table: SeasonTable} = $props();
 
@@ -20,8 +21,9 @@
     if (!isRegular) return mine.isInPlayoffPosition ? `${ordinal(mine.rank)} seed` : 'Missed the playoffs';
     const games = mine.gamesFromLine;
     if (games === null) return 'Everyone here makes the playoffs';
-    if (mine.isInPlayoffPosition) return games > 0 ? `In by ${count(games, 'game')}` : 'In on the tiebreak';
-    return games < 0 ? `Out by ${count(-games, 'game')}` : 'Out on the tiebreak';
+    if (mine.isInPlayoffPosition)
+      return games > 0 ? `${count(games, 'game')} inside the playoffs` : 'Inside the playoffs on a tiebreak';
+    return games < 0 ? `${count(-games, 'game')} outside the playoffs` : 'Outside the playoffs on a tiebreak';
   });
 </script>
 

@@ -1,5 +1,5 @@
 <!-- The season's table as the last final week left it: place, who moved, record, my series against each, and how many
-     games each is from the playoff line. -->
+     games each is ahead of the playoff cutoff, or behind it. -->
 <script lang="ts">
   import {hub, memberById, recordAgainst} from '../../../app/hub.svelte.ts';
   import type {SeasonRow, SeasonTable} from '../../../model/table.ts';
@@ -7,7 +7,8 @@
   import MemberName from './MemberName.svelte';
   import MoveMark from './MoveMark.svelte';
   import TableRows from './TableRows.svelte';
-  import {placeFace, recordText, rifflePlaces, signed} from './tableFaces.ts';
+  import {placeFace, rifflePlaces} from './tableFaces.ts';
+  import {recordWords, signed} from '../figures.ts';
 
   let {table}: {table: SeasonTable} = $props();
 
@@ -15,20 +16,20 @@
     if (memberId === hub.memberId) return '';
     const {wins, losses, ties} = recordAgainst(memberId);
     if (wins + losses + ties === 0) return '';
-    const score = recordText({wins, losses, ties});
+    const score = recordWords({wins, losses, ties});
     return wins > losses ? `You lead ${score}` : wins < losses ? `You trail ${score}` : `Even at ${score}`;
   }
   const note = (row: SeasonRow) => (row.isShortOfWeeks ? 'Too few counted weeks' : series(row.memberId));
   const labelOf = (row: SeasonRow) =>
     [
       `Place ${row.rank}, ${memberById(row.memberId)?.username ?? 'Member'}`,
-      table.hasStarted ? recordText(row) : '',
+      table.hasStarted ? recordWords(row) : '',
       row.previousRank && row.previousRank !== row.rank
         ? `${row.previousRank > row.rank ? 'up' : 'down'} ${Math.abs(row.previousRank - row.rank)}`
         : '',
       row.gamesFromLine === null
         ? ''
-        : `${Math.abs(row.gamesFromLine)} games ${row.isInPlayoffPosition ? 'clear of' : 'behind'} the playoff line`,
+        : `${Math.abs(row.gamesFromLine)} games ${row.isInPlayoffPosition ? 'ahead of' : 'behind'} the playoff cutoff`,
       note(row),
     ]
       .filter(Boolean)
@@ -44,7 +45,7 @@
 >
   {#snippet head()}
     <span>Place</span><span></span><span></span><span>Won-lost</span><span class="right">
-      {table.hasStarted && table.lineAfter !== null ? 'Vs line' : ''}
+      {table.hasStarted && table.lineAfter !== null ? 'Games ahead' : ''}
     </span>
   {/snippet}
   {#snippet row(row)}
@@ -57,7 +58,7 @@
     </span>
     <MoveMark rank={row.rank} previousRank={row.previousRank} />
     <MemberName memberId={row.memberId} note={note(row)} />
-    <span class="record">{table.hasStarted ? recordText(row) : ''}</span>
+    <span class="record">{table.hasStarted ? recordWords(row) : ''}</span>
     <span class={['line', !row.isInPlayoffPosition && 'out']}>
       {row.gamesFromLine === null ? '' : row.gamesFromLine === 0 ? '0' : signed(row.gamesFromLine)}
     </span>

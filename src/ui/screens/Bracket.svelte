@@ -3,11 +3,9 @@
 <script lang="ts">
   import {hub, memberById} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
-  import {championId, isBettingClosed, weekRows} from '../../app/table.svelte.ts';
-  import {shownChips} from '../../app/unseenResults.svelte.ts';
+  import {championId, isBettingClosed, profitIn, weekRows} from '../../app/table.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {liveRound, projectedBracket, roundAsItStands} from '../../model/bracket.ts';
-  import {WEEKLY_BANKROLL} from '../../model/limits.ts';
   import {seasonTable} from '../../model/table.ts';
   import type {PlayoffMatch} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -24,10 +22,6 @@
   const rows = $derived(weekRows());
   const standing = $derived(isBettingClosed() && !isProjected ? roundAsItStands(bracket, rows) : []);
   const leaderOf = (match: PlayoffMatch) => standing.find((one) => one.id === match.id)?.winnerId ?? null;
-  const liveProfitOf = (memberId: string) => {
-    const chips = memberId === hub.memberId ? shownChips() : isBettingClosed() ? hub.bankrolls[memberId] : null;
-    return chips === null || chips === undefined ? null : chips - WEEKLY_BANKROLL;
-  };
 </script>
 
 <Screen id="bracket" title="Playoffs" onback={() => navigator.pop()}>
@@ -44,6 +38,6 @@
     {:else}
       <BracketWords {bracket} {isProjected} {leaderOf} round={liveRound(bracket)} />
     {/if}
-    <BracketTree {bracket} {isProjected} {leaderOf} {liveProfitOf} />
+    <BracketTree {bracket} {isProjected} {leaderOf} liveProfitOf={(memberId) => profitIn(rows, memberId)} />
   {/if}
 </Screen>

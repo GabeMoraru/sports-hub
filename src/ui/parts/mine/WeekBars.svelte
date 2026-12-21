@@ -2,7 +2,7 @@
      still being played says so; one with results to see first is a blank flap; one not played yet, or not known, is only its place. -->
 <script lang="ts">
   import type {SeasonWeek} from '../../../model/honours.ts';
-  import {signed} from './progressWords.ts';
+  import {signed} from '../figures.ts';
 
   let {weeks}: {weeks: SeasonWeek[]} = $props();
 

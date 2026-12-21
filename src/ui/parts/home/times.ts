@@ -33,13 +33,3 @@ export function timeAgo(at: number, now: number): string {
 /** "Monday 8:15 PM" */
 export const dayAndTime = (at: number) =>
   new Date(at).toLocaleString([], {weekday: 'long', hour: 'numeric', minute: '2-digit'});
-
-/** "1st", "22nd", "13th" */
-export function ordinal(place: number): string {
-  const lastTwo = place % 100;
-  const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th');
-  return place + suffix;
-}
-
-/** a profit with its sign: "+91", "-60", "0" */
-export const signed = (chips: number) => (chips > 0 ? '+' : '') + chips.toLocaleString('en-US');

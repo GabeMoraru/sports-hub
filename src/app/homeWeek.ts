@@ -1,12 +1,11 @@
 /* What Home says about the week: how mine is going, who is just ahead and behind, and my playoff match. Read inside
-   `$derived`. Profit here is what settled bets made: chips on a bet still running are neither won nor lost. */
-import {isUnsettled, WEEKLY_BANKROLL} from '../model/limits.ts';
+   `$derived`. Places and profits of this week come from the week's own table, so every tab says the same. */
 import {championOf} from '../model/season.ts';
 import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
-import {isOutOfChips, myWeek} from './mySeason.ts';
-import {isMyWeekHeld} from './unseenResults.svelte.ts';
+import {isOutOfChips} from './mySeason.ts';
+import {profitIn, weekRows} from './table.svelte.ts';
 
 export interface StandingRow {
   memberId: string;
@@ -32,18 +31,6 @@ function around<Row extends {isMe: boolean}>(rows: Row[]): Row[] {
   return rows.slice(start, start + size);
 }
 
-/** everyone's bets are readable once betting closes, so chips still riding can be added back */
-function profitAtClose(memberId: string): number | null {
-  const chips = hub.bankrolls[memberId];
-  const isMe = memberId === hub.memberId;
-  if (chips === undefined || (isMe && isMyWeekHeld())) return null;
-  const bets: (Bet | PublicBet)[] = (isMe ? hub.myBets : hub.otherBets) ?? [];
-  const riding = bets
-    .filter((bet) => bet.memberId === memberId && bet.weekId === hub.week?.id && !bet.isPractice && isUnsettled(bet))
-    .reduce((sum, bet) => sum + (bet.stake ?? 0), 0);
-  return chips + riding - WEEKLY_BANKROLL;
-}
-
 export const isBettingOpen = () => hub.week?.status === 'open';
 const isSeasonUnderWay = () => !!hub.standings?.some((one) => one.wins + one.losses + one.ties > 0);
 
@@ -54,6 +41,7 @@ const isSeasonUnderWay = () => !!hub.standings?.some((one) => one.wins + one.los
 export function standingRows(): StandingRow[] | null {
   const {standings, memberId, members} = hub;
   if (!standings || !memberId || !members) return null;
+  const week = weekRows();
   const rowOf = (id: string, place: number | null, standing?: Standing): StandingRow => ({
     memberId: id,
     username: memberById(id)?.username ?? 'Someone',
@@ -61,23 +49,20 @@ export function standingRows(): StandingRow[] | null {
     place,
     previousPlace: null,
     record: standing ? recordOf(standing) : null,
-    profit: isBettingOpen() ? (id === memberId ? (myWeek()?.profit ?? null) : null) : profitAtClose(id),
+    profit: profitIn(week, id),
   });
   if (!isBettingOpen() && Object.keys(hub.bankrolls).length > 1) {
-    const rows = members.map((member) =>
+    const rows = week.map(({memberId: id, place}) =>
       rowOf(
-        member.id,
-        null,
-        standings.find((one) => one.memberId === member.id),
+        id,
+        place,
+        standings.find((one) => one.memberId === id),
       ),
     );
-    const placed = rows
-      .filter((row) => row.profit !== null)
-      .sort((a, b) => b.profit! - a.profit!)
-      .map((row, _, all) => ({...row, place: 1 + all.filter((other) => other.profit! > row.profit!).length}));
+    const placed = rows.filter((row) => row.place !== null);
     const mine = rows.find((row) => row.isMe);
-    // held back until I have seen my results: no place either, it would tell
-    return mine?.profit === null ? [...placed.slice(0, NEIGHBOURS * 2), mine] : around(placed);
+    // no place for a week that can't count, or for mine until I have seen my results: it would tell
+    return mine?.place === null ? [...placed.slice(0, NEIGHBOURS * 2), mine] : around(placed);
   }
   const ranked = [...standings].sort((a, b) => a.rank - b.rank);
   if (!isSeasonUnderWay() || !ranked.some((one) => one.memberId === memberId)) return [rowOf(memberId, null)];
@@ -112,12 +97,13 @@ export function myPlayoffs(): MyPlayoffs | null {
   const seeds = [...standings].filter((one) => one.isInPlayoffPosition).sort((a, b) => a.rank - b.rank);
   const playing = bracket.find((match) => isMine(match) && !match.winnerId);
   if (playing) {
+    const rows = weekRows();
     const player = (id: string | null) => ({
       memberId: id,
       username: id && (memberById(id)?.username ?? 'Someone'),
       seed: id ? seeds.findIndex((one) => one.memberId === id) + 1 || null : null,
       isMe: id === memberId,
-      profit: !id ? null : isBettingOpen() ? (id === memberId ? (myWeek()?.profit ?? null) : null) : profitAtClose(id),
+      profit: id === null ? null : profitIn(rows, id),
     });
     return {
       match: {roundName: roundName(playing), players: [player(playing.higherSeedId), player(playing.lowerSeedId)]},

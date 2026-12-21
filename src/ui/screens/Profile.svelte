@@ -5,7 +5,6 @@
   import {mySeason, standingOf} from '../../app/mySeason.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
-  import {ordinal, recordWords, signed} from '../parts/mine/progressWords.ts';
   import Rivals from '../parts/mine/Rivals.svelte';
   import {casePieces, pastPlaces, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
   import TrophyCase from '../parts/mine/TrophyCase.svelte';
@@ -15,6 +14,7 @@
   import {printOfKept} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {openSettings, openTicket, openUsername} from '../sheets/index.ts';
+  import {ordinal, recordWords, signed} from '../parts/figures.ts';
 
   $effect(() => (hub.memberId ? showHistory(hub.memberId) : undefined));
   // the case is built once: with the past seasons in it, unless the server can't be asked

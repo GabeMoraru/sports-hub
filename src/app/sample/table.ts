@@ -1,9 +1,10 @@
 /* The sample's bigger moments of a season: betting just closed on a full week, a season decided, a table of four and
    one of fifty. Shapes for state.ts. */
+import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {createBracket, playoffSize, playRound} from '../../model/season.ts';
-import {payoutOf} from '../../model/odds.ts';
 import type {Bet, BetStatus, Member, PlayoffMatch, SelectionSide, Standing} from '../../model/types.ts';
-import {sampleBet} from './bets.ts';
+import {chipsAfter, sampleBet} from './bets.ts';
+import {newsOf} from './feed.ts';
 import {idOf, ME} from './people.ts';
 import type {SampleState} from './state.ts';
 import {MINUTE} from './world.ts';
@@ -63,23 +64,24 @@ export function closeBetting(state: SampleState) {
   state.members.forEach(({id}, index) => {
     const isShort = index === 6;
     const isBusted = index === 9;
-    let chips = 1000;
     PICKS.slice(0, isShort ? 3 : 6).forEach((pick, turn) => {
       const stake = isBusted ? [250, 250, 250, 150, 50, 50][turn] : random.whole(5, 9) * 25;
       let status: BetStatus = random.chance(0.52) ? 'won' : 'lost';
       if (isBusted) status = 'lost';
       else if (turn === 2 && random.chance(0.6)) status = 'open';
       const bet = sampleBet(world, now, id, 'closed-' + turn, [pick], stake, status, {
+        allIn: isBusted && turn === 5,
         placedAgo: (40 - turn) * HOUR,
         settledAgo: (30 - turn) * HOUR,
       });
       bets.push(bet);
-      chips += (status === 'won' ? payoutOf(stake, [bet.legs[0].price], 0) : 0) - stake;
     });
-    state.chips[id] = chips;
+    state.chips[id] = chipsAfter(bets, id);
   });
   state.myBets = bets.filter((bet) => bet.memberId === ME);
   state.otherBets = bets.filter((bet) => bet.memberId !== ME);
+  // told now that everyone's stakes are out: who went all in, and who is out of chips
+  state.feed = [...newsOf(state.otherBets, state.chips, now - HOUR, true), ...state.feed];
 }
 
 /** each seed's profit, round by round */
@@ -115,15 +117,25 @@ export function playoffs(state: SampleState, rounds: number, members = 20): Play
 export function decideSeason(state: SampleState, championSeed: number) {
   state.bracket = playoffs(state, 3);
   const final = state.bracket.at(-1)!;
-  const isUpset = state.standings[championSeed - 1].memberId === final.lowerSeedId;
-  final.winnerId = isUpset ? final.lowerSeedId : final.higherSeedId;
-  if (isUpset) [final.higherSeedProfit, final.lowerSeedProfit] = [final.lowerSeedProfit, final.higherSeedProfit];
+  const [higher, lower] = [final.higherSeedId!, final.lowerSeedId!];
+  final.winnerId = state.standings[championSeed - 1].memberId === lower ? lower : higher;
+  const loser = final.winnerId === lower ? higher : lower;
   closeBetting(state);
-  const settle = (bet: Bet): Bet => (bet.status === 'open' ? {...bet, status: 'lost'} : bet);
-  state.myBets = state.myBets.map(settle);
-  state.otherBets = state.otherBets.map(settle);
-  state.chips[final.higherSeedId!] = 1000 + final.higherSeedProfit!;
-  state.chips[final.lowerSeedId!] = 1000 + final.lowerSeedProfit!;
+  const settle = (bet: Bet): Bet => {
+    if (bet.status !== 'open') return bet;
+    return {...bet, status: 'lost', legs: bet.legs.map((leg) => ({...leg, result: 'lost'}))};
+  };
+  let bets = [...state.myBets, ...state.otherBets].map(settle);
+  const profitOf = (memberId: string) => chipsAfter(bets, memberId) - WEEKLY_BANKROLL;
+  // the champion's week has to be the better one: if it isn't, the two trade theirs
+  if (profitOf(final.winnerId) < profitOf(loser))
+    bets = bets.map((bet) => {
+      if (bet.memberId === loser) return {...bet, memberId: final.winnerId!};
+      return bet.memberId === final.winnerId ? {...bet, memberId: loser} : bet;
+    });
+  state.myBets = bets.filter((bet) => bet.memberId === ME);
+  state.otherBets = bets.filter((bet) => bet.memberId !== ME);
+  [final.higherSeedProfit, final.lowerSeedProfit] = [profitOf(higher), profitOf(lower)];
   state.week = {
     ...state.week,
     number: 10,

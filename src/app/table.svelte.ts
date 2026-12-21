@@ -1,5 +1,5 @@
 /* The standings and the bracket, as the signed-in member may see them now, and which of their two reveals (everyone's
-   bankrolls when betting closes, a season's champion) that member has already watched. */
+   profit when betting closes, a season's champion) that member has already watched. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import {championOf} from '../model/season.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
@@ -42,7 +42,11 @@ export function weekRows(isClosed = isBettingClosed()): WeekRow[] {
   return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls, isClosed});
 }
 
-/** everyone's bankroll is public and this member has not watched them turn over yet */
+/** a member's profit this week out of `weekRows()`, the one number every screen says; null: hidden, held or not known */
+export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
+  rows.find((row) => row.memberId === memberId)?.profit ?? null;
+
+/** everyone's profit is public and this member has not watched it revealed yet */
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);

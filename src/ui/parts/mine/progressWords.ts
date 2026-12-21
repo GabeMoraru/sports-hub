@@ -81,14 +81,3 @@ export function gameWords(leg: Pick<BetLeg, 'gameLabel' | 'gameStartsAt'>, game:
 /** "Chiefs -2.5" before, "Chiefs -3.5" now: a line's own number, for "was …" */
 export const lineWords = (leg: Pick<BetLeg, 'marketKind'>, line: number | null) =>
   line === null ? '' : leg.marketKind === 'spread' ? formatSpread(line) : String(line);
-
-/** "+130", "-45", "0": chips made or lost, always with its sign */
-export const signed = (chips: number) => (chips > 0 ? '+' : '') + chips.toLocaleString('en-US');
-/** "1st", "4th", "12th" */
-export function ordinal(place: number): string {
-  const teen = place % 100 >= 11 && place % 100 <= 13;
-  return place + (teen ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th'));
-}
-/** "41-25", or "41-25-1" with ties */
-export const recordWords = ({wins, losses, ties}: {wins: number; losses: number; ties: number}) =>
-  [wins, losses, ...(ties ? [ties] : [])].join('-');
