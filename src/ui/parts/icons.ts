@@ -15,5 +15,7 @@ export const ICON_PATHS = {
   chevron: 'm9 5 7 7-7 7',
   share: 'M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
+  help: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9.6 9.7a2.4 2.4 0 1 1 3.5 2.2c-.7.4-1.1.8-1.1 1.6M12 16.4v.1',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;

@@ -1,5 +1,4 @@
 /* The whole sample as one plain object, and the named scenarios that reshape it for tests and design. */
-import {createBracket, playRound} from '../../model/season.ts';
 import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} from '../../model/types.ts';
 import type {Session} from '../hubSource.ts';
 import {myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
@@ -8,6 +7,7 @@ import {feed} from './feed.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
+import {closeBetting, decideSeason, playoffs, resizeTable} from './table.ts';
 import {buildWorld, MINUTE} from './world.ts';
 import type {SampleWorld} from './world.ts';
 
@@ -23,6 +23,12 @@ export const SCENARIOS = [
   'offline',
   'longNames',
   'marketsSuspended',
+  'bettingClosed',
+  'playoffsClosed',
+  'championship',
+  'championshipLost',
+  'fourMembers',
+  'fiftyMembers',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -77,23 +83,6 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
   return state;
 }
 
-/** the top eight, the first round played */
-function playoffBracket(seeds: Standing[]): PlayoffMatch[] {
-  const ids = seeds.slice(0, 8).map((one) => one.memberId);
-  const profits = [410, 265, -40, 320, 15, 85, 190, -120];
-  const results = ids.map((memberId, index) => ({
-    memberId,
-    weekId: WEEK_ID,
-    profit: profits[index],
-    settledBets: 6,
-    isCounted: true,
-    wins: 0,
-    losses: 0,
-    ties: 0,
-  }));
-  return playRound(createBracket('sample', ids), ids, 1, results);
-}
-
 const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   firstWeek(state) {
     state.week = {...state.week, number: 1};
@@ -139,9 +128,18 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
     ];
     state.chips = {[ME]: 1085};
   },
-  playoffs(state) {
-    state.week = {...state.week, number: 8, stage: 'playoffs'};
-    state.bracket = playoffBracket(state.standings);
+  playoffs: (state) => void (state.bracket = playoffs(state, 1)),
+  bettingClosed: closeBetting,
+  playoffsClosed(state) {
+    state.bracket = playoffs(state, 1);
+    closeBetting(state);
+  },
+  championship: (state) => decideSeason(state, 4),
+  championshipLost: (state) => decideSeason(state, 2),
+  fourMembers: (state) => resizeTable(state, 4, 5),
+  fiftyMembers(state) {
+    resizeTable(state, 50, 5);
+    closeBetting(state);
   },
   signedOut(state) {
     state.session = {state: 'signedOut', memberId: null, isOffline: false};
