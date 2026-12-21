@@ -195,10 +195,12 @@ try {
   await stays('no new deploy: no reload');
   // the first return after a deploy: the worker still holds the old page, so the check must reach the network
   // ...from a screen deep in the app: the reload lands back on it
+  // drawn, not just open: leaving while the scene's code still loads cancels the request, which would count as failed
+  const SCENE_DRAWN = '[data-screen=playground] canvas[data-ready]';
   await page.click('#openPlayground');
-  await page.waitForSelector('[data-screen=playground]');
+  await page.waitForSelector(SCENE_DRAWN, {timeout: 15000});
   servedDir = nextDir;
-  await reloadsOnto(true, '[data-screen=playground]');
+  await reloadsOnto(true, SCENE_DRAWN);
   await page.click('#back');
   await page.waitForSelector(HOME);
   console.log('Passed a return after a deploy reloads onto it, on the same screen');

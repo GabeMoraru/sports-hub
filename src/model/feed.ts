@@ -1,4 +1,4 @@
-/* Which moments of a bet the club hears about. Before betting closes the texts never name chips: a stake is still a
+/* Which moments of a bet everyone hears about. Before betting closes the texts never name chips: a stake is still a
    secret then. The interface puts the member's name in front ("… hit a 4-leg parlay at +1120"). */
 import {isBroke} from './limits.ts';
 import {formatPrice, parlayPrice} from './odds.ts';

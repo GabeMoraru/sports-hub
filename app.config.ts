@@ -26,7 +26,7 @@ export interface AppConfig {
 const config: AppConfig = {
   name: 'Sports Hub',
   shortName: 'Sports Hub',
-  description: 'A private, no-money sportsbook for one club of friends.',
+  description: 'A no-money sportsbook for friends and family.',
   slug: 'sports-hub',
   backgroundColor: '#000000',
   accentColor: '#0a84ff',

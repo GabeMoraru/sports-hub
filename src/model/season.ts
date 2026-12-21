@@ -1,14 +1,14 @@
-/* The season: seven all-play weeks, standings, playoffs, tiers and rivals. */
+/* The season: seven all-play weeks, standings, head-to-head records, playoffs and tiers. */
 import {BETS_FOR_A_COUNTED_WEEK} from './limits.ts';
 import type {WeekSummary} from './settlement.ts';
-import type {PlayoffMatch, Standing, Tier, WeekResult} from './types.ts';
+import type {HeadToHead, PlayoffMatch, Standing, Tier, WeekResult} from './types.ts';
 
 export const REGULAR_WEEKS = 7;
 const FORFEIT_SHARE = 0.4;
 
 type Record3 = Pick<WeekResult, 'wins' | 'losses' | 'ties'>;
 
-/** 40% of the week's games, ties as halves, rounded down so that sitting out never pays more than 40% */
+/** 40% of the week's games as a record, ties as halves, rounded down. Rankings use the exact 40% (`weekShare`). */
 function forfeitRecord(games: number): Record3 {
   const halfWins = Math.floor(games * FORFEIT_SHARE * 2 + 1e-9);
   const wins = Math.floor(halfWins / 2);
@@ -16,33 +16,43 @@ function forfeitRecord(games: number): Record3 {
   return {wins, losses: games - wins - ties, ties};
 }
 
-const points = ({wins, ties}: Record3) => wins + ties / 2;
+const gamesIn = ({wins, losses, ties}: Record3) => wins + losses + ties;
+
+/** share of games won, a tie as half */
+export function winShare(record: Record3): number {
+  const games = gamesIn(record);
+  return games === 0 ? 0 : (record.wins + record.ties / 2) / games;
+}
+
+/** what a week adds to the season: its win share, and never more than 40% when it does not count */
+function weekShare(result: WeekResult): number {
+  if (result.isCounted) return winShare(result);
+  const isMissed = result.settledBets === 0 || gamesIn(result) === 0;
+  return isMissed ? FORFEIT_SHARE : Math.min(FORFEIT_SHARE, winShare(result));
+}
 
 /**
- * Everyone against everyone, by the week's profit. One summary per member who could play, zeros for one who did not.
- * A week that counts beats every week that does not. A short week (some bets, under five) gets the 40% record or what
- * its profit really earned, whichever is worse: otherwise losing everything on one bet, or stopping at four when behind,
- * would be a free 40%.
+ * Everyone against everyone whose week counts, by the week's profit. One summary per member, zeros for one who did not
+ * play. Weeks that do not count are nobody's opponent, so empty accounts cannot pad a record.
+ * A missed week is a 40% record. A short one (some bets, under five) gets 40% or what its profit really earned,
+ * whichever is worse: otherwise losing everything on one bet, or stopping at four when behind, would be a free 40%.
  */
 export function playWeek(weekId: string, summaries: readonly WeekSummary[]): WeekResult[] {
   const isCounted = (summary: WeekSummary) => summary.settledBets >= BETS_FOR_A_COUNTED_WEEK;
+  const field = summaries.filter(isCounted);
   return summaries.map((mine) => {
-    const others = summaries.filter((other) => other.memberId !== mine.memberId);
-    const against = (beats: (other: WeekSummary) => number): Record3 => {
-      const outcomes = others.map(beats);
-      return {
-        wins: outcomes.filter((outcome) => outcome > 0).length,
-        losses: outcomes.filter((outcome) => outcome < 0).length,
-        ties: outcomes.filter((outcome) => outcome === 0).length,
-      };
-    };
-    let record = against((other) => (isCounted(other) ? mine.profit - other.profit : 1));
-    if (!isCounted(mine)) {
-      const forfeit = forfeitRecord(others.length);
-      const earned = against((other) => mine.profit - other.profit);
-      record = mine.settledBets > 0 && points(earned) < points(forfeit) ? earned : forfeit;
-    }
     const {memberId, profit, settledBets} = mine;
+    const opponents = field.filter((other) => other.memberId !== memberId);
+    const countIf = (test: (gap: number) => boolean) => opponents.filter((other) => test(profit - other.profit)).length;
+    let record: Record3 = {
+      wins: countIf((gap) => gap > 0),
+      losses: countIf((gap) => gap < 0),
+      ties: countIf((gap) => gap === 0),
+    };
+    // the only one who played wins the week by forfeit
+    if (isCounted(mine) && opponents.length === 0) record = {wins: 1, losses: 0, ties: 0};
+    const isForfeit = !isCounted(mine) && (settledBets === 0 || winShare(record) > FORFEIT_SHARE);
+    if (isForfeit) record = forfeitRecord(opponents.length);
     return {memberId, weekId, profit, settledBets, isCounted: isCounted(mine), ...record};
   });
 }
@@ -52,37 +62,44 @@ export function playoffSize(members: number): number {
   return members < 16 ? 4 : 8;
 }
 
-/** share of games won, a tie as half */
-export function winShare(record: Record3): number {
-  const games = record.wins + record.losses + record.ties;
-  return games === 0 ? 0 : points(record) / games;
-}
+/** counted weeks a member needs by the end of the regular season to be in the playoffs */
+export const COUNTED_WEEKS_FOR_PLAYOFFS = 4;
 
 /**
- * Ranks members on the finished regular weeks: win share, then total profit, then best single week, then the better rank
- * last week, then id (so the order never flickers). A week from before a member joined counts as a missed one.
+ * Ranks members on the finished regular weeks: average weekly win share, then total profit, then best single week, then
+ * the better rank last week, then id (so the order never flickers). Every week weighs the same however many played it.
+ * A week from before a member joined is a missed one. Only members who have played set the size of the playoffs.
+ * After the last regular week, the members in playoff position are the seeds, in order.
  */
 export function rankStandings(
   memberIds: readonly string[],
   results: readonly WeekResult[],
   previous: readonly Standing[] = [],
 ): Standing[] {
-  const gamesByWeek = new Map<string, number>();
-  for (const {weekId, wins, losses, ties} of results) gamesByWeek.set(weekId, wins + losses + ties);
+  const fieldByWeek = new Map<string, number>();
+  for (const {weekId, isCounted} of results)
+    fieldByWeek.set(weekId, (fieldByWeek.get(weekId) ?? 0) + Number(isCounted));
+  const weeksPlayed = fieldByWeek.size;
   const previousRanks = new Map(previous.map(({memberId, rank}) => [memberId, rank]));
   const rows = memberIds.map((memberId) => {
     const own = results.filter((result) => result.memberId === memberId);
-    const played = new Set(own.map(({weekId}) => weekId));
-    const missed = [...gamesByWeek].filter(([weekId]) => !played.has(weekId)).map(([, games]) => forfeitRecord(games));
-    const weeks: Record3[] = [...own, ...missed];
-    const total = (key: keyof Record3) => weeks.reduce((sum, week) => sum + week[key], 0);
-    const record = {wins: total('wins'), losses: total('losses'), ties: total('ties')};
+    const ownWeeks = new Set(own.map(({weekId}) => weekId));
+    const missed = [...fieldByWeek]
+      .filter(([weekId]) => !ownWeeks.has(weekId))
+      .map(([, field]) => forfeitRecord(field));
+    const total = (key: keyof Record3) => [...own, ...missed].reduce((sum, week) => sum + week[key], 0);
+    const shares = own.reduce((sum, week) => sum + weekShare(week), 0) + missed.length * FORFEIT_SHARE;
+    const counted = own.filter((week) => week.isCounted);
     return {
       memberId,
-      ...record,
-      share: winShare(record),
+      wins: total('wins'),
+      losses: total('losses'),
+      ties: total('ties'),
+      // whole numbers, so that equal averages compare equal
+      share: Math.round(shares * 1e9),
       totalProfit: own.reduce((sum, {profit}) => sum + profit, 0),
-      bestWeek: Math.max(...own.map(({profit}) => profit), missed.length || !own.length ? 0 : -Infinity),
+      bestWeek: Math.max(-Infinity, ...counted.map(({profit}) => profit)),
+      countedWeeks: counted.length,
       previousRank: previousRanks.get(memberId) ?? null,
     };
   });
@@ -90,11 +107,15 @@ export function rankStandings(
     (a, b) =>
       b.share - a.share ||
       b.totalProfit - a.totalProfit ||
-      b.bestWeek - a.bestWeek ||
-      (a.previousRank ?? Infinity) - (b.previousRank ?? Infinity) ||
+      (b.bestWeek === a.bestWeek ? 0 : b.bestWeek - a.bestWeek) ||
+      (a.previousRank ?? memberIds.length + 1) - (b.previousRank ?? memberIds.length + 1) ||
       (a.memberId < b.memberId ? -1 : 1),
   );
-  const cut = playoffSize(memberIds.length);
+  const weeksLeft = Math.max(0, REGULAR_WEEKS - weeksPlayed);
+  const canQualify = rows.filter((row) => row.countedWeeks + weeksLeft >= COUNTED_WEEKS_FOR_PLAYOFFS);
+  const active = weeksPlayed === 0 ? rows : rows.filter((row) => row.countedWeeks > 0);
+  const seats = Math.min(playoffSize(active.length), largestBracket(canQualify.length));
+  const inPosition = new Set(canQualify.slice(0, seats).map(({memberId}) => memberId));
   return rows.map(({memberId, wins, losses, ties, totalProfit, previousRank}, index) => ({
     memberId,
     rank: index + 1,
@@ -103,14 +124,30 @@ export function rankStandings(
     losses,
     ties,
     totalProfit,
-    isInPlayoffPosition: index < cut,
+    isInPlayoffPosition: inPosition.has(memberId),
   }));
+}
+
+/** two members' record against each other over the weeks both counted: the higher weekly profit wins the week */
+export function headToHead(memberId: string, opponentId: string, results: readonly WeekResult[]): HeadToHead {
+  const countedProfits = (id: string) =>
+    new Map(results.filter((r) => r.memberId === id && r.isCounted).map((r) => [r.weekId, r.profit]));
+  const theirs = countedProfits(opponentId);
+  const record = {wins: 0, losses: 0, ties: 0};
+  for (const [weekId, profit] of countedProfits(memberId)) {
+    const theirProfit = theirs.get(weekId);
+    if (theirProfit === undefined) continue;
+    record[profit > theirProfit ? 'wins' : profit < theirProfit ? 'losses' : 'ties']++;
+  }
+  return {memberId, opponentId, ...record};
 }
 
 // ---- playoffs
 
 /** seeds by bracket position, so that 1 and 2 can only meet in the final: 1-8, 4-5, 2-7, 3-6 */
 const SEED_ORDER: Record<number, number[]> = {0: [], 2: [1, 2], 4: [1, 4, 2, 3], 8: [1, 8, 4, 5, 2, 7, 3, 6]};
+
+const largestBracket = (members: number) => (members >= 8 ? 8 : members >= 4 ? 4 : members >= 2 ? 2 : 0);
 
 /** `seeds`: the qualified members, best first. Later rounds start empty. */
 export function createBracket(seasonId: string, seeds: readonly string[]): PlayoffMatch[] {
@@ -182,7 +219,7 @@ export function championOf(bracket: readonly PlayoffMatch[]): string | null {
 
 export const TIERS: readonly Tier[] = ['bronze', 'silver', 'gold', 'platinum', 'diamond'];
 
-/** the tier a finish is worth: the champion and the top tenth, the top quarter, half, three quarters, the rest */
+/** `members`: only those with a counted week, so empty accounts lift nobody. The champion and the top tenth, then the top quarter, half, three quarters, the rest */
 export function tierForFinish(rank: number, members: number, isChampion: boolean): Tier {
   const place = rank / members;
   if (isChampion || rank === 1 || place <= 0.1) return 'diamond';

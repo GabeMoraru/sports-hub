@@ -32,6 +32,7 @@ export const REFUSAL_CODES = [
   'allInUsed',
   'bettingClosed',
   'notAMember',
+  'noOtherSide',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -131,6 +132,9 @@ function legsOf(slip: BetSlip, {markets, games, week, now}: BettingContext): Bet
     if (refusal || !market || !game) return refuse(refusal ?? 'marketClosed', slipLeg.marketId);
     if (legs.some((leg) => leg.gameId === game.id)) return refuse('sameGameParlay', market.id);
     const selection = market.selections.find((candidate) => candidate.side === slipLeg.side);
+    // a prop priced one way only has no other side to bet; on any other market a missing side is a locked one
+    if (!selection && market.kind === 'playerProp' && market.selections.length === 1)
+      return refuse('noOtherSide', market.id);
     if (!selection || !isValidPrice(selection.price)) return refuse('marketSuspended', market.id);
     const {seenLine, seenPrice} = slipLeg;
     const isSeenSane = isValidPrice(seenPrice) && (seenLine === null) === (selection.line === null);

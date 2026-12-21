@@ -7,17 +7,18 @@ what it is, its rules and its exceptions. Product and look: PRODUCT.md, DESIGN.m
 
 ## This app
 
-Sports Hub is a private, no-money sportsbook for one club of friends (about 10 to 50 people): real prices, a fresh
+Sports Hub is a private, no-money sportsbook for friends and family (about 10 to 50 people): real prices, a fresh
 1,000-chip bankroll each week, a seven-week season and playoffs. iPhone first, opened from the Home Screen.
 
 - Contract between the parts (types, data paths, server calls, who owns which folder): docs/architecture.md. Read it
   before changing anything that crosses a folder.
 - Rules: `src/model/`, pure and shared with the server. `src/model/types.ts` is the shared vocabulary.
 - Server: `functions/` (Firebase). It alone writes chips, bets and lines; the phone only asks.
-- Screens reach data only through the club store in `src/app/`, which runs on sample data when Firebase is not set up.
+- Screens reach data only through the hub store in `src/app/`, which runs on sample data when Firebase is not set up.
 - Use real sportsbook words in the interface: bankroll, bet slip, to win, push, void, suspended, odds changed.
+- No groups: anyone who signs up picks a username and competes against everyone. The interface never says "club".
 - Never: anything sold, sportsbook links or logos, notifications that push someone to bet after losing.
-- The repository is public: no keys, no real members' names or emails, no recorded personal data.
+- The repository is public: no keys, no real people's names or emails, no recorded personal data.
 
 ## Design work uses Impeccable
 
