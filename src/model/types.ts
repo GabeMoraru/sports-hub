@@ -146,7 +146,7 @@ export interface Bet {
   isPractice: boolean;
   status: BetStatus;
   offeredPrice: AmericanPrice | null;
-/** the new terms while `oddsChanged`: one per leg, in order (a line may have moved, not only a price) */
+  /** the new terms while `oddsChanged`: one per leg, in order (a line may have moved, not only a price) */
   offer: BetOffer | null;
   /** everyone sees it before the game starts because the bettor chose to */
   isShared: boolean;

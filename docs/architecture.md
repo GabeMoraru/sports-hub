@@ -70,7 +70,8 @@ Callable functions. Each returns a value or throws a code the interface has word
 | `shareBet`         | `betId`                                                                                                                                 | nothing                                                                |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
-`bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `usernameTaken`, `usernameNotAllowed`.
+`bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
+prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`.
 
 `requestId` makes a retry safe: the same id never places two bets.
 

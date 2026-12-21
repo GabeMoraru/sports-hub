@@ -1,4 +1,4 @@
-/* What the rest of the club may see of a bet, and when. The stake (and the payout, which gives it away) stays hidden
+/* What others may see of a bet, and when. The stake (and the payout, which gives it away) stays hidden
    until betting closes for the week, whatever else is out. */
 import type {Bet, Game, Week} from './types.ts';
 
