@@ -1,0 +1,93 @@
+{
+  "header": {"competitions": [{"status": {"type": {"completed": true}}}]},
+  "boxscore": {
+    "players": [
+      {
+        "statistics": [
+          {
+            "type": null,
+            "keys": [
+              "minutes",
+              "points",
+              "fieldGoalsMade-fieldGoalsAttempted",
+              "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+              "freeThrowsMade-freeThrowsAttempted",
+              "rebounds",
+              "assists",
+              "turnovers",
+              "steals",
+              "blocks",
+              "offensiveRebounds",
+              "defensiveRebounds",
+              "fouls",
+              "plusMinus"
+            ],
+            "athletes": [
+              {
+                "athlete": {"id": "6583"},
+                "didNotPlay": false,
+                "stats": ["35", "23", "8-15", "0-1", "7-8", "9", "3", "1", "3", "3", "3", "6", "1", "-5"]
+              },
+              {
+                "athlete": {"id": "5142718"},
+                "didNotPlay": false,
+                "stats": ["37", "10", "2-8", "0-1", "6-9", "9", "6", "4", "3", "1", "1", "8", "1", "-3"]
+              },
+              {"athlete": {"id": "2581184"}, "didNotPlay": true, "stats": []}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "plays": [
+    {
+      "id": "4019101494",
+      "wallclock": "2026-12-20T20:11:11Z",
+      "scoringPlay": false,
+      "homeScore": 0,
+      "awayScore": 0,
+      "text": "Anthony Davis vs. Day'Ron Sharpe (Trae Young gains possession)"
+    },
+    {
+      "id": "4019101497",
+      "wallclock": "2026-12-20T20:11:29Z",
+      "scoringPlay": true,
+      "homeScore": 0,
+      "awayScore": 2,
+      "text": "Anthony Davis makes alley oop dunk (AJ Dybantsa assists)"
+    },
+    {
+      "id": "4019101499",
+      "wallclock": "2026-12-20T20:11:49Z",
+      "scoringPlay": false,
+      "homeScore": 0,
+      "awayScore": 2,
+      "text": "Mikel Brown Jr. out of bounds bad pass turnover"
+    },
+    {
+      "id": "40191014910",
+      "wallclock": "2026-12-20T20:12:07Z",
+      "scoringPlay": true,
+      "homeScore": 0,
+      "awayScore": 5,
+      "text": "Alex Sarr makes 25-foot three point jumper (Trae Young assists)"
+    },
+    {
+      "id": "40191014912",
+      "wallclock": "2026-12-20T20:12:29Z",
+      "scoringPlay": false,
+      "homeScore": 0,
+      "awayScore": 5,
+      "text": "Alex Sarr kicked ball violation"
+    },
+    {
+      "id": "40191014913",
+      "wallclock": "2026-12-20T20:12:49Z",
+      "scoringPlay": true,
+      "homeScore": 3,
+      "awayScore": 5,
+      "text": "Julius Randle makes 24-foot three point jumper (Day'Ron Sharpe assists)"
+    }
+  ]
+}

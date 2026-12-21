@@ -12,6 +12,8 @@ export interface Team {
   id: string;
   abbreviation: string;
   name: string;
+  /** the name without the nickname ("Delaware"), which other sources often use alone */
+  location?: string;
   /** #rrggbb */
   color: string;
   alternateColor: string;
@@ -80,7 +82,7 @@ export interface Market {
   kind: MarketKind;
   phase: MarketPhase;
   status: MarketStatus;
-  /** two sides, or one ('yes') for a prop offered one way */
+  /** two sides, or one for a prop offered one way: 'yes', or an 'over' alone (some college props) */
   selections: Selection[];
   prop: PropSubject | null;
   /** when the source was last read, and when the line or price last moved */
