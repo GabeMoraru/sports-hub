@@ -32,3 +32,5 @@ materials mean is in DESIGN.md.
 - `TabStrip`: tabs inside a screen (leagues, open and settled).
 - `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
+- `BoardGame`: one game on the odds board, its two teams and their prices.
+- `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.
