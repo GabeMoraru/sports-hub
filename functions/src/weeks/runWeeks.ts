@@ -8,6 +8,7 @@ import {weeklyBankroll} from '../bets/writeBet.ts';
 import {
   DAY,
   HOUR,
+  forEachBet,
   inLanes,
   MINUTE,
   readAll,
@@ -133,7 +134,7 @@ async function closeBetting(server: Server, week: StoredWeek): Promise<void> {
   const bets = server.firestore.collection('bets');
   const secret = bets.where('weekId', '==', week.id).where('isStakePublic', '==', false);
   // a bet still in its hold stays unseen and is shown whole once it stands
-  await inLanes(await readAll<StoredBet>(secret), ({id}) => changeBet(server, id, (bet) => bet));
+  await forEachBet(await readAll<StoredBet>(secret), ({id}) => changeBet(server, id, (bet) => bet));
   await server.firestore.doc('weeks/' + week.id).update({status: 'bettingClosed'});
 }
 

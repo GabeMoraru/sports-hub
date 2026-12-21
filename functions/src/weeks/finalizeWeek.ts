@@ -24,7 +24,7 @@ import type {
   WeekResult,
 } from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
-import {HOUR, inLanes, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {forEachBet, HOUR, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 import {isOver} from '../bets/settlementDue.ts';
 
 /** seasons/{seasonId} */
@@ -134,7 +134,7 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
     // from here on only this function changes the week's bets
     await weekReference.update({isFinalizing: true});
   }
-  await inLanes(await readAll<StoredBet>(unsettled), ({id}) =>
+  await forEachBet(await readAll<StoredBet>(unsettled), ({id}) =>
     changeBet(server, id, (bet, {now}) => closeOutBet(bet, now), {isClosingOut: true}),
   );
 

@@ -77,8 +77,8 @@ async function playedWeek() {
   for (const id of ['401', '402', '403', '404', '405']) {
     await addGame(id, {homeScore: null});
     setSpread(id);
-    await placeBet(server, 'ann', slip(id, {stake: 50}));
-    await placeBet(server, 'ben', slip(id, {stake: 50}, {side: 'away', seenLine: 3.5}));
+    await placeBet(server, 'ann', slip(id, {stake: 150}));
+    await placeBet(server, 'ben', slip(id, {stake: 150}, {side: 'away', seenLine: 3.5}));
   }
   setClock(THURSDAY + 10 * HOUR);
   for (const game of feeds.games.values())
@@ -111,8 +111,8 @@ test('Tuesday’s results, standings, records and news', async () => {
       settledBets,
     ]),
     [
-      [225, 1, 0, true, 5],
-      [-250, 0, 1, true, 5],
+      [680, 1, 0, true, 5],
+      [-750, 0, 1, true, 5],
     ],
   );
   assert.deepEqual(
@@ -123,7 +123,7 @@ test('Tuesday’s results, standings, records and news', async () => {
     ],
   );
   assert.deepEqual(after?.headToHead[0], {memberId: 'ann', opponentId: 'ben', wins: 1, losses: 0, ties: 0});
-  assert.equal((await read<{text: string}>('feed/s1-w1:weeklyWinner'))?.text, 'won the week with +225 chips');
+  assert.equal((await read<{text: string}>('feed/s1-w1:weeklyWinner'))?.text, 'won the week with +680 chips');
   assert.equal((await week())?.status, 'final');
   assert.equal((await week('s1-w2'))?.status, 'open');
   assert.equal(await chipsOf('ann', 's1-w2'), 1000);
@@ -132,18 +132,29 @@ test('Tuesday’s results, standings, records and news', async () => {
 
 test('a week close that crashes at any step ends the same when run again', async () => {
   await playedWeek();
+  const {firestore} = server;
+  const everything = async () => {
+    const found = [];
+    for (const collection of await firestore.listCollections()) found.push(...(await collection.get()).docs);
+    for (const id of ['ann', 'ben']) found.push(await firestore.doc('weeks/s1-w1/bankrolls/' + id).get());
+    return found;
+  };
+  const snapshot = await everything();
+  const restore = async () => {
+    const batch = firestore.batch();
+    const kept = new Set(snapshot.map(({ref}) => ref.path));
+    for (const {ref} of await everything()) if (!kept.has(ref.path)) batch.delete(ref);
+    for (const id of ['ann', 'ben']) batch.delete(firestore.doc('weeks/s1-w2/bankrolls/' + id));
+    for (const one of snapshot) batch.set(one.ref, one.data() ?? {});
+    await batch.commit();
+  };
   setClock(NEXT_TUESDAY + MINUTE);
   await run();
   const expected = JSON.stringify(await outcome());
 
-  for (let crashAt = 1; crashAt < 40; crashAt++) {
-    await server.firestore.recursiveDelete(server.firestore.collection('weeks'));
-    for (const name of ['bets', 'publicBets', 'ledger', 'feed', 'seasons', 'settlements', 'members', 'games'])
-      await server.firestore.recursiveDelete(server.firestore.collection(name));
-    setClock(THURSDAY);
-    await playedWeek();
-    setClock(NEXT_TUESDAY + MINUTE);
-    // the clock is asked before every write: let it fail once, a step later each time
+  for (let crashAt = 1; crashAt < 80; crashAt++) {
+    await restore();
+    // the clock is asked before nearly every write: it fails once, a step later each time
     let calls = 0;
     const crashing: Server = {
       ...server,
@@ -152,12 +163,12 @@ test('a week close that crashes at any step ends the same when run again', async
         return server.now();
       },
     };
-    const crashed = await run(crashing).then(
+    const hasCrashed = await run(crashing).then(
       () => false,
       () => true,
     );
-    if (!crashed) {
-      assert.ok(crashAt > 5, 'the close has more steps than that');
+    if (!hasCrashed) {
+      assert.ok(crashAt > 5, `the close has more steps than ${crashAt}`);
       return;
     }
     await run();
@@ -199,7 +210,16 @@ test('a season runs to its champion, moves the tiers and starts the next', async
       const {firestore} = server;
       for (let n = 0; n < 5; n++) {
         const id = `${memberId}.${current.id}-${n}`;
-        const bet = {id, memberId, weekId: current.id, status: 'won', isPractice: false, isStakePublic: true, legs: []};
+        const bet = {
+          id,
+          memberId,
+          stake: 150,
+          weekId: current.id,
+          status: 'won',
+          isPractice: false,
+          isStakePublic: true,
+          legs: [],
+        };
         await firestore.doc('bets/' + id).set(bet);
       }
       const id = `${current.id}-${memberId}:payout`;

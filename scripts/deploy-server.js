@@ -31,7 +31,8 @@ const firebase = (...args) => run('npx', [...FIREBASE, ...args, '--project', PRO
 
 step('Who is signed in');
 if (!isOk('gcloud', ['--version'])) throw new Error('gcloud is missing: run this in https://shell.cloud.google.com');
-if (!has('projects', 'describe', PROJECT)) throw new Error(`This Google account cannot see ${PROJECT}: gcloud auth login`);
+if (!has('projects', 'describe', PROJECT))
+  throw new Error(`This Google account cannot see ${PROJECT}: gcloud auth login`);
 if (!isOk('npx', [...FIREBASE, 'apps:list', '--project', PROJECT]))
   run('npx', [...FIREBASE, 'login', '--no-localhost', '--reauth']);
 const projectNumber = ask('projects', 'describe', PROJECT, '--format=value(projectNumber)');
@@ -108,7 +109,14 @@ for (const role of [
   'browser',
   'billing.projectManager',
 ])
-  ask('projects', 'add-iam-policy-binding', PROJECT, `--member=${serviceAccount}`, `--role=roles/${role}`, '--condition=None');
+  ask(
+    'projects',
+    'add-iam-policy-binding',
+    PROJECT,
+    `--member=${serviceAccount}`,
+    `--role=roles/${role}`,
+    '--condition=None',
+  );
 const billingAccount = ask('billing', 'projects', 'describe', PROJECT, '--format=value(billingAccountName)').replace(
   'billingAccounts/',
   '',

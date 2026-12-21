@@ -98,6 +98,15 @@ export async function inLanes<Item>(items: readonly Item[], work: (item: Item) =
   await Promise.all(Array.from({length: lanes}, lane));
 }
 
+/** Work on each bet, several members at once but never two bets of one: they share a bankroll and would only wait for
+    each other. */
+export async function forEachBet(bets: readonly StoredBet[], work: (bet: StoredBet) => Promise<unknown>) {
+  const byMember = [...Map.groupBy(bets, ({memberId}) => memberId).values()];
+  await inLanes(byMember, async (own) => {
+    for (const bet of own) await work(bet);
+  });
+}
+
 /** any number of writes, 400 to a batch. Each batch is all or nothing, the whole is not: use it only to redo work. */
 export async function writeInBatches(server: Server, writes: readonly ((batch: WriteBatch) => void)[]): Promise<void> {
   for (let start = 0; start < writes.length; start += 400) {

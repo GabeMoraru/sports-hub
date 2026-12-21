@@ -3,17 +3,7 @@
 import {isPastPosted} from '../../../src/model/liveHold.ts';
 import {settleBet, voidLegs, type GameFacts} from '../../../src/model/settlement.ts';
 import type {Bet, Game, League} from '../../../src/model/types.ts';
-import {
-  HOUR,
-  inLanes,
-  MINUTE,
-  readAll,
-  readGames,
-  runAll,
-  type Server,
-  type StoredBet,
-  type StoredWeek,
-} from '../server.ts';
+import {HOUR, forEachBet, MINUTE, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 import {changeBet} from './changeBet.ts';
 import {isOver, settlementDue, type Settlement} from './settlementDue.ts';
 
@@ -101,7 +91,7 @@ export async function settleGame(server: Server, settlement: Settlement): Promis
   await server.firestore.doc('games/' + gameId).set(game);
   const hasLiveBets = gameBets.some((bet) => bet.hasLiveLeg);
   const scoredAt = hasLiveBets ? await readScoredAt(server, [game]) : new Map<string, number[]>();
-  await inLanes(gameBets, ({id}) =>
+  await forEachBet(gameBets, ({id}) =>
     changeBet(
       server,
       id,
@@ -122,26 +112,24 @@ export async function settleDueGames(server: Server): Promise<void> {
   const due = await readAll<Settlement>(
     settlements(server).where('dueAt', '<=', now).orderBy('dueAt').limit(GAMES_PER_RUN),
   );
-  await runAll(
-    'Settling a game',
-    due.map(async (settlement) => {
-      try {
-        await settleGame(server, settlement);
-      } catch (error) {
-        // one game that cannot be read must not hold the front of the queue
-        await settlements(server)
-          .doc(settlement.gameId)
-          .update({dueAt: now + 5 * MINUTE});
-        throw error;
-      }
-    }),
-  );
+  // one game after another: the same members have bets on many of them
+  for (const settlement of due) {
+    try {
+      await settleGame(server, settlement);
+    } catch (error) {
+      console.error(`Settling game ${settlement.gameId} failed`, error);
+      // one game that cannot be read must not hold the front of the queue
+      await settlements(server)
+        .doc(settlement.gameId)
+        .update({dueAt: now + 5 * MINUTE});
+    }
+  }
 }
 
 /** bets whose games may have started since: others may see them now */
 export async function revealBets(server: Server): Promise<void> {
   const hidden = bets(server).where('isPublic', '==', false).where('revealAt', '<=', server.now()).limit(200);
-  await inLanes(await readAll<StoredBet>(hidden), ({id}) => changeBet(server, id, (bet) => bet));
+  await forEachBet(await readAll<StoredBet>(hidden), ({id}) => changeBet(server, id, (bet) => bet));
 }
 
 /** live bets accepted a few minutes ago: did the play-by-play show a score the price had missed? */
@@ -152,7 +140,7 @@ export async function auditLiveBets(server: Server): Promise<void> {
   for (const {legs} of due)
     for (const {gameId, league, phase} of legs) if (phase === 'live') liveGames.set(gameId, {id: gameId, league});
   const scoredAt = await readScoredAt(server, [...liveGames.values()]);
-  await inLanes(due, ({id}) =>
+  await forEachBet(due, ({id}) =>
     changeBet(server, id, (bet, {now}) => voidPastPosted(bet, scoredAt, now), {notes: () => ({auditAt: null})}),
   );
 }
