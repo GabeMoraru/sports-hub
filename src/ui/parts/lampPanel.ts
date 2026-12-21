@@ -3,10 +3,10 @@
 import {reducedMotion} from '../../kit/motion.ts';
 import {cssColor} from '../scenes/colors.ts';
 
-const FIGURE_COLUMNS = 5;
-const FIGURE_ROWS = 7;
+export const FIGURE_COLUMNS = 5;
+export const FIGURE_ROWS = 7;
 /** row by row, 1 where a bulb is lit */
-const FIGURES: Record<string, string> = {
+export const FIGURES: Record<string, string> = {
   0: '01110100011000110001100011000101110',
   1: '00100011000010000100001000010001110',
   2: '01110100010000100010001000100011111',
@@ -25,6 +25,14 @@ const COOL_MS = 95;
 /** from here up a bulb is big enough to see unlit */
 const VISIBLE_BULB_PITCH = 5;
 const MAX_FRAME_MS = 50;
+
+/** a filament's red, green, blue and opacity (0-1): orange as it cools, warm white (--color-lamp) at full */
+export const lampLight = (lit: number): [red: number, green: number, blue: number, opacity: number] => [
+  255,
+  Math.round(120 + 120 * lit),
+  Math.round(40 + 167 * lit * lit),
+  Math.min(1, lit * 1.6),
+];
 
 export const lampColumnsFor = (figures: number) => figures * (FIGURE_COLUMNS + 1) - 1;
 
@@ -71,10 +79,8 @@ export function createLampPanel(
       }
       const lit = heat[index];
       if (lit <= 0.01) continue;
-      // orange as the filament cools, warm white (--color-lamp) at full
-      const green = Math.round(120 + 120 * lit);
-      const blue = Math.round(40 + 167 * lit * lit);
-      dot(x, y, radius * (isBig ? 1.06 : 1), `rgb(255 ${green} ${blue} / ${Math.min(1, lit * 1.6)})`);
+      const [red, green, blue, opacity] = lampLight(lit);
+      dot(x, y, radius * (isBig ? 1.06 : 1), `rgb(${red} ${green} ${blue} / ${opacity})`);
       if (isBig && lit > 0.5) dot(x, y - radius * 0.1, radius * 0.42, `rgb(255 255 255 / ${(lit - 0.5) * 1.5})`);
     }
   }

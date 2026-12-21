@@ -64,6 +64,18 @@ export function showScene(name) {
       hub[key] = shown[key];
     T.standingsView.tab = 'week';
   }
+  // Home and Results in other weeks: the store as it was loaded, with these fields changed
+  globalThis.loadedHub ??= JSON.stringify(
+    Object.fromEntries(['week', 'chips', 'bankrolls', 'standings', 'bracket', 'myBets'].map((key) => [key, hub[key]])),
+  );
+  const loaded = JSON.parse(globalThis.loadedHub);
+  const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
+  Object.assign(hub, loaded);
+  /** my settled bets as if they had just come in, never seen before */
+  const justSettled = () =>
+    loaded.myBets
+      .filter((bet) => bet.settledAt)
+      .map((bet) => ({...bet, id: `${bet.id}-${Math.random()}`, settledAt: Date.now()}));
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -80,6 +92,13 @@ export function showScene(name) {
       break;
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
+      break;
+    // a game to come (props), and one that is over (closing lines, settled bets)
+    case 'gameProps':
+      navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-dal-phi'});
+      break;
+    case 'gameFinal':
+      navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-gb-det'});
       break;
     case 'slip':
       navigator.resetTo(home, {screen: 'slip'});
@@ -124,6 +143,57 @@ export function showScene(name) {
       loadSample('championship');
       T.markCrownWatched();
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
+      break;
+    case 'homeFirstWeek':
+      showHome({
+        week: {...loaded.week, number: 1},
+        chips: 1000,
+        myBets: [],
+        standings: loaded.standings.map((one) => ({...one, wins: 0, losses: 0, ties: 0, previousRank: null})),
+      });
+      break;
+    case 'homeResultsWaiting':
+      showHome({myBets: [...justSettled(), ...loaded.myBets.filter((bet) => !bet.settledAt)]});
+      break;
+    case 'homeBroke':
+      showHome({chips: 0, myBets: loaded.myBets.filter((bet) => bet.status === 'lost')});
+      break;
+    case 'homeClosed':
+      showHome({
+        week: {...loaded.week, status: 'bettingClosed', bettingClosesAt: Date.now() - 60_000},
+        bankrolls: Object.fromEntries(
+          loaded.standings.map((one, index) => [
+            one.memberId,
+            one.memberId === hub.memberId ? 420 : 1660 - index * 130,
+          ]),
+        ),
+      });
+      break;
+    case 'homePlayoffs': {
+      const [first, , , , fifth] = loaded.standings.map((one) => one.memberId);
+      const match = {round: 1, higherSeedProfit: 210, lowerSeedProfit: 90, winnerId: null};
+      showHome({
+        week: {...loaded.week, number: 8, stage: 'playoffs'},
+        bracket: [
+          {...match, id: 'm1', higherSeedId: hub.memberId, lowerSeedId: fifth, winnerId: hub.memberId},
+          {...match, id: 'm2', round: 2, higherSeedId: first, lowerSeedId: hub.memberId},
+        ],
+      });
+      break;
+    }
+    case 'homeBeforeSeason':
+      showHome({week: null, chips: null, myBets: []});
+      break;
+    case 'results':
+      hub.myBets = justSettled();
+      navigator.resetTo(home, {screen: 'result'});
+      break;
+    case 'resultWon':
+    case 'resultLost':
+      navigator.resetTo(home, {
+        screen: 'result',
+        betId: loaded.myBets.find((bet) => bet.status === (name === 'resultWon' ? 'won' : 'lost')).id,
+      });
       break;
     case 'settings':
       navigator.resetTo(home, {screen: 'profile'});
@@ -175,4 +245,15 @@ export const SCENES = [
   'bracket',
   'bracketClosed',
   'champion',
+  'homeFirstWeek',
+  'homeResultsWaiting',
+  'homeBroke',
+  'homeClosed',
+  'homePlayoffs',
+  'homeBeforeSeason',
+  'results',
+  'resultWon',
+  'resultLost',
+  'gameProps',
+  'gameFinal',
 ];

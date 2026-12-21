@@ -49,6 +49,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - Paper is printed, stamped, punched, torn. It never fades away.
 - One big moment: all in. A win takes about four seconds and can be skipped; a loss about two, with no replay and
   nothing that invites the next bet.
+- A result is revealed on a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs, twice
+  the size for a big win. For a loss it stays dark.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
