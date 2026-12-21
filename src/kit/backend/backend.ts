@@ -63,7 +63,6 @@ export interface DataBackend {
     next: (documents: {id: string; data: unknown}[], fromCache: boolean) => void,
     fail: (error: unknown) => void,
   ): () => void;
-  createDocument(path: string, value: Record<string, unknown>): Promise<void>;
   /** a callable function; rejects with the server's error */
   call(name: string, input: unknown): Promise<unknown>;
   /** a Realtime Database value, null when absent */

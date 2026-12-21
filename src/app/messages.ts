@@ -1,6 +1,6 @@
 /* What the interface says when a bet or a call is refused. One sentence, plain words, what to do next. */
-import {CallError} from './clubSource.ts';
-import type {CallCode} from './clubSource.ts';
+import {CallError} from './hubSource.ts';
+import type {CallCode} from './hubSource.ts';
 
 export const CALL_MESSAGES: Record<CallCode, string> = {
   marketSuspended: 'This line is suspended right now. Try again in a moment.',
@@ -16,8 +16,11 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   noBoostsLeft: 'You’ve used all your boosts this week.',
   allInUsed: 'You’ve used your All In this week.',
   bettingClosed: 'Betting is closed for this week.',
-  notAMember: 'You’re not in the club yet.',
-  offline: 'No connection. Your bet wasn’t confirmed: try again.',
+  notAMember: 'Sign in and pick a username first.',
+  usernameTaken: 'That username is taken. Try another.',
+  usernameNotAllowed: 'Use 3 to 16 letters, numbers or underscores.',
+  signUpsFull: 'Sign-ups are full right now.',
+  offline: 'No connection. Nothing was confirmed: try again.',
   unknown: 'Something went wrong. Try again.',
 };
 

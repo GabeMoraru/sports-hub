@@ -126,7 +126,6 @@ export function createFirebaseData(config: FirebaseOptions, emulatorHost: string
           ),
         fail,
       ),
-    createDocument: (path, value) => setDoc(doc(firestore, path), value),
     call: async (name, input) => (await httpsCallable(functions, name)(input)).data,
     watchValue: (path, next, fail) => onValue(ref(realtime(), path), (snapshot) => next(snapshot.val()), fail),
     setWhileConnected(path) {

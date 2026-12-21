@@ -3,7 +3,7 @@
    is shown; `markAllSeen()` to skip. Seen marks follow the account. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import type {Bet} from '../model/types.ts';
-import {club} from './club.svelte.ts';
+import {hub} from './hub.svelte.ts';
 
 /** on a device with no memory, anything settled longer ago than this counts as already seen */
 const FIRST_LOOK_MS = 24 * 60 * 60 * 1000;
@@ -21,7 +21,7 @@ const seen = persisted('seenResults', 1, (saved) => {
 const wonChips = (bet: Bet) => (bet.status === 'won' ? bet.payout - bet.stake : 0);
 
 export function unseenResults(): Bet[] {
-  return (club.myBets ?? [])
+  return (hub.myBets ?? [])
     .filter(
       (bet) =>
         SETTLED.includes(bet.status) && (bet.settledAt ?? 0) > seen.value.since && !seen.value.ids.includes(bet.id),

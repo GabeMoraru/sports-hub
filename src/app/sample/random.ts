@@ -1,4 +1,4 @@
-/* A seeded generator (mulberry32): the sample club is the same on every launch, so screenshots repeat. */
+/* A seeded generator (mulberry32): the sample is the same on every launch, so screenshots repeat. */
 export interface Random {
   (): number;
   /** a whole number from `low` to `high`, both included */

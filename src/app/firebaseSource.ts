@@ -1,21 +1,12 @@
-/* The real club behind ClubSource: Firestore, the Realtime Database and callable functions (docs/architecture.md), all
+/* Firebase behind HubSource: Firestore, the Realtime Database and callable functions (docs/architecture.md), all
    through the kit's DataBackend. Reads are whatever the server wrote; lists may arrive as arrays or keyed records. */
 import {pace, afterPaced} from '../kit/pace.svelte.ts';
+import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
-import type {
-  Bet,
-  FeedItem,
-  Game,
-  Market,
-  Member,
-  PlayoffMatch,
-  Rivalry,
-  Standing,
-  Week,
-} from '../model/types.ts';
-import {CALL_CODES, CallError} from './clubSource.ts';
-import type {CallCode, ClubSource, PriceChange, PublicBet, Session, Stop} from './clubSource.ts';
+import type {Bet, FeedItem, Game, HeadToHead, Market, Member, PlayoffMatch, Standing, Week} from '../model/types.ts';
+import {CALL_CODES, CallError} from './hubSource.ts';
+import type {CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
 
 /** how long a cache-only answer may be "still connecting" before it is called offline */
 const OFFLINE_AFTER_MS = 4000;
@@ -37,10 +28,11 @@ export function callErrorFrom(error: unknown): CallError {
   return new CallError(code === 'unavailable' || code === 'deadline-exceeded' ? 'offline' : 'unknown', error);
 }
 
-export function createFirebaseSource(backend: DataBackend): ClubSource {
+export function createFirebaseSource(backend: DataBackend): HubSource {
   let user: DataUser | null = null;
 
-  const failed = (what: string) => (error: unknown) => reportUnlessConnectionError('Watching ' + what + ' failed', error);
+  const failed = (what: string) => (error: unknown) =>
+    reportUnlessConnectionError('Watching ' + what + ' failed', error);
   const document = <Value>(path: string, next: (value: Value | null) => void) =>
     backend.watchDocument(path, (data) => next(data as Value | null), failed(path));
   const documents = <Value>(
@@ -64,7 +56,6 @@ export function createFirebaseSource(backend: DataBackend): ClubSource {
       cancelGrace();
       user = signedIn;
       if (!signedIn) return say({state: 'signedOut', memberId: null});
-      let asked = false;
       stopMember = backend.watchDocument(
         'members/' + signedIn.uid,
         (data, fromCache) => {
@@ -72,25 +63,11 @@ export function createFirebaseSource(backend: DataBackend): ClubSource {
           if (fromCache) {
             if (pace.scale < 100) cancelGrace = afterPaced(OFFLINE_AFTER_MS, offline);
           } else say({isOffline: false});
-          if (data)
-            return say({state: (data as Member).role === 'waiting' ? 'waiting' : 'ready', memberId: signedIn.uid});
+          if (data) return say({state: 'ready', memberId: signedIn.uid});
           // a cache without the document says nothing: only the server's "not there" is a new person
-          if (fromCache) return;
-          say({state: 'waiting', memberId: signedIn.uid});
-          if (asked) return;
-          asked = true;
-          backend
-            .createDocument('members/' + signedIn.uid, {
-              id: signedIn.uid,
-              displayName: signedIn.displayName.split(' ')[0] || 'New member',
-              photoUrl: signedIn.photoUrl,
-              role: 'waiting',
-              tier: 'bronze',
-              joinedAt: Date.now(),
-            })
-            .catch((error: unknown) => reportUnlessConnectionError('Asking to join failed', error));
+          if (!fromCache) say({state: 'choosingUsername', memberId: signedIn.uid});
         },
-        failed('my membership'),
+        failed('my profile'),
       );
     });
     return () => {
@@ -182,7 +159,7 @@ export function createFirebaseSource(backend: DataBackend): ClubSource {
           seasonId,
           standings: listOf<Standing>(stored?.standings),
           bracket: listOf<PlayoffMatch>(stored?.bracket),
-          rivalries: listOf<Rivalry>(stored?.rivalries),
+          headToHead: listOf<HeadToHead>(stored?.headToHead),
         }),
       ),
     watchFeed: (next) => documents<FeedItem>('feed', {orderBy: ['at', 'desc'], limit: FEED_LIMIT}, next),
@@ -190,7 +167,9 @@ export function createFirebaseSource(backend: DataBackend): ClubSource {
     openGame: async (gameId) => void (await call('openGame', {gameId})),
     placeBet: async (input) => (await call('placeBet', input)) as Bet,
     answerOddsChange: async (betId, accept) => (await call('answerOddsChange', {betId, accept})) as Bet,
-    approveMember: async (memberId, approve) => void (await call('approveMember', {memberId, approve})),
+    signIn: signInWithGoogle,
+    createProfile: async (username, usePhoto) => (await call('createProfile', {username, usePhoto})) as Member,
+    changeUsername: async (username) => (await call('changeUsername', {username})) as Member,
     react: async (feedItemId, reaction) => void (await call('react', {feedItemId, reaction})),
     shareBet: async (betId) => void (await call('shareBet', {betId})),
   };

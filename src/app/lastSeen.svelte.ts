@@ -1,7 +1,7 @@
 /* The last copy of what matters most, so a relaunch shows something before (or without) the server. Small on purpose:
    it syncs with the account like every persisted value. */
 import {persisted} from '../kit/persisted.svelte.ts';
-import type {Bet, FeedItem, Game, Member, Rivalry, Standing, Week} from '../model/types.ts';
+import type {Bet, FeedItem, Game, HeadToHead, Member, Standing, Week} from '../model/types.ts';
 
 export interface LastSeen {
   savedAt: number;
@@ -12,7 +12,7 @@ export interface LastSeen {
   myBets: Bet[];
   games: Game[];
   standings: Standing[];
-  rivalries: Rivalry[];
+  headToHead: HeadToHead[];
   feed: FeedItem[];
 }
 
@@ -31,13 +31,13 @@ function normalize(saved: unknown): {copy: LastSeen | null} {
     copy: {
       savedAt: copy.savedAt,
       memberId: copy.memberId,
-      members: listIn<Member>(copy.members, 'id'),
+      members: listIn<Member>(copy.members, 'username'),
       week: typeof copy.week?.id === 'string' ? copy.week : null,
       chips: typeof copy.chips === 'number' ? copy.chips : null,
       myBets: listIn<Bet>(copy.myBets, 'id').filter((bet) => Array.isArray(bet.legs)),
       games: listIn<Game>(copy.games, 'id').filter((game) => !!game.home && !!game.away),
       standings: listIn<Standing>(copy.standings, 'memberId'),
-      rivalries: listIn<Rivalry>(copy.rivalries, 'memberId'),
+      headToHead: listIn<HeadToHead>(copy.headToHead, 'memberId'),
       feed: listIn<FeedItem>(copy.feed, 'id'),
     },
   };

@@ -1,16 +1,16 @@
-/* What the club store (club.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real club) and
+/* What the store (hub.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real hub) and
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
    value once it is known and on each change, and returns its stop. */
 import type {
   Bet,
   FeedItem,
   Game,
+  HeadToHead,
   League,
   Market,
   Member,
   PlayoffMatch,
   Reaction,
-  Rivalry,
   SelectionSide,
   Standing,
   Week,
@@ -19,8 +19,8 @@ import type {
 export type Stop = () => void;
 export type Watch<Value> = (next: (value: Value) => void) => Stop;
 
-/** who is looking: not signed in, asked to join and not yet approved, or in the club */
-export type SessionState = 'loading' | 'signedOut' | 'waiting' | 'ready';
+/** who is looking: not signed in, signed in without a username yet, or a member */
+export type SessionState = 'loading' | 'signedOut' | 'choosingUsername' | 'ready';
 export interface Session {
   state: SessionState;
   /** null until signed in */
@@ -58,7 +58,7 @@ export interface Season {
   seasonId: string;
   standings: Standing[];
   bracket: PlayoffMatch[];
-  rivalries: Rivalry[];
+  headToHead: HeadToHead[];
 }
 
 export interface PlaceBetLeg {
@@ -96,6 +96,9 @@ export const CALL_CODES = [
   'allInUsed',
   'bettingClosed',
   'notAMember',
+  'usernameTaken',
+  'usernameNotAllowed',
+  'signUpsFull',
 ] as const;
 /** offline: the request never got an answer (retry with the same requestId); unknown: anything else */
 export type CallCode = (typeof CALL_CODES)[number] | 'offline' | 'unknown';
@@ -121,7 +124,7 @@ export class CallError extends Error {
   }
 }
 
-export interface ClubSource {
+export interface HubSource {
   readonly isSample: boolean;
   watchSession: Watch<Session>;
   watchMembers: Watch<Member[]>;
@@ -149,7 +152,10 @@ export interface ClubSource {
   openGame(gameId: string): Promise<void>;
   placeBet(input: PlaceBetInput): Promise<Bet>;
   answerOddsChange(betId: string, accept: boolean): Promise<Bet>;
-  approveMember(memberId: string, approve: boolean): Promise<void>;
+  /** signs in with Google (the sample just moves on to choosing a username) */
+  signIn(): Promise<void>;
+  createProfile(username: string, usePhoto: boolean): Promise<Member>;
+  changeUsername(username: string): Promise<Member>;
   react(feedItemId: string, reaction: Reaction | null): Promise<void>;
   shareBet(betId: string): Promise<void>;
 }

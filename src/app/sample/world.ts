@@ -40,7 +40,9 @@ export function buildWorld(now: number, random: Random): SampleWorld {
     selections: [SelectionSide, number | null, number][],
     prop: Market['prop'] = null,
   ) => {
-    const base = prop ? `${gameId}:playerProp:${prop.playerId}:${prop.stat}:${selections[0]![1] ?? 0}` : `${gameId}:${kind}`;
+    const base = prop
+      ? `${gameId}:playerProp:${prop.playerId}:${prop.stat}:${selections[0]![1] ?? 0}`
+      : `${gameId}:${kind}`;
     const id = live ? `${base}:live` : base;
     markets.set(id, {
       id,

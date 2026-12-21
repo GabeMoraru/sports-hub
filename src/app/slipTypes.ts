@@ -1,6 +1,6 @@
 /* The bet slip's shapes (betSlip.svelte.ts). */
 import type {SelectionSide} from '../model/types.ts';
-import type {CallCode} from './clubSource.ts';
+import type {CallCode} from './hubSource.ts';
 
 export interface SlipPick {
   /** `<marketId>:<side>`, the selection's id */

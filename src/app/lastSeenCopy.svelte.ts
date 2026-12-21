@@ -1,15 +1,15 @@
 /* Puts the last copy into the store at launch, and keeps it current while the store is live. */
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {KEPT_BETS, KEPT_FEED, lastSeen} from './lastSeen.svelte.ts';
-import {emptyClub} from './clubState.ts';
-import type {ClubState} from './clubState.ts';
+import {emptyHub} from './hubState.ts';
+import type {HubState} from './hubState.ts';
 
 const SAVE_AFTER_MS = 2000;
 
-export function restoreCopy(club: ClubState) {
+export function restoreCopy(hub: HubState) {
   const copy = lastSeen.value.copy;
   if (!copy) return;
-  Object.assign(club, {
+  Object.assign(hub, {
     status: 'ready',
     isStale: true,
     updatedAt: copy.savedAt,
@@ -20,35 +20,35 @@ export function restoreCopy(club: ClubState) {
     myBets: copy.myBets,
     games: Object.fromEntries(copy.games.map((game) => [game.id, game])),
     standings: copy.standings,
-    rivalries: copy.rivalries,
+    headToHead: copy.headToHead,
     feed: copy.feed,
-  } satisfies Partial<ClubState>);
+  } satisfies Partial<HubState>);
 }
 
-export function forgetCopy(club: ClubState) {
+export function forgetCopy(hub: HubState) {
   lastSeen.value = {copy: null};
-  Object.assign(club, emptyClub());
+  Object.assign(hub, emptyHub());
 }
 
-export function keepCopy(club: ClubState) {
+export function keepCopy(hub: HubState) {
   let written = '';
   let cancel = () => {};
   $effect.root(() => {
     $effect(() => {
-      if (club.status === 'signedOut' || club.status === 'waiting') return void (lastSeen.value = {copy: null});
-      if (club.status !== 'ready' || club.isStale || !club.members || !club.myBets) return;
-      const myBets = club.myBets.slice(0, KEPT_BETS);
+      if (hub.status === 'signedOut' || hub.status === 'choosingUsername') return void (lastSeen.value = {copy: null});
+      if (hub.status !== 'ready' || hub.isStale || !hub.members || !hub.myBets) return;
+      const myBets = hub.myBets.slice(0, KEPT_BETS);
       const gameIds = new Set(myBets.flatMap((bet) => bet.legs.map((leg) => leg.gameId)));
       const copy = $state.snapshot({
-        memberId: club.memberId!,
-        members: club.members,
-        week: club.week ?? null,
-        chips: club.chips,
+        memberId: hub.memberId!,
+        members: hub.members,
+        week: hub.week ?? null,
+        chips: hub.chips,
         myBets,
-        games: [...gameIds].flatMap((id) => club.games[id] ?? []),
-        standings: club.standings ?? [],
-        rivalries: club.rivalries ?? [],
-        feed: (club.feed ?? []).slice(0, KEPT_FEED),
+        games: [...gameIds].flatMap((id) => hub.games[id] ?? []),
+        standings: hub.standings ?? [],
+        headToHead: hub.headToHead ?? [],
+        feed: (hub.feed ?? []).slice(0, KEPT_FEED),
       });
       const now = JSON.stringify(copy);
       if (now === written) return;

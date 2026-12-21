@@ -1,19 +1,19 @@
-/* The shape of the club store (club.svelte.ts), apart so its wiring needs no circular import. */
+/* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
 import type {
   Bet,
   FeedItem,
   Game,
+  HeadToHead,
   League,
   Market,
   Member,
   PlayoffMatch,
-  Rivalry,
   Standing,
   Week,
 } from '../model/types.ts';
-import type {Board, PublicBet, SessionState} from './clubSource.ts';
+import type {Board, PublicBet, SessionState} from './hubSource.ts';
 
-export interface ClubState {
+export interface HubState {
   status: SessionState;
   isOffline: boolean;
   isStale: boolean;
@@ -33,12 +33,11 @@ export interface ClubState {
   otherBets: PublicBet[] | null;
   standings: Standing[] | null;
   bracket: PlayoffMatch[] | null;
-  rivalries: Rivalry[] | null;
-  readonly rivalry: Rivalry | null;
+  headToHead: HeadToHead[] | null;
   feed: FeedItem[] | null;
 }
 
-export const emptyClub = () => ({
+export const emptyHub = () => ({
   status: 'loading' as SessionState,
   isOffline: false,
   isStale: false,
@@ -56,6 +55,6 @@ export const emptyClub = () => ({
   otherBets: null,
   standings: null,
   bracket: null,
-  rivalries: null,
+  headToHead: null,
   feed: null,
 });

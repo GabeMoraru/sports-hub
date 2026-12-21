@@ -1,0 +1,107 @@
+/* THE HUB STORE: everything a screen shows, and everything it can ask for. Screens import this, betSlip.svelte.ts and
+   unseenResults.svelte.ts, and nothing else from app/ for this data. Never write `hub` from a screen.
+
+   READING. `hub.status`: 'loading' | 'signedOut' (offer `signIn()`) | 'choosingUsername' (ask for one, then
+   `createProfile`) | 'ready'. `hub.isOffline`: the server is out of reach; `hub.isStale`: what you see is the copy
+   saved last time (`hub.updatedAt` says when). `hub.isSample`: made-up data (no Firebase configured).
+   A list that is `null` is still loading (show a skeleton); `[]` is loaded and empty. `hub.week` is `undefined` while
+   loading and `null` before the season starts. A board or props entry is missing while loading.
+     hub.members, hub.week, hub.chips (my bankroll left), hub.bankrolls (everyone's, once betting closes)
+     hub.boards.nfl?.games / .markets        pregame lines per league (LEAGUES in model/types.ts)
+     hub.myBets (newest first, open and settled; status says which), hub.otherBets (stake and payout null = hidden)
+     hub.standings, hub.bracket, hub.feed (newest first), recordAgainst(memberId) (my head-to-head: wins, losses, ties)
+     me(), memberById(id), memberByUsername(name), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
+     liveGames()
+   Show usernames as typed; compare them ignoring case (`sameUsername`).
+   Game state, score and clock are on `gameById(id)`; live markets are the ones with `phase === 'live'`, and
+   `status === 'suspended'` means show a lock.
+
+   SHOWING A GAME. `const release = showGame(id)` when a game's screen opens (props, live prices, tells the server);
+   `showLive(id)` for a live game shown in a list. Call the release when it leaves the screen:
+     $effect(() => showGame(gameId));
+   (A live game you have an open bet on is followed without asking.)
+
+   BETTING. betSlip.svelte.ts: `toggleSelection(marketId, side)` from an odds button; `slip` and `slipView()` drive the
+   sheet; `placeSlip()`. See the top of that file.
+
+   CALLS. `signIn()`, `createProfile(username, usePhoto)`, `changeUsername(username)`,
+   `answerOddsChange(betId, accept)`, `react(feedItemId, reaction | null)`, `shareBet(betId)`. Each rejects with a
+   CallError: show `callMessage(error)` where the tap was.
+
+   RESULTS. unseenResults.svelte.ts: `unseenResults()` (biggest last), `markSeen(betId)`.
+
+   SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
+   emptyFeed | offline | longNames | marketsSuspended. `&seed=7` changes the dice. Hold it still with pace.scale. */
+import type {Game, HeadToHead, Market, Reaction} from '../model/types.ts';
+import type {HubSource} from './hubSource.ts';
+import {emptyHub} from './hubState.ts';
+import type {HubState} from './hubState.ts';
+import {startHub} from './hubWiring.ts';
+
+export {CallError} from './hubSource.ts';
+export type {Board, CallCode, PublicBet, SessionState} from './hubSource.ts';
+export type {HubState} from './hubState.ts';
+export {callMessage} from './messages.ts';
+
+export const hub: HubState = $state({
+  ...emptyHub(),
+  isSample: false,
+});
+
+export const memberById = (id: string) => hub.members?.find((member) => member.id === id) ?? null;
+export const sameUsername = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const memberByUsername = (username: string) =>
+  hub.members?.find((member) => sameUsername(member.username, username)) ?? null;
+/** my record against another member; zeros when we have not met in a counted week */
+export function recordAgainst(opponentId: string): HeadToHead {
+  const memberId = hub.memberId ?? '';
+  return (
+    hub.headToHead?.find((one) => one.memberId === memberId && one.opponentId === opponentId) ?? {
+      memberId,
+      opponentId,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+    }
+  );
+}
+export const me = () => (hub.memberId ? memberById(hub.memberId) : null);
+export const gameById = (id: string): Game | null => hub.games[id] ?? null;
+
+/** a game's markets: live ones first, then the pregame lines and props */
+export function marketsOfGame(gameId: string): Market[] {
+  const found = new Map<string, Market>();
+  const board = Object.values(hub.boards).flatMap((one) => one.markets.filter((market) => market.gameId === gameId));
+  // the later copy of the same market wins
+  for (const market of [...board, ...(hub.props[gameId] ?? []), ...(hub.liveMarkets[gameId] ?? [])])
+    found.set(market.id, market);
+  return [...found.values()].sort((a, b) => Number(b.phase === 'live') - Number(a.phase === 'live'));
+}
+/** market ids start with their game's id */
+export const marketById = (id: string) =>
+  marketsOfGame(id.slice(0, id.indexOf(':'))).find((market) => market.id === id) ?? null;
+export const liveGames = () => Object.values(hub.games).filter((game) => game.state === 'live');
+
+let source: HubSource | null = null;
+const wiring = startHub(hub, (loaded) => {
+  source = loaded;
+});
+/** resolves once the source is loaded and being watched */
+export const hubStarted = wiring.started;
+export const showGame = (gameId: string) => wiring.showGame(gameId);
+export const showLive = (gameId: string) => wiring.showLive(gameId);
+
+export async function loadedSource(): Promise<HubSource> {
+  await wiring.started;
+  return source!;
+}
+
+export const answerOddsChange = async (betId: string, accept: boolean) =>
+  (await loadedSource()).answerOddsChange(betId, accept);
+export const signIn = async () => (await loadedSource()).signIn();
+export const createProfile = async (username: string, usePhoto: boolean) =>
+  (await loadedSource()).createProfile(username, usePhoto);
+export const changeUsername = async (username: string) => (await loadedSource()).changeUsername(username);
+export const react = async (feedItemId: string, reaction: Reaction | null) =>
+  (await loadedSource()).react(feedItemId, reaction);
+export const shareBet = async (betId: string) => (await loadedSource()).shareBet(betId);

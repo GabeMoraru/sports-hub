@@ -1,43 +1,42 @@
-/* Feeds the club store from a ClubSource: which watches run when, and the copy kept for the next launch. The only code
-   that writes `club`. */
+/* Feeds the store from a HubSource: which watches run when, and the copy kept for the next launch. The only code
+   that writes `hub`. */
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
-import type {ClubState} from './clubState.ts';
-import type {ClubSource, Stop} from './clubSource.ts';
+import type {HubState} from './hubState.ts';
+import type {HubSource, Stop} from './hubSource.ts';
 import {keepCopy, restoreCopy, forgetCopy} from './lastSeenCopy.svelte.ts';
 import {refCounted} from './refCounted.ts';
 
 const OPEN_STATUSES: Bet['status'][] = ['pending', 'oddsChanged', 'open'];
 
-async function loadSource(): Promise<ClubSource> {
-  if (hasDataBackend())
-    return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
+async function loadSource(): Promise<HubSource> {
+  if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
   return (await import('./sample/sampleSource.ts')).createSampleSource(new URLSearchParams(location.search));
 }
 
-export function startClub(club: ClubState, onSource: (source: ClubSource) => void) {
-  let source: ClubSource;
+export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
+  let source: HubSource;
   let stops: Stop[] = [];
   let weekStops: Stop[] = [];
   let gameStops: Stop[] = [];
 
   const heard = () => {
-    club.updatedAt = Date.now();
-    club.isStale = false;
+    hub.updatedAt = Date.now();
+    hub.isStale = false;
   };
   const storeGames = (games: Game[]) => {
-    for (const game of games) club.games[game.id] = game;
+    for (const game of games) hub.games[game.id] = game;
   };
 
   // asked for by screens before the source is ready: the watches start then
-  const propWatches = refCounted((gameId) => source.watchProps(gameId, (markets) => (club.props[gameId] = markets)));
+  const propWatches = refCounted((gameId) => source.watchProps(gameId, (markets) => (hub.props[gameId] = markets)));
   const liveWatches = refCounted((gameId) =>
     source.watchLive(gameId, (live) => {
-      if (!live) return void delete club.liveMarkets[gameId];
-      club.liveMarkets[gameId] = live.markets;
+      if (!live) return void delete hub.liveMarkets[gameId];
+      hub.liveMarkets[gameId] = live.markets;
       // the live score and clock are newer than the board's
-      storeGames([{...club.games[gameId], ...live.game, id: gameId}]);
+      storeGames([{...hub.games[gameId], ...live.game, id: gameId}]);
     }),
   );
   /** tells the server a live board is on screen, only while the app is in front */
@@ -59,14 +58,14 @@ export function startClub(club: ClubState, onSource: (source: ClubSource) => voi
     weekStops.forEach((stop) => stop());
     weekStops = [
       source.watchBankrolls(weekId, everyone, (bankrolls) => {
-        club.bankrolls = Object.fromEntries(bankrolls.map((one) => [one.memberId, one.chips]));
-        club.chips = club.bankrolls[club.memberId ?? ''] ?? null;
+        hub.bankrolls = Object.fromEntries(bankrolls.map((one) => [one.memberId, one.chips]));
+        hub.chips = hub.bankrolls[hub.memberId ?? ''] ?? null;
       }),
-      source.watchOtherBets(weekId, (bets) => (club.otherBets = bets)),
+      source.watchOtherBets(weekId, (bets) => (hub.otherBets = bets)),
       source.watchSeason(seasonId, (season) => {
-        club.standings = season.standings;
-        club.bracket = season.bracket;
-        club.rivalries = season.rivalries;
+        hub.standings = season.standings;
+        hub.bracket = season.bracket;
+        hub.headToHead = season.headToHead;
       }),
     ];
   }
@@ -92,20 +91,20 @@ export function startClub(club: ClubState, onSource: (source: ClubSource) => voi
     previous.forEach((stop) => stop());
   }
 
-  let watchingClub = false;
-  function watchClub() {
-    if (watchingClub) return;
-    watchingClub = true;
+  let watchingHub = false;
+  function watchHub() {
+    if (watchingHub) return;
+    watchingHub = true;
     let weekKey = '';
     stops = [
       source.watchMembers((members) => {
-        club.members = members;
+        hub.members = members;
         heard();
       }),
       source.watchWeek((week) => {
-        club.week = week;
+        hub.week = week;
         if (!week) {
-          club.standings = club.bracket = club.rivalries = club.otherBets = [];
+          hub.standings = hub.bracket = hub.headToHead = hub.otherBets = [];
           return;
         }
         const everyone = week.status !== 'open';
@@ -115,21 +114,21 @@ export function startClub(club: ClubState, onSource: (source: ClubSource) => voi
       }),
       ...LEAGUES.map((league) =>
         source.watchBoard(league, (board) => {
-          club.boards[league] = board;
+          hub.boards[league] = board;
           // a live copy is newer than the board
-          storeGames(board.games.filter((game) => !club.liveMarkets[game.id]));
+          storeGames(board.games.filter((game) => !hub.liveMarkets[game.id]));
         }),
       ),
       source.watchMyBets((bets) => {
-        club.myBets = bets;
+        hub.myBets = bets;
         followBetGames(bets);
       }),
-      source.watchFeed((feed) => (club.feed = feed)),
+      source.watchFeed((feed) => (hub.feed = feed)),
     ];
   }
 
-  function stopWatchingClub() {
-    watchingClub = false;
+  function stopWatchingHub() {
+    watchingHub = false;
     watchedBetGames = '';
     [...stops, ...weekStops, ...gameStops].forEach((stop) => stop());
     stops = weekStops = gameStops = [];
@@ -139,29 +138,29 @@ export function startClub(club: ClubState, onSource: (source: ClubSource) => voi
     (loaded) => {
       source = loaded;
       onSource(loaded);
-      club.isSample = loaded.isSample;
-      if (!loaded.isSample) restoreCopy(club);
+      hub.isSample = loaded.isSample;
+      if (!loaded.isSample) restoreCopy(hub);
       loaded.watchSession((session) => {
-        const wasMember = club.memberId;
-        if (session.state === 'loading') return void (club.isOffline = session.isOffline);
+        const wasMember = hub.memberId;
+        if (session.state === 'loading') return void (hub.isOffline = session.isOffline);
         // another person's copy is never shown
         if (wasMember && session.memberId !== wasMember) {
-          stopWatchingClub();
-          forgetCopy(club);
+          stopWatchingHub();
+          forgetCopy(hub);
         }
-        club.isOffline = session.isOffline;
-        club.status = session.state;
-        club.memberId = session.memberId;
-        if (session.state === 'ready') watchClub();
-        else stopWatchingClub();
+        hub.isOffline = session.isOffline;
+        hub.status = session.state;
+        hub.memberId = session.memberId;
+        if (session.state === 'ready') watchHub();
+        else stopWatchingHub();
       });
-      if (!loaded.isSample) keepCopy(club);
+      if (!loaded.isSample) keepCopy(hub);
     },
     (error: unknown) => {
       // the lazy chunk or the SDK failed to load: show the last copy, try again when the connection returns
-      console.warn('The club could not load', error);
-      club.isOffline = true;
-      restoreCopy(club);
+      console.warn('The data could not load', error);
+      hub.isOffline = true;
+      restoreCopy(hub);
       addEventListener('online', () => location.reload(), {once: true});
       throw error;
     },

@@ -1,5 +1,5 @@
 /* One watch shared by everyone who asks for the same key: started by the first, stopped by the last release. */
-import type {Stop} from './clubSource.ts';
+import type {Stop} from './hubSource.ts';
 
 export function refCounted(start: (key: string) => Stop) {
   const running = new Map<string, {count: number; stop: Stop}>();

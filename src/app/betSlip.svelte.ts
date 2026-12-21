@@ -12,9 +12,9 @@
 import {haptic} from '../kit/haptics.ts';
 import {addReloadGuard} from '../kit/update.ts';
 import {canFade, oppositeSelection} from '../model/betting.ts';
-import type {PublicBet} from './clubSource.ts';
-import {CallError} from './clubSource.ts';
-import {club, loadedSource, marketById} from './club.svelte.ts';
+import type {PublicBet} from './hubSource.ts';
+import {CallError} from './hubSource.ts';
+import {hub, loadedSource, marketById} from './hub.svelte.ts';
 import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, unitsOf, viewOf} from './slipView.ts';
@@ -39,7 +39,7 @@ const requestIds: Record<string, string> = {};
 
 addReloadGuard(() => slip.picks.length > 0);
 
-const context = () => ({club, marketById, now: Date.now()});
+const context = () => ({hub, marketById, now: Date.now()});
 export const slipView = (): SlipView => viewOf(slip, context());
 export const isOnSlip = (marketId: string, side: SelectionSide) =>
   slip.picks.some((pick) => pick.key === `${marketId}:${side}`);
@@ -47,7 +47,8 @@ export const isOnSlip = (marketId: string, side: SelectionSide) =>
 /** any change after an answer starts over; nothing changes while a bet is in the air */
 function editing(): boolean {
   if (slip.tickets.some((ticket) => ticket.phase === 'placing')) return false;
-  if (slip.tickets.length && slip.tickets.every((ticket) => ticket.phase === 'accepted')) Object.assign(slip, emptySlip());
+  if (slip.tickets.length && slip.tickets.every((ticket) => ticket.phase === 'accepted'))
+    Object.assign(slip, emptySlip());
   else slip.tickets = [];
   return true;
 }
@@ -102,7 +103,7 @@ function syncAllIn() {
   if (!slip.isAllIn) return;
   if (unitsOf(slip).length !== 1) slip.isAllIn = false;
   else {
-    slip.stake = club.chips;
+    slip.stake = hub.chips;
     for (const pick of slip.picks) pick.stake = null;
   }
 }
@@ -210,7 +211,7 @@ $effect.root(() => {
   $effect(() => {
     for (const ticket of slip.tickets) {
       if (ticket.phase !== 'pending' || !ticket.betId) continue;
-      const bet = club.myBets?.find((one) => one.id === ticket.betId);
+      const bet = hub.myBets?.find((one) => one.id === ticket.betId);
       if (bet && bet.status !== 'pending') setTicket(ticketFor(ticket.key, bet));
     }
   });
