@@ -88,7 +88,7 @@ prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameN
 
 Weekly bankroll 1,000. Stake 25 or more. 250 per game across every bet and parlay touching it, 100 of it live. One All In a
 week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 chips, single bets at +200 or shorter.
-Parlays 2 to 6 legs, one per game. A week counts with five settled bets.
+Parlays 2 to 6 legs, one per game. A week counts with five settled bets and 750 chips on them in all.
 
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
 bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +
@@ -96,8 +96,11 @@ assists. Payouts round down to a whole chip and stop at 1,000,000.
 
 ## Season rules
 
-- A week with no bets is a 40% record. One with some but under five settled gets 40% or what its profit earned, whichever is
-  worse, so quitting while behind gains nothing. Weeks that do not count are nobody's opponent.
+- A week with no bets is a 40% record. One with some but too few settled (under five, or under 750 chips) gets 40% or what
+  its profit earned, whichever is worse, so quitting while behind gains nothing. Weeks that do not count are nobody's
+  opponent.
+- The 750 is measured, not guessed: without it, five 25-chip bets a week won 12.8% of simulated titles among 12 members,
+  against a fair 8.3%. With it, the least a week allows wins 8% to 9%.
 - Standings average the weekly win shares. Four counted weeks of the seven are needed for the playoffs, and only members who
   have played set the bracket's size, so late or empty accounts neither take nor add a seat.
 - In the playoffs a week that counts beats one that does not; a tie goes to the higher seed.

@@ -206,7 +206,12 @@ assert.ok(accepted > 5000 && holds > 1000, `the attack got ${accepted} bets and 
 for (let i = 0; i < 3000; i++) {
   const summaries = Array.from({length: whole(2, 20)}, (_, id) => {
     const settledBets = whole(0, 8);
-    return {memberId: 'm' + id, settledBets, profit: settledBets ? whole(-1000, 1500) : 0};
+    return {
+      memberId: 'm' + id,
+      settledBets,
+      settledChips: settledBets * whole(25, 250),
+      profit: settledBets ? whole(-1000, 1500) : 0,
+    };
   });
   for (const {wins, losses, ties, isCounted} of playWeek('w1', summaries))
     assert.ok(isCounted || wins + ties / 2 <= 0.4 * (wins + losses + ties) + 1e-9);
