@@ -19,6 +19,7 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   notAMember: 'Sign in and pick a username first.',
   usernameTaken: 'That username is taken. Try another.',
   usernameNotAllowed: 'Use 3 to 16 letters, numbers or underscores.',
+  alreadySignedUp: 'This Google account has signed up before. Ask whoever runs Sports Hub to let you back in.',
   signUpsFull: 'Sign-ups are full right now.',
   noOtherSide: 'This one is only offered one way, so it can’t be faded.',
   usernameChangedRecently: 'You can change your username once every 7 days. Try again later.',

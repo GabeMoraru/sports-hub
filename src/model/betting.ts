@@ -84,13 +84,14 @@ const refuse = (code: RefusalCode, marketId: string | null = null): BetDecision 
   marketId,
 });
 
-/** can this market take a bet right now? Null when it can */
+/** can this market take a bet right now? Null when it can. A game called off may yet be back on: suspended, not closed. */
 export function marketRefusal(
   market: Market | undefined,
   game: Game | undefined,
   week: Pick<Week, 'finalizesAt'>,
   now: number,
 ): 'marketSuspended' | 'marketClosed' | null {
+  if (game?.state === 'postponed' || game?.state === 'canceled') return 'marketSuspended';
   if (!market || !game || market.gameId !== game.id || market.status === 'closed') return 'marketClosed';
   // a game that ends in another week would carry chips out of this one
   if (game.startsAt >= week.finalizesAt) return 'marketClosed';

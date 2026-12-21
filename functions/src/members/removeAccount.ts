@@ -1,0 +1,51 @@
+/* Takes one person out: their sign-in, profile, name, bets and settings. Run by the owner from
+   functions/scripts/remove-account.js, never by the app. Finished weeks keep the results others earned against them. */
+import type {Auth} from 'firebase-admin/auth';
+import type {Member} from '../../../src/model/types.ts';
+import {usernameKey} from '../../../src/model/username.ts';
+import {serverNote, writeInBatches, type Server} from '../server.ts';
+import {memberCountNote} from './profile.ts';
+
+export async function removeAccount(server: Server, auth: Pick<Auth, 'deleteUser'>, username: string): Promise<string> {
+  const {firestore, realtime} = server;
+  const nameReference = firestore.doc('usernames/' + usernameKey(username));
+  const holder = (await nameReference.get()).data() as {memberId: string} | undefined;
+  if (!holder) throw new Error(`Nobody is called ${username}`);
+  const {memberId} = holder;
+  // the sign-in first, so nothing they do now can bring a document back; gone already is fine: this may be a second try
+  await auth.deleteUser(memberId).catch((error: {code?: string}) => {
+    if (error.code !== 'auth/user-not-found') throw error;
+  });
+  await realtime.ref('members/' + memberId).remove();
+  const memberReference = firestore.doc('members/' + memberId);
+  await firestore.runTransaction(async (transaction) => {
+    const [found, counted] = await transaction.getAll(memberReference, memberCountNote(server));
+    if (!found.exists) return;
+    transaction.delete(found.ref);
+    transaction.set(counted.ref, {count: Math.max(0, ((counted.data()?.count as number | undefined) ?? 1) - 1)});
+  });
+  const own = ['bets', 'publicBets', 'ledger', 'feed', 'identities'].map((name) =>
+    firestore.collection(name).where('memberId', '==', memberId).select().get(),
+  );
+  const weeks = await firestore.collection('weeks').select().get();
+  const references = [
+    ...(await Promise.all(own)).flatMap(({docs}) => docs.map(({ref}) => ref)),
+    ...weeks.docs.map(({ref}) => ref.collection('bankrolls').doc(memberId)),
+    ...(await firestore.collection(`users/${memberId}/docs`).listDocuments()),
+    serverNote(server, 'username-' + memberId),
+  ];
+  await writeInBatches(
+    server,
+    references.map((reference) => (batch) => batch.delete(reference)),
+  );
+  // the name last: until it goes, the script can be run again
+  await nameReference.delete();
+  return memberId;
+}
+
+/** typed so that a caller can show who is about to go */
+export async function findAccount(server: Server, username: string): Promise<Member | null> {
+  const holder = (await server.firestore.doc('usernames/' + usernameKey(username)).get()).data();
+  if (!holder) return null;
+  return ((await server.firestore.doc('members/' + holder.memberId).get()).data() as Member | undefined) ?? null;
+}

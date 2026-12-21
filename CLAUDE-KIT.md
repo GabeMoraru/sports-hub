@@ -150,7 +150,8 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
   exactly the commit CI tested, deletes the branch, then runs `deploy.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
-- CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side.
+- CI (`ci.yml`): `check` builds and uploads the site; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs `test:server` and
+  `test:rules`.
   `deploy.yml` publishes CI's build when `main`'s tree is the one CI built, else builds `main`, to GitHub Pages under
   `/<repository>/` (every URL relative). It also keeps `node_modules` and Chromium caches warm on `main`.
 - Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

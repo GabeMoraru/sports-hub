@@ -42,6 +42,14 @@ const declarationsOf = (file, property) =>
 
 const RULES = [
   {
+    what: 'a persisted() name is 3 to 24 letters: firestore.rules refuse to sync any other (users/{uid}/docs)',
+    allowed: ['src/kit/persisted.svelte.ts'],
+    find: (file) =>
+      [...codeOf(file.text).matchAll(/\bpersisted(?:<[^(]*>)?\(\s*([^,]*),/g)].some(
+        ([, name]) => !/^['"][a-z][A-Za-z]{2,23}['"]$/.test(name),
+      ),
+  },
+  {
     what: 'no :hover outside @media (hover: hover) (an iPhone has no hover; a tap leaves it stuck): use :active',
     find: (file) => /:hover\b/.test(withoutHoverOnlyBlocks(codeOf(stylesOf(file)))),
   },

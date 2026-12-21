@@ -14,11 +14,15 @@
     "format": "prettier --write --cache .",
     "format:check": "prettier --check --cache .",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "check": "node scripts/parallel.js lint format:check typecheck build",
+    "typecheck:server": "(test -d functions/node_modules || npm --prefix functions ci) && tsc -p functions/tsconfig.json",
+    "check": "node scripts/parallel.js lint format:check typecheck typecheck:server build",
     "test": "node --test --test-global-setup=test/support/setup.js --test-concurrency=4 \"test/*.js\"",
     "test:quick": "files=$(node test/support/groups.js quick) && node --test --test-global-setup=test/support/setup.js --test-concurrency=4 $files",
     "test:install": "playwright install chromium",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-rulescheck \"node test/support/rules.js\"",
+    "test:rules": "npx --yes firebase-tools@15.40.0 emulators:exec --only firestore,database --project demo-sports-hub \"node test/support/rules.js\"",
+    "test:server": "npm run typecheck:server && npx --yes firebase-tools@15.40.0 emulators:exec --only firestore,database --project demo-sports-hub \"npm --prefix functions test\"",
+    "deploy:server": "node scripts/deploy-server.js",
+    "remove-account": "node functions/scripts/remove-account.js",
     "assets": "node scripts/assets.js"
   },
   "devDependencies": {

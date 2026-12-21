@@ -15,6 +15,7 @@ import type {
   Standing,
   Week,
 } from '../model/types.ts';
+import type {PublicBet} from '../model/visibility.ts';
 
 /** how many of my newest bets the store holds */
 export const MY_BETS_LIMIT = 100;
@@ -37,11 +38,8 @@ export interface Bankroll {
   chips: number;
 }
 
-/** another member's bet, as much of it as may be seen now: stake and payout stay null until betting closes */
-export interface PublicBet extends Omit<Bet, 'stake' | 'payout'> {
-  stake: number | null;
-  payout: number | null;
-}
+/** another member's bet, as much of it as may be seen now */
+export type {PublicBet};
 
 /** a league's games today and their pregame game lines */
 export interface Board {
@@ -103,6 +101,7 @@ export const CALL_CODES = [
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
+  'alreadySignedUp',
   'usernameChangedRecently',
   'tooManyRequests',
 ] as const;

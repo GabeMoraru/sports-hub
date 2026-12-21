@@ -1,21 +1,76 @@
 rules_version = '2';
-// Each account reads and writes only its own documents: users/<uid>/docs/<key> = {updatedAt, j} (src/kit/backend/
-// cloud.svelte.ts). A write must be newer than the stored copy (last writer wins, by the time it was made), so a
-// device that was offline can't overwrite a newer change with an older one. Everything else is refused.
-// Deploy: firebase deploy --only firestore:rules. Test: npm run test:rules (test/support/rules.js).
+// Who sees what (docs/architecture.md). The server (functions/) writes everything through the Admin SDK, which these
+// rules do not bind; a phone writes its own synced settings and nothing else. A member is whoever has a member
+// document, which createProfile makes with the username.
+// The Realtime Database's rules are database.rules.json. Test both: npm run test:rules (test/support/rules.js).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSelf(memberId) {
+      return request.auth != null && request.auth.uid == memberId;
+    }
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
+    }
+    // betting has closed for the week: stakes and bankrolls are no longer secret
+    function isClosed(weekId) {
+      return get(/databases/$(database)/documents/weeks/$(weekId)).data.bettingClosesAt <= request.time.toMillis();
+    }
+
+    // one's own even when it is not there yet: that is how the app knows to ask for a username
+    match /members/{memberId} {
+      allow get: if isSelf(memberId) || isMember();
+      allow list: if isMember();
+    }
+    match /games/{gameId} {
+      allow read: if isMember();
+    }
+    match /boards/{league} {
+      allow read: if isMember();
+    }
+    match /props/{gameId} {
+      allow read: if isMember();
+    }
+    match /seasons/{seasonId} {
+      allow read: if isMember();
+    }
+    match /feed/{itemId} {
+      allow read: if isMember();
+    }
+    // the copies made for others: they carry no stake or payout until betting closes
+    match /publicBets/{betId} {
+      allow read: if isMember();
+    }
+
+    match /weeks/{weekId} {
+      allow read: if isMember();
+      match /bankrolls/{memberId} {
+        allow get: if isMember() && (isSelf(memberId) || isClosed(weekId));
+        allow list: if isMember() && isClosed(weekId);
+      }
+    }
+
+    // only the bettor: everyone else reads publicBets
+    match /bets/{betId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+    match /ledger/{entryId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+
+    // synced settings (src/kit/backend/cloud.svelte.ts): users/<uid>/docs/<key> = {updatedAt, j}. A write must be
+    // newer than the stored copy, so a device that was offline can't overwrite a newer change with an older one.
     match /users/{uid}/docs/{key} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
-        && key.size() <= 128
+      allow read: if isSelf(uid) && isMember();
+      allow create, update: if isSelf(uid)
+        && isMember()
+        && key.matches('sports-hub[.][a-z][A-Za-z]{2,23}[.]v[1-9][0-9]?')
         && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
         && request.resource.data.updatedAt is number
         && request.resource.data.j is string
-        && request.resource.data.j.size() <= 900000
+        && request.resource.data.j.size() <= 50000
         && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if isSelf(uid) && isMember();
     }
   }
 }

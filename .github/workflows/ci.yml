@@ -52,3 +52,24 @@ jobs:
           node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
         env:
           CRAWL_PAGES: 3
+  # the server and both rules files against Firebase's emulators, which need Java
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # the server's packages, the Firebase CLI (npx keeps it under ~/.npm) and the emulators it downloads:
+      # package.json names the CLI's version, and the CLI the emulators'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            functions/node_modules
+            ~/.npm
+            ~/.cache/firebase/emulators
+          key: server-${{ runner.os }}-${{ hashFiles('package.json', 'functions/package-lock.json') }}
+      - run: npm run test:server
+      - run: npm run test:rules

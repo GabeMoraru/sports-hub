@@ -329,8 +329,10 @@ same(publicCopy(parlay, WEEK, started, NOW), null, 'one leg of two started');
 same(publicCopy({...homeBet, isShared: true}, WEEK, games, NOW).stake, null);
 same(publicCopy(won, WEEK, games, WEEK.bettingClosesAt).stake, 100);
 same(publicCopy({...pending, isShared: true}, WEEK, [live], NOW), null, 'in its hold');
+const secret = publicCopy({...homeBet, isShared: true, isAllIn: true, isPractice: true}, WEEK, games, NOW);
+same([secret.isAllIn, secret.isPractice], [null, null], 'an All In or a practice bet tells what is left');
 const kinds = (bet, facts, more = {}) =>
-  feedItemsFor(bet, {facts, bankroll: 500, weekBets: [bet], at: NOW, ...more}).map((item) => item.kind);
+  feedItemsFor(bet, {facts, bankroll: 500, weekBets: [bet], at: NOW, isClosed: true, ...more}).map((item) => item.kind);
 const lostBy1 = [makeFacts('g1', 23, 20)];
 const lost = settled(homeBet, ...lostBy1);
 same(kinds(won, []), [], 'an ordinary win');
@@ -338,9 +340,21 @@ same(kinds(settled(parlay, makeFacts('g1', 30, 20), upset), []), ['bigWin']);
 same(kinds(lost, lostBy1), ['badBeat'], 'lost by half a point');
 same(kinds(lost, lostBy1, {bankroll: 0}), ['badBeat', 'bust']);
 same(kinds({...won, isAllIn: true}, []), ['allIn']);
-same(kinds({...lost, isPractice: true}, lostBy1, {bankroll: 0}), []);
+same(kinds({...lost, isPractice: true}, lostBy1, {bankroll: 0}), ['badBeat']);
+const open = {isClosed: false, bankroll: 0};
+same(kinds({...won, isAllIn: true}, [], open), [], 'an All In is told once betting closes');
+same(kinds(lost, lostBy1, open), ['badBeat'], 'and so is an empty bankroll');
+same(kinds({...won, stake: 100000, payout: 190000}, []), [], 'the amount never makes a big win');
+const at = (price) => ({...won, legs: [{...won.legs[0], price}]});
+same([kinds(at(299), [], open), kinds(at(300), [], open)], [[], ['bigWin']]);
+const later = {...lost, id: 'ana.later', settledAt: lost.settledAt + 1};
 same(
-  feedItemsFor(lost, {facts: lostBy1, bankroll: 9, weekBets: [], at: NOW})[0].text,
+  [lost, later].map((bet) => kinds(bet, [], {bankroll: 0, weekBets: [lost, later]}).includes('bust')),
+  [false, true],
+  'only the last loss is the bust',
+);
+same(
+  feedItemsFor(lost, {facts: lostBy1, bankroll: 9, weekBets: [], at: NOW, isClosed: false})[0].text,
   'lost Chiefs -3.5 by half a point',
 );
 same(sharedBetItem({...homeBet, isShared: true}, NOW).text, 'is on Chiefs -3.5 at -110');

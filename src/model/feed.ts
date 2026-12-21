@@ -1,14 +1,15 @@
-/* Which moments of a bet everyone hears about. Before betting closes the texts never name chips: a stake is still a
-   secret then. The interface puts the member's name in front ("… hit a 4-leg parlay at +1120"). */
+/* Which moments of a bet everyone hears about. Before betting closes neither a text nor which items there are may hint
+   at chips: stakes and bankrolls are still secret then, so an All In or an empty bankroll is told only after. The interface puts the member's name in front ("… hit a 4-leg parlay at +1120"). */
 import {isBroke} from './limits.ts';
 import {formatPrice, parlayPrice} from './odds.ts';
 import {type GameFacts, legMargin} from './settlement.ts';
 import type {Bet, BetLeg, FeedItem, FeedKind, Game, Week} from './types.ts';
 import {betVisibility} from './visibility.ts';
 
-/** a win worth telling: this much profit, or a price this long */
+/** a win worth telling has a price this long; the amount never decides, for the item alone would give the stake away */
+const BIG_WIN_PRICE = 300;
+/** a win this large is big to its own bettor (the results reveal): never for what others see */
 export const BIG_WIN_PROFIT = 300;
-const BIG_WIN_PRICE = 400;
 /** lost by no more than this: half a point on a total, one point on a spread */
 const BAD_BEAT_MARGIN = 1;
 /** a parlay this long, one leg short */
@@ -52,33 +53,49 @@ export interface FeedContext {
   bankroll: number;
   weekBets: readonly Bet[];
   at: number;
+  /** betting has closed for the week */
+  isClosed: boolean;
+}
+
+/** out of chips, and this was the bet that did it: the last one lost */
+function isBust(bet: Bet, bankroll: number, weekBets: readonly Bet[]): boolean {
+  if (bet.isPractice || !isBroke(bankroll, weekBets)) return false;
+  const order = (one: Bet) => one.settledAt ?? 0;
+  return !weekBets.some(
+    (other) =>
+      other.id !== bet.id &&
+      !other.isPractice &&
+      other.status === 'lost' &&
+      (order(other) > order(bet) || (order(other) === order(bet) && other.id > bet.id)),
+  );
 }
 
 /**
  * The items a bet deserves once it has settled. Ids are stable: after a correction, store what this returns and delete
  * the bet's other items.
  */
-export function feedItemsFor(bet: Bet, {facts, bankroll, weekBets, at}: FeedContext): FeedItem[] {
-  if (bet.isPractice || (bet.status !== 'won' && bet.status !== 'lost')) return [];
+export function feedItemsFor(bet: Bet, {facts, bankroll, weekBets, at, isClosed}: FeedContext): FeedItem[] {
+  // practice bets too: one that others see without its items would show that it is one
+  if (bet.status !== 'won' && bet.status !== 'lost') return [];
   const items: FeedItem[] = [];
-  if (bet.isAllIn) {
+  if (isClosed && bet.isAllIn)
     items.push(itemFor(bet, 'allIn', `went all in on ${describe(bet)} and ${bet.status}`, at));
-  } else if (bet.status === 'won') {
+  if (bet.status === 'won') {
     const price = parlayPrice(bet.legs.filter((leg) => leg.result === 'won').map((leg) => leg.price));
-    if (price >= BIG_WIN_PRICE || bet.payout - bet.stake >= BIG_WIN_PROFIT)
-      items.push(itemFor(bet, 'bigWin', `hit ${describe(bet)}`, at));
+    if (price >= BIG_WIN_PRICE) items.push(itemFor(bet, 'bigWin', `hit ${describe(bet)}`, at));
   }
   if (bet.status === 'lost') {
     const badBeat = badBeatText(bet, facts);
     if (badBeat) items.push(itemFor(bet, 'badBeat', badBeat, at));
-    if (isBroke(bankroll, weekBets)) items.push(itemFor(bet, 'bust', 'is out of chips for the week', at));
+    if (isClosed && isBust(bet, bankroll, weekBets))
+      items.push(itemFor(bet, 'bust', 'is out of chips for the week', at));
   }
   return items;
 }
 
 /** a bet its bettor chose to show before the game */
 export function sharedBetItem(bet: Bet, at: number): FeedItem | null {
-  if (!bet.isShared || bet.isPractice || bet.status !== 'open') return null;
+  if (!bet.isShared || bet.status !== 'open') return null;
   return itemFor(bet, 'sharedBet', `is on ${describe(bet)}`, at);
 }
 
