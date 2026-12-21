@@ -37,6 +37,8 @@ export interface StoredBet extends Bet {
   auditAt: number | null;
   /** by leg: when its market had last moved as the bet was accepted */
   lineMovedAt: number[];
+  /** what the server itself read as a live bet was placed, by leg; null for a pregame bet */
+  quote: {at: number; legs: {line: number | null; price: number}[]} | null;
 }
 
 /** weeks/{weekId} */

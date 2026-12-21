@@ -32,6 +32,8 @@ export const feeds = {
   props: new Map<string, Market[]>(),
   plays: new Map<string, Play[]>(),
   boxScores: new Map<string, Record<string, PlayerLine>>(),
+  /** games whose play-by-play cannot be read */
+  brokenPlays: new Set<string>(),
   /** SportsGameOdds events used */
   events: 0,
   reads: {scoreboard: 0, gameOdds: 0, props: 0},
@@ -67,7 +69,10 @@ const source: FeedSource = {
     const markets = (feeds.props.get(game.id) ?? []).map((market) => ({...market, checkedAt: clock.now}));
     return {games: [{gameId: game.id, sgoEventId: 'event-' + game.id, markets}], events};
   },
-  plays: async (_league, gameId) => feeds.plays.get(gameId) ?? [],
+  async plays(_league, gameId) {
+    if (feeds.brokenPlays.has(gameId)) throw new Error('no plays');
+    return feeds.plays.get(gameId) ?? [];
+  },
   boxScore: async ({id}) => (feeds.boxScores.has(id) ? {players: feeds.boxScores.get(id) ?? null} : null),
 };
 export const server: Server = {
@@ -84,7 +89,8 @@ beforeEach(async () => {
     method: 'DELETE',
   });
   await realtime.ref().remove();
-  for (const map of [feeds.games, feeds.markets, feeds.props, feeds.plays, feeds.boxScores]) map.clear();
+  for (const map of [feeds.games, feeds.markets, feeds.props, feeds.plays, feeds.boxScores, feeds.brokenPlays])
+    map.clear();
   Object.assign(feeds, {events: 0, requests: [], isDown: false, duringOdds: null});
   feeds.reads = {scoreboard: 0, gameOdds: 0, props: 0};
   clock.now = THURSDAY;
@@ -143,6 +149,8 @@ export async function addGame(id: string, change: Partial<Game> = {}): Promise<G
   };
   feeds.games.set(id, game);
   await firestore.doc('games/' + id).set(game);
+  // as the boards do
+  if (game.state === 'live') await realtime.ref(`playing/${game.league}/${id}`).set(true);
   return game;
 }
 /** a point spread, home at `line`; live when asked */

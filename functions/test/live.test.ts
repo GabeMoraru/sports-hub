@@ -74,7 +74,7 @@ test('watching a game that is not being played reads nothing', async () => {
   await addGame('402');
   await watch('402');
   await watch('999');
-  assert.equal(await pollLive(server, 'a'), 'done');
+  assert.equal(await pollLive(server, 'a'), 'idle');
   assert.equal(feeds.reads.gameOdds, 0);
 });
 
@@ -207,4 +207,69 @@ test('a feed that is down leaves the game as it was and the bet waiting', async 
   await pollLive(server, 'd');
   assert.equal((await storedBet(bet.id)).status, 'rejected', 'but not for ever');
   assert.equal(await chipsOf('ann'), 1000);
+});
+
+test('a member who watches thousands of made-up games costs one small read and hides nobody', async () => {
+  await setUp();
+  await server.realtime
+    .ref('watching')
+    .set(Object.fromEntries(Array.from({length: 3000}, (_, index) => [String(100 + index), {ben: true}])));
+  await watch();
+  const asked: string[] = [];
+  const counting = new Proxy(server.realtime, {
+    get: (target, name) =>
+      name === 'ref' ? (path: string) => (asked.push(path), target.ref(path)) : Reflect.get(target, name),
+  });
+  assert.equal(await pollLive({...server, realtime: counting}, 'a'), 'done');
+  assert.equal(feeds.reads.gameOdds, 6);
+  assert.ok(!asked.includes('watching'), 'the whole list is never downloaded');
+});
+
+test('not telling the server that one is watching is no way around the past-posting check', async () => {
+  await setUp();
+  const scoredAt = START + SECOND;
+  setClock(scoredAt + 2 * SECOND);
+  const bet = await placeBet(server, 'ann', liveSlip());
+  // the poller sees this game for the first time at the end of the hold: the line never moved
+  // reading takes a moment, which is no sign of a move
+  feeds.duringOdds = () => passTime(SECOND);
+  passTime(35 * SECOND);
+  await pollLive(server, 'a');
+  assert.equal((await storedBet(bet.id)).status, 'open');
+  feeds.plays.set('401', [play(scoredAt, 42)]);
+  passTime(6 * MINUTE);
+  await auditLiveBets(server);
+  assert.equal((await storedBet(bet.id)).status, 'void');
+});
+
+test('a line that moved during an unwatched hold had noticed the score', async () => {
+  await setUp();
+  const scoredAt = START + SECOND;
+  setClock(scoredAt + 2 * SECOND);
+  const bet = await placeBet(server, 'ann', liveSlip());
+  setSpread('401', 105, live);
+  passTime(35 * SECOND);
+  await pollLive(server, 'a');
+  feeds.plays.set('401', [play(scoredAt, 42)]);
+  passTime(6 * MINUTE);
+  await auditLiveBets(server);
+  assert.equal((await storedBet(bet.id)).status, 'open');
+});
+
+test('one game without a play-by-play does not stop the check of the others', async () => {
+  await setUp();
+  await addGame('402', {startsAt: TIP_OFF, state: 'live', homeScore: 1, awayScore: 0});
+  setSpread('402', -110, live);
+  const scoredAt = START + SECOND;
+  setClock(scoredAt + 2 * SECOND);
+  const stuck = await placeBet(server, 'ann', slip('402', {stake: 50}, {marketId: '402:spread:live'}));
+  const late = await placeBet(server, 'ann', liveSlip());
+  await pollLive(server, 'a');
+  feeds.brokenPlays.add('402');
+  feeds.plays.set('401', [play(scoredAt, 42)]);
+  passTime(6 * MINUTE);
+  await auditLiveBets(server);
+  assert.equal((await storedBet(late.id)).status, 'void');
+  assert.equal((await storedBet(stuck.id)).status, 'open');
+  assert.ok((((await storedBet(stuck.id)) as StoredBet).auditAt ?? 0) > server.now(), 'and is tried again later');
 });

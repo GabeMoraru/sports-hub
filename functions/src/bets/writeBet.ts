@@ -38,6 +38,7 @@ export function plainBet(stored: StoredBet): Bet {
     revealAt: _revealAt,
     auditAt: _auditAt,
     lineMovedAt: _lineMovedAt,
+    quote: _quote,
     ...bet
   } = stored;
   return bet;
@@ -45,6 +46,8 @@ export function plainBet(stored: StoredBet): Bet {
 
 const SETTLED_KINDS: readonly FeedKind[] = ['allIn', 'bigWin', 'badBeat', 'bust'];
 const isGraded = ({status}: Bet) => status === 'won' || status === 'lost' || status === 'push' || status === 'void';
+
+const isCalledOff = ({state}: Game) => state === 'canceled' || state === 'postponed';
 
 export interface BetChange {
   /** null for a new bet */
@@ -58,7 +61,7 @@ export interface BetChange {
   ledger: readonly LedgerEntry[];
   /** final scores and player statistics, for the words in the feed */
   facts?: readonly GameFacts[];
-  notes?: Partial<Pick<StoredBet, 'auditAt' | 'lineMovedAt'>>;
+  notes?: Partial<Pick<StoredBet, 'auditAt' | 'lineMovedAt' | 'quote'>>;
 }
 
 /** Call it after every other read of the transaction: it reads what it still needs, then writes. */
@@ -71,6 +74,8 @@ export async function writeBet(server: Server, transaction: Transaction, change:
 
   const copy = publicCopy(plainBet(next as StoredBet), week, games, now);
   const lastGameStartsAt = Math.max(...next.legs.map((leg) => leg.gameStartsAt));
+  // a game that was called off never starts: the bet shows when betting closes
+  const nextRevealAt = games.some(isCalledOff) ? Math.max(week.bettingClosesAt, now + 2 * MINUTE) : now + 2 * MINUTE;
   const isWaiting = next.status === 'pending' || next.status === 'oddsChanged' || next.status === 'rejected';
   const stored: StoredBet = {
     // `next` may still carry the old notes: every one of them is worked out again
@@ -82,9 +87,10 @@ export async function writeBet(server: Server, transaction: Transaction, change:
     isStakePublic: copy !== null && copy.stake !== null,
     lastGameStartsAt,
     // a late start is looked at again soon; a bet nobody may see yet, for another reason, when it changes
-    revealAt: copy || isWaiting ? NEVER : lastGameStartsAt > now ? lastGameStartsAt : now + 2 * MINUTE,
+    revealAt: copy || isWaiting ? NEVER : lastGameStartsAt > now ? lastGameStartsAt : nextRevealAt,
     auditAt: before?.auditAt ?? null,
     lineMovedAt: before?.lineMovedAt ?? [],
+    quote: before?.quote ?? null,
     ...change.notes,
   };
   const isUnchanged =

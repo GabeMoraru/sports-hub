@@ -192,7 +192,7 @@ await check(ALLOWED, realtime('alice', 'DELETE', 'watching/401/alice'), 'and tha
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/bob', true), 'nobody watches for someone else');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/alice', {big: 'x'}), 'or stores data there');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/x-y/alice', true), 'or watches what is not a game');
-for (const path of ['live/401', 'members/sam', 'server/pollerLease', 'members/alice', 'elsewhere'])
+for (const path of ['live/401', 'playing/nba/401', 'members/sam', 'server/pollerLease', 'members/alice', 'elsewhere'])
   await check(REALTIME_REFUSED, realtime('alice', 'PUT', path, true), `a member can not write ${path}`);
 for (const path of ['members', 'watching', 'server/pollerLease', ''])
   await check(REALTIME_REFUSED, realtime('alice', 'GET', path), `a member can not read /${path}`);

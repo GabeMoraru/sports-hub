@@ -13,6 +13,8 @@ const ROUND = 10 * SECOND;
 const RUN = 56 * SECOND;
 /** how long a run waits for the one before it to finish */
 const TAKEOVER = 12 * SECOND;
+/** a game read again within this has been followed all along */
+const LONGEST_GAP = 30 * SECOND;
 
 /** live/{gameId} */
 export interface LiveNode {
@@ -20,6 +22,8 @@ export interface LiveNode {
   game: Game;
   markets: Market[];
   checkedAt: number;
+  /** read without a long gap since then: a move found by the first read may have happened any time before it */
+  followedSince: number;
 }
 /** the Realtime Database drops nulls and empty lists */
 type StoredLiveNode = Partial<LiveNode> | null;
@@ -28,9 +32,16 @@ const liveBets = (server: Server) => server.firestore.collection('bets');
 const waitingBets = (server: Server) =>
   readAll<StoredBet>(liveBets(server).where('status', 'in', ['pending', 'oddsChanged']));
 
+/** Asked game by game, and only of games being played: a phone may write any number of made-up ones under watching/. */
 async function readWatched(server: Server): Promise<string[]> {
-  const watching = (await server.realtime.ref('watching').get()).val() as Record<string, unknown> | null;
-  return Object.keys(watching ?? {}).filter(isGameId);
+  const playing = (await server.realtime.ref('playing').get()).val() as Record<string, Record<string, true>> | null;
+  const gameIds = Object.values(playing ?? {})
+    .flatMap((games) => Object.keys(games))
+    .filter(isGameId);
+  const isWatched = await Promise.all(
+    gameIds.map(async (id) => (await server.realtime.ref('watching/' + id).get()).exists()),
+  );
+  return gameIds.filter((_, index) => isWatched[index]);
 }
 
 export interface PollMemory {
@@ -54,7 +65,9 @@ async function findLiveGames(server: Server, gameIds: ReadonlySet<string>, memor
       })),
       prop: market.prop ?? null,
     }));
-    memory.nodes.set(game.id, {gameId: game.id, game, markets, checkedAt: 0});
+    const isFollowed = server.now() - (stored?.checkedAt ?? 0) <= LONGEST_GAP;
+    const followedSince = isFollowed ? (stored?.followedSince ?? 0) : 0;
+    memory.nodes.set(game.id, {gameId: game.id, game, markets, checkedAt: 0, followedSince});
   }
   for (const id of unknown) if (!memory.nodes.has(id)) memory.idle.add(id);
   return [...gameIds].flatMap((id) => memory.nodes.get(id)?.game ?? []);
@@ -88,15 +101,19 @@ async function readGame(
   // a market the source no longer lists is locked while the game goes on
   for (const old of before.markets)
     if (!markets.some(({id}) => id === old.id)) markets.push({...old, status: 'suspended', checkedAt: server.now()});
+  const readAt = server.now();
+  const isGap = before.checkedAt > 0 && readAt - before.checkedAt > LONGEST_GAP;
   const node: LiveNode = {
     gameId: game.id,
     game: current,
     markets: isPlaying ? markets : markets.map((market): Market => ({...market, status: 'closed'})),
-    checkedAt: server.now(),
+    checkedAt: readAt,
+    followedSince: isGap || !before.followedSince ? readAt : before.followedSince,
   };
 
   // only what changed: every phone watching downloads each change
   const update: Record<string, unknown> = {gameId: game.id, checkedAt: node.checkedAt};
+  if (before.checkedAt === 0 || before.followedSince !== node.followedSince) update.followedSince = node.followedSince;
   if (before.checkedAt === 0 || JSON.stringify(before.game) !== JSON.stringify(current)) update.game = current;
   if (before.checkedAt === 0 || before.markets.length !== node.markets.length) update.markets = node.markets;
   else

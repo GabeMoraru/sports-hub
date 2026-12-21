@@ -47,8 +47,9 @@ export function createEspn({fetch, now = Date.now}: EspnOptions) {
     },
     /** spread, total and moneyline, pregame and, while ESPN has them, live */
     async gameOdds(league: League, gameId: string): Promise<Market[]> {
-      const json = await read(`${competition(league, gameId)}/odds`);
-      return parseGameOdds(league, gameId, json, now());
+      // a slow answer may be as old as its question
+      const checkedAt = now();
+      return parseGameOdds(league, gameId, await read(`${competition(league, gameId)}/odds`), checkedAt);
     },
     async roster(league: League, teamId: string): Promise<RosterPlayer[]> {
       // without a limit a college football roster stops at 100

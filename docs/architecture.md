@@ -57,7 +57,8 @@ game's props were read) and `settlements/{gameId}` (games to grade, and when to 
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
 changes when a game's state, start or final score does; the running score is on the board and in `live/`.
 
-Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt}`, `members/{memberId}` is true for each member
+Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince}`, `playing/{league}/{gameId}` is true
+while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
 (its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone
 while it shows a live board (removed on disconnect). The live poller reads only games someone watches or has a live bet on.
 
@@ -91,7 +92,8 @@ be under 12 seconds old when the bet is stored, or it is read again. An ESPN pro
 minutes. When the source does not answer, or the budget is spent, the bet is refused (`marketSuspended`).
 
 SportsGameOdds events: 300 a day and 2,100 a month for opening games, 2,400 a month with bets. A game's first read looks for its
-id among up to 20 games starting at the same time and stores all their props; later reads cost 1.
+id among up to 20 games starting at the same time and stores all their props; later reads cost 1, and so does an empty answer
+or a refusal.
 
 ## A live bet
 
@@ -100,7 +102,8 @@ id among up to 20 games starting at the same time and stores all their props; la
 3. Same line and the same or a better price: `open`, at the new price. A worse price or another line: `oddsChanged`; the new terms
    are in `offer` for 30 seconds, and accepting starts a second hold of 20 seconds. Suspended: `rejected`, stake returned.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet
-   reflected is `void` ("placed after the score"). Sportsbooks call this past posting.
+   reflected is `void` ("placed after the score"). Sportsbooks call this past posting. When the server was not yet following
+   the game, a line that still stood as it did at the tap counts as not having moved since.
 
 ## House limits
 

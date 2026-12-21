@@ -1,6 +1,6 @@
 /* The end of a live bet's hold: decided by the rules from prices read after it (src/model/liveHold.ts). */
 import {answerOffer, decideHold, holdEndsAt} from '../../../src/model/liveHold.ts';
-import type {Market} from '../../../src/model/types.ts';
+import type {BetLeg, Market} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {AUDIT_AFTER} from '../bets/settle.ts';
 import {propsForBet} from '../lines/props.ts';
@@ -46,11 +46,22 @@ async function endHold(server: Server, waiting: StoredBet, nodes: ReadonlyMap<st
     return [];
   });
   const markets = [...live, ...unread, ...pregame];
-  const movedAt = (marketId: string) => markets.find(({id}) => id === marketId)?.movedAt ?? 0;
+  // A move the poller found on its first look at a game may be older than that look. If the line still stood where it
+  // was when the bet was placed, it had moved by then or not at all: nobody escapes the past-posting check by betting on
+  // a game the server was not following.
+  const movedAt = ({marketId, gameId, side}: BetLeg, index: number) => {
+    const market = markets.find(({id}) => id === marketId);
+    if (!market) return 0;
+    const isSeen = market.movedAt > (nodes.get(gameId)?.followedSince ?? 0);
+    const quoted = waiting.quote?.legs[index];
+    const now = market.selections.find((selection) => selection.side === side);
+    const isAsQuoted = !!quoted && now?.line === quoted.line && now.price === quoted.price;
+    return !isSeen && isAsQuoted ? Math.min(market.movedAt, waiting.quote?.at ?? 0) : market.movedAt;
+  };
   await changeBet(server, waiting.id, (bet, situation) => decideHold(bet, markets, situation.now), {
     notes: (next) =>
       next.status === 'open' && next.acceptedAt !== null
-        ? {lineMovedAt: next.legs.map((leg) => movedAt(leg.marketId)), auditAt: next.acceptedAt + AUDIT_AFTER}
+        ? {lineMovedAt: next.legs.map(movedAt), auditAt: next.acceptedAt + AUDIT_AFTER}
         : undefined,
   });
 }

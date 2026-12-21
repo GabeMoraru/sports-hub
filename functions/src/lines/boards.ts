@@ -102,6 +102,11 @@ export async function refreshBoard(server: Server, league: League, memory: Board
     return;
   }
 
+  // the games the live poller may be asked to read (poll.ts), before anyone sees them as live
+  const playing = (some: readonly Game[]) => some.filter(({state}) => state === 'live').map(({id}) => id);
+  if (!stored || playing(games).join() !== playing(before.games).join())
+    await server.realtime.ref('playing/' + league).set(Object.fromEntries(playing(games).map((id) => [id, true])));
+
   const batch = server.firestore.batch().set(reference, board);
   const gamesBefore = new Map(before.games.map((game) => [game.id, game]));
   for (const game of games) {

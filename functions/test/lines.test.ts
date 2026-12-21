@@ -5,6 +5,8 @@ import type {Game, Market} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
 import {createBoardMemory, refreshBoard, refreshBoards} from '../src/lines/boards.ts';
 import {mergeProps, openGame} from '../src/lines/props.ts';
+import type {FetchResponse} from '../src/feeds/http.ts';
+import {createRealFeeds} from '../src/realFeeds.ts';
 import {HOUR, MINUTE, SECOND, type StoredBoard} from '../src/server.ts';
 import {pickBoostedGame} from '../src/weeks/runWeeks.ts';
 import {weekBoundsAt} from '../../src/model/week.ts';
@@ -70,6 +72,7 @@ test('a start closes the pregame lines and removes the props', async () => {
   await refreshBoards(server, memory);
   assert.deepEqual((await board())?.markets, []);
   assert.equal((await read<Game>('games/401'))?.state, 'live');
+  assert.deepEqual((await server.realtime.ref('playing').get()).val(), {nba: {401: true}});
   assert.equal(await read('props/401'), undefined);
 });
 
@@ -182,4 +185,51 @@ test('the boosted game is Sunday’s last NFL game, or the next league’s, or n
   assert.equal(pickBoostedGame(games, bounds), '3');
   assert.equal(pickBoostedGame(games.slice(0, 1), bounds), '1');
   assert.equal(pickBoostedGame([], bounds), null);
+});
+
+test('SportsGameOdds failing or answering with nothing is counted as what it costs: one event', async () => {
+  await addMember('ann');
+  await addGame('601', {league: 'nfl'});
+  const used = async () => {
+    const {days} = (await read<{days: Record<string, number>}>('server/sgoBudget')) ?? {days: {}};
+    return Object.values(days).reduce((a, b) => a + b, 0);
+  };
+  const hub = (answer: () => Promise<FetchResponse>) => ({
+    ...server,
+    feeds: createRealFeeds({
+      fetch: async (url) =>
+        url.includes('sportsgameodds') ? answer() : {ok: true, status: 200, json: async () => ({athletes: []})},
+      now: server.now,
+      sgoApiKey: () => 'made-up',
+    }),
+  });
+  const failing = hub(async () => ({ok: false, status: 503, json: async () => null}));
+  await assert.rejects(openGame(failing, 'ann', {gameId: '601'}));
+  assert.equal(await used(), 1);
+  passTime(MINUTE);
+  await openGame(
+    hub(async () => ({ok: true, status: 200, json: async () => ({data: []})})),
+    'ann',
+    {gameId: '601'},
+  );
+  assert.equal(await used(), 2);
+});
+
+test('a roster ESPN does not give costs no events', async () => {
+  await addMember('ann');
+  await addGame('601', {league: 'nfl'});
+  let sgoReads = 0;
+  const hub = {
+    ...server,
+    feeds: createRealFeeds({
+      fetch: async (url) => {
+        if (url.includes('sportsgameodds')) sgoReads++;
+        return {ok: false, status: 500, json: async () => null};
+      },
+      now: server.now,
+      sgoApiKey: () => 'made-up',
+    }),
+  };
+  await assert.rejects(openGame(hub, 'ann', {gameId: '601'}));
+  assert.equal(sgoReads, 0);
 });

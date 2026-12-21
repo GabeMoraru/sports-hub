@@ -151,7 +151,17 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
         const {code, marketId} = decision;
         throw new Refusal(code, {marketId, ...(code === 'oddsChanged' && {legs: freshNumbers(slip, markets)})});
       }
-      await writeBet(server, transaction, {before: null, next: decision.bet, week, games, chips, ledger: []});
+      const {bet} = decision;
+      const legs = freshNumbers(slip, markets).map(({line, price}) => ({line, price}));
+      await writeBet(server, transaction, {
+        before: null,
+        next: bet,
+        week,
+        games,
+        chips,
+        ledger: [],
+        notes: {quote: bet.status === 'pending' ? {at: quotedAt, legs} : null},
+      });
       return decision.bet;
     });
     if (bet) return bet;
