@@ -1,0 +1,183 @@
+/* Settling: grading legs from final scores and box scores, and the ledger that turns results into chips. Everything
+   here is safe to run again: the same facts give the same bet and no new ledger entries. */
+import {WEEKLY_BANKROLL} from './limits.ts';
+import {payoutOf} from './odds.ts';
+import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PropStat} from './types.ts';
+
+export interface PlayerLine {
+  /** took part in the game at all; false is "did not play" and voids the bet */
+  didPlay: boolean;
+  /** a stat left out counts as zero */
+  stats: Partial<Record<PropStat, number>>;
+}
+export interface GameFacts extends Pick<Game, 'id' | 'state' | 'homeScore' | 'awayScore'> {
+  /** by ESPN athlete id. Null until the final box score is in; then a player who is not in it did not play. */
+  players: Record<string, PlayerLine> | null;
+}
+
+function statOf(player: PlayerLine, stat: PropStat): number {
+  const {stats} = player;
+  if (stat === 'pointsReboundsAssists' && stats.pointsReboundsAssists === undefined)
+    return (stats.points ?? 0) + (stats.rebounds ?? 0) + (stats.assists ?? 0);
+  return stats[stat] ?? 0;
+}
+
+/**
+ * How far a leg won (positive) or lost (negative) by, in points or in the stat; 0 is a push. Null when there is nothing
+ * to measure: not final, no box score yet, or the player did not play.
+ */
+export function legMargin(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>, facts: GameFacts): number | null {
+  if (facts.state !== 'final') return null;
+  const {side, line} = leg;
+  if (leg.marketKind === 'playerProp') {
+    const player = leg.prop && facts.players?.[leg.prop.playerId];
+    if (!leg.prop || !player?.didPlay) return null;
+    const value = statOf(player, leg.prop.stat);
+    // "to score a touchdown", "25+": reaching the number is enough, so it cannot push
+    if (side === 'yes') return value - (line === null ? 0.5 : Math.ceil(line) - 0.5);
+    return side === 'under' ? (line ?? 0) - value : value - (line ?? 0);
+  }
+  const {homeScore, awayScore} = facts;
+  if (homeScore === null || awayScore === null) return null;
+  if (leg.marketKind === 'total') {
+    const total = homeScore + awayScore;
+    return side === 'under' ? (line ?? 0) - total : total - (line ?? 0);
+  }
+  const lead = side === 'home' ? homeScore - awayScore : awayScore - homeScore;
+  return leg.marketKind === 'spread' ? lead + (line ?? 0) : lead;
+}
+
+/** `open` when the facts cannot tell yet */
+export function gradeLeg(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>, facts: GameFacts): LegResult {
+  if (facts.state === 'canceled' || facts.state === 'postponed') return 'void';
+  const margin = legMargin(leg, facts);
+  if (margin !== null) return margin > 0 ? 'won' : margin < 0 ? 'lost' : 'push';
+  const didNotPlay = facts.state === 'final' && leg.marketKind === 'playerProp' && facts.players !== null;
+  return didNotPlay ? 'void' : 'open';
+}
+
+function statusFrom(legs: readonly BetLeg[]): BetStatus {
+  const has = (result: LegResult) => legs.some((leg) => leg.result === result);
+  if (has('lost')) return 'lost';
+  if (has('open')) return 'open';
+  if (has('won')) return 'won';
+  return has('push') ? 'push' : 'void';
+}
+
+/** the bet with these leg results: a pushed or voided leg drops out of a parlay's price */
+function withResults(bet: Bet, results: readonly LegResult[], at: number): Bet {
+  if (results.every((result, index) => result === bet.legs[index].result)) return bet;
+  const legs = bet.legs.map((leg, index) => ({...leg, result: results[index]}));
+  const status = statusFrom(legs);
+  const prices = legs.filter((leg) => leg.result !== 'push' && leg.result !== 'void').map((leg) => leg.price);
+  return {
+    ...bet,
+    legs,
+    status,
+    payout: payoutOf(bet.stake, prices, bet.boostPercent),
+    settledAt: status === 'open' ? null : status === bet.status ? bet.settledAt : at,
+  };
+}
+
+/** accepted and not called off. A void is final: nothing learned later brings the bet back. */
+const canSettle = (bet: Bet) => ['open', 'won', 'lost', 'push'].includes(bet.status);
+
+/** Grades a bet with whatever is known now. Returns the same object when nothing changed; a corrected score regrades. */
+export function settleBet(bet: Bet, facts: readonly GameFacts[], at: number): Bet {
+  if (!canSettle(bet)) return bet;
+  const results = bet.legs.map((leg) => {
+    const game = facts.find((candidate) => candidate.id === leg.gameId);
+    if (!game || leg.result === 'void') return leg.result;
+    const result = gradeLeg(leg, game);
+    return result === 'open' ? leg.result : result;
+  });
+  return withResults(bet, results, at);
+}
+
+/** takes legs out of a bet, by game: a past-posted live leg, mostly. The rest of a parlay stands. */
+export function voidLegs(bet: Bet, gameIds: readonly string[], at: number): Bet {
+  if (!canSettle(bet)) return bet;
+  const results = bet.legs.map((leg) => (gameIds.includes(leg.gameId) ? 'void' : leg.result));
+  return withResults(bet, results, at);
+}
+
+/** at Tuesday 6:00: a game that never finished gives its stake back, and a bet still in its hold was never made */
+export function closeOutBet(bet: Bet, at: number): Bet {
+  if (bet.status === 'pending' || bet.status === 'oddsChanged')
+    return {...bet, status: 'rejected', offer: null, settledAt: at};
+  const unfinished = bet.legs.filter((leg) => leg.result === 'open').map((leg) => leg.gameId);
+  return voidLegs(bet, unfinished, at);
+}
+
+// ---- the ledger
+
+export function weeklyBankrollEntry(memberId: string, weekId: string, at: number): LedgerEntry {
+  const id = `${weekId}.${memberId}:weeklyBankroll`;
+  return {id, memberId, weekId, betId: null, kind: 'weeklyBankroll', chips: WEEKLY_BANKROLL, at};
+}
+
+function chipsReturned(bet: Bet): number {
+  if (bet.status === 'won') return bet.payout;
+  return bet.status === 'push' || bet.status === 'void' || bet.status === 'rejected' ? bet.stake : 0;
+}
+
+const sumOnce = (entries: readonly LedgerEntry[]) =>
+  [...new Map(entries.map((entry) => [entry.id, entry])).values()].reduce((sum, entry) => sum + entry.chips, 0);
+
+/**
+ * The entries still missing for the ledger to say what the bet says. Run it in one transaction with the bet's change,
+ * giving every entry the bet already has; none are ever edited, so a changed result adds a correction.
+ */
+export function ledgerFor(bet: Bet, existing: readonly LedgerEntry[], at: number): LedgerEntry[] {
+  if (bet.isPractice) return [];
+  const own = existing.filter((entry) => entry.betId === bet.id);
+  const {memberId, weekId} = bet;
+  const entry = (suffix: string, kind: LedgerEntry['kind'], chips: number): LedgerEntry => ({
+    id: `${bet.id}:${suffix}`,
+    memberId,
+    weekId,
+    betId: bet.id,
+    kind,
+    chips,
+    at,
+  });
+  const added: LedgerEntry[] = [];
+  if (!own.some((candidate) => candidate.kind === 'stake')) added.push(entry('stake', 'stake', -bet.stake));
+  const returned = chipsReturned(bet);
+  const missing = returned - bet.stake - sumOnce([...own, ...added]);
+  if (missing === 0) return added;
+  const corrections = new Set(own.filter((candidate) => candidate.kind === 'correction').map(({id}) => id)).size;
+  const isFirstReturn = corrections === 0 && !own.some(({kind}) => kind === 'payout' || kind === 'refund');
+  if (isFirstReturn) added.push(entry('payout', bet.status === 'won' ? 'payout' : 'refund', missing));
+  else added.push(entry(`correction:${corrections + 1}`, 'correction', missing));
+  return added;
+}
+
+/** Chips left. An entry given twice counts once. A correction can take it below zero: chips already bet were not there. */
+export function bankrollOf(ledger: readonly LedgerEntry[], memberId: string, weekId: string): number {
+  return sumOnce(ledger.filter((entry) => entry.memberId === memberId && entry.weekId === weekId));
+}
+
+export interface WeekSummary {
+  memberId: string;
+  profit: number;
+  /** won, lost or pushed; voids and practice bets aside */
+  settledBets: number;
+}
+/** a member's week in numbers. Chips on unsettled bets count as gone, so close the bets out before the final one. */
+export function summarizeWeek(
+  memberId: string,
+  weekId: string,
+  bets: readonly Bet[],
+  ledger: readonly LedgerEntry[],
+): WeekSummary {
+  const counted = bets.filter(
+    (bet) =>
+      bet.memberId === memberId &&
+      bet.weekId === weekId &&
+      !bet.isPractice &&
+      ['won', 'lost', 'push'].includes(bet.status),
+  );
+  const betEntries = ledger.filter((entry) => entry.kind !== 'weeklyBankroll');
+  return {memberId, profit: bankrollOf(betEntries, memberId, weekId), settledBets: counted.length};
+}
