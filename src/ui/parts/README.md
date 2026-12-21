@@ -31,3 +31,6 @@ materials mean is in DESIGN.md.
 - `TeamShield`: a team's logo or abbreviation.
 - `TabStrip`: tabs inside a screen (leagues, open and settled).
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
+
+**`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);
+`BracketTree` and `MatchPlate` draw the bracket; `Champion` puts the winner on the 3D board (`src/ui/scenes/bracketWall.ts`).
