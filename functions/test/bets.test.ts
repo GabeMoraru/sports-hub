@@ -1,9 +1,10 @@
 // Placing bets: once, within the bankroll, at a price the server has just read, and seen by nobody too early.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Bet} from '../../src/model/types.ts';
+import type {Bet, FeedItem, Game} from '../../src/model/types.ts';
 import {answerOddsChange, placeBet, shareBet} from '../src/bets/placeBet.ts';
-import {revealBets} from '../src/bets/settle.ts';
+import {findOverdueGames, revealBets, settleDueGames} from '../src/bets/settle.ts';
+import type {PublicBet} from '../../src/model/visibility.ts';
 import {HOUR, SECOND} from '../src/server.ts';
 import {runWeeks, createWeekMemory} from '../src/weeks/runWeeks.ts';
 import {
@@ -188,4 +189,38 @@ test('others see a bet when shared or started, and its stake only once betting c
   assert.equal((await read<Bet>('publicBets/' + shared.id))?.stake, 185);
   assert.equal((await read<{status: string}>('weeks/s1-w1'))?.status, 'bettingClosed');
   assert.equal(await codeOf(placeBet(server, 'ann', slip('402'))), 'bettingClosed');
+});
+
+test('before betting closes nothing hints at a stake, a payout or an empty bankroll', async () => {
+  await setUp();
+  await addMember('cat');
+  await addGame('402', {startsAt: MONDAY_NIGHT - HOUR});
+  setSpread('402', 120);
+  setSpread('401', 120);
+  // ann loses everything on one bet, then bets for practice; ben wins big money at a short price
+  const allIn = await placeBet(server, 'ann', slip('401', {stake: 1000, isAllIn: true}, {side: 'away', seenLine: 3.5}));
+  const rich = await placeBet(server, 'ben', slip('401', {stake: 250, isShared: true}, {seenPrice: 120}));
+  setClock(THURSDAY + 9 * HOUR);
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), state: 'final', homeScore: 110, awayScore: 100});
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  const practice = await placeBet(server, 'ann', slip('402', {isShared: true}, {seenPrice: 120}));
+  assert.equal(practice.isPractice, true);
+  assert.equal((await storedBet(allIn.id)).status, 'lost');
+
+  const copy = async (id: string) => (await read<PublicBet>('publicBets/' + id)) as PublicBet;
+  const kinds = async () =>
+    (await server.firestore.collection('feed').get()).docs.map((found) => found.id.split('.').at(-1)?.split(':')[1]);
+  for (const {id} of [allIn, rich, practice]) {
+    const {stake, payout, isAllIn, isPractice} = await copy(id);
+    assert.deepEqual([stake, payout, isAllIn, isPractice], [null, null, null, null]);
+  }
+  assert.deepEqual((await kinds()).sort(), ['sharedBet', 'sharedBet'], 'a practice bet is shared like any other');
+
+  setClock(MONDAY_NIGHT);
+  await runWeeks(server, createWeekMemory());
+  assert.equal((await copy(allIn.id)).isAllIn, true);
+  assert.equal((await copy(practice.id)).isPractice, true);
+  assert.deepEqual((await kinds()).sort(), ['allIn', 'bust', 'sharedBet', 'sharedBet']);
+  assert.equal((await read<FeedItem>(`feed/${allIn.id}:bust`))?.memberId, 'ann');
 });

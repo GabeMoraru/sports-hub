@@ -1,9 +1,15 @@
-/* What others may see of a bet, and when. The stake (and the payout, which gives it away) stays hidden
-   until betting closes for the week, whatever else is out. */
+/* What others may see of a bet, and when. The stake stays hidden until betting closes for the week,
+   whatever else is out, and so does all that hints at it or at the bettor's chips. */
 import type {Bet, Game, Week} from './types.ts';
 
-/** a bet as others see it: stake and payout are null until betting closes */
-export type PublicBet = Omit<Bet, 'stake' | 'payout'> & {stake: number | null; payout: number | null};
+/** a bet as others see it: whatever hints at chips is null until betting closes */
+export interface PublicBet extends Omit<Bet, 'stake' | 'payout' | 'isAllIn' | 'isPractice'> {
+  stake: number | null;
+  payout: number | null;
+  /** null until betting closes: an All In is every chip left, a practice bet says that none are */
+  isAllIn: boolean | null;
+  isPractice: boolean | null;
+}
 export type BetVisibility = 'hidden' | 'withoutStake' | 'full';
 type StartedGame = Pick<Game, 'id' | 'state'>;
 
@@ -31,7 +37,7 @@ export function publicCopy(
 ): PublicBet | null {
   const visibility = betVisibility(bet, week, games, now);
   if (visibility === 'hidden') return null;
-  return visibility === 'full' ? {...bet} : {...bet, stake: null, payout: null};
+  return visibility === 'full' ? {...bet} : {...bet, stake: null, payout: null, isAllIn: null, isPractice: null};
 }
 
 /** remaining chips are private until betting closes; everyone's are public after */

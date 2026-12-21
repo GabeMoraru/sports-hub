@@ -94,7 +94,13 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       keep(settled);
       if (settled.status !== 'open')
         state.feed.unshift(
-          ...feedItemsFor(settled, {facts, bankroll: state.chips[ME] ?? 0, weekBets: state.myBets, at}),
+          ...feedItemsFor(settled, {
+            facts,
+            bankroll: state.chips[ME] ?? 0,
+            weekBets: state.myBets,
+            at,
+            isClosed: at >= state.week.bettingClosesAt,
+          }),
         );
     }
     state.otherBets = state.otherBets.map((bet) => settleBet(bet, facts, at));

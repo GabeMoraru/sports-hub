@@ -6,7 +6,8 @@ import {isUnsettled} from '../../../src/model/limits.ts';
 import {ledgerFor, weeklyBankrollEntry, type GameFacts} from '../../../src/model/settlement.ts';
 import type {Bet, FeedItem, FeedKind, Game, LedgerEntry} from '../../../src/model/types.ts';
 import {publicCopy} from '../../../src/model/visibility.ts';
-import {MINUTE, NEVER, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {isCalledOff} from './settlementDue.ts';
+import {HOUR, MINUTE, NEVER, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 
 /** weeks/{weekId}/bankrolls/{memberId}: the sum of the ledger, kept beside it */
 export interface Bankroll {
@@ -47,8 +48,6 @@ export function plainBet(stored: StoredBet): Bet {
 const SETTLED_KINDS: readonly FeedKind[] = ['allIn', 'bigWin', 'badBeat', 'bust'];
 const isGraded = ({status}: Bet) => status === 'won' || status === 'lost' || status === 'push' || status === 'void';
 
-const isCalledOff = ({state}: Game) => state === 'canceled' || state === 'postponed';
-
 export interface BetChange {
   /** null for a new bet */
   before: StoredBet | null;
@@ -74,8 +73,8 @@ export async function writeBet(server: Server, transaction: Transaction, change:
 
   const copy = publicCopy(plainBet(next as StoredBet), week, games, now);
   const lastGameStartsAt = Math.max(...next.legs.map((leg) => leg.gameStartsAt));
-  // a game that was called off never starts: the bet shows when betting closes
-  const nextRevealAt = games.some(isCalledOff) ? Math.max(week.bettingClosesAt, now + 2 * MINUTE) : now + 2 * MINUTE;
+  // a game that was called off is not about to start
+  const nextRevealAt = now + (games.some(isCalledOff) ? HOUR : 2 * MINUTE);
   const isWaiting = next.status === 'pending' || next.status === 'oddsChanged' || next.status === 'rejected';
   const stored: StoredBet = {
     // `next` may still carry the old notes: every one of them is worked out again
@@ -111,13 +110,18 @@ export async function writeBet(server: Server, transaction: Transaction, change:
   const isNewlyPublic = stored.isPublic && !before?.isPublic;
   const shared = isNewlyPublic ? sharedBetItem(next, now) : null;
   if (shared) items.push(shared);
-  const isNews = isGraded(next) && stored.isPublic && (isNewlyPublic || before?.status !== next.status);
+  const isRegraded = before?.status !== next.status;
+  // betting has closed: what the bet said about its bettor's chips comes out too
+  const isNewlyWhole = stored.isStakePublic && !before?.isStakePublic;
+  const isNews = isGraded(next) && stored.isPublic && (isNewlyPublic || isNewlyWhole || isRegraded);
   if (isNews) {
     const bets = firestore.collection('bets').where('memberId', '==', memberId).where('weekId', '==', week.id);
     const weekBets = (await transaction.get(bets)).docs.map((found) => found.data() as StoredBet);
     const facts = change.facts ?? games.map((game): GameFacts => ({...game, players: null}));
     const withThis = [...weekBets.filter((bet) => bet.id !== id), next];
-    items.push(...feedItemsFor(next, {facts, bankroll: chips, weekBets: withThis, at: now}));
+    items.push(
+      ...feedItemsFor(next, {facts, bankroll: chips, weekBets: withThis, at: now, isClosed: stored.isStakePublic}),
+    );
   }
   const settledReferences = SETTLED_KINDS.map((kind) => firestore.doc(`feed/${id}:${kind}`));
   const posted = isNews ? await transaction.getAll(...settledReferences) : [];
@@ -137,6 +141,7 @@ export async function writeBet(server: Server, transaction: Transaction, change:
     transaction.set(firestore.doc('feed/' + item.id), old ? {...item, at: old.at, reactions: old.reactions} : item);
   }
   // a corrected result takes back what it said before
-  for (const old of posted) if (old.exists && !items.some((item) => item.id === old.id)) transaction.delete(old.ref);
+  if (isRegraded)
+    for (const old of posted) if (old.exists && !items.some((item) => item.id === old.id)) transaction.delete(old.ref);
   return stored;
 }
