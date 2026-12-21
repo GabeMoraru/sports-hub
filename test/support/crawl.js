@@ -241,6 +241,9 @@ export function pageTools() {
   };
 }
 
+/** from the first moment: a sample game that ticks before its scene is up changes the prices, so the controls' names */
+const HOLD_STILL = 'globalThis.paceScaleAtLoad = 500';
+
 /**
  * Taps every control of every scene and calls `check(tap)` with {scene, label, result}; returns the count of taps.
  * Page errors fail the crawl.
@@ -249,6 +252,7 @@ export async function crawlEveryTap(browser, {reducedMotion = 'no-preference', c
   const jobs = [];
   const first = await newPhonePage(browser, {reducedMotion});
   await first.addInitScript(pageTools);
+  await first.addInitScript(HOLD_STILL);
   await open(first);
   for (const scene of SCENES) {
     await first.evaluate(showScene, scene);
@@ -266,6 +270,7 @@ export async function crawlEveryTap(browser, {reducedMotion = 'no-preference', c
     Array.from({length: WORKERS}, async () => {
       const page = await newPhonePage(browser, {reducedMotion});
       await page.addInitScript(pageTools);
+      await page.addInitScript(HOLD_STILL);
       while (mine.length) {
         const {scene, control} = mine.shift();
         // the scene resets the app's state itself: no need to clear storage and load twice
