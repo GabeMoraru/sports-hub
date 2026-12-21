@@ -1,7 +1,7 @@
 // The week's clock: opening, closing, finishing, a crash in the middle, and a whole season to its champion.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Member, WeekResult} from '../../src/model/types.ts';
+import type {Game, Member, WeekResult} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
 import {findOverdueGames, settleDueGames} from '../src/bets/settle.ts';
 import {HOUR, MINUTE, type Server, type StoredWeek} from '../src/server.ts';
@@ -23,6 +23,7 @@ import {
   setClock,
   setSpread,
   slip,
+  storedBet,
   THURSDAY,
 } from './support/hub.ts';
 
@@ -99,6 +100,9 @@ test('Tuesday’s results, standings, records and news', async () => {
   await addGame('406', {startsAt: MONDAY_NIGHT - HOUR});
   setSpread('406');
   await placeBet(server, 'ann', slip('406'));
+  setClock(NEXT_TUESDAY - HOUR);
+  await findOverdueGames(server);
+  await settleDueGames(server);
   setClock(NEXT_TUESDAY + MINUTE);
   await run();
   const {results, season: after} = await outcome();
@@ -239,4 +243,38 @@ test('a season runs to its champion, moves the tiers and starts the next', async
   assert.equal((await read<Member>('members/dan'))?.tier, 'bronze');
   assert.equal((await week('s2-w1'))?.status, 'open');
   assert.equal((await read<{text: string}>('feed/s1-w9:champion'))?.text, 'won the season');
+});
+
+test('a feed that has been down since before the last game ended holds the week open, not for ever', async () => {
+  await addWeek();
+  await addMember('ann');
+  await addGame('406', {startsAt: MONDAY_NIGHT});
+  setSpread('406');
+  const bet = await placeBet(server, 'ann', slip('406'));
+  await addGame('406', {startsAt: MONDAY_NIGHT, state: 'live'});
+  feeds.isDown = true;
+  setClock(NEXT_TUESDAY + MINUTE);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  await run();
+  assert.equal((await storedBet(bet.id)).status, 'open', 'nobody knows yet how it ended');
+  feeds.isDown = false;
+  feeds.games.set('406', {...(feeds.games.get('406') as Game), state: 'final', homeScore: 110, awayScore: 100});
+  passTime(6 * MINUTE);
+  await settleDueGames(server);
+  await run();
+  assert.equal((await storedBet(bet.id)).status, 'won');
+  assert.equal((await week())?.status, 'final');
+});
+
+test('a feed that stays down ends the wait after six hours', async () => {
+  await addWeek();
+  await addMember('ann');
+  await addGame('406', {startsAt: MONDAY_NIGHT});
+  setSpread('406');
+  const bet = await placeBet(server, 'ann', slip('406'));
+  feeds.isDown = true;
+  setClock(NEXT_TUESDAY + 6 * HOUR + MINUTE);
+  await run();
+  assert.equal((await storedBet(bet.id)).status, 'void');
 });

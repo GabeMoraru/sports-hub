@@ -16,6 +16,7 @@ import {closeOutBet, summarizeWeek} from '../../../src/model/settlement.ts';
 import type {
   FeedItem,
   FeedKind,
+  Game,
   HeadToHead,
   LedgerEntry,
   Member,
@@ -25,7 +26,8 @@ import type {
 } from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {forEachBet, HOUR, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
-import {isOver} from '../bets/settlementDue.ts';
+import {OVERDUE_AFTER} from '../bets/settle.ts';
+import {isOver, type Settlement} from '../bets/settlementDue.ts';
 
 /** seasons/{seasonId} */
 export interface StoredSeason {
@@ -119,6 +121,15 @@ function seasonTiers(season: StoredSeason, members: readonly Member[], results: 
   });
 }
 
+/** Are any of these ungraded games over, or long past their time with a feed that has not said lately that they go on? */
+async function isResultMissing(server: Server, games: readonly Game[]): Promise<boolean> {
+  if (games.some(isOver)) return true;
+  const now = server.now();
+  const overdue = games.filter(({startsAt}) => startsAt <= now - OVERDUE_AFTER);
+  const settlements = await Promise.all(overdue.map(({id}) => server.firestore.doc('settlements/' + id).get()));
+  return settlements.some((found) => now - ((found.data() as Settlement | undefined)?.unfinishedAt ?? 0) > 2 * HOUR);
+}
+
 /** False while it has to wait: games that are over still have bets to grade, and their feed may only be down. */
 export async function finalizeWeek(server: Server, weekId: string): Promise<boolean> {
   const {firestore} = server;
@@ -130,7 +141,7 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
     const left = await readAll<StoredBet>(unsettled);
     const ungraded = left.flatMap(({legs}) => legs.filter(({result}) => result === 'open').map(({gameId}) => gameId));
     const games = await readGames(server, [...new Set(ungraded)]);
-    if (games.some(isOver) && server.now() < week.finalizesAt + GRACE) return false;
+    if (server.now() < week.finalizesAt + GRACE && (await isResultMissing(server, games))) return false;
     // from here on only this function changes the week's bets
     await weekReference.update({isFinalizing: true});
   }

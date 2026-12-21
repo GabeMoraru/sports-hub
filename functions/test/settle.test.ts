@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {FeedItem, Game, Market} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
-import {findOverdueGames, settleDueGames} from '../src/bets/settle.ts';
+import {findOverdueGames, revealBets, settleDueGames} from '../src/bets/settle.ts';
 import {createBoardMemory, refreshBoards} from '../src/lines/boards.ts';
-import {HOUR, MINUTE} from '../src/server.ts';
+import {HOUR, MINUTE, type StoredBet} from '../src/server.ts';
+import type {Settlement} from '../src/bets/settlementDue.ts';
 import {
   addGame,
   addMember,
@@ -147,4 +148,42 @@ test('nothing changes once the week is final', async () => {
   await findOverdueGames(server);
   await settleDueGames(server);
   assert.equal((await storedBet(bet.id)).status, 'open');
+});
+
+test('a game that never gets a box score is asked for less and less, and dropped with the week', async () => {
+  await setUp();
+  const id = '401:playerProp:7:points:20.5';
+  const prop: Market = {
+    id,
+    gameId: '401',
+    kind: 'playerProp',
+    phase: 'pregame',
+    status: 'open',
+    selections: [{id: id + ':over', side: 'over', line: 20.5, price: -110}],
+    prop: {playerId: '7', playerName: 'Player 7', teamId: '1', stat: 'points'},
+    checkedAt: 0,
+    movedAt: 0,
+  };
+  feeds.props.set('401', [prop]);
+  await placeBet(server, 'ann', slip('401', {}, {marketId: id, side: 'over', seenLine: 20.5}));
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 110, 100);
+  await findOverdueGames(server);
+  const before = feeds.reads.scoreboard;
+  for (let minute = 0; minute < 6 * 60; minute++, passTime(MINUTE)) await settleDueGames(server);
+  assert.ok(feeds.reads.scoreboard - before < 15, `${feeds.reads.scoreboard - before} reads in six hours`);
+  await addWeek({status: 'final'});
+  passTime(2 * HOUR);
+  await settleDueGames(server);
+  assert.equal(await read<Settlement>('settlements/401'), undefined);
+});
+
+test('a bet on a canceled game is not looked at again every two minutes', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', slip('401'));
+  await addGame('401', {state: 'canceled'});
+  setClock(THURSDAY + 4 * HOUR);
+  await revealBets(server);
+  const {revealAt} = (await storedBet(bet.id)) as StoredBet;
+  assert.ok(revealAt > server.now() + HOUR);
 });

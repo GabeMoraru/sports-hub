@@ -10,6 +10,8 @@ export interface Settlement {
   dueAt: number;
   /** how many times it has been graded: later looks are for corrected statistics */
   checks: number;
+  /** when the feed last said that the game is not over */
+  unfinishedAt?: number;
 }
 
 export const isOver = ({state}: Pick<Game, 'state'>) =>
