@@ -40,3 +40,8 @@ export function openTab(tab: Tab) {
     navigator.resetTo({screen: 'home'}, ...(tab === 'home' ? [] : [{screen: tab}])),
   );
 }
+
+/** shows a screen in place of the current one, so back skips the one it replaced */
+export function replaceScreen(route: AppRoute) {
+  viewTransition('fade', () => navigator.resetTo(...navigator.stack.slice(0, -1), route));
+}

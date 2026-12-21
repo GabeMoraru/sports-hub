@@ -208,6 +208,13 @@ const ticketFor = (key: string, bet: Bet): Ticket => ({
 
 /** follows held live bets to their answer (the server writes it on the bet) */
 $effect.root(() => {
+  // an All In stays all of it when another bet settles meanwhile, also after being refused for the old amount
+  $effect(() => {
+    const canFollow = slip.tickets.every((ticket) => ticket.phase === 'rejected');
+    if (!slip.isAllIn || !canFollow || hub.chips === null || slip.stake === hub.chips) return;
+    slip.tickets = [];
+    slip.stake = hub.chips;
+  });
   $effect(() => {
     for (const ticket of slip.tickets) {
       if (ticket.phase !== 'pending' || !ticket.betId) continue;

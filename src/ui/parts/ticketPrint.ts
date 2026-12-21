@@ -1,5 +1,6 @@
 /* What a ticket says, in the words and numbers it prints: from a placed bet, or from a slip still being filled. */
 import {formatPrice, formatSpread, parlayPrice} from '../../model/odds.ts';
+import type {SlipView} from '../../app/betSlip.svelte.ts';
 import type {Bet, BetLeg, MarketKind, SelectionSide} from '../../model/types.ts';
 
 export type TicketState = 'draft' | 'pending' | 'open' | 'won' | 'lost' | 'push' | 'void';
@@ -21,6 +22,8 @@ export interface TicketPrint {
   figure: number;
   figureLabel: string;
   state: TicketState;
+  /** ink that isn't an ending: "PLACED" */
+  stamp?: string;
 }
 
 const KIND_NAMES: Record<MarketKind, string> = {
@@ -84,3 +87,26 @@ export const numbersOf = (kind: MarketKind, line: number | null, price: number) 
   [line === null ? '' : kind === 'spread' ? formatSpread(line) : String(line), formatPrice(price)]
     .filter(Boolean)
     .join(' ');
+
+/** the slip as the ticket it would print; `kindOf` finds a pick's market kind */
+export function printOfSlip(view: SlipView, kindOf: (marketId: string) => MarketKind | null): TicketPrint | null {
+  const [first] = view.picks;
+  if (!first) return null;
+  const kind = kindOf(first.marketId) ?? 'moneyline';
+  const isParlay = view.mode === 'parlay';
+  const isSingle = view.picks.length === 1;
+  const isMoved = isSingle && !!first.change;
+  return {
+    pick: isSingle ? first.label : isParlay ? `${view.picks.length}-leg parlay` : `${view.picks.length} single bets`,
+    price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
+    detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),
+    previousPrice: isMoved ? numbersOf(kind, first.change!.line, first.change!.price) : undefined,
+    serial: view.phase === 'accepted' ? 'Placed' : view.phase === 'pending' ? 'On hold' : 'Not placed',
+    code: isSingle ? codeOf(kind, first.side) : String(view.picks.length),
+    stake: view.totalStake,
+    figure: view.toWin,
+    figureLabel: 'To win',
+    state: view.phase === 'pending' ? 'pending' : 'draft',
+    stamp: view.phase === 'accepted' ? 'PLACED' : undefined,
+  };
+}

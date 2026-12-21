@@ -32,7 +32,7 @@
   <Paper edges="top" />
   <span class="print">
     <span class="count" {@attach pulse(view.picks.length)}>{view.picks.length}</span>
-    <span class="words">
+    <span class="words" {@attach pulse(title + detail)}>
       <span class="title">{title}</span>
       <span class="detail">{detail}</span>
     </span>

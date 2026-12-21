@@ -41,6 +41,23 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'slip'});
       pick(1);
       break;
+    case 'slipAccepted':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setStake(50);
+      T.slip.tickets = [{key: T.slip.picks[0].key, phase: 'accepted', betId: null, code: null}];
+      break;
+    case 'slipEmpty':
+      navigator.resetTo(home, {screen: 'slip'});
+      break;
+    case 'picks':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(2);
+      void T.openPicks();
+      break;
+    case 'allIn':
+      navigator.resetTo(home, {screen: 'allIn', betId: hub.myBets.find((bet) => bet.status === 'open').id});
+      break;
     case 'settings':
       navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
@@ -52,4 +69,18 @@ export function showScene(name) {
 }
 
 /** every scene the crawlers and the fit test visit */
-export const SCENES = ['home', 'odds', 'oddsPicked', 'bets', 'standings', 'profile', 'game', 'slip', 'settings'];
+export const SCENES = [
+  'home',
+  'odds',
+  'oddsPicked',
+  'bets',
+  'standings',
+  'profile',
+  'game',
+  'slip',
+  'slipAccepted',
+  'slipEmpty',
+  'picks',
+  'allIn',
+  'settings',
+];

@@ -3,14 +3,14 @@
      and void are stamped. Moving to a state plays it; `isRevealed` plays the state it first shows with. It is as wide as
      its parent and 234 px tall. Stamps stay below the perforation: ink may cross a figure, never the pick. -->
 <script lang="ts">
-  import {arrive, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
+  import {animate, arrive, DURATION, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
   import Paper from './Paper.svelte';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
   let {print, isRevealed = false}: {print: TicketPrint; isRevealed?: boolean} = $props();
 
   const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
-  const stamp = $derived(STAMPS[print.state]);
+  const stamp = $derived(print.stamp ?? STAMPS[print.state]);
   const isLost = $derived(print.state === 'lost');
   // a short pick is set as large as it goes; a long one steps down and may take two lines
   const pickSize = $derived(print.pick.length <= 13 ? 'large' : print.pick.length <= 19 ? 'medium' : 'small');
@@ -28,14 +28,22 @@
     return points.join(', ');
   })();
 
-  let lastState: TicketState | undefined;
+  /** a line printed again when it changes */
+  const lastPrinted = new WeakMap<Element, unknown>();
+  const reprint = (value: unknown) => (element: HTMLElement) => {
+    if (lastPrinted.has(element) && lastPrinted.get(element) !== value)
+      animate(element, [{opacity: 0.4, transform: 'translateY(-3px)'}, {}], DURATION.fast);
+    lastPrinted.set(element, value);
+  };
+
+  let lastState: string | undefined;
   /** plays an ending when it happens (or is revealed), not when an old ticket is drawn again */
   const plays = (run: (element: HTMLElement) => void) => (element: HTMLElement) => {
-    const isNew = lastState === undefined ? isRevealed : lastState !== print.state;
+    const isNew = lastState === undefined ? isRevealed : lastState !== print.state + (stamp ?? '');
     if (isNew) run(element);
   };
   $effect(() => {
-    lastState = print.state;
+    lastState = print.state + (stamp ?? '');
   });
   const press = plays((element) => {
     if (reducedMotion.matches) return void element.animate([{opacity: 0}, {}], {duration: REDUCED_FADE_MS});
@@ -50,17 +58,25 @@
 {#snippet printed()}
   <Paper spent={isLost} />
   <span class="code" aria-hidden="true">{print.code}</span>
-  <span class="serial"><span>SPORTS HUB</span><span>{print.serial}</span></span>
-  <span class={['pick', pickSize]}><span class="name">{print.pick}</span><span class="price">{print.price}</span></span>
-  <span class="detail">
+  <span class="serial" {@attach reprint(print.serial)}><span>SPORTS HUB</span><span>{print.serial}</span></span>
+  <span class={['pick', pickSize]} {@attach reprint(print.pick + print.price)}>
+    <span class="name">{print.pick}</span><span class="price">{print.price}</span>
+  </span>
+  <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
     <span class="market">{print.detail}</span>
     {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
   </span>
   <span class="perforation"></span>
   <span class={['figures', longestFigure > 5 && 'long']}>
-    <span class="figure"><span class="name">Stake</span><strong>{print.stake.toLocaleString('en-US')}</strong></span>
     <span class="figure">
-      <span class="name">{print.figureLabel}</span><strong>{print.figure.toLocaleString('en-US')}</strong>
+      <span class="name">Stake</span><strong {@attach reprint(print.stake)}>
+        {print.stake.toLocaleString('en-US')}
+      </strong>
+    </span>
+    <span class="figure">
+      <span class="name">{print.figureLabel}</span><strong {@attach reprint(print.figure)}>
+        {print.figure.toLocaleString('en-US')}
+      </strong>
     </span>
   </span>
 {/snippet}
@@ -236,7 +252,8 @@
     color: var(--color-stamp);
   }
   .push .stamp,
-  .void .stamp {
+  .void .stamp,
+  .draft .stamp {
     font-size: 2.2em;
   }
   /* the animation runs once, when the ending happens: the class is added by press() */
