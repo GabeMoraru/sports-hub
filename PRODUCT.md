@@ -10,7 +10,7 @@ Used on iPhone from a Safari Add to Home Screen icon (standalone) first; on desk
 
 ## Users
 
-About 10 to 50 friends and family the owner knows by real name. They open the app before and during games, one-handed,
+About 10 to 50 friends and family, each with a username they choose. They open the app before and during games, one-handed,
 often with a game on TV and other people in the room. Some have used DraftKings or FanDuel; some have never placed a bet.
 
 ## Product Purpose
@@ -26,7 +26,8 @@ winning never makes the next win easier.
 ## Operating Context
 
 - The week runs Tuesday to Monday. Monday's first game closes betting; the last games decide the week.
-- One club, one permanent link. The owner approves each person.
+- One link for everyone. Anyone who opens it signs in with Google, picks a username and is in: no groups, invites or
+  approval. Everyone competes against everyone.
 - NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, and live lines.
 - Prices come from ESPN (DraftKings lines) and SportsGameOdds.
 
@@ -41,7 +42,7 @@ winning never makes the next win easier.
 
 ## Brand Commitments
 
-- Name: Sports Hub. Real names and photos of members, real team logos and colors.
+- Name: Sports Hub. Members show a username and, if they like, their photo. Real team logos and colors.
 - The background stays dark (the iPhone status bar's text is white).
 - Not green casino felt, and not the neon-on-black of real sportsbooks.
 
@@ -57,7 +58,7 @@ Sample members in demos and tests are made up.
 - Losing has weight, and is honest and quick. Never punish, never bait: no push to bet again after a loss.
 - Nothing is sold, and chips never become anything else.
 - Rarer looks for doing well, never stronger odds.
-- The club is the point: wins, busts and rivalries have witnesses.
+- The people are the point: wins, busts and head-to-head records have witnesses. Never call them a club in the interface.
 
 ## Accessibility & Inclusion
 
