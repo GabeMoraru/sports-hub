@@ -1,21 +1,93 @@
 rules_version = '2';
-// Each account reads and writes only its own documents: users/<uid>/docs/<key> = {updatedAt, j} (src/kit/backend/
-// cloud.svelte.ts). A write must be newer than the stored copy (last writer wins, by the time it was made), so a
-// device that was offline can't overwrite a newer change with an older one. Everything else is refused.
-// Deploy: firebase deploy --only firestore:rules. Test: npm run test:rules (test/support/rules.js).
+// Who sees what (docs/architecture.md). The server (functions/) writes everything through the Admin SDK, which these
+// rules do not bind; a phone writes two things only: its own request to join, and its own synced settings.
+// The Realtime Database's rules are database.rules.json. Test both: npm run test:rules (test/support/rules.js).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSelf(memberId) {
+      return request.auth != null && request.auth.uid == memberId;
+    }
+    function isMember() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role in ['owner', 'member'];
+    }
+    // betting has closed for the week: stakes and bankrolls are no longer secret
+    function isClosed(weekId) {
+      return get(/databases/$(database)/documents/weeks/$(weekId)).data.bettingClosesAt <= request.time.toMillis();
+    }
+
+    match /members/{memberId} {
+      allow get: if isSelf(memberId) || isMember();
+      allow list: if isMember();
+      // a stranger may ask to join: a name, a Google photo, and nothing that means anything
+      allow create: if isSelf(memberId)
+        && request.resource.data.keys().hasAll(['id', 'displayName', 'photoUrl', 'role'])
+        && request.resource.data.keys().hasOnly(['id', 'displayName', 'photoUrl', 'role', 'tier', 'joinedAt'])
+        && request.resource.data.id == memberId
+        && request.resource.data.role == 'waiting'
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.photoUrl is string
+        && request.resource.data.photoUrl.size() <= 500
+        && (request.resource.data.photoUrl == ''
+          || request.resource.data.photoUrl.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'))
+        && request.resource.data.get('tier', 'bronze') == 'bronze'
+        // the phone's clock may be a little off
+        && request.resource.data.get('joinedAt', request.time.toMillis()) is number
+        && request.resource.data.get('joinedAt', request.time.toMillis()) <= request.time.toMillis() + 86400000
+        && request.resource.data.get('joinedAt', request.time.toMillis()) >= request.time.toMillis() - 86400000;
+    }
+
+    match /games/{gameId} {
+      allow read: if isMember();
+    }
+    match /boards/{league} {
+      allow read: if isMember();
+    }
+    match /props/{gameId} {
+      allow read: if isMember();
+    }
+    match /seasons/{seasonId} {
+      allow read: if isMember();
+    }
+    match /feed/{itemId} {
+      allow read: if isMember();
+    }
+    // the copies made for others: they carry no stake or payout until betting closes
+    match /publicBets/{betId} {
+      allow read: if isMember();
+    }
+
+    match /weeks/{weekId} {
+      allow read: if isMember();
+      match /bankrolls/{memberId} {
+        allow get: if isMember() && (isSelf(memberId) || isClosed(weekId));
+        allow list: if isMember() && isClosed(weekId);
+      }
+    }
+
+    // only the bettor: everyone else reads publicBets
+    match /bets/{betId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+    match /ledger/{entryId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+
+    // synced settings (src/kit/backend/cloud.svelte.ts): users/<uid>/docs/<key> = {updatedAt, j}. A write must be
+    // newer than the stored copy, so a device that was offline can't overwrite a newer change with an older one.
     match /users/{uid}/docs/{key} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null
-        && request.auth.uid == uid
+      allow read: if isSelf(uid) && isMember();
+      allow create, update: if isSelf(uid)
+        && isMember()
         && key.size() <= 128
         && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
         && request.resource.data.updatedAt is number
         && request.resource.data.j is string
         && request.resource.data.j.size() <= 900000
         && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if isSelf(uid) && isMember();
     }
   }
 }

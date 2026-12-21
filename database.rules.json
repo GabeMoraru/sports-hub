@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live": {
+      ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
+    },
+    "watching": {
+      "$gameId": {
+        "$memberId": {
+          ".write": "auth != null && auth.uid === $memberId && root.child('members').child(auth.uid).val() === true",
+          ".validate": "$gameId.matches(/^[0-9]{1,20}$/) && (newData.val() === true || (newData.isNumber() && newData.val() <= now))"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "bets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "memberId", "order": "ASCENDING"},
+        {"fieldPath": "placedAt", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "bets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "isRevealed", "order": "ASCENDING"},
+        {"fieldPath": "revealAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "ledger",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "memberId", "order": "ASCENDING"},
+        {"fieldPath": "at", "order": "DESCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
