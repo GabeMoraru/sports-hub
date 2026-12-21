@@ -6,6 +6,7 @@ import {areOpposite} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
 import * as settlement from '../src/model/settlement.ts';
+import {legMarginNow, pointsToGoOver} from '../src/model/standing.ts';
 import {publicCopy} from '../src/model/visibility.ts';
 import {HOUR, makeContext, makeFacts, makeGame, makeMarket, makeSlip, mustBet, NOW, WEEK} from './support/model.js';
 
@@ -345,5 +346,24 @@ same(
 same(sharedBetItem({...homeBet, isShared: true}, NOW).text, 'is on Chiefs -3.5 at -110');
 same([canPost(lost, WEEK, games, NOW), canPost(lost, WEEK, started, NOW)], [false, true]);
 same(areOpposite(legOn(points, 'over'), legOn(total, 'under')), false);
+
+// ---- how a bet stands while the game is on: what it would grade as at this score
+{
+  const live = makeGame('g-now', {state: 'live', awayScore: 17, homeScore: 20});
+  const leg = (marketKind, side, line = null, prop = null) => ({marketKind, side, line, prop});
+  same(legMarginNow(leg('spread', 'home', -2.5), live), 0.5, 'covering by half a point');
+  same(legMarginNow(leg('spread', 'away', 3), live), 0, 'on the number');
+  same(legMarginNow(leg('moneyline', 'away'), live), -3, 'down three');
+  same(legMarginNow(leg('total', 'under', 48.5), live), 11.5, 'room under the total');
+  same(legMarginNow(leg('total', 'over', 48.5), makeGame('g-soon')), null, 'nothing to say before the start');
+  const prop = {playerId: '1', playerName: 'A B', teamId: 'KC', stat: 'points'};
+  same(legMarginNow(leg('playerProp', 'over', 20.5, prop), live), null, 'a prop waits for the box score');
+  same(
+    [pointsToGoOver(48.5, live), pointsToGoOver(48, live), pointsToGoOver(37, live)],
+    [12, 12, 1],
+    'points to go over',
+  );
+  same(pointsToGoOver(30.5, live), 0, 'already over');
+}
 
 console.log(`Passed model-bets: ${cases} cases`);
