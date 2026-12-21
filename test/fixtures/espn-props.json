@@ -1,0 +1,174 @@
+{
+  "count": 21,
+  "pageCount": 1,
+  "items": [
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "1", "name": "Total Points"},
+      "odds": {"american": {"value": "-114"}},
+      "current": {"target": {"value": 17.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "1", "name": "Total Points"},
+      "odds": {"american": {"value": "-111"}},
+      "current": {"target": {"value": 17.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "1", "name": "Total Points"},
+      "odds": {"american": {"value": "-106"}},
+      "current": {"target": {"value": 4.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "1", "name": "Total Points"},
+      "odds": {"american": {"value": "-120"}},
+      "current": {"target": {"value": 4.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "2", "name": "Total Assists"},
+      "odds": {"american": {"value": "+106"}},
+      "current": {"target": {"value": 6.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "2", "name": "Total Assists"},
+      "odds": {"american": {"value": "-139"}},
+      "current": {"target": {"value": 6.5}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "94", "name": "First Basket"},
+      "odds": {"american": {"value": "+860"}},
+      "current": {}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "-1100"}},
+      "current": {"target": {"value": 10.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "-537"}},
+      "current": {"target": {"value": 12.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "-229"}},
+      "current": {"target": {"value": 15.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "-112"}},
+      "current": {"target": {"value": 18.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+136"}},
+      "current": {"target": {"value": 20.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+381"}},
+      "current": {"target": {"value": 25.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+1020"}},
+      "current": {"target": {"value": 30.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/1966"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+2300"}},
+      "current": {"target": {"value": 35.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "-106"}},
+      "current": {"target": {"value": 5.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+147"}},
+      "current": {"target": {"value": 6.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+291"}},
+      "current": {"target": {"value": 8.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+600"}},
+      "current": {"target": {"value": 10.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+1080"}},
+      "current": {"target": {"value": 12.0}}
+    },
+    {
+      "athlete": {
+        "$ref": "http://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/2027/athletes/2581018"
+      },
+      "type": {"id": "218", "name": "Points Milestones"},
+      "odds": {"american": {"value": "+2300"}},
+      "current": {"target": {"value": 15.0}}
+    }
+  ]
+}
