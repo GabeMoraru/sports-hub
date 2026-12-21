@@ -1,0 +1,84 @@
+{
+  "header": {},
+  "boxscore": {
+    "players": [
+      {
+        "statistics": [
+          {
+            "type": "batting",
+            "keys": [
+              "hits-atBats",
+              "atBats",
+              "runs",
+              "hits",
+              "RBIs",
+              "homeRuns",
+              "walks",
+              "strikeouts",
+              "pitches",
+              "avg",
+              "onBasePct",
+              "slugAvg"
+            ],
+            "athletes": [
+              {
+                "athlete": {"id": "4917869"},
+                "stats": ["2-6", "6", "0", "2", "0", "0", "0", "2", "32", ".291", ".310", ".436"]
+              }
+            ]
+          },
+          {
+            "type": "pitching",
+            "keys": [
+              "fullInnings.partInnings",
+              "hits",
+              "runs",
+              "earnedRuns",
+              "walks",
+              "strikeouts",
+              "homeRuns",
+              "pitches-strikes",
+              "ERA",
+              "pitches"
+            ],
+            "athletes": [
+              {"athlete": {"id": "40937"}, "stats": ["3.0", "3", "2", "2", "0", "3", "0", "39-30", "5.73", "39"]}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "plays": [
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "strike-swinging"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    },
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "single"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    },
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "strike-swinging"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    },
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "ground-out"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    },
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "line-out"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    },
+    {
+      "type": {"type": "play-result"},
+      "alternativeType": {"type": "double"},
+      "participants": [{"type": "batter", "athlete": {"id": "4917869"}}]
+    }
+  ]
+}

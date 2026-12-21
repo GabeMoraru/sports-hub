@@ -1,0 +1,145 @@
+{
+  "header": {"competitions": [{"status": {"type": {"completed": true}}}]},
+  "boxscore": {
+    "players": [
+      {
+        "statistics": [
+          {
+            "type": null,
+            "keys": [
+              "completions/passingAttempts",
+              "passingYards",
+              "yardsPerPassAttempt",
+              "passingTouchdowns",
+              "interceptions",
+              "sacks-sackYardsLost",
+              "adjQBR",
+              "QBRating"
+            ],
+            "athletes": [
+              {"athlete": {"id": "3046779"}, "stats": ["19/26", "167", "6.4", "0", "0", "1-9", "87.6", "89.7"]}
+            ]
+          },
+          {
+            "type": null,
+            "keys": ["rushingAttempts", "rushingYards", "yardsPerRushAttempt", "rushingTouchdowns", "longRushing"],
+            "athletes": [
+              {"athlete": {"id": "4429795"}, "stats": ["26", "133", "5.1", "2", "57"]},
+              {"athlete": {"id": "4383429"}, "stats": ["2", "3", "1.5", "0", "3"]}
+            ]
+          },
+          {
+            "type": null,
+            "keys": [
+              "receptions",
+              "receivingYards",
+              "yardsPerReception",
+              "receivingTouchdowns",
+              "longReception",
+              "receivingTargets"
+            ],
+            "athletes": [
+              {"athlete": {"id": "4426388"}, "stats": ["6", "78", "13.0", "0", "42", "8"]},
+              {"athlete": {"id": "4374302"}, "stats": ["3", "34", "11.3", "0", "17", "3"]}
+            ]
+          },
+          {"type": null, "keys": ["fumbles", "fumblesLost", "fumblesRecovered"], "athletes": []},
+          {
+            "type": null,
+            "keys": [
+              "totalTackles",
+              "soloTackles",
+              "sacks",
+              "tacklesForLoss",
+              "passesDefended",
+              "QBHits",
+              "defensiveTouchdowns"
+            ],
+            "athletes": [
+              {"athlete": {"id": "4035434"}, "stats": ["10", "6", "1", "1", "1", "2", "0"]},
+              {"athlete": {"id": "4692025"}, "stats": ["9", "6", "1", "1", "0", "1", "0"]}
+            ]
+          },
+          {
+            "type": null,
+            "keys": ["interceptions", "interceptionYards", "interceptionTouchdowns"],
+            "athletes": [
+              {"athlete": {"id": "3139387"}, "stats": ["1", "32", "1"]},
+              {"athlete": {"id": "4361939"}, "stats": ["1", "12", "0"]}
+            ]
+          },
+          {
+            "type": null,
+            "keys": ["kickReturns", "kickReturnYards", "yardsPerKickReturn", "longKickReturn", "kickReturnTouchdowns"],
+            "athletes": [{"athlete": {"id": "4432545"}, "stats": ["3", "80", "26.7", "28", "0"]}]
+          },
+          {
+            "type": null,
+            "keys": ["puntReturns", "puntReturnYards", "yardsPerPuntReturn", "longPuntReturn", "puntReturnTouchdowns"],
+            "athletes": [{"athlete": {"id": "4036335"}, "stats": ["3", "31", "10.3", "15", "0"]}]
+          },
+          {
+            "type": null,
+            "keys": [
+              "fieldGoalsMade/fieldGoalAttempts",
+              "fieldGoalPct",
+              "longFieldGoalMade",
+              "extraPointsMade/extraPointAttempts",
+              "totalKickingPoints"
+            ],
+            "athletes": [{"athlete": {"id": "4689936"}, "stats": ["2/2", "100.0", "53", "3/3", "9"]}]
+          },
+          {
+            "type": null,
+            "keys": ["punts", "puntYards", "grossAvgPuntYards", "touchbacks", "puntsInside20", "longPunt"],
+            "athletes": [{"athlete": {"id": "3916370"}, "stats": ["5", "246", "49.2", "1", "4", "75"]}]
+          }
+        ]
+      }
+    ]
+  },
+  "drives": {
+    "previous": [
+      {
+        "plays": [
+          {
+            "id": "401873138307",
+            "wallclock": "2026-12-21T01:30:19Z",
+            "scoringPlay": false,
+            "homeScore": 0,
+            "awayScore": 0,
+            "text": "(Shotgun) J.Goff pass incomplete short middle to I.TeSlaa (J.Redmond)."
+          },
+          {
+            "id": "401873138330",
+            "wallclock": "2026-12-21T01:31:01Z",
+            "scoringPlay": true,
+            "homeScore": 0,
+            "awayScore": 3,
+            "text": " J.Bates 36 yard field goal is GOOD, Center-H.Hatten, Holder-J.Fox."
+          },
+          {
+            "id": "401873138340",
+            "wallclock": "2026-12-21T01:31:21Z",
+            "scoringPlay": false,
+            "homeScore": 0,
+            "awayScore": 3,
+            "text": "Official Timeout at 08:27."
+          }
+        ]
+      }
+    ],
+    "current": {
+      "plays": [
+        {
+          "id": "401873138340",
+          "wallclock": "2026-12-21T01:31:21Z",
+          "scoringPlay": false,
+          "homeScore": 0,
+          "awayScore": 3,
+          "text": "Official Timeout at 08:27."
+        }
+      ]
+    }
+  }
+}

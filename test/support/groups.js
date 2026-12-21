@@ -14,7 +14,15 @@ export const CRAWLERS = ['test/taps.js', 'test/motion.js'];
 export const GROUPS = [
   ['test/taps.js'],
   ['test/motion.js'],
-  ['test/build.js', 'test/stage.js', 'test/assets.js', 'test/model.js', 'test/conventions.js'],
+  [
+    'test/build.js',
+    'test/stage.js',
+    'test/assets.js',
+    'test/model.js',
+    'test/feeds.js',
+    'test/feeds-sgo.js',
+    'test/conventions.js',
+  ],
   ['test/docs.js'],
   ['test/mobile.js', 'test/install.js'],
 ];
