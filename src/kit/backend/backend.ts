@@ -35,8 +35,44 @@ export interface SyncBackend {
   /** rejects when the rules refuse it (a write made offline resolves only once it reaches the server) */
   setDocument(path: string, value: Record<string, unknown>): Promise<void>;
 }
+
+/** who is signed in, as far as an app needs to introduce them */
+export interface DataUser {
+  uid: string;
+  displayName: string;
+  photoUrl: string;
+}
+export interface DataQuery {
+  where?: [field: string, operator: '==' | 'in' | 'array-contains', value: unknown][];
+  orderBy?: [field: string, direction: 'asc' | 'desc'];
+  limit?: number;
+}
+/** An app's shared data: documents, live values and server calls. firebase.ts implements it with the SDK; a test puts
+    a stand-in at window.dataStandIn (test/support/store.js). Watches return their stop. */
+export interface DataBackend {
+  onUserChanged(callback: (user: DataUser | null) => void): () => void;
+  /** null when the document does not exist; fromCache while it is this device's copy, not yet the server's */
+  watchDocument(
+    path: string,
+    next: (data: unknown, fromCache: boolean) => void,
+    fail: (error: unknown) => void,
+  ): () => void;
+  watchQuery(
+    collectionPath: string,
+    query: DataQuery,
+    next: (documents: {id: string; data: unknown}[], fromCache: boolean) => void,
+    fail: (error: unknown) => void,
+  ): () => void;
+  /** a callable function; rejects with the server's error */
+  call(name: string, input: unknown): Promise<unknown>;
+  /** a Realtime Database value, null when absent */
+  watchValue(path: string, next: (value: unknown) => void, fail: (error: unknown) => void): () => void;
+  /** holds the server's time at a Realtime Database path while this device is connected; the release removes it */
+  setWhileConnected(path: string): () => void;
+}
 declare global {
   interface Window {
     firebaseStandIn?: SyncBackend;
+    dataStandIn?: DataBackend;
   }
 }

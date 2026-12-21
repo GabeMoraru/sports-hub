@@ -2,37 +2,44 @@
    here is safe to run again: the same facts give the same bet and no new ledger entries. */
 import {WEEKLY_BANKROLL} from './limits.ts';
 import {payoutOf} from './odds.ts';
-import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PropStat} from './types.ts';
+import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PropStat, PropSubject} from './types.ts';
 
 export interface PlayerLine {
-  /** took part in the game at all; false is "did not play" and voids the bet */
-  didPlay: boolean;
-  /** a stat left out counts as zero */
+  /** false: listed but did not play, which voids the bet */
+  played: boolean;
+  /** a stat left out is not known (never read as zero): the leg waits for it */
   stats: Partial<Record<PropStat, number>>;
 }
-export interface GameFacts extends Pick<Game, 'id' | 'state' | 'homeScore' | 'awayScore'> {
-  /** by ESPN athlete id. Null until the final box score is in; then a player who is not in it did not play. */
+export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore'> {
+  /** the final box score, by ESPN athlete id; null until it is in */
   players: Record<string, PlayerLine> | null;
+  /**
+   * Football only, whose box score leaves out anyone without a statistic: who did not play, from the event roster. Null
+   * until read; then a player in neither list played and did nothing.
+   */
+  didNotPlay?: readonly string[] | null;
 }
 
-function statOf(player: PlayerLine, stat: PropStat): number {
-  const {stats} = player;
-  if (stat === 'pointsReboundsAssists' && stats.pointsReboundsAssists === undefined)
-    return (stats.points ?? 0) + (stats.rebounds ?? 0) + (stats.assists ?? 0);
-  return stats[stat] ?? 0;
+/** a player's final number, `didNotPlay`, or null while it is not known */
+function propValue({playerId, stat}: PropSubject, facts: GameFacts): number | 'didNotPlay' | null {
+  if (facts.state !== 'final' || !facts.players) return null;
+  const player = facts.players[playerId];
+  if (player) return player.played ? (player.stats[stat] ?? null) : 'didNotPlay';
+  if (facts.league !== 'nfl' && facts.league !== 'ncaaf') return 'didNotPlay';
+  if (!facts.didNotPlay) return null;
+  return facts.didNotPlay.includes(playerId) ? 'didNotPlay' : 0;
 }
 
 /**
  * How far a leg won (positive) or lost (negative) by, in points or in the stat; 0 is a push. Null when there is nothing
- * to measure: not final, no box score yet, or the player did not play.
+ * to measure: not final, the statistic is not known, or the player did not play.
  */
 export function legMargin(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>, facts: GameFacts): number | null {
   if (facts.state !== 'final') return null;
   const {side, line} = leg;
   if (leg.marketKind === 'playerProp') {
-    const player = leg.prop && facts.players?.[leg.prop.playerId];
-    if (!leg.prop || !player?.didPlay) return null;
-    const value = statOf(player, leg.prop.stat);
+    const value = leg.prop && propValue(leg.prop, facts);
+    if (value === null || value === 'didNotPlay') return null;
     // "to score a touchdown", "25+": reaching the number is enough, so it cannot push
     if (side === 'yes') return value - (line === null ? 0.5 : Math.ceil(line) - 0.5);
     return side === 'under' ? (line ?? 0) - value : value - (line ?? 0);
@@ -52,8 +59,8 @@ export function gradeLeg(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'pro
   if (facts.state === 'canceled' || facts.state === 'postponed') return 'void';
   const margin = legMargin(leg, facts);
   if (margin !== null) return margin > 0 ? 'won' : margin < 0 ? 'lost' : 'push';
-  const didNotPlay = facts.state === 'final' && leg.marketKind === 'playerProp' && facts.players !== null;
-  return didNotPlay ? 'void' : 'open';
+  const isVoid = leg.marketKind === 'playerProp' && leg.prop && propValue(leg.prop, facts) === 'didNotPlay';
+  return isVoid ? 'void' : 'open';
 }
 
 function statusFrom(legs: readonly BetLeg[]): BetStatus {

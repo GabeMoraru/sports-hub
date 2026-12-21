@@ -1,0 +1,60 @@
+/* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {
+  Bet,
+  FeedItem,
+  Game,
+  HeadToHead,
+  League,
+  Market,
+  Member,
+  PlayoffMatch,
+  Standing,
+  Week,
+} from '../model/types.ts';
+import type {Board, PublicBet, SessionState} from './hubSource.ts';
+
+export interface HubState {
+  status: SessionState;
+  isOffline: boolean;
+  isStale: boolean;
+  isSample: boolean;
+  updatedAt: number | null;
+  memberId: string | null;
+  members: Member[] | null;
+  week: Week | null | undefined;
+  chips: number | null;
+  bankrolls: Record<string, number>;
+  boards: Partial<Record<League, Board>>;
+  /** every game heard of, by id; read through gameById */
+  games: Record<string, Game>;
+  props: Record<string, Market[]>;
+  liveMarkets: Record<string, Market[]>;
+  myBets: Bet[] | null;
+  otherBets: PublicBet[] | null;
+  standings: Standing[] | null;
+  bracket: PlayoffMatch[] | null;
+  headToHead: HeadToHead[] | null;
+  feed: FeedItem[] | null;
+}
+
+export const emptyHub = () => ({
+  status: 'loading' as SessionState,
+  isOffline: false,
+  isStale: false,
+  updatedAt: null,
+  memberId: null,
+  members: null,
+  week: undefined,
+  chips: null,
+  bankrolls: {},
+  boards: {},
+  games: {},
+  props: {},
+  liveMarkets: {},
+  myBets: null,
+  otherBets: null,
+  standings: null,
+  bracket: null,
+  headToHead: null,
+  feed: null,
+});

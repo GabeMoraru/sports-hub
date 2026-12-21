@@ -79,8 +79,8 @@ prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameN
 
 1. The server takes the stake and stores the bet as `pending` with the price the bettor saw.
 2. It waits the league's hold (30 seconds until each league is measured), then reads a fresh price.
-3. Same line and the same or a better price: `open`, at the new price. A worse price or another line: `oddsChanged`; accepting
-   starts a second, shorter hold. Suspended: `rejected`, stake returned.
+3. Same line and the same or a better price: `open`, at the new price. A worse price or another line: `oddsChanged`; the new terms
+   are in `offer` for 30 seconds, and accepting starts a second hold of 20 seconds. Suspended: `rejected`, stake returned.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet
    reflected is `void` ("placed after the score"). Sportsbooks call this past posting.
 
@@ -89,3 +89,16 @@ prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameN
 Weekly bankroll 1,000. Stake 25 or more. 250 per game across every bet and parlay touching it, 100 of it live. One All In a
 week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 chips, single bets at +200 or shorter.
 Parlays 2 to 6 legs, one per game. A week counts with five settled bets.
+
+An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
+bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +
+assists. Payouts round down to a whole chip and stop at 1,000,000.
+
+## Season rules
+
+- A week with no bets is a 40% record. One with some but under five settled gets 40% or what its profit earned, whichever is
+  worse, so quitting while behind gains nothing. Weeks that do not count are nobody's opponent.
+- Standings average the weekly win shares. Four counted weeks of the seven are needed for the playoffs, and only members who
+  have played set the bracket's size, so late or empty accounts neither take nor add a seat.
+- In the playoffs a week that counts beats one that does not; a tie goes to the higher seed.
+- `node scripts/simulate-season.js` plays 2,000 seasons on these rules.
