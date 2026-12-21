@@ -4,22 +4,24 @@ import {initializeApp} from 'firebase-admin/app';
 import {getDatabase} from 'firebase-admin/database';
 import {getFirestore} from 'firebase-admin/firestore';
 import {setGlobalOptions} from 'firebase-functions';
-import {HttpsError, onCall, type CallableOptions, type CallableRequest} from 'firebase-functions/https';
+import {onCall} from 'firebase-functions/https';
 import {defineInt, defineSecret, projectID} from 'firebase-functions/params';
 import {onMessagePublished} from 'firebase-functions/pubsub';
 import {onSchedule, type ScheduleOptions} from 'firebase-functions/scheduler';
 import {answerOddsChange as answer, placeBet as place, shareBet as share} from './bets/placeBet.ts';
 import {auditLiveBets, findOverdueGames, revealBets, settleDueGames} from './bets/settle.ts';
 import {googleBilling, handleBudget, type BudgetNotification} from './billing.ts';
+import {allowed, answerCalls, holdBackFloods} from './calls.ts';
 import {createBoardMemory, refreshBoards as refresh} from './lines/boards.ts';
 import {openGame as open} from './lines/props.ts';
 import {pollLive as poll} from './live/poll.ts';
 import {changeUsername as rename, createProfile as join} from './members/profile.ts';
 import {react as reactTo} from './members/react.ts';
-import {createRateLimit} from './rateLimit.ts';
 import {createRealFeeds} from './realFeeds.ts';
-import {badRequest} from './refusal.ts';
 import {HOUR, runAll, type Server} from './server.ts';
+import {noteBillingCut, readSpendingLimit} from './spending/limit.ts';
+import {googleMonitoring} from './spending/monitoring.ts';
+import {createUsageBreaker, reviewUsage, type UsageBreaker} from './spending/usageBreaker.ts';
 import {createWeekMemory, runWeeks} from './weeks/runWeeks.ts';
 
 const sgoApiKey = defineSecret('SGO_API_KEY');
@@ -44,31 +46,28 @@ const theServer = (): Server =>
 
 // ---- what the phone asks
 
-type Handler<Answer> = (server: Server, uid: string, input: unknown, request: CallableRequest) => Promise<Answer>;
-/** a signed-in caller, held to a number of calls a minute and a day; anyone else is turned away before anything is
-    read. The days add up to about 2,000 calls per person. */
-function callable<Answer>(perMinute: number, perDay: number, handler: Handler<Answer>, options: CallableOptions = {}) {
-  const limit = createRateLimit({perMinute, perDay});
-  // a whole CPU, so that a tap is answered quickly; one instance, so that a flood is held down (BACKEND.md)
-  return onCall({cpu: 1, concurrency: 40, maxInstances: 1, timeoutSeconds: 60, ...options}, async (request) => {
-    if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first');
-    if (JSON.stringify(request.data ?? null).length > 10_000) throw badRequest('That is too much');
-    limit(request.auth.uid, Date.now());
-    return handler(theServer(), request.auth.uid, request.data, request);
-  });
-}
-
-export const placeBet = callable(20, 300, place, {secrets: [sgoApiKey], maxInstances: 2});
-export const answerOddsChange = callable(20, 200, answer);
-export const shareBet = callable(20, 100, share);
-export const react = callable(40, 500, reactTo);
-export const openGame = callable(30, 500, open, {secrets: [sgoApiKey]});
-export const createProfile = callable(5, 50, (hub, uid, input, request) => {
-  const {picture, firebase} = request.auth?.token ?? {};
-  const [googleId] = (firebase?.identities['google.com'] ?? []) as string[];
-  return join(hub, {uid, photoUrl: picture, googleId: googleId ?? ''}, input, maximumMembers.value());
-});
-export const changeUsername = callable(5, 50, rename);
+// the days add up to about 2,000 calls per person
+const CALLS = {
+  placeBet: allowed(20, 300, place),
+  answerOddsChange: allowed(20, 200, answer),
+  shareBet: allowed(20, 100, share),
+  react: allowed(40, 500, reactTo),
+  openGame: allowed(30, 500, open),
+  createProfile: allowed(5, 50, (hub, uid, input, request) => {
+    const {picture, firebase} = request.auth?.token ?? {};
+    const [googleId] = (firebase?.identities['google.com'] ?? []) as string[];
+    return join(hub, {uid, photoUrl: picture, googleId: googleId ?? ''}, input, maximumMembers.value());
+  }),
+  changeUsername: allowed(5, 50, rename),
+};
+/** all of them, by name. A whole CPU, so that a tap is answered quickly; one instance, so that a flood is held down
+    (BACKEND.md). Its name is in the log filter of scripts/deploy-server.js. */
+export const call = holdBackFloods(
+  onCall(
+    {cpu: 1, concurrency: 40, maxInstances: 1, timeoutSeconds: 60, secrets: [sgoApiKey]},
+    answerCalls(theServer, CALLS),
+  ),
+);
 
 // ---- what runs by itself: three schedules, as many as Google Cloud Scheduler gives free
 
@@ -83,9 +82,12 @@ const EVERY_MINUTE: ScheduleOptions = {
 };
 
 const boardMemory = createBoardMemory();
-export const refreshBoards = onSchedule({...EVERY_MINUTE, timeoutSeconds: 120}, () =>
-  refresh(theServer(), boardMemory),
-);
+let usageBreaker: UsageBreaker | null = null;
+export const refreshBoards = onSchedule({...EVERY_MINUTE, timeoutSeconds: 120}, async () => {
+  usageBreaker ??= createUsageBreaker(googleBilling(projectID.value()), googleMonitoring(projectID.value()));
+  // side by side: a feed that hangs never holds up the fast kill switch
+  await runAll('The minute', [reviewUsage(theServer(), usageBreaker), refresh(theServer(), boardMemory)]);
+});
 
 // two instances, so that a run can take the lease over from the one that is finishing
 export const pollLive = onSchedule(
@@ -108,7 +110,7 @@ export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300}, asyn
   await runWeeks(hub, weekMemory);
 });
 
-// ---- the billing kill switch (billing.ts): the budget's notifications arrive on this topic
+// ---- the slow billing kill switch (billing.ts): the budget's notifications arrive on this topic
 
 export const stopBilling = onMessagePublished(
   {topic: 'billing-alerts', cpu: 'gcf_gen1', concurrency: 1, maxInstances: 1, retry: true},
@@ -119,6 +121,10 @@ export const stopBilling = onMessagePublished(
     } catch {
       console.error('A budget notification that is not JSON');
     }
-    await handleBudget(notification, Date.parse(message.publishTime), Date.now(), googleBilling(projectID.value()));
+    const hub = theServer();
+    const limit = await readSpendingLimit(hub);
+    const billing = googleBilling(projectID.value());
+    const {outcome, why} = await handleBudget(notification, Date.parse(message.publishTime), hub.now(), billing, limit);
+    if (outcome === 'disconnected') await noteBillingCut(hub, why, limit);
   },
 );

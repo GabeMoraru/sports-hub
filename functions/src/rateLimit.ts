@@ -1,5 +1,5 @@
-/* Calls per person per minute and per day. Counted in each instance's memory: it costs nothing, and a function has one
-   instance (placeBet two, index.ts). An instance that is replaced starts counting again. */
+/* Calls per person per minute and per day. Counted in each instance's memory: it costs nothing, and calls have one
+   instance (index.ts). An instance that is replaced starts counting again. */
 import {Refusal} from './refusal.ts';
 import {DAY, MINUTE} from './server.ts';
 

@@ -10,7 +10,10 @@ const over: BudgetNotification = {
   currencyCode: 'USD',
   costIntervalStart: '2026-12-01T08:00:00Z',
 };
-async function run(notification: BudgetNotification | null, {publishedAt = NOW, isLinked = true, now = NOW} = {}) {
+async function run(
+  notification: BudgetNotification | null,
+  {publishedAt = NOW, isLinked = true, now = NOW, limitDollars = 5} = {},
+) {
   let unlinks = 0;
   const billing = {
     isLinked: async () => isLinked,
@@ -18,7 +21,7 @@ async function run(notification: BudgetNotification | null, {publishedAt = NOW, 
       unlinks++;
     },
   };
-  const outcome = await handleBudget(notification, publishedAt, now, billing);
+  const {outcome} = await handleBudget(notification, publishedAt, now, billing, limitDollars);
   assert.equal(unlinks, outcome === 'disconnected' ? 1 : 0);
   return outcome;
 }
@@ -32,6 +35,11 @@ test('disconnects at five dollars, once', async () => {
 test('a budget set too high still disconnects at five dollars, one set too low does not', async () => {
   assert.equal(await run({...over, costAmount: 6, budgetAmount: 500}), 'disconnected');
   assert.equal(await run({...over, costAmount: 0.02, budgetAmount: 0.01}), 'kept');
+});
+
+test('the owner can raise the limit', async () => {
+  assert.equal(await run({...over, costAmount: 9}, {limitDollars: 10}), 'kept');
+  assert.equal(await run({...over, costAmount: 10}, {limitDollars: 10}), 'disconnected');
 });
 
 test('tiny, missing and nonsense amounts change nothing', async () => {
@@ -64,6 +72,6 @@ test('not knowing whether billing is on is no reason to leave it on', async () =
     },
     unlink: async () => void unlinks++,
   };
-  assert.equal(await handleBudget(over, NOW, NOW, billing), 'disconnected');
+  assert.equal((await handleBudget(over, NOW, NOW, billing)).outcome, 'disconnected');
   assert.equal(unlinks, 1);
 });
