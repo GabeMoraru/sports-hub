@@ -18,6 +18,7 @@ import {
   type StoredWeek,
 } from '../server.ts';
 import {changeBet} from './changeBet.ts';
+import {isCalledOff, isOver} from './settlementDue.ts';
 import {bankrollOf, plainBet, writeBet, type Bankroll} from './writeBet.ts';
 
 /** a price older than this when the bet is stored is read again */
@@ -65,19 +66,20 @@ const gameIdOf = (leg: SlipLeg) => leg.marketId.split(':')[0];
 const isPropLeg = (leg: SlipLeg) => leg.marketId.split(':')[1] === 'playerProp';
 
 /** the slip's markets, read from their sources now. A source that does not answer refuses the bet. */
-async function readQuote(server: Server, slip: BetSlip, games: readonly Game[]): Promise<Market[]> {
+async function readQuote(server: Server, memberId: string, slip: BetSlip, games: readonly Game[]): Promise<Market[]> {
   const readGame = async (game: Game): Promise<Market[]> => {
     const legs = slip.legs.filter((leg) => gameIdOf(leg) === game.id);
-    if (game.state !== 'scheduled' && game.state !== 'live') return [];
     const unread = (error?: unknown) => {
       if (error) console.error(`Reading prices of game ${game.id} failed`, error);
       return new Refusal('marketSuspended', {marketId: legs[0].marketId});
     };
+    if (isCalledOff(game)) throw unread();
+    if (isOver(game)) return [];
     const reads: Promise<Market[]>[] = [];
     if (legs.some((leg) => !isPropLeg(leg))) reads.push(server.feeds.gameOdds(game.league, game.id));
     if (legs.some(isPropLeg) && game.state === 'scheduled')
       reads.push(
-        propsForBet(server, game).then((props) => {
+        propsForBet(server, game, memberId).then((props) => {
           if (!props) throw unread();
           return props;
         }),
@@ -121,7 +123,7 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const quotedAt = server.now();
-    const markets = await readQuote(server, slip, quotedGames);
+    const markets = await readQuote(server, memberId, slip, quotedGames);
     const bet = await firestore.runTransaction(async (transaction): Promise<Bet | null> => {
       const bankrollReference = bankrollOf(server, newest.id, memberId);
       const [already, weekFound, bankrollFound, memberFound, ...gamesFound] = await transaction.getAll(

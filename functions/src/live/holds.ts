@@ -18,7 +18,7 @@ async function readPregameMarkets(server: Server, bet: StoredBet): Promise<Marke
     legs.map(async ({gameId, league, marketKind}) => {
       const game = games.find(({id}) => id === gameId);
       if (marketKind !== 'playerProp') return server.feeds.gameOdds(league, gameId);
-      return (game && (await propsForBet(server, game))) ?? [];
+      return (game && (await propsForBet(server, game, bet.memberId))) ?? [];
     }),
   );
   return read.flat();

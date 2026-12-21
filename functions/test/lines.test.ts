@@ -7,7 +7,7 @@ import {createBoardMemory, refreshBoard, refreshBoards} from '../src/lines/board
 import {mergeProps, openGame} from '../src/lines/props.ts';
 import type {FetchResponse} from '../src/feeds/http.ts';
 import {createRealFeeds} from '../src/realFeeds.ts';
-import {HOUR, MINUTE, SECOND, type StoredBoard} from '../src/server.ts';
+import {DAY, HOUR, MINUTE, SECOND, type StoredBoard} from '../src/server.ts';
 import {pickBoostedGame} from '../src/weeks/runWeeks.ts';
 import {weekBoundsAt} from '../../src/model/week.ts';
 import {
@@ -232,4 +232,68 @@ test('a roster ESPN does not give costs no events', async () => {
   };
   await assert.rejects(openGame(hub, 'ann', {gameId: '601'}));
   assert.equal(sgoReads, 0);
+});
+
+test('one member’s openings read SportsGameOdds eight times a day, then show the stored copy', async () => {
+  for (const id of ['ann', 'ben']) await addMember(id);
+  for (let index = 0; index < 10; index++) {
+    await addGame('60' + index, {league: 'nfl'});
+    feeds.props.set('60' + index, [prop('60' + index)]);
+  }
+  await addGame('700');
+  const open = (memberId: string, gameId: string) => openGame(server, memberId, {gameId});
+  for (let index = 0; index < 10; index++) {
+    await open('ann', '60' + index);
+    passTime(10 * SECOND);
+  }
+  assert.equal(feeds.reads.props, 8);
+  await open('ann', '700');
+  assert.equal(feeds.reads.props, 9, 'ESPN’s props are free');
+  await open('ben', '609');
+  assert.equal(feeds.reads.props, 10, 'another member has their own eight');
+  await open('ann', '609');
+  assert.equal(feeds.reads.props, 10);
+  setClock(THURSDAY + 24 * HOUR);
+  await addGame('610', {league: 'nfl', startsAt: THURSDAY + 30 * HOUR});
+  await open('ann', '610');
+  assert.equal(feeds.reads.props, 11, 'and tomorrow is another day');
+});
+
+test('checking one member’s bets reads SportsGameOdds a bounded number of times a day', async () => {
+  await addWeek();
+  await addMember('ann');
+  await addGame('601', {league: 'nfl', startsAt: THURSDAY + 6 * HOUR});
+  feeds.props.set('601', [prop('601')]);
+  const bet = () =>
+    codeOf(
+      placeBet(
+        server,
+        'ann',
+        slip('601', {stake: 25}, {marketId: prop('601').id, side: 'over', seenLine: 250.5, seenPrice: 200}),
+      ),
+    );
+  for (let index = 0; index < 20; index++, passTime(4 * MINUTE)) assert.equal(await bet(), 'oddsChanged');
+  assert.equal(await bet(), 'marketSuspended');
+  assert.equal(feeds.reads.props, 20);
+});
+
+test('opening games cannot spend the month’s events in its first days', async () => {
+  const early = Date.parse('2026-11-02T17:00:00Z');
+  setClock(early);
+  await addMember('ann');
+  await addGame('601', {league: 'nfl', startsAt: early + 3 * HOUR});
+  const use = (events: number) =>
+    server.firestore.doc('server/sgoBudget').set({days: {[Math.floor(early / DAY) - 1]: events}, recentRequests: []});
+  await use(800);
+  await openGame(server, 'ann', {gameId: '601'});
+  assert.equal(feeds.reads.props, 0);
+  await use(400);
+  await openGame(server, 'ann', {gameId: '601'});
+  assert.equal(feeds.reads.props, 1);
+  const late = Date.parse('2026-11-29T17:00:00Z');
+  setClock(late);
+  await server.firestore.doc('server/sgoBudget').set({days: {[Math.floor(late / DAY) - 1]: 1800}, recentRequests: []});
+  await addGame('602', {league: 'nfl', startsAt: late + 3 * HOUR});
+  await openGame(server, 'ann', {gameId: '602'});
+  assert.equal(feeds.reads.props, 2);
 });

@@ -15,7 +15,7 @@ import {
   type StoredBoard,
   type StoredProps,
 } from '../server.ts';
-import {returnSgoEvents, sgoUseNote, spendSgoEvents, type SgoPurpose} from './sgoBudget.ts';
+import {returnSgoEvents, sgoUseNote, spendSgoEvents, type SgoReader} from './sgoBudget.ts';
 
 const BROWSING_MAXIMUM_AGE = 10 * MINUTE;
 /** a pregame prop moves slowly, and a counted read per bet would empty the month */
@@ -39,7 +39,8 @@ type Claim = {state: 'fresh' | 'busy' | 'spent'} | {state: 'claimed'; note: Prop
 const noteOf = (server: Server, gameId: string) => serverNote(server, 'props-' + gameId);
 const propsOf = (server: Server, gameId: string) => server.firestore.doc('props/' + gameId);
 
-async function claimRead(server: Server, game: Game, purpose: SgoPurpose): Promise<Claim> {
+async function claimRead(server: Server, game: Game, reader: SgoReader): Promise<Claim> {
+  const {purpose} = reader;
   const isCounted = isPropsReadCounted(game.league);
   const maximumAge = purpose === 'browsing' ? BROWSING_MAXIMUM_AGE : BET_MAXIMUM_AGE[isCounted ? 'counted' : 'free'];
   return server.firestore.runTransaction(async (transaction): Promise<Claim> => {
@@ -52,7 +53,7 @@ async function claimRead(server: Server, game: Game, purpose: SgoPurpose): Promi
     if (isCounted) {
       if (!note.sgoEventId && now - note.searchedAt < SEARCH_AGAIN_MS) return {state: 'spent'};
       const wanted = note.sgoEventId ? 1 : SEARCH_EVENTS;
-      maximumEvents = spendSgoEvents(transaction, use, {wanted, purpose, now});
+      maximumEvents = spendSgoEvents(transaction, use, {...reader, wanted, now});
       if (!maximumEvents) return {state: 'spent'};
     }
     transaction.set(stored.ref, {...note, claimedUntil: now + CLAIM_MS});
@@ -70,7 +71,12 @@ export function mergeProps(before: readonly Market[], fresh: readonly Market[]):
   ];
 }
 
-async function readAndStore(server: Server, game: Game, claim: Claim & {state: 'claimed'}): Promise<void> {
+async function readAndStore(
+  server: Server,
+  game: Game,
+  reader: SgoReader,
+  claim: Claim & {state: 'claimed'},
+): Promise<void> {
   const {league} = game;
   const isSearch = isPropsReadCounted(league) && !claim.note.sgoEventId;
   const board = isSearch ? await server.firestore.doc('boards/' + league).get() : null;
@@ -81,7 +87,8 @@ async function readAndStore(server: Server, game: Game, claim: Claim & {state: '
   const answer: PropsAnswer = await server.feeds
     .props({game, sgoEventId, gamesAround: [game, ...nearby], maximumEvents: claim.maximumEvents})
     .catch(async (error: unknown) => {
-      if (error instanceof PropsReadError) await returnSgoEvents(server, claim.maximumEvents - error.events);
+      if (error instanceof PropsReadError)
+        await returnSgoEvents(server, claim.maximumEvents - error.events, error.events ? null : reader);
       throw error;
     });
   await returnSgoEvents(server, claim.maximumEvents - answer.events);
@@ -112,17 +119,19 @@ export async function openGame(server: Server, memberId: string, input: unknown)
   ]);
   if (!member.exists) throw new Refusal('notAMember');
   if (!game || game.state !== 'scheduled' || server.now() >= game.startsAt) return;
-  const claim = await claimRead(server, game, 'browsing');
-  if (claim.state === 'claimed') await readAndStore(server, game, claim);
+  const reader: SgoReader = {memberId, purpose: 'browsing'};
+  const claim = await claimRead(server, game, reader);
+  if (claim.state === 'claimed') await readAndStore(server, game, reader, claim);
 }
 
 /** the props to check a bet against; null when they cannot be read fresh enough, which refuses the bet */
-export async function propsForBet(server: Server, game: Game): Promise<Market[] | null> {
+export async function propsForBet(server: Server, game: Game, memberId: string): Promise<Market[] | null> {
+  const reader: SgoReader = {memberId, purpose: 'bet'};
   const giveUpAt = server.now() + 8 * SECOND;
   for (;;) {
-    const claim = await claimRead(server, game, 'bet');
+    const claim = await claimRead(server, game, reader);
     if (claim.state === 'spent') return null;
-    if (claim.state === 'claimed') await readAndStore(server, game, claim);
+    if (claim.state === 'claimed') await readAndStore(server, game, reader, claim);
     if (claim.state !== 'busy') break;
     if (server.now() >= giveUpAt) return null;
     await server.sleep(500);
