@@ -3,7 +3,13 @@ import {HttpsError} from 'firebase-functions/https';
 import type {RefusalCode} from '../../src/model/betting.ts';
 
 export type CallCode =
-  RefusalCode | 'usernameTaken' | 'usernameNotAllowed' | 'usernameChangedRecently' | 'signUpsFull' | 'tooManyRequests';
+  | RefusalCode
+  | 'alreadySignedUp'
+  | 'usernameTaken'
+  | 'usernameNotAllowed'
+  | 'usernameChangedRecently'
+  | 'signUpsFull'
+  | 'tooManyRequests';
 
 export class Refusal extends HttpsError {
   readonly callCode: CallCode;

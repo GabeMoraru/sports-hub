@@ -2,7 +2,7 @@
 // a stranger can do nothing, members read the club, and nobody writes chips, bets, lines or standings or sees
 // another's stake or bankroll before betting closes.
 // Run: npm run test:rules (starts the emulators; needs Java and downloads the Firebase CLI).
-// Not part of npm test or CI (no Java there).
+// Not part of npm test; CI runs it in its server job.
 import assert from 'node:assert/strict';
 
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
@@ -147,11 +147,12 @@ for (const path of [
   'publicBets/open-alice',
   'server/sgoBudget',
   'settlements/401',
+  'identities/abc',
 ]) {
   await check(REFUSED, write('alice', path, {chips: 9999}), 'a member can not write ' + path);
   await check(REFUSED, remove('alice', path), 'a member can not delete ' + path);
 }
-for (const path of ['server/sgoBudget', 'settlements/401', 'usernames/bob'])
+for (const path of ['server/sgoBudget', 'settlements/401', 'usernames/bob', 'identities/abc'])
   await check(REFUSED, read('alice', path), "the server's own documents stay private: " + path);
 
 // ---- stakes and bankrolls stay secret until betting closes
@@ -171,7 +172,7 @@ await check(ALLOWED, read('bob', 'weeks/closed/bankrolls/alice'), 'once betting 
 await check(ALLOWED, list('bob', 'bankrolls', {parent: '/weeks/closed'}), 'as a list too');
 
 // ---- synced settings: a member's own, in the {updatedAt, j} shape, never older than the stored copy
-const own = 'users/alice/docs/app.ideas.v1';
+const own = 'users/alice/docs/sports-hub.lastSeen.v1';
 await check(ALLOWED, write('alice', own, {updatedAt: 10, j: '{}'}), 'a member writes their own settings');
 await check(ALLOWED, read('alice', own), 'and reads them');
 await check(REFUSED, read('bob', own), 'another member can not read them');
@@ -179,9 +180,33 @@ await check(REFUSED, write('bob', own, {updatedAt: 99, j: '{}'}), 'nor write the
 await check(REFUSED, write('alice', own, {updatedAt: 5, j: '{"old":1}'}), 'an older copy never replaces a newer');
 await check(REFUSED, write('alice', own, {updatedAt: 10, j: '{"same":1}'}), 'nor one just as old');
 await check(ALLOWED, write('alice', own, {updatedAt: 11, j: '{"new":1}'}), 'a newer copy does');
-await check(REFUSED, write('alice', 'users/alice/docs/x', {updatedAt: 1, j: '{}', extra: 'no'}), 'only the shape');
-await check(REFUSED, write('alice', 'users/alice/docs/y', {updatedAt: '1', j: '{}'}), 'updatedAt is a number');
-await check(REFUSED, write('alice', 'users/alice/docs/z', {updatedAt: 1, j: 'x'.repeat(900001)}), 'j has a limit');
+await check(
+  REFUSED,
+  write('alice', 'users/alice/docs/sports-hub.xxx.v1', {updatedAt: 1, j: '{}', extra: 'no'}),
+  'only the shape',
+);
+await check(
+  REFUSED,
+  write('alice', 'users/alice/docs/sports-hub.yxx.v1', {updatedAt: '1', j: '{}'}),
+  'updatedAt is a number',
+);
+await check(
+  REFUSED,
+  write('alice', 'users/alice/docs/sports-hub.zxx.v1', {updatedAt: 1, j: 'x'.repeat(50001)}),
+  'j has a limit',
+);
+for (const key of [
+  'x',
+  'other-app.lastSeen.v1',
+  'sports-hub.v1',
+  'sports-hub.a1.v1',
+  `sports-hub.${'a'.repeat(25)}.v1`,
+])
+  await check(
+    REFUSED,
+    write('alice', 'users/alice/docs/' + key, {updatedAt: 1, j: '{}'}),
+    'not a key of the app: ' + key,
+  );
 await check(REFUSED, write('alice', 'elsewhere/doc', {updatedAt: 1, j: '{}'}), 'nothing else is writable');
 
 // ---- the Realtime Database

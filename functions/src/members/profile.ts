@@ -1,9 +1,10 @@
 /* Signing up and changing a name. usernames/{lowercase} holds each name, claimed in the same transaction, so two people
    can never share one. */
+import {createHash} from 'node:crypto';
 import type {Member} from '../../../src/model/types.ts';
 import {usernameKey, usernameProblem} from '../../../src/model/username.ts';
 import {bankrollOf, weeklyBankroll} from '../bets/writeBet.ts';
-import {Refusal} from '../refusal.ts';
+import {badRequest, Refusal} from '../refusal.ts';
 import {DAY, readNewestWeek, serverNote, type Server} from '../server.ts';
 
 /** how often a member may take another name */
@@ -27,25 +28,35 @@ const googlePhoto = (url: string | undefined): string =>
 export interface SignedIn {
   uid: string;
   photoUrl?: string;
+  /** Google's own number for the account: it stays when the sign-in is deleted and made again, unlike the uid */
+  googleId: string;
 }
+
+/** identities/{hash}: which member a Google account became. No rule opens it, and it holds neither the number nor an
+    email. removeAccount deletes it, which lets the person sign up again. */
+const identityOf = (server: Server, googleId: string) =>
+  server.firestore.doc('identities/' + createHash('sha256').update(googleId).digest('hex'));
 
 export async function createProfile(
   server: Server,
-  {uid, photoUrl}: SignedIn,
+  {uid, photoUrl, googleId}: SignedIn,
   input: unknown,
   maximumMembers: number,
 ): Promise<Member> {
   const {firestore} = server;
+  if (!googleId) throw badRequest('Sign in with Google');
   const username = readUsername(input);
   const usePhoto = (input as {usePhoto?: unknown}).usePhoto === true;
   const newest = await readNewestWeek(server);
   const member = await firestore.runTransaction(async (transaction) => {
-    const [found, claimed, counted] = await transaction.getAll(
+    const [found, claimed, counted, identity] = await transaction.getAll(
       firestore.doc('members/' + uid),
       usernameOf(server, username),
       memberCountNote(server),
+      identityOf(server, googleId),
     );
     if (found.exists) return found.data() as Member;
+    if (identity.exists && identity.data()?.memberId !== uid) throw new Refusal('alreadySignedUp');
     const count = (counted.data() as {count: number} | undefined)?.count ?? 0;
     if (count >= maximumMembers) throw new Refusal('signUpsFull');
     if (claimed.exists) throw new Refusal('usernameTaken');
@@ -61,6 +72,7 @@ export async function createProfile(
       joinedAt: now,
     };
     transaction.create(found.ref, joined);
+    transaction.set(identity.ref, {memberId: uid});
     transaction.create(claimed.ref, {memberId: uid, claimedAt: now});
     transaction.set(counted.ref, {count: count + 1});
     if (fresh && !hasChips) transaction.set(fresh.reference, fresh.bankroll).set(fresh.entryReference, fresh.entry);

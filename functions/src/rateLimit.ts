@@ -1,14 +1,26 @@
-/* Calls per person per minute. Counted in each instance's memory: it costs nothing, and the few instances a function
-   may have (index.ts) keep the total small. */
+/* Calls per person per minute and per day. Counted in each instance's memory: it costs nothing, and a function has one
+   instance (placeBet two, index.ts). An instance that is replaced starts counting again. */
 import {Refusal} from './refusal.ts';
-import {MINUTE} from './server.ts';
+import {DAY, MINUTE} from './server.ts';
 
-export function createRateLimit(callsPerMinute: number) {
-  const calls = new Map<string, number[]>();
+/** people remembered at once: far more than there can be members */
+const MOST_PEOPLE = 5000;
+interface Calls {
+  dayStartedAt: number;
+  today: number;
+  recent: number[];
+}
+
+export function createRateLimit({perMinute, perDay}: {perMinute: number; perDay: number}) {
+  const calls = new Map<string, Calls>();
   return (uid: string, now: number): void => {
-    if (calls.size > 1000) calls.clear();
-    const recent = (calls.get(uid) ?? []).filter((at) => at > now - MINUTE);
-    if (recent.length >= callsPerMinute) throw new Refusal('tooManyRequests');
-    calls.set(uid, [...recent, now]);
+    const known = calls.get(uid);
+    const own = known && now - known.dayStartedAt < DAY ? known : {dayStartedAt: now, today: 0, recent: []};
+    const recent = own.recent.filter((at) => at > now - MINUTE);
+    if (recent.length >= perMinute || own.today >= perDay) throw new Refusal('tooManyRequests');
+    // whoever has been away longest is forgotten first
+    calls.delete(uid);
+    if (calls.size >= MOST_PEOPLE) calls.delete(calls.keys().next().value as string);
+    calls.set(uid, {...own, today: own.today + 1, recent: [...recent, now]});
   };
 }

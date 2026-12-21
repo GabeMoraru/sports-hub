@@ -64,11 +64,11 @@ service cloud.firestore {
       allow read: if isSelf(uid) && isMember();
       allow create, update: if isSelf(uid)
         && isMember()
-        && key.size() <= 128
+        && key.matches('sports-hub[.][a-z][A-Za-z]{2,23}[.]v[1-9][0-9]?')
         && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
         && request.resource.data.updatedAt is number
         && request.resource.data.j is string
-        && request.resource.data.j.size() <= 900000
+        && request.resource.data.j.size() <= 50000
         && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
       allow delete: if isSelf(uid) && isMember();
     }

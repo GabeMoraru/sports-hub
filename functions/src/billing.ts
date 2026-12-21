@@ -1,6 +1,6 @@
 /* The billing kill switch: Google Cloud has no hard spending limit, so a budget's Pub/Sub notification cuts the project
    off its billing account at DISCONNECT_AT_DOLLARS. Everything then stops, free tier excepted, until the owner links
-   billing again (BACKEND.md). Google reports costs hours late, so a little more than the limit can be spent. */
+   billing again (BACKEND.md). Google reports costs hours late, so more than the limit can be spent. */
 import {GoogleAuth} from 'google-auth-library';
 
 export const DISCONNECT_AT_DOLLARS = 5;

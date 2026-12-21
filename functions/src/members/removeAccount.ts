@@ -24,7 +24,7 @@ export async function removeAccount(server: Server, auth: Pick<Auth, 'deleteUser
     transaction.delete(found.ref);
     transaction.set(counted.ref, {count: Math.max(0, ((counted.data()?.count as number | undefined) ?? 1) - 1)});
   });
-  const own = ['bets', 'publicBets', 'ledger', 'feed'].map((name) =>
+  const own = ['bets', 'publicBets', 'ledger', 'feed', 'identities'].map((name) =>
     firestore.collection(name).where('memberId', '==', memberId).select().get(),
   );
   const weeks = await firestore.collection('weeks').select().get();

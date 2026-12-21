@@ -45,11 +45,12 @@ const theServer = (): Server =>
 // ---- what the phone asks
 
 type Handler<Answer> = (server: Server, uid: string, input: unknown, request: CallableRequest) => Promise<Answer>;
-/** a signed-in caller, held to a number of calls a minute; anyone else is turned away before anything is read */
-function callable<Answer>(callsPerMinute: number, handler: Handler<Answer>, options: CallableOptions = {}) {
-  const limit = createRateLimit(callsPerMinute);
-  // a whole CPU, so that a tap is answered quickly; few instances, so that a flood cannot run up a bill
-  return onCall({cpu: 1, concurrency: 40, maxInstances: 2, timeoutSeconds: 60, ...options}, async (request) => {
+/** a signed-in caller, held to a number of calls a minute and a day; anyone else is turned away before anything is
+    read. The days add up to about 2,000 calls per person. */
+function callable<Answer>(perMinute: number, perDay: number, handler: Handler<Answer>, options: CallableOptions = {}) {
+  const limit = createRateLimit({perMinute, perDay});
+  // a whole CPU, so that a tap is answered quickly; one instance, so that a flood is held down (BACKEND.md)
+  return onCall({cpu: 1, concurrency: 40, maxInstances: 1, timeoutSeconds: 60, ...options}, async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first');
     if (JSON.stringify(request.data ?? null).length > 10_000) throw badRequest('That is too much');
     limit(request.auth.uid, Date.now());
@@ -57,15 +58,17 @@ function callable<Answer>(callsPerMinute: number, handler: Handler<Answer>, opti
   });
 }
 
-export const placeBet = callable(20, place, {secrets: [sgoApiKey]});
-export const answerOddsChange = callable(20, answer);
-export const shareBet = callable(20, share);
-export const react = callable(40, reactTo);
-export const openGame = callable(30, open, {secrets: [sgoApiKey]});
-export const createProfile = callable(5, (hub, uid, input, request) =>
-  join(hub, {uid, photoUrl: request.auth?.token.picture}, input, maximumMembers.value()),
-);
-export const changeUsername = callable(5, rename);
+export const placeBet = callable(20, 300, place, {secrets: [sgoApiKey], maxInstances: 2});
+export const answerOddsChange = callable(20, 200, answer);
+export const shareBet = callable(20, 100, share);
+export const react = callable(40, 500, reactTo);
+export const openGame = callable(30, 500, open, {secrets: [sgoApiKey]});
+export const createProfile = callable(5, 50, (hub, uid, input, request) => {
+  const {picture, firebase} = request.auth?.token ?? {};
+  const [googleId] = (firebase?.identities['google.com'] ?? []) as string[];
+  return join(hub, {uid, photoUrl: picture, googleId: googleId ?? ''}, input, maximumMembers.value());
+});
+export const changeUsername = callable(5, 50, rename);
 
 // ---- what runs by itself: three schedules, as many as Google Cloud Scheduler gives free
 

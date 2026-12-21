@@ -23,8 +23,11 @@ import {
 } from './support/hub.ts';
 
 const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/x';
-const join = (uid: string, username: unknown, {usePhoto = true, photoUrl = GOOGLE_PHOTO, maximum = 100} = {}) =>
-  createProfile(server, {uid, photoUrl}, {username, usePhoto}, maximum);
+const join = (
+  uid: string,
+  username: unknown,
+  {usePhoto = true, photoUrl = GOOGLE_PHOTO, maximum = 100, googleId = 'google-' + uid} = {},
+) => createProfile(server, {uid, photoUrl, googleId}, {username, usePhoto}, maximum);
 
 test('signing up makes a member with chips, once', async () => {
   await addWeek();
@@ -43,6 +46,23 @@ test('two people never share a name, whatever its case', async () => {
   assert.deepEqual(outcomes.sort(), ['accepted', 'usernameTaken']);
   for (const bad of ['ab', 'a b c', '../x', 'admin', undefined, 7, 'x'.repeat(17)])
     assert.equal(await codeOf(join('u3', bad)), 'usernameNotAllowed', String(bad));
+});
+
+test('a Google account that deletes its sign-in and comes back gets no second start', async () => {
+  await addWeek();
+  await join('u1', 'Casey', {googleId: '1234567890'});
+  const again = () => join('u2', 'Robin', {googleId: '1234567890'});
+  assert.equal(await codeOf(again()), 'alreadySignedUp');
+  assert.equal((await read<{count: number}>('server/memberCount'))?.count, 1);
+  const {docs} = await server.firestore.collection('identities').get();
+  assert.match(docs[0].id, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(docs[0].data()).includes('1234567890'));
+  const both = await Promise.all(['u3', 'u4'].map((uid) => codeOf(join(uid, 'new_' + uid, {googleId: '77'}))));
+  assert.deepEqual(both.sort(), ['accepted', 'alreadySignedUp']);
+  assert.equal(await codeOf(join('u5', 'Sasha', {googleId: ''})), 'invalid-argument', 'only Google sign-ins');
+  // the owner lets them back in
+  await removeAccount(server, {deleteUser: async () => {}}, 'Casey');
+  assert.equal(await codeOf(again()), 'accepted');
 });
 
 test('a photo is Google’s or none', async () => {
@@ -86,12 +106,20 @@ test('one reaction each, changed and taken back', async () => {
 });
 
 test('too many calls in a minute are refused, per person', () => {
-  const limit = createRateLimit(2);
+  const limit = createRateLimit({perMinute: 2, perDay: 100});
   limit('ann', 0);
   limit('ann', 1);
   assert.throws(() => limit('ann', 2), {callCode: 'tooManyRequests'});
   limit('ben', 2);
   limit('ann', MINUTE + 1);
+});
+
+test('a day has a limit too, and a crowd of strangers resets nobody', () => {
+  const limit = createRateLimit({perMinute: 100, perDay: 3});
+  for (let call = 0; call < 3; call++) limit('ann', call * MINUTE);
+  for (let stranger = 0; stranger < 1500; stranger++) limit('stranger' + stranger, 3 * MINUTE);
+  assert.throws(() => limit('ann', 4 * MINUTE), {callCode: 'tooManyRequests'});
+  limit('ann', DAY + 1);
 });
 
 test('removing an account takes everything of theirs and nothing of others’', async () => {
