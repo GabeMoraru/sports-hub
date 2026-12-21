@@ -1,6 +1,7 @@
 /* Puts the last copy into the store at launch, and keeps it current while the store is live. */
 import {untrack} from 'svelte';
 import {afterPaced} from '../kit/pace.svelte.ts';
+import {serverNow} from './clock.svelte.ts';
 import {KEPT_BETS, KEPT_FEED, lastSeen} from './lastSeen.svelte.ts';
 import {emptyHub} from './hubState.ts';
 import type {HubState} from './hubState.ts';
@@ -13,7 +14,6 @@ export function restoreCopy(hub: HubState) {
   Object.assign(hub, {
     status: 'ready',
     isStale: true,
-    updatedAt: copy.savedAt,
     memberId: copy.memberId,
     members: copy.members,
     week: copy.week,
@@ -62,7 +62,7 @@ export function keepCopy(hub: HubState) {
       // live scores move often: one write per quiet moment, not one per tick
       cancel = afterPaced(SAVE_AFTER_MS, () => {
         written = now;
-        lastSeen.value = {copy: {savedAt: Date.now(), ...copy}};
+        lastSeen.value = {copy: {savedAt: serverNow(), ...copy}};
       });
     });
   });

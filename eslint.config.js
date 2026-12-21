@@ -11,7 +11,7 @@ const forbid = (regex, message) => ({regex, message});
 const THREE_ONLY_IN_SCENES = forbid('^three', 'three.js lives in src/ui/scenes/ and src/kit/stage/ only (lazy chunk)');
 const FIREBASE_ONLY_IN_BACKEND = forbid(
   '^firebase',
-  'Firebase lives in src/kit/backend/firebase.ts only: use src/kit/backend/cloud.svelte.ts',
+  'Firebase lives in src/kit/backend/firebase.ts and firebaseLive.ts only: use src/kit/backend/cloud.svelte.ts',
 );
 const layerRules = (...patterns) => ({'no-restricted-imports': ['error', {patterns}]});
 
@@ -98,7 +98,7 @@ export default ts.config(
   },
   {
     files: ['src/kit/**'],
-    ignores: ['src/kit/stage/**', 'src/kit/backend/firebase.ts'],
+    ignores: ['src/kit/stage/**', 'src/kit/backend/firebase.ts', 'src/kit/backend/firebaseLive.ts'],
     rules: layerRules(
       forbid('(^|/)(app|ui|model)/', 'kit/ is the same in every app: it never imports the app (app.config.ts aside)'),
       THREE_ONLY_IN_SCENES,

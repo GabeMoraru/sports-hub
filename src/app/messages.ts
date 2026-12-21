@@ -1,4 +1,5 @@
 /* What the interface says when a bet or a call is refused. One sentence, plain words, what to do next. */
+import {serverNow} from './clock.svelte.ts';
 import {dayKey} from './days.ts';
 import {CallError} from './hubSource.ts';
 import type {CallCode} from './hubSource.ts';
@@ -29,10 +30,14 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   unknown: 'Something went wrong. Try again.',
 };
 
+/** in the slip's way, whatever the server would say */
+export const OFFLINE_SLIP = 'You’re offline. Your picks stay here until you’re back.';
+export const LIVE_PRICES_QUIET = 'Waiting for live prices. Try again in a moment.';
+
 /** "on Tuesday, January 5", or "today at 4:15 PM" */
 function when(at: number): string {
   const date = new Date(at);
-  if (dayKey(at) === dayKey(Date.now()))
+  if (dayKey(at) === dayKey(serverNow()))
     return `today at ${date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}`;
   return `on ${date.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'})}`;
 }
@@ -41,7 +46,7 @@ function when(at: number): string {
 export function callMessage(error: unknown): string {
   if (!(error instanceof CallError)) return CALL_MESSAGES.unknown;
   const {code, retryAt} = error;
-  if (code === 'usernameChangedRecently' && retryAt && retryAt > Date.now())
+  if (code === 'usernameChangedRecently' && retryAt && retryAt > serverNow())
     return `You can change your username again ${when(retryAt)}.`;
   return CALL_MESSAGES[code];
 }

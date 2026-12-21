@@ -181,6 +181,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       watch(() => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}), next),
     watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
+    watchClock: () => () => {},
     watching: () => () => {},
     openGame: async () => {},
 

@@ -45,6 +45,7 @@ the column like a phone.
 - `src/kit/`: the same in every app, app-agnostic (never imports `app/`, `ui/` or `model/`; `app.config.ts` aside).
   Fix kit bugs here.
 - One door per SDK: three.js only in `src/kit/stage/` and `src/ui/scenes/`; Firebase only in `src/kit/backend/firebase.ts`
+  and `firebaseLive.ts` beside it, which holds the Realtime Database and loads when something live is first watched
   (screens reach sign-in through `src/app/account.ts`). `eslint.config.js` enforces the layers; `test/conventions.js`
   the house rules ESLint can't see. Files stay under 400 lines (ESLint `max-lines`): split a part out.
 - Identity: `app.config.ts` (name, slug, colors, Firebase config) feeds the page head, manifest, launch screens, icons,

@@ -1,5 +1,6 @@
 /* How a leg is doing, in a bettor's words, and where it stands on the gauge. The state itself comes from
    src/model/progress.ts. */
+import {serverNow} from '../../../app/clock.svelte.ts';
 import {formatSpread} from '../../../model/odds.ts';
 import {pointsNeeded, pointsToSpare, type LegProgress} from '../../../model/progress.ts';
 import {propWords, type PropProgress} from '../../../model/propProgress.ts';
@@ -65,7 +66,7 @@ export function gaugeOf(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line'>, {marg
 
 const clockTime = (at: number) => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 /** "Today 8:15 PM", "Sun 1:00 PM" */
-export function startWords(at: number, now = Date.now()): string {
+export function startWords(at: number, now = serverNow()): string {
   const isToday = new Date(at).toDateString() === new Date(now).toDateString();
   return `${isToday ? 'Today' : new Date(at).toLocaleDateString([], {weekday: 'short'})} ${clockTime(at)}`;
 }

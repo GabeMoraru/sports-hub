@@ -2,6 +2,7 @@
      picture drawn flat stands in until the 3D one is up, and for good without WebGL. `onleave`: whether it has scrolled
      away, so the screen's title can take over the score. -->
 <script lang="ts">
+  import {serverNow} from '../../../app/clock.svelte.ts';
   import {untrack} from 'svelte';
   import type {Game} from '../../../model/types.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
@@ -15,7 +16,7 @@
   let isReady = $state(false);
   let barHeight = $state(0);
   // the hub sends a new copy of a game that hasn't changed: only a different picture counts
-  const picture = $derived(JSON.stringify(arenaViewOf(game, Date.now())));
+  const picture = $derived(JSON.stringify(arenaViewOf(game, serverNow())));
   const link: ArenaLink = {
     update: {view: untrack(() => JSON.parse(picture)), moment: null},
     topInset: 0,
@@ -58,8 +59,8 @@
   <div class="bar" bind:clientHeight={barHeight}></div>
   {#if !isReady}<canvas class="still" aria-hidden="true" {@attach still}></canvas>{/if}
   <div class={['live', isReady && 'ready']}>
-    <Stage scene={loadScene} label={spokenGame(game, Date.now())}>
-      {#snippet fallback()}<span class="stageFallback srOnly">{spokenGame(game, Date.now())}</span>{/snippet}
+    <Stage scene={loadScene} label={spokenGame(game, serverNow())}>
+      {#snippet fallback()}<span class="stageFallback srOnly">{spokenGame(game, serverNow())}</span>{/snippet}
     </Stage>
   </div>
 </div>

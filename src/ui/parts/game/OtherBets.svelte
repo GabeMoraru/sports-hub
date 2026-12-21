@@ -1,6 +1,7 @@
 <!-- Everyone else's bets on this game that may be seen: who, on what, and how it stands. A name opens the member. While
      the same line is still open, their pick can be tailed or faded: it goes on the slip. -->
 <script lang="ts">
+  import {serverNow} from '../../../app/clock.svelte.ts';
   import {fade, tail} from '../../../app/betSlip.svelte.ts';
   import {gameById, hub, marketsOfGame, memberById, statsOf, type PublicBet} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
@@ -24,7 +25,7 @@
         market.id.replace(/:live$/, '') === base &&
         !!game &&
         !!hub.week &&
-        marketRefusal(market, game, hub.week, Date.now()) === null,
+        marketRefusal(market, game, hub.week, serverNow()) === null,
     );
   }
   const isBettingOpen = $derived(!hub.isOffline && hub.week?.status === 'open');

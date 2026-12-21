@@ -8,6 +8,7 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import appConfig from '../../../app.config.ts';
+  import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
   import {hub} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
@@ -29,12 +30,12 @@
   import TabScreen from '../parts/TabScreen.svelte';
 
   const MINUTE = 60_000;
-  let now = $state(Date.now());
+  let now = $state(serverNow());
   $effect(() => {
     // on the minute, and at once after the phone was asleep
-    const onReturn = () => void (document.hidden || (now = Date.now()));
+    const onReturn = () => void (document.hidden || (now = serverNow()));
     document.addEventListener('visibilitychange', onReturn);
-    const cancel = afterPaced(MINUTE - (now % MINUTE), () => (now = Date.now()));
+    const cancel = afterPaced(MINUTE - (now % MINUTE), () => (now = serverNow()));
     return () => {
       cancel();
       document.removeEventListener('visibilitychange', onReturn);

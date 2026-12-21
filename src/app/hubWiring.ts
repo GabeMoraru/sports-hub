@@ -1,14 +1,20 @@
 /* Feeds the store from a HubSource: which watches run when, and the copy kept for the next launch. The only code
    that writes `hub`. */
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
+import {afterPaced} from '../kit/pace.svelte.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
+import {serverNow, setClockOffset} from './clock.svelte.ts';
 import type {HubState} from './hubState.ts';
-import type {HubSource, Stop} from './hubSource.ts';
+import type {Board, HubSource, Stop} from './hubSource.ts';
 import {keepCopy, restoreCopy, forgetCopy} from './lastSeenCopy.svelte.ts';
 import {refCounted} from './refCounted.ts';
 
 const OPEN_STATUSES: Bet['status'][] = ['pending', 'oddsChanged', 'open'];
+
+/** The poller reads a watched game every 10 seconds, and one with only open bets on it once a minute. Live prices not read
+    for longer are not on offer. */
+const LIVE_PRICES_LAST_MS = 75_000;
 
 async function loadSource(): Promise<HubSource> {
   if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
@@ -21,9 +27,14 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   let weekStops: Stop[] = [];
   let gameStops: Stop[] = [];
 
-  const heard = () => {
-    hub.updatedAt = Date.now();
-    hub.isStale = false;
+  let hasHeardPrices = false;
+  /** Whether the prices shown are the server's or this device's copy, and how old they are: the newest time any of them
+      was read, not when they arrived here. */
+  const datePrices = ({checkedAt = 0, markets}: Board, isSaved: boolean) => {
+    const readAt = Math.max(checkedAt, ...markets.map((market) => market.checkedAt));
+    if (readAt) hub.updatedAt = Math.max(hub.updatedAt ?? 0, readAt);
+    if (!isSaved) hasHeardPrices = true;
+    hub.isStale = !hasHeardPrices;
   };
   const storeGames = (games: Game[]) => {
     for (const game of games) hub.games[game.id] = game;
@@ -38,7 +49,32 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       ),
     );
 
+  /** live games followed, each with a look at how old its prices are: again when the clock is put right */
+  const agesOfLive = new Map<string, {judge: () => void; cancel: Stop}>();
+  function followAge(gameId: string, checkedAt: number | undefined) {
+    agesOfLive.get(gameId)?.cancel();
+    if (!checkedAt) return void (hub.quietLive[gameId] = false);
+    const age = {
+      cancel: () => {},
+      judge() {
+        age.cancel();
+        const left = checkedAt + LIVE_PRICES_LAST_MS - serverNow();
+        hub.quietLive[gameId] = left <= 0;
+        if (left > 0) age.cancel = afterPaced(left, () => (hub.quietLive[gameId] = true));
+      },
+    };
+    agesOfLive.set(gameId, age);
+    age.judge();
+  }
+  const judgeLive = () => {
+    for (const age of agesOfLive.values()) age.judge();
+  };
+  // iOS holds timers still while the app is away
+  document.addEventListener('visibilitychange', judgeLive);
   const forgetLive = (gameId: string) => {
+    agesOfLive.get(gameId)?.cancel();
+    agesOfLive.delete(gameId);
+    delete hub.quietLive[gameId];
     delete hub.liveMarkets[gameId];
     delete hub.livePlayers[gameId];
     if (hub.games[gameId]) delete hub.games[gameId].situation;
@@ -49,6 +85,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   const liveWatches = refCounted((gameId) => {
     const stop = source.watchLive(gameId, (live) => {
       if (!live) return forgetLive(gameId);
+      followAge(gameId, live.checkedAt);
       hub.liveMarkets[gameId] = live.markets;
       hub.livePlayers[gameId] = live.players;
       // the live score and clock are newer than the board's; a situation that is over must not outlive the play
@@ -116,15 +153,13 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   }
 
   let watchingHub = false;
+  let stopClock: Stop | null = null;
   function watchHub() {
     if (watchingHub) return;
     watchingHub = true;
     let weekKey = '';
     stops = [
-      source.watchMembers((members) => {
-        hub.members = members;
-        heard();
-      }),
+      source.watchMembers((members) => (hub.members = members)),
       source.watchWeek((week) => {
         hub.week = week;
         if (!week) {
@@ -137,8 +172,14 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         weekKey = key;
       }),
       ...LEAGUES.map((league) =>
-        source.watchBoard(league, (board) => {
+        source.watchBoard(league, (board, isSaved = false) => {
           hub.boards[league] = board;
+          datePrices(board, isSaved);
+          // its code loads after the first prices, so it never holds them up
+          stopClock ??= source.watchClock((offset) => {
+            setClockOffset(offset);
+            judgeLive();
+          });
           // a live copy is newer than the board
           storeGames(board.games.filter((game) => !hub.liveMarkets[game.id]));
         }),
@@ -152,7 +193,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   }
 
   function stopWatchingHub() {
-    watchingHub = false;
+    watchingHub = hasHeardPrices = false;
+    stopClock?.();
+    stopClock = null;
     watchedBetGames = '';
     [...stops, ...weekStops, ...gameStops].forEach((stop) => stop());
     stops = weekStops = gameStops = [];

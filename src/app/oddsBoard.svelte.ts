@@ -2,6 +2,7 @@
    day. Finished and called-off games leave the board; their results are on the bets. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import {LEAGUES, type Game, type League, type Market, type MarketKind} from '../model/types.ts';
+import {serverNow} from './clock.svelte.ts';
 import {dayKey, dayTitle} from './days.ts';
 import {gameById, hub, marketsOfGame} from './hub.svelte.ts';
 
@@ -30,7 +31,7 @@ export interface BoardSection {
 }
 
 /** the league's board by section; null while it loads */
-export function boardSections(league: League, now = Date.now()): BoardSection[] | null {
+export function boardSections(league: League, now = serverNow()): BoardSection[] | null {
   const loaded = hub.boards[league];
   if (!loaded) return null;
   // the live copy of a game knows its state sooner than the board's
