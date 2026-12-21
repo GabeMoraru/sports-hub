@@ -40,7 +40,8 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | Path                                  | Holds                                                                    | Who reads                                                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                              | nobody                                                                                                         |
-| `members/{memberId}`                  | `Member`                                                                 | members; a person can create their own with role `waiting`                                                     |
+| `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                              | nobody                                                                                                         |
+| `members/{memberId}`                  | `Member`                                                                 | members                                                                                                        |
 | `games/{gameId}`                      | `Game`                                                                   | members                                                                                                        |
 | `boards/{league}`                     | today's games and their pregame game lines, one small document           | members                                                                                                        |
 | `props/{gameId}`                      | that game's prop markets                                                 | members                                                                                                        |
@@ -59,13 +60,15 @@ while it shows a live board (removed on disconnect). The live poller reads only 
 
 Callable functions. Each returns a value or throws a code the interface has words for.
 
-| Call               | Input                                                                                                                                   | Returns                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `stake`, `useBoost`, `isAllIn`, `isShared`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged` |
-| `answerOddsChange` | `betId`, `accept`                                                                                                                       | the `Bet`                                                   |
-| `approveMember`    | `memberId`, `approve`                                                                                                                   | nothing; owner only                                         |
-| `react`            | `feedItemId`, `reaction` or null                                                                                                        | nothing                                                     |
-| `shareBet`         | `betId`                                                                                                                                 | nothing                                                     |
+| Call               | Input                                                                                                                                   | Returns                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `stake`, `useBoost`, `isAllIn`, `isShared`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
+| `answerOddsChange` | `betId`, `accept`                                                                                                                       | the `Bet`                                                              |
+| `createProfile`    | `username`, `usePhoto`                                                                                                                  | the `Member`; claims the username in one transaction                   |
+| `changeUsername`   | `username`                                                                                                                              | the `Member`                                                           |
+| `openGame`         | `gameId`                                                                                                                                | nothing; refreshes that game's props when they are over 10 minutes old |
+| `react`            | `feedItemId`, `reaction` or null                                                                                                        | nothing                                                                |
+| `shareBet`         | `betId`                                                                                                                                 | nothing                                                                |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `usernameTaken`, `usernameNotAllowed`.
