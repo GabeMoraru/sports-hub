@@ -1,10 +1,12 @@
 /* Bets settled since the person last looked: `unseenResults()` is the queue to reveal, the losses and pushes first
    (quick and honest), then the wins from the smallest to the biggest, which comes last. `markSeen(betId)` as each one
-   is shown; `markAllSeen()` to skip. Seen marks follow the account. */
+   is shown; `markAllSeen()` to skip. Seen marks follow the account.
+   Until then nothing gives them away: the bankroll and the week's profit show nothing at all, whether the results are good
+   or bad (`isMyWeekHeld`, `shownChips`, `shownFeed`). Only the bet slip works with the true amount. */
 import {untrack} from 'svelte';
 import {persisted} from '../kit/persisted.svelte.ts';
 import {loadSaved, storageKey} from '../kit/storage.ts';
-import type {Bet} from '../model/types.ts';
+import type {Bet, FeedItem} from '../model/types.ts';
 import {hub} from './hub.svelte.ts';
 
 /** on a device with no memory, anything settled longer ago than this counts as already seen */
@@ -40,6 +42,20 @@ export function unseenResults(): Bet[] {
         SETTLED.includes(bet.status) && (bet.settledAt ?? 0) > seen.value.since && !seen.value.ids.includes(bet.id),
     )
     .sort((a, b) => wonChips(a) - wonChips(b) || a.stake - b.stake || (a.settledAt ?? 0) - (b.settledAt ?? 0));
+}
+
+/** results of this week are waiting: what my bankroll and my profit have become would give them away */
+export const isMyWeekHeld = () =>
+  unseenResults().some((bet) => bet.weekId === hub.week?.id && bet.status !== 'rejected' && !bet.isPractice);
+
+/** my bankroll as every screen but the bet slip shows it; null: loading, or held back */
+export const shownChips = (): number | null => (isMyWeekHeld() ? null : hub.chips);
+
+/** the feed without news of my own bets I have not seen the end of */
+export function shownFeed(): FeedItem[] | null {
+  const waiting = unseenResults().map((bet) => bet.id);
+  const isSpoiler = ({kind, betId}: FeedItem) => kind !== 'sharedBet' && !!betId && waiting.includes(betId);
+  return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 
 export function markSeen(betId: string) {

@@ -1,10 +1,12 @@
 /* The whole sample as one plain object, and the named scenarios that reshape it for tests and design. */
+import type {MemberHistory} from '../../model/honours.ts';
 import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} from '../../model/types.ts';
 import type {Session} from '../hubSource.ts';
 import {myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
 import type {Picks} from './bets.ts';
 import {feed} from './feed.ts';
 import {earlierBets} from './history.ts';
+import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
@@ -48,6 +50,8 @@ export interface SampleState {
   bracket: PlayoffMatch[];
   headToHead: HeadToHead[];
   feed: FeedItem[];
+  /** by member */
+  histories: Record<string, MemberHistory>;
 }
 
 const DAY = 24 * 60 * MINUTE;
@@ -79,10 +83,15 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     bracket: [],
     headToHead: headToHead(),
     feed: feed(now),
+    histories: {},
   };
   SHAPES[scenario]?.(state);
   // a season that has begun has a past; the first week has none
-  if (state.myBets.length) state.myBets.push(...earlierBets(now, 6));
+  if (state.myBets.length) {
+    const earlier = earlierBets(now, 6);
+    state.myBets.push(...earlier);
+    state.histories = memberHistories(state.members, earlier);
+  }
   return state;
 }
 

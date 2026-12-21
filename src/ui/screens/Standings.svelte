@@ -9,6 +9,7 @@
     standingsView,
     weekRows,
   } from '../../app/table.svelte.ts';
+  import {shownChips} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {arrive, DURATION} from '../../kit/motion.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
@@ -58,7 +59,7 @@
   const table = $derived(seasonTable(hub.standings ?? []));
   const isLoading = $derived(hub.week === undefined || !hub.members || !hub.standings);
   const chipsOf = (memberId: string) => {
-    if (memberId === hub.memberId) return hub.chips;
+    if (memberId === hub.memberId) return shownChips();
     return isClosed || areTurned ? (hub.bankrolls[memberId] ?? null) : null;
   };
   const enter = (panel: HTMLElement) => {

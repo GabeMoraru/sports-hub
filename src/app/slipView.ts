@@ -2,7 +2,7 @@
    asks. */
 import {decideBet, marketRefusal} from '../model/betting.ts';
 import {gameLabel, selectionLabel} from '../model/labels.ts';
-import {allInsLeft, areOpposite, boostsLeft} from '../model/limits.ts';
+import {allInsLeft, areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft} from '../model/limits.ts';
 import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} from '../model/odds.ts';
 import type {Bet, Game, Market} from '../model/types.ts';
 import type {PlaceBetInput} from './hubSource.ts';
@@ -25,12 +25,14 @@ export function currentNumbers(pick: SlipPick, market: Market | null) {
   return selection ? {line: selection.line, price: selection.price} : {line: pick.seenLine, price: pick.seenPrice};
 }
 
-function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext): PickView {
+function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets: readonly Bet[]): PickView {
   const market = marketById(pick.marketId);
   const game = gameOf(hub, pick.marketId);
   const {line, price} = currentNumbers(pick, market);
   const moved = line !== pick.seenLine || price !== pick.seenPrice;
   const better = moved && line === pick.seenLine && isSameOrBetterPrice(price, pick.seenPrice);
+  const boostedGameId = hub.week?.boostedGameId ?? null;
+  const gameId = pick.marketId.split(':')[0];
   const refusal = hub.week ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
   return {
     key: pick.key,
@@ -49,7 +51,8 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext): PickView
     stake: null,
     payout: 0,
     toWin: 0,
-    canBoost: isBoostable([price]),
+    canBoost: isBoostable([price]) && boostsLeftOn(gameId, weekBets, boostedGameId) > 0,
+    hasGameBoost: isBoostable([price]) && gameId === boostedGameId && isGameBoostLeft(weekBets, boostedGameId),
     isBoosted: false,
   };
 }
@@ -127,7 +130,8 @@ function phaseOf(slip: Slip): SlipPhase {
 
 export function viewOf(slip: Slip, context: SlipContext): SlipView {
   const {hub} = context;
-  const picks = slip.picks.map((pick) => pickView(pick, context));
+  const weekBets = weekBetsOf(hub);
+  const picks = slip.picks.map((pick) => pickView(pick, context, weekBets));
   const gameIds = slip.picks.map((pick) => pick.marketId.split(':')[0]);
   const canParlay = slip.picks.length > 1 && new Set(gameIds).size === gameIds.length;
   const units = unitsOf(slip);
@@ -150,8 +154,6 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
         isBoosted: boosted,
       });
   }
-  const weekBets = weekBetsOf(hub);
-  const boosts = boostsLeft(weekBets);
   const needsAccept = picks.some((pick) => pick.change?.needsAccept);
   const hasStakes = units.length > 0 && units.every((unit) => !!unit.stake);
   const phase = phaseOf(slip);
@@ -189,8 +191,8 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     totalStake,
     payout,
     toWin: payout - totalStake,
-    canBoost: units.length > 0 && !isParlay && picks.some((pick) => pick.canBoost) && boosts > 0,
-    boostsLeft: boosts,
+    canBoost: units.length > 0 && !isParlay && picks.some((pick) => pick.canBoost),
+    boostsLeft: boostsLeft(weekBets, hub.week?.boostedGameId ?? null),
     canAllIn: units.length === 1 && (hub.chips ?? 0) > 0 && allInsLeft(weekBets) > 0,
     message,
     canPlace: isOpen && hasStakes && blocker === null && hub.status === 'ready',

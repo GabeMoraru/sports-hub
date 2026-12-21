@@ -3,9 +3,11 @@
      `postDelay`: when its first flap turns, if the board is being posted. -->
 <script lang="ts">
   import {showLive} from '../../app/hub.svelte.ts';
+  import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
   import {boardMarket} from '../../app/oddsBoard.svelte.ts';
   import {selectionLabel} from '../../model/labels.ts';
+  import {BOOST_PERCENT} from '../../model/odds.ts';
   import type {Game, SelectionSide} from '../../model/types.ts';
   import FlapPair from './FlapPair.svelte';
   import Icon from './Icon.svelte';
@@ -22,6 +24,7 @@
   const COLUMN_DELAY_MS = 35;
   const isLive = $derived(game?.state === 'live');
   const gameId = $derived(game?.id);
+  const isBoosted = $derived(!!gameId && hasOwnBoost(gameId));
 
   $effect(() => {
     return gameId && isLive ? showLive(gameId) : undefined;
@@ -42,7 +45,9 @@
   {#if game}
     <button
       class="opener"
-      aria-label="{game.away.name} at {game.home.name}: props and more"
+      aria-label="{game.away.name} at {game.home.name}{isBoosted
+        ? `, one extra ${BOOST_PERCENT}% boost`
+        : ''}: props and more"
       onclick={() => navigator.push({screen: 'game', gameId: game.id})}
     >
       {#if isLive}
@@ -50,6 +55,7 @@
       {:else}
         <span class="clock">{startTime(game.startsAt)}</span>
       {/if}
+      {#if isBoosted}<span class="boost">Extra {BOOST_PERCENT}% boost</span>{/if}
       <span class="props">Props<Icon name="chevron" /></span>
     </button>
   {:else}
@@ -120,6 +126,10 @@
     height: 8px;
     border-radius: 50%;
     background: var(--color-danger);
+  }
+  .boost {
+    font-weight: 650;
+    color: var(--color-text);
   }
   .props {
     display: inline-flex;

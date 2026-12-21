@@ -1,6 +1,7 @@
 /* What a ticket says, in the words and numbers it prints: from a placed bet, or from a slip still being filled. */
 import {formatPrice, formatSpread, parlayPrice} from '../../model/odds.ts';
 import type {SlipView} from '../../app/betSlip.svelte.ts';
+import type {KeptBet} from '../../model/honours.ts';
 import type {Bet, BetLeg, MarketKind, SelectionSide} from '../../model/types.ts';
 
 export type TicketState = 'draft' | 'pending' | 'open' | 'won' | 'lost' | 'push' | 'void';
@@ -79,6 +80,22 @@ export function printOfBet(bet: Pick<Bet, 'id' | 'legs' | 'stake' | 'payout' | '
     figure: figureOf(bet, state),
     figureLabel: FIGURE_LABELS[state],
     state,
+  };
+}
+
+/** a winner from the season's history, which may have left the phone */
+export function printOfKept({id, picks, gameLabel, price, stake, payout}: KeptBet): TicketPrint {
+  const isParlay = picks.length > 1;
+  return {
+    pick: isParlay ? `${picks.length}-leg parlay` : picks[0],
+    price: formatPrice(price),
+    detail: isParlay ? picks.join(', ') : gameLabel,
+    serial: serialOf({id}),
+    code: '',
+    stake,
+    figure: payout,
+    figureLabel: FIGURE_LABELS.won,
+    state: 'won',
   };
 }
 

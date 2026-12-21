@@ -2,10 +2,12 @@
      holding stands between the lines and the tabs, whatever tab is open. Scrolled past, the score moves into the bar. -->
 <script lang="ts">
   import {gameById, hub, showGame} from '../../app/hub.svelte.ts';
+  import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {fold, reveal} from '../../kit/transitions.ts';
   import {gameLabel} from '../../model/labels.ts';
+  import {BOOST_PERCENT} from '../../model/odds.ts';
   import type {Game} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Arena from '../parts/game/Arena.svelte';
@@ -77,6 +79,9 @@
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
+      {#if hasOwnBoost(gameId)}
+        <p class="news" transition:fold>This week’s boosted game: one extra {BOOST_PERCENT}% boost, only here.</p>
+      {/if}
       <div class="offline"><OfflineLine /></div>
       {#if game.state === 'final'}
         <FinalLines {game} />

@@ -4,6 +4,7 @@ import {afterPaced} from '../kit/pace.svelte.ts';
 import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
+import type {MemberHistory} from '../model/honours.ts';
 import type {Bet, FeedItem, Game, HeadToHead, Market, Member, PlayoffMatch, Standing, Week} from '../model/types.ts';
 import {CALL_CODES, CallError, MY_BETS_LIMIT} from './hubSource.ts';
 import type {CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
@@ -29,9 +30,15 @@ export function callErrorFrom(error: unknown): CallError {
   const said = [fieldsOf(details).code, message].find((value): value is CallCode =>
     (CALL_CODES as readonly unknown[]).includes(value),
   );
-  if (said) return new CallError(said, error, listOf<PriceChange>(fieldsOf(details).legs));
+  const {legs, retryAt} = fieldsOf(details);
+  if (said)
+    return new CallError(said, {
+      cause: error,
+      legs: listOf<PriceChange>(legs),
+      retryAt: typeof retryAt === 'number' ? retryAt : null,
+    });
   const code = errorCode(error).replace('functions/', '');
-  return new CallError(code === 'unavailable' || code === 'deadline-exceeded' ? 'offline' : 'unknown', error);
+  return new CallError(code === 'unavailable' || code === 'deadline-exceeded' ? 'offline' : 'unknown', {cause: error});
 }
 
 export function createFirebaseSource(backend: DataBackend): HubSource {
@@ -172,6 +179,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           headToHead: listOf<HeadToHead>(stored?.headToHead),
         }),
       ),
+    watchHistory: (memberId, next) => document<MemberHistory>('history/' + memberId, next),
     watchFeed: (next) => documents<FeedItem>('feed', {orderBy: ['at', 'desc'], limit: FEED_LIMIT}, next),
     watching: (gameId) => (user ? backend.setWhileConnected(`watching/${gameId}/${user.uid}`) : () => {}),
     openGame: async (gameId) => void (await call('openGame', {gameId})),

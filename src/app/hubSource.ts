@@ -1,6 +1,7 @@
 /* What the store (hub.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real hub) and
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
    value once it is known and on each change, and returns its stop. */
+import type {MemberHistory} from '../model/honours.ts';
 import type {
   Bet,
   FeedItem,
@@ -121,11 +122,17 @@ export class CallError extends Error {
   readonly code: CallCode;
   /** with `oddsChanged`: the fresh numbers to show and accept */
   readonly legs: PriceChange[];
-  constructor(code: CallCode, cause?: unknown, legs: PriceChange[] = []) {
+  /** with `usernameChangedRecently`: when it may change again; null when the server did not say */
+  readonly retryAt: number | null;
+  constructor(
+    code: CallCode,
+    {cause, legs = [], retryAt = null}: {cause?: unknown; legs?: PriceChange[]; retryAt?: number | null} = {},
+  ) {
     super(code, {cause});
     this.name = 'CallError';
     this.code = code;
     this.legs = legs;
+    this.retryAt = retryAt;
   }
 }
 
@@ -146,6 +153,8 @@ export interface HubSource {
   /** other members' bets of a week that I may see now */
   watchOtherBets(weekId: string, next: (bets: PublicBet[]) => void): Stop;
   watchSeason(seasonId: string, next: (season: Season) => void): Stop;
+  /** a member's final weeks and finished seasons; null before their first */
+  watchHistory(memberId: string, next: (history: MemberHistory | null) => void): Stop;
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
 
