@@ -15,6 +15,8 @@ interface ChangeOptions {
   notes?: (next: Bet, before: StoredBet) => BetChange['notes'];
   /** the week's own closing: the only change allowed once its results are being worked out */
   isClosingOut?: boolean;
+  /** the owner putting a final week right (weeks/correctWeek.ts) */
+  isCorrection?: boolean;
 }
 
 /** `change` returns the same object for "no change". Null when the bet does not exist. */
@@ -22,7 +24,7 @@ export async function changeBet(
   server: Server,
   betId: string,
   change: (bet: StoredBet, situation: BetSituation) => Bet,
-  {facts, notes, isClosingOut = false}: ChangeOptions = {},
+  {facts, notes, isClosingOut = false, isCorrection = false}: ChangeOptions = {},
 ): Promise<StoredBet | null> {
   const {firestore} = server;
   return firestore.runTransaction(async (transaction) => {
@@ -37,7 +39,7 @@ export async function changeBet(
     );
     const week = weekFound.data() as StoredWeek | undefined;
     if (!week) throw new Error(`Bet ${betId} belongs to a week that does not exist: ${weekId}`);
-    if (week.status === 'final' || (week.isFinalizing && !isClosingOut)) return before;
+    if ((week.status === 'final' && !isCorrection) || (week.isFinalizing && !isClosingOut)) return before;
     const entries = await transaction.get(firestore.collection('ledger').where('betId', '==', betId));
 
     const next = change(before, {week, now: server.now()});

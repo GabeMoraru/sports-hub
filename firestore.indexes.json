@@ -36,6 +36,7 @@
   "fieldOverrides": [
     {"collectionGroup": "boards", "fieldPath": "games", "indexes": []},
     {"collectionGroup": "boards", "fieldPath": "markets", "indexes": []},
+    {"collectionGroup": "history", "fieldPath": "seasons", "indexes": []},
     {"collectionGroup": "props", "fieldPath": "markets", "indexes": []},
     {"collectionGroup": "seasons", "fieldPath": "headToHead", "indexes": []},
     {"collectionGroup": "weeks", "fieldPath": "results", "indexes": []}

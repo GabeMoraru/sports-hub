@@ -129,11 +129,7 @@ const isInBracket = (memberId: string, bracket: readonly PlayoffMatch[]) =>
   bracket.some((match) => match.higherSeedId === memberId || match.lowerSeedId === memberId);
 
 /** `ranked`: the members who played, best first */
-export function seasonEnd(
-  memberId: string,
-  ranked: readonly string[],
-  bracket: readonly PlayoffMatch[],
-): SeasonEnd {
+export function seasonEnd(memberId: string, ranked: readonly string[], bracket: readonly PlayoffMatch[]): SeasonEnd {
   return {
     rank: ranked.indexOf(memberId) + 1 || null,
     members: ranked.length,

@@ -64,8 +64,11 @@ function voidPastPosted(bet: StoredBet, scoredAt: ReadonlyMap<string, readonly n
 }
 
 /** the game as it stands now, and the statistics its props need */
-async function readFacts(server: Server, settlement: Settlement, gameBets: readonly StoredBet[]) {
-  const {gameId, league, startsAt} = settlement;
+export async function readFacts(
+  server: Server,
+  {gameId, league, startsAt}: Pick<Settlement, 'gameId' | 'league' | 'startsAt'>,
+  gameBets: readonly StoredBet[],
+) {
   const game = (await server.feeds.scoreboard(league, startsAt)).find(({id}) => id === gameId);
   if (!game || !isOver(game)) return null;
   const legs = gameBets.flatMap((bet) => bet.legs.filter((leg) => leg.gameId === gameId));
