@@ -127,10 +127,10 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
       settled(
         'longshot',
         [
-          ['nfl-gb-det:moneyline', 'away'],
+          ['nfl-gb-det:moneyline', 'home'],
           ['mlb-atl-chc:moneyline', 'away'],
         ],
-        150,
+        250,
         'won',
       ),
       settled('small-win', [['nfl-gb-det:spread', 'home']], 40, 'won'),

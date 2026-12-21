@@ -20,6 +20,7 @@ export const GROUPS = [
     'test/assets.js',
     'test/model.js',
     'test/model-bets.js',
+    'test/model-reasons.js',
     'test/model-season.js',
     'test/model-adversary.js',
     'test/feeds.js',

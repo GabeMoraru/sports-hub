@@ -50,7 +50,7 @@ export const SLATE: GameRow[] = [
     ['GB', 'Packers', '#203731', '#ffb612'],
     ['DET', 'Lions', '#0076b6', '#b0b7bc'],
     ['final', -5 * HOUR, 'Final', [24, 31]],
-    [-3, 51.5, [136, -162]],
+    [-3, 55, [136, -162]],
   ),
   row(
     'nfl',
