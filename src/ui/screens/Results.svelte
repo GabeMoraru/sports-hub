@@ -4,7 +4,7 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import {fade} from 'svelte/transition';
-  import {gameById, hub} from '../../app/hub.svelte.ts';
+  import {hub} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
   import {markSeen, unseenResults} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
@@ -13,11 +13,9 @@
   import Screen from '../../kit/ui/Screen.svelte';
   import {addReloadGuard} from '../../kit/update.ts';
   import {isUnsettled} from '../../model/limits.ts';
-  import {betReason} from '../../model/reasons.ts';
   import type {Bet} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import {createReveal, type Reveal} from '../parts/results/reveal.svelte.ts';
-  import {profitOf} from '../parts/results/revealMoments.ts';
   import ResultsTally from '../parts/results/ResultsTally.svelte';
   import RevealStage from '../parts/results/RevealStage.svelte';
 
@@ -86,14 +84,6 @@
     if (!isLast) return 'Next result';
     return queue.length > 1 ? 'See the total' : 'Done';
   });
-  const RESULT_WORDS: Partial<Record<Bet['status'], string>> = {won: 'Won', lost: 'Lost', push: 'Push'};
-  const announcement = $derived.by(() => {
-    if (!reveal?.moment.isJudged || isTallied) return '';
-    const {bet} = reveal;
-    const chips =
-      bet.status === 'won' || bet.status === 'lost' ? `, ${Math.abs(profitOf(bet))} chips` : ', stake returned';
-    return `${bet.legs[0].label}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}. ${betReason(bet, gameById)}`;
-  });
 </script>
 
 {#if queue && !queue.length}
@@ -109,7 +99,6 @@
         {:else}
           <RevealStage {reveal} />
         {/if}
-        <p class="srOnly" role="status">{announcement}</p>
         {#if !isTallied && queue.length > 1}
           <header>
             {#key index}<span in:rise={{y: 6}}>Result {index + 1} of {queue.length}</span>{/key}

@@ -19,6 +19,7 @@
   const ROW_DELAY_MS = 90;
   /** as many as fit my flap at its large size */
   const MOST_BIG_FIGURES = 4;
+  const LONG_NAME = 12;
   const single = (text: string) => ({upper: null, lower: text});
   const profitOf = (row: StandingRow) => (row.isMe && isMineHeld ? null : row.profit);
   const postDelay = (index: number) => (isPosting ? 260 + index * ROW_DELAY_MS : undefined);
@@ -60,7 +61,7 @@
           />
         </span>
         <span class="who">
-          <span class="name">{row.username}</span>
+          <span class={['name', row.username.length > LONG_NAME && 'long']}>{row.username}</span>
           {#if row.isMe || row.record}
             <span class="record">
               {[row.record, row.isMe && movedFrom(row)].filter(Boolean).join(', ') || 'No results yet'}
@@ -155,6 +156,10 @@
   .mine .name {
     font: var(--font-title);
     font-stretch: var(--width-condensed);
+  }
+  .mine .long {
+    font: var(--font-ticket-row);
+    font-stretch: var(--width-poster);
   }
   .record {
     overflow: hidden;

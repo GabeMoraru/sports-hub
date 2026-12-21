@@ -25,7 +25,10 @@
   const moment = $derived(reveal.moment);
   const legs = $derived(legsToShow(bet));
   const size = $derived(winSizeOf(bet));
-  const isLifted = $derived(size === 'big' && moment.isPaid);
+  // on their own, so an effect that reads one runs only when it turns
+  const isJudged = $derived(moment.isJudged);
+  const isPaid = $derived(moment.isPaid);
+  const isLifted = $derived(size === 'big' && isPaid);
 
   const notesOf = (one: Bet) =>
     [
@@ -49,12 +52,15 @@
 
   // the stamp lands: the ticket gives under it, and a ring goes out through the wall
   $effect(() => {
-    if (!moment.isJudged || moment.isPaid || !size || !papers || !wall) return;
-    animate(papers, [{scale: '1'}, {scale: JOLT[size], offset: 0.35}, {scale: '1'}], {
+    if (!isJudged || !papers || !wall || bet.status === 'lost' || untrack(() => reveal.isDone && !reveal.wasCutShort))
+      return;
+    animate(papers, [{scale: '1'}, {scale: JOLT[size ?? 'small'], offset: 0.35}, {scale: '1'}], {
       duration: 340,
       delay: 120,
       easing: EASE.out,
     });
+    // cut short: the figures are already up, and the ring would come from a ticket that has moved
+    if (!size || untrack(() => isPaid)) return;
     wall.ring(
       papers.offsetWidth / 2 / LAMP_PITCH_PX + 2,
       (papers.offsetTop + STAMP_FROM_TOP_PX) / LAMP_PITCH_PX,
@@ -65,7 +71,7 @@
 
   // the winnings, centered in the room between the words and the foot
   $effect(() => {
-    const [winSize, isPaid] = [size, moment.isPaid];
+    const winSize = size;
     if (!wall || !room || !stage) return;
     if (!winSize || !isPaid) return wall.clear();
     const value = profitOf(bet);
@@ -80,6 +86,14 @@
   $effect(() => {
     if (reveal.wasCutShort) wall?.finish();
   });
+
+  const RESULT_WORDS: Partial<Record<Bet['status'], string>> = {won: 'Won', lost: 'Lost', push: 'Push'};
+  const announcement = $derived.by(() => {
+    if (!isJudged) return '';
+    const chips =
+      bet.status === 'won' || bet.status === 'lost' ? `, ${Math.abs(profitOf(bet))} chips` : ', stake returned';
+    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}. ${betReason(bet, gameById)}`;
+  });
 </script>
 
 <LampWall bind:engine={wall} />
@@ -90,21 +104,22 @@
     </div>
     <div class="papers" bind:this={papers}>
       {#each [reveal] as one (one)}
-        {const isJudged = $derived(one.moment.isJudged)}
+        {const isOver = $derived(one.moment.isJudged)}
         <div class="slot" in:printOut|global={{isStill: one.isDone}} out:leave={{status: one.bet.status}}>
-          <Ticket print={printOfBet(isJudged ? one.bet : {...one.bet, status: 'open'})} />
+          <Ticket print={printOfBet(isOver ? one.bet : {...one.bet, status: 'open'})} />
         </div>
         <div class="words" out:fade={{duration: REDUCED_FADE_MS}}>
-          {#if isJudged}
+          {#if isOver}
             <p class="reason" in:rise={{y: 10, delay: 160}}>{betReason(one.bet, gameById)}</p>
             {#if notesOf(one.bet)}<p class="notes" in:rise={{y: 10, delay: 220}}>{notesOf(one.bet)}</p>{/if}
           {/if}
         </div>
       {/each}
+      <p class="srOnly" role="status">{announcement}</p>
     </div>
   </div>
   <div class="room" bind:this={room}></div>
-  {#if size && moment.isPaid}
+  {#if size && isPaid}
     <p class="label" style:top="{labelTop}px" in:rise={{y: 6, delay: 200}} out:fade={{duration: REDUCED_FADE_MS}}>
       <span class="srOnly">{profitOf(bet)}</span> chips won
     </p>
@@ -146,11 +161,17 @@
   .words {
     grid-area: 2 / 1;
     min-height: 44px;
-    padding-top: var(--space-3);
+    padding-top: var(--space-4);
   }
   .reason {
     font: var(--font-headline);
     text-wrap: balance;
+  }
+  @media (min-height: 800px) {
+    .reason {
+      font: var(--font-title);
+      font-stretch: var(--width-figure);
+    }
   }
   .notes {
     font: var(--font-callout);

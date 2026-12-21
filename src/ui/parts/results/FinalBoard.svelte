@@ -53,7 +53,7 @@
 
 <div class="finalBoard">
   <div class="heading">
-    {#key leg.marketId}
+    {#key title}
       <span class="title" in:rise={{y: 8}}>
         {title}
       </span>

@@ -38,9 +38,10 @@ interface Ring {
 /** the figures as they are lit: twice the size for a big win that fits, the plus sign dropped before the size is */
 export function wallFigures(value: number, size: WinSize, columns: number): {text: string; scale: number} {
   const withPlus = '+' + value;
-  if (size === 'big')
-    for (const text of [withPlus, String(value)])
-      if (lampColumnsFor(text.length) * 2 <= columns) return {text, scale: 2};
+  if (size === 'big') {
+    if (lampColumnsFor(withPlus.length) * 2 <= columns - SIDE_COLUMNS * 2) return {text: withPlus, scale: 2};
+    if (lampColumnsFor(String(value).length) * 2 <= columns) return {text: String(value), scale: 2};
+  }
   return {text: lampColumnsFor(withPlus.length) <= columns ? withPlus : String(value), scale: 1};
 }
 
@@ -72,7 +73,7 @@ export function createLampWall(canvas: HTMLCanvasElement, {columns, rows}: {colu
     const {scale, room, centerRow} = count;
     const width = lampColumnsFor(text.length) * scale;
     // centered for the final number, and right-aligned in that room while it grows
-    const left = Math.round((columns + lampColumnsFor(room) * scale) / 2) - width;
+    const left = Math.floor((columns + lampColumnsFor(room) * scale) / 2) - width;
     const top = Math.round(centerRow - (FIGURE_ROWS * scale) / 2);
     [...text].forEach((character, place) => {
       const bulbs = FIGURES[character];
