@@ -121,6 +121,7 @@
   }
   .stageFallback :global(.stacks) {
     min-height: 40px;
+    scale: 1.4;
   }
   .line {
     width: 100%;

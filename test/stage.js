@@ -14,6 +14,9 @@ const framesPass = (page, count, what) =>
   page
     .waitForFunction((n) => (document.querySelector('canvas.stage')?.framesDrawn ?? 0) > n, count, {timeout: 5000})
     .catch(() => assert.fail(what));
+// the counter sleeps once its chips lie still: the stake goes back and forth so there is always something to draw
+const keepChipsMoving = (page) =>
+  page.evaluate(() => void setInterval(() => T.setStake(T.slip.stake === 50 ? 200 : 50), 150));
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
@@ -22,6 +25,11 @@ try {
   await open(page);
   await page.evaluate(showScene, 'slip');
   await page.waitForSelector(SLIP_CANVAS);
+  await page.waitForTimeout(600);
+  const restingFrames = await framesOf(page);
+  await page.waitForTimeout(400);
+  assert.equal(await framesOf(page), restingFrames, 'no frames once the chips lie still');
+  await keepChipsMoving(page);
   const startFrames = await framesOf(page);
   await framesPass(page, startFrames + 1, 'the scene animates');
 
@@ -107,9 +115,9 @@ try {
   const box = await still.locator('canvas.stage').boundingBox();
   await still.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await still.mouse.down();
-  await still.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, {steps: 4});
+  await still.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 60, {steps: 4});
   await still.mouse.up();
-  await framesPass(still, stillFrames, 'reduced motion: a drag still turns it');
+  await framesPass(still, stillFrames, 'reduced motion: a push still moves the chips');
   console.log('Passed stage: reduced motion draws on demand');
 
   // no WebGL: the fallback shows, no page error

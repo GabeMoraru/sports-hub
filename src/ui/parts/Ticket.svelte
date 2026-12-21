@@ -3,8 +3,9 @@
      and void are stamped. Moving to a state plays it; `isRevealed` plays the state it first shows with. It is as wide as
      its parent and 234 px tall. Stamps stay below the perforation: ink may cross a figure, never the pick. -->
 <script lang="ts">
-  import {animate, arrive, DURATION, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
+  import {arrive, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
   import Paper from './Paper.svelte';
+  import {reprint} from './reprint.ts';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
   let {print, isRevealed = false}: {print: TicketPrint; isRevealed?: boolean} = $props();
@@ -28,14 +29,6 @@
     return points.join(', ');
   })();
 
-  /** a line printed again when it changes */
-  const lastPrinted = new WeakMap<Element, unknown>();
-  const reprint = (value: unknown) => (element: HTMLElement) => {
-    if (lastPrinted.has(element) && lastPrinted.get(element) !== value)
-      animate(element, [{opacity: 0.4, transform: 'translateY(-3px)'}, {}], DURATION.fast);
-    lastPrinted.set(element, value);
-  };
-
   let lastState: string | undefined;
   /** plays an ending when it happens (or is revealed), not when an old ticket is drawn again */
   const plays = (run: (element: HTMLElement) => void) => (element: HTMLElement) => {
@@ -57,7 +50,7 @@
 
 {#snippet printed()}
   <Paper spent={isLost} />
-  <span class="code" aria-hidden="true">{print.code}</span>
+  <span class="code" aria-hidden="true" {@attach reprint(print.code)}>{print.code}</span>
   <span class="serial" {@attach reprint(print.serial)}><span>SPORTS HUB</span><span>{print.serial}</span></span>
   <span class={['pick', pickSize]} {@attach reprint(print.pick + print.price)}>
     <span class="name">{print.pick}</span><span class="price">{print.price}</span>

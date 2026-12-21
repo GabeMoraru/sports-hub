@@ -30,4 +30,5 @@ materials mean is in DESIGN.md.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
 - `TabStrip`: tabs inside a screen (leagues, open and settled).
+- `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.

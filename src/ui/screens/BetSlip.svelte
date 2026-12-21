@@ -17,10 +17,11 @@
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
-  import {pulse} from '../../kit/transitions.ts';
+  import {popIn, popOut} from '../../kit/transitions.ts';
   import {GAME_LIMIT, isBroke, MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import {reprint} from '../parts/reprint.ts';
   import StakeLane from '../parts/StakeLane.svelte';
   import Ticket from '../parts/Ticket.svelte';
   import {printOfSlip} from '../parts/ticketPrint.ts';
@@ -110,7 +111,7 @@
   <TopBar title="Bet slip" onback={() => navigator.pop()}>
     {#snippet actions()}
       {#if print && isEditing}
-        <button class="edit" id="openPicks" onclick={openPicks}>
+        <button class="edit" id="openPicks" onclick={openPicks} {@attach reprint(view.picks.length)}>
           {view.picks.length > 1 ? `${view.picks.length} picks` : 'Edit'}
         </button>
       {/if}
@@ -131,7 +132,7 @@
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />
       </div>
       <div class="controls">
-        <p class={['status', isProblem && 'problem']} role="status" {@attach pulse(isProblem)}>{status}</p>
+        <p class={['status', isProblem && 'problem']} role="status" {@attach reprint(status)}>{status}</p>
         {#if isEditing}
           <div class="quick">
             {#each QUICK_STAKES as amount (amount)}
@@ -160,6 +161,8 @@
             <button
               class={['button boost', slip.boostOn && 'on']}
               id="boost"
+              in:popIn
+              out:popOut
               aria-pressed={!!slip.boostOn}
               aria-label="{BOOST_PERCENT}% boost, {view.boostsLeft} left this week"
               onclick={() => setBoost(!slip.boostOn)}
@@ -171,7 +174,7 @@
             <button class="button" id="declineOffer" onclick={() => void answerOffer(false)}>No thanks</button>
           {/if}
           <button class="button primary" id="placeBet" disabled={!action.run} onclick={() => action.run?.()}>
-            {action.label}
+            <span {@attach reprint(action.label)}>{action.label}</span>
           </button>
         </div>
       </div>

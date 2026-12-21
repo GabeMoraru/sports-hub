@@ -12,7 +12,7 @@
   const isParlay = $derived(view.mode === 'parlay' && view.picks.length > 1);
   const price = $derived(isParlay ? view.parlayPrice : view.picks.length === 1 ? (first?.price ?? null) : null);
   const title = $derived(
-    view.picks.length === 1 ? (first?.label ?? '') : `${view.picks.length} ${isParlay ? 'leg parlay' : 'single bets'}`,
+    view.picks.length === 1 ? (first?.label ?? '') : `${view.picks.length}${isParlay ? '-leg parlay' : ' single bets'}`,
   );
   // a pick that can't be bet as it stands says so here too
   const isStopped = $derived(view.needsAccept || view.picks.some((pick) => pick.problem));
