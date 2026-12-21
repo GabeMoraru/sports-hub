@@ -53,7 +53,8 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `feed/{itemId}`                       | `FeedItem`                                                               | members; reactions go through the server                                                                       |
 
 The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, when each
-game's props were read) and `settlements/{gameId}` (games to grade, and when to look again). A stored bet also carries a few
+game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
+Google account became, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
 changes when a game's state, start or final score does; the running score is on the board and in `live/`.
 
@@ -79,7 +80,8 @@ Callable functions. Each returns a value or throws a code the interface has word
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
 prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`,
-`usernameChangedRecently` (one change every 7 days), `signUpsFull` (100 members), `tooManyRequests` (a limit a minute, and 200 bets a week).
+`usernameChangedRecently` (one change every 7 days), `signUpsFull` (100 members),
+`alreadySignedUp` (this Google account is or was a member under another sign-in; the owner can let it back in), `tooManyRequests` (a limit a minute and a day, and 200 bets a week).
 Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
 `{marketId, side, line, price}` of each leg, and places nothing; a better price at the same line is simply taken.
 
@@ -91,7 +93,10 @@ The rules engine does not look at a price's age; the server does. A pregame game
 be under 12 seconds old when the bet is stored, or it is read again. An ESPN prop may be 30 seconds old, a SportsGameOdds one 3
 minutes. When the source does not answer, or the budget is spent, the bet is refused (`marketSuspended`).
 
-SportsGameOdds events: 300 a day and 2,100 a month for opening games, 2,400 a month with bets. A game's first read looks for its
+SportsGameOdds events: 300 a day and 2,100 a month for opening games, 2,400 a month with bets. Opening games may use 30% of
+their month at once and the rest day by day. One member sets off at most 8 reads a day by opening games, and then sees the stored
+copy; and 20 by betting on props, after which a prop needs a copy someone else refreshed (else `marketSuspended`, never an old
+price). A game's first read looks for its
 id among up to 20 games starting at the same time and stores all their props; later reads cost 1, and so does an empty answer
 or a refusal.
 
@@ -104,6 +109,18 @@ or a refusal.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet
    reflected is `void` ("placed after the score"). Sportsbooks call this past posting. When the server was not yet following
    the game, a line that still stood as it did at the tap counts as not having moved since.
+
+## Before betting closes
+
+Nothing others can read may hint at a stake, a payout or a bankroll. `publicBets` has null for `stake`, `payout`, `isAllIn` (every
+chip left) and `isPractice` (no chips left). In the feed, a big win is a price of +300 or longer, whatever the amount; shared
+bets, big wins and bad beats of practice bets look like anyone's; "went all in" and "is out of chips" are posted when betting closes.
+
+## A game called off
+
+Postponed or canceled: the game takes no bets as soon as the server sees it (`marketSuspended`: it may be back on), and live bets
+in their hold are turned away. Its bets are void only once ESPN has said the same for 60 minutes without a break, looked at every
+10 minutes; another state, or 20 minutes without a look, starts the hour again. A void is final.
 
 ## House limits
 

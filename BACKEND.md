@@ -37,7 +37,8 @@ looks first, so running it again is safe, and is also how a new version of the s
 - **A new SportsGameOdds key:** in Cloud Shell,
   `npx firebase-tools functions:secrets:set SGO_API_KEY --project sports-hub-club`, then the line from step 2.
 - **Remove an account:** in Cloud Shell, in the `sports-hub` folder: `npm run remove-account -- theirusername`. It asks
-  before it deletes their sign-in, profile, bets and settings.
+  before it deletes their sign-in, profile, bets and settings. The same Google account can then sign up again; without this
+  it cannot, even after deleting its own sign-in.
 - **More people:** sign-ups stop at 100. Change `MAX_MEMBERS` in the file `functions/.env.sports-hub-club` in Cloud
   Shell, then the line from step 2.
 - **Everything stopped working at once?** The kill switch has probably cut the billing (next section). Link it again at
@@ -49,8 +50,8 @@ looks first, so running it again is safe, and is also how a new version of the s
 
 Google has no hard spending limit. A budget sends the month's cost to the `stopBilling` function several times a day, and
 at $5 it disconnects the project from its billing account (`functions/src/billing.ts`). It ignores smaller amounts, last
-month's cost, anything over an hour old and anything malformed. Google reports costs some hours late, so a runaway could
-spend a little more than $5 before it stops. An account billed in another currency is held to 5 of that currency.
+month's cost, anything over an hour old and anything malformed. Google reports costs some hours late: an
+ordinary mistake stops a little over $5, a deliberate flood can cost far more first (below). An account billed in another currency is held to 5 of that currency.
 
 ## What it costs
 
@@ -71,19 +72,36 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   many people or games. 360 hours would cost about $1.50.
 - Calls: about 140,000 of 2 million. Schedules: 3, all free.
 - Firestore: about 41,000 of 50,000 reads and 4,000 of 20,000 writes on an ordinary day. The server's own checks are 9,000
-  of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.06
+  of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.03
   for each extra 100,000 reads.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
   Cloud Run › Metrics.
 
-Strangers cannot run it up far: a call needs a Google sign-in, each person has a limit a minute, each function runs on two
-small instances at most, sign-ups stop at 100, and only members can wake the live poller.
+### If someone floods it on purpose
+
+**There is no fixed ceiling a day.** Google sells no hard limit, so what follows is what slows a flood, and what it could cost
+until the kill switch acts, hours later. Prices: Google's lists for us-central1, December 2026.
+
+- **Functions, anyone, signed in or not.** Every callable has one instance (`placeBet` two), eight in all. Busy all day they
+  cost **$17**. But a stranger's call is refused in well under a millisecond, and Google bills every call that reaches an
+  instance: $0.40 a million, plus $0.50 a GB for its log lines (about 1.5 KB). One attacker sending 1,000 calls a second:
+  about **$110 a day**. All eight instances kept full, at the 9,000 refusals a second each that a fast machine managed in
+  a test: about **$7,000 a day**, two thirds of it log lines. Refused calls cost as much as answered ones, so the limits
+  per person do not help here.
+- **The site, anyone.** Hosting costs $0.15 a GB after 360 MB a day and has no limit: a steady 1 Gbit/s is
+  **$1,600 a day**.
+- **Members reading the databases directly.** No limit either: 5,000 Firestore reads a second are $130 a day before the
+  download ($0.12 a GB); the Realtime Database costs $1 a GB downloaded.
+
+What does hold: signing up needs a Google account and works once for each; sign-ups stop at 100; one person gets about 2,000 calls a day
+(counted in memory, so a replaced instance starts again); synced settings are 50,000 characters each, under names the
+app could use (the number of names is not limited); SportsGameOdds is never asked past its allowance.
 
 ## Working on it
 
 - `npm run test:rules` checks both rules files and `npm run test:server` the whole server, against Firebase's emulators
-  (Java 21 or newer) in a `demo-` project that can never reach the real one. Neither runs in CI.
+  (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both.
 - `npm run check` includes the server's types. `firebase emulators:start` plus the dev server over Wi-Fi
   (`http://<mac>.local:5173`) runs the app against the emulators.
 - Only `src/kit/backend/firebase.ts` imports Firebase on the phone (`eslint.config.js` enforces it). Sign-in goes by
