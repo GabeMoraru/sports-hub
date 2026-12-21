@@ -45,6 +45,41 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
       break;
+    case 'betsSettled':
+      navigator.resetTo(home, {screen: 'bets'});
+      requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[1]?.click());
+      break;
+    case 'betsOffer': {
+      // a live bet come back from its hold at another number (the sample's own hold may be over by now)
+      const held = hub.myBets.find((bet) => bet.legs[0].phase === 'live' && bet.status !== 'rejected');
+      const [leg] = held.legs;
+      Object.assign(held, {
+        status: 'oddsChanged',
+        offeredPrice: -118,
+        offer: {legs: [{line: leg.line + 1, price: -118}], expiresAt: Date.now() + 24000},
+      });
+      navigator.resetTo(home, {screen: 'bets'});
+      break;
+    }
+    case 'ticket':
+      navigator.resetTo(home, {screen: 'bets'});
+      void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && !bet.isShared).id);
+      break;
+    case 'trophyHeld':
+      navigator.resetTo(home, {screen: 'profile'});
+      requestAnimationFrame(() => document.querySelector('#screen-profile .place.earned')?.click());
+      break;
+    case 'username':
+      navigator.resetTo(home, {screen: 'profile'});
+      void T.openUsername();
+      break;
+    case 'member':
+      // someone with a bet to tail
+      navigator.resetTo(home, {
+        screen: 'member',
+        memberId: hub.otherBets.find((bet) => bet.status === 'open' && bet.isShared).memberId,
+      });
+      break;
     default:
       throw new Error('unknown scene ' + name);
   }
@@ -52,4 +87,20 @@ export function showScene(name) {
 }
 
 /** every scene the crawlers and the fit test visit */
-export const SCENES = ['home', 'odds', 'oddsPicked', 'bets', 'standings', 'profile', 'game', 'slip', 'settings'];
+export const SCENES = [
+  'home',
+  'odds',
+  'oddsPicked',
+  'bets',
+  'standings',
+  'profile',
+  'game',
+  'slip',
+  'settings',
+  'betsSettled',
+  'betsOffer',
+  'ticket',
+  'trophyHeld',
+  'username',
+  'member',
+];
