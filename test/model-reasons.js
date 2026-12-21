@@ -43,6 +43,7 @@ for (const [one, final, words] of [
 ])
   assert.equal(legReason(graded(one, final), final), words);
 
+const had = (statValue, one) => ({...one, statValue});
 for (const [one, words] of [
   [prop('over', 27.5, 'points', 'won'), 'Sam Carter got to 28 points'],
   [prop('over', 27.5, 'points', 'lost'), 'Sam Carter fell short of 28 points'],
@@ -51,6 +52,15 @@ for (const [one, words] of [
   [prop('under', 27, 'points', 'push'), 'Sam Carter finished on exactly 27 points'],
   [prop('yes', null, 'anytimeTouchdown', 'lost'), 'Sam Carter didn’t score'],
   [prop('over', 27.5, 'points', 'void'), 'Sam Carter didn’t play'],
+  [prop('yes', null, 'homeRuns', 'won'), 'Sam Carter hit a home run'],
+  // with the player's own number, kept since it was graded
+  [had(24, prop('over', 27.5, 'points', 'lost')), 'Sam Carter had 24 points, and you needed 28'],
+  [had(31, prop('over', 27.5, 'points', 'won')), 'Sam Carter had 31 points, and you needed 28'],
+  [had(1, prop('yes', 1.5, 'threes', 'lost')), 'Sam Carter had 1 three, and you needed 2'],
+  [had(31, prop('under', 27.5, 'points', 'lost')), 'Sam Carter had 31 points, and you needed 27 or fewer'],
+  [had(27, prop('under', 27, 'points', 'push')), 'Sam Carter finished on exactly 27 points'],
+  // a number that contradicts the grade is not said
+  [had(31, prop('over', 27.5, 'points', 'lost')), 'Sam Carter fell short of 28 points'],
 ])
   assert.equal(legReason(one, game(24, 31)), words);
 

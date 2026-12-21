@@ -88,7 +88,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     if (bet.status === 'pending') afterPaced(holdEndsAt(bet) - state.now, () => resolveHold(bet.id));
 
   function settle(game: Game) {
-    const facts = [{...game, players: boxScore(world, game.id, random), didNotPlay: []}];
+    const facts = [{...game, players: boxScore(world, game.id), didNotPlay: []}];
     const at = Date.now();
     for (const bet of state.myBets.slice()) {
       const settled = settleBet(bet, facts, at);
@@ -168,7 +168,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         const markets = [...world.markets.values()].filter(
           (market) => market.gameId === gameId && market.phase === 'live',
         );
-        return {gameId, game, markets};
+        return {gameId, game, markets, players: world.players[gameId] ?? {}};
       }, next),
     watchMyBets: (next) => watch(() => [...state.myBets].sort((a, b) => b.placedAt - a.placedAt), next),
     watchOtherBets: (_, next) =>

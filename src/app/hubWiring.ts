@@ -38,19 +38,26 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       ),
     );
 
+  const forgetLive = (gameId: string) => {
+    delete hub.liveMarkets[gameId];
+    delete hub.livePlayers[gameId];
+    if (hub.games[gameId]) delete hub.games[gameId].situation;
+  };
+
   // asked for by screens before the source is ready: the watches start then
   const propWatches = refCounted((gameId) => source.watchProps(gameId, (markets) => (hub.props[gameId] = markets)));
   const liveWatches = refCounted((gameId) => {
     const stop = source.watchLive(gameId, (live) => {
-      if (!live) return void delete hub.liveMarkets[gameId];
+      if (!live) return forgetLive(gameId);
       hub.liveMarkets[gameId] = live.markets;
-      // the live score and clock are newer than the board's
-      storeGames([{...hub.games[gameId], ...live.game, id: gameId}]);
+      hub.livePlayers[gameId] = live.players;
+      // the live score and clock are newer than the board's; a situation that is over must not outlive the play
+      storeGames([{...hub.games[gameId], ...live.game, situation: live.game.situation, id: gameId}]);
     });
     return () => {
       stop();
       // nobody is listening: old live prices must not stay on screen
-      delete hub.liveMarkets[gameId];
+      forgetLive(gameId);
     };
   });
   const historyWatches = refCounted((memberId) =>

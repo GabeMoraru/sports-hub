@@ -1,7 +1,7 @@
 /* What the server needs from the feeds, whoever provides them: realFeeds.ts wires ESPN and SportsGameOdds, tests make
    their own. Every read is fresh. */
 import type {GameFacts} from '../../src/model/settlement.ts';
-import type {Game, League, Market} from '../../src/model/types.ts';
+import type {Game, League, Market, PlayerStats} from '../../src/model/types.ts';
 import type {Play} from './feeds/index.ts';
 
 export interface PropsRequest {
@@ -36,6 +36,8 @@ export interface FeedSource {
   /** player props before the start */
   props(request: PropsRequest): Promise<PropsAnswer>;
   plays(league: League, gameId: string): Promise<Play[]>;
+  /** these players' numbers so far; a player or a number that is not known is left out */
+  playerStats(game: Game, playerIds: readonly string[]): Promise<Record<string, PlayerStats>>;
   /** the final box score, with what the rules need to grade props on these players; null while it is not final */
   boxScore(game: Game, playerIds: readonly string[]): Promise<Pick<GameFacts, 'players' | 'didNotPlay'> | null>;
 }

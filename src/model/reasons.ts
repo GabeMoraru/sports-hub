@@ -1,8 +1,8 @@
 /* Why a bet won or lost, in one line a bettor would say: "Lions by 7, and you needed 4". And how a pick stands while its
    game is on. A sentence is only made from a score that agrees with the grade: while a corrected score is on its way,
    the plain result is said instead. */
-import {STAT_NAMES} from './labels.ts';
-import {gradeLeg, legMargin} from './settlement.ts';
+import {STAT_NAMES, statNoun} from './labels.ts';
+import {gradeLeg, legMargin, propMargin} from './settlement.ts';
 import type {Bet, BetLeg, Game, LegResult} from './types.ts';
 
 type ScoredGame = Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore' | 'home' | 'away'>;
@@ -21,12 +21,26 @@ const scoringUnit = (leg: Pick<BetLeg, 'league'>) => (leg.league === 'mlb' ? 'ru
 const firstOver = (line: number) => Math.floor(line) + 1;
 const lastUnder = (line: number) => Math.ceil(line) - 1;
 
-function propReason({side, line, prop, result}: BetLeg): string {
+/** the player's own number, when the bet kept it and it agrees with the grade; else null */
+function propReasonByNumber({side, line, prop, result, statValue}: BetLeg): string | null {
+  if (!prop || line === null || statValue === undefined || result === 'push') return null;
+  if (Math.sign(propMargin({side, line}, statValue)) !== (result === 'won' ? 1 : -1)) return null;
+  const had = `${prop.playerName} had ${statValue} ${statNoun(prop.stat, statValue)}`;
+  if (side === 'under') return `${had}, and you needed ${lastUnder(line)} or fewer`;
+  return `${had}, and you needed ${side === 'yes' ? Math.ceil(line) : firstOver(line)}`;
+}
+
+function propReason(leg: BetLeg): string {
+  const {side, line, prop, result} = leg;
   if (!prop) throw new Error('A player prop needs its player');
   const {playerName, stat} = prop;
   if (result === 'void') return `${playerName} didn’t play`;
+  if (stat === 'homeRuns' && line === null)
+    return result === 'won' ? `${playerName} hit a home run` : `${playerName} didn’t hit a home run`;
   if (stat === 'anytimeTouchdown' || line === null)
     return result === 'won' ? `${playerName} scored` : `${playerName} didn’t score`;
+  const byNumber = propReasonByNumber(leg);
+  if (byNumber) return byNumber;
   const noun = STAT_NAMES[stat].toLowerCase();
   if (result === 'push') return `${playerName} finished on exactly ${line} ${noun}`;
   if (side === 'under') return `${playerName} ${result === 'won' ? 'stayed under' : 'went over'} ${line} ${noun}`;

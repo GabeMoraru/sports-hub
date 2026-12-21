@@ -33,6 +33,8 @@ export function oddsInterval(game: Game, now: number): number {
   return untilStart < 36 * HOUR ? 30 * MINUTE : 2 * HOUR;
 }
 
+/** Down and distance change with every play: they are live/'s. On a board each would be a write that every phone reads. */
+const withoutSituation = ({situation: _situation, ...game}: Game): Game => game;
 const isWorthShowing = (game: Game, now: number) =>
   isOver(game) ? game.startsAt > now - DAY : game.startsAt < now + 8 * DAY;
 
@@ -79,7 +81,7 @@ export async function refreshBoard(server: Server, league: League, memory: Board
   // runs start a few seconds early or late: a minute is still a minute
   const isScoreboardDue = !stored || now - before.checkedAt >= scoreboardInterval(before.games, now) - 10 * SECOND;
   const games = isScoreboardDue
-    ? (await server.feeds.scoreboard(league)).filter((game) => isWorthShowing(game, now))
+    ? (await server.feeds.scoreboard(league)).filter((game) => isWorthShowing(game, now)).map(withoutSituation)
     : before.games;
   const read = await readDueOdds(server, games, memory, before.markets);
   const markets = games

@@ -51,7 +51,7 @@ const node = async () => (await server.realtime.ref('live/401').get()).val() as 
 test('with nobody watching a run leaves without reading anything', async () => {
   await setUp();
   assert.equal(await pollLive(server, 'a'), 'idle');
-  assert.deepEqual(feeds.reads, {scoreboard: 0, gameOdds: 0, props: 0});
+  assert.deepEqual(feeds.reads, {scoreboard: 0, gameOdds: 0, props: 0, playerStats: 0});
   assert.equal((await server.realtime.ref('server/pollerLease').get()).val(), null);
 });
 

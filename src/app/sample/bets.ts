@@ -102,6 +102,9 @@ export function myBets(world: SampleWorld, now: number): Bet[] {
       'open',
       {shared: true, placedAgo: 3 * HOUR},
     ),
+    bet('live-marlow', [['nfl-buf-kc:playerProp:dante-marlow:passingYards:274.5', 'over']], 40, 'open', {
+      placedAgo: 4 * HOUR,
+    }),
     bet('boosted-knicks', [['nba-bos-ny:moneyline', 'home']], 100, 'open', {boost: true}),
     bet('lions', [['nfl-gb-det:spread', 'home']], 100, 'won', {boost: true, placedAgo: 40 * HOUR}),
     bet('under-cubs', [['mlb-atl-chc:total', 'under']], 60, 'lost', {placedAgo: 42 * HOUR}),
@@ -117,6 +120,7 @@ export function otherBets(world: SampleWorld, now: number): Bet[] {
   return [
     bet('ParlayPenguin', [['nba-mia-mil:spread', 'home']], 150, 'open', {shared: true}),
     bet('ChalkWitch', [['nfl-buf-kc:moneyline', 'away']], 100, 'open', {placedAgo: 4 * HOUR}),
+    bet('Underdog_Deluxe1', [['nfl-buf-kc:playerProp:micah-stroud:rushingYards:68.5', 'under']], 60, 'open'),
     bet('Underdog_Deluxe1', [['ncaaf-ore-osu:spread', 'home']], 200, 'open'),
     bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 420, 'open', {allIn: true, shared: true}),
     bet(

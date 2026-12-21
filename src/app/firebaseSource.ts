@@ -5,7 +5,18 @@ import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
 import type {MemberHistory} from '../model/honours.ts';
-import type {Bet, FeedItem, Game, HeadToHead, Market, Member, PlayoffMatch, Standing, Week} from '../model/types.ts';
+import type {
+  Bet,
+  FeedItem,
+  Game,
+  HeadToHead,
+  Market,
+  Member,
+  PlayerStats,
+  PlayoffMatch,
+  Standing,
+  Week,
+} from '../model/types.ts';
 import {CALL_CODES, CallError, MY_BETS_LIMIT} from './hubSource.ts';
 import type {CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
 
@@ -24,6 +35,10 @@ const wholeMarket = (market: Market): Market => ({
   selections: listOf<Market['selections'][number]>(market.selections).map((one) => ({...one, line: one.line ?? null})),
   prop: market.prop ?? null,
 });
+
+/** numeric keys may come back as a list with holes in it */
+const playersFrom = (stored: unknown) =>
+  Object.fromEntries(Object.entries(fieldsOf(stored)).filter(([, stats]) => !!stats)) as Record<string, PlayerStats>;
 
 export function callErrorFrom(error: unknown): CallError {
   const {message, details} = fieldsOf(error);
@@ -152,6 +167,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
             gameId,
             game: {...game, homeScore: game.homeScore ?? null, awayScore: game.awayScore ?? null},
             markets: listOf<Market>(stored.markets).map(wholeMarket),
+            players: playersFrom(stored.players),
           });
         },
         failed('live/' + gameId),

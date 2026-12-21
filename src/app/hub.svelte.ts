@@ -13,7 +13,8 @@
      me(), memberById(id), memberByUsername(name), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
      liveGames()
    Show usernames as typed; compare them ignoring case (`sameUsername`).
-   Game state, score and clock are on `gameById(id)`; live markets are the ones with `phase === 'live'`, and
+   Game state, score, clock and situation (down and spot, or count and bases) are on `gameById(id)`; `statsOf(leg)` is
+   how a prop's player is doing; live markets are the ones with `phase === 'live'`, and
    `status === 'suspended'` means show a lock.
 
    SHOWING A GAME. `const release = showGame(id)` when a game's screen opens (props, live prices, tells the server);
@@ -37,7 +38,7 @@
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
    championshipLost | fourMembers | fiftyMembers. `&seed=7` changes the dice. Hold it still with pace.scale. */
-import type {Game, HeadToHead, Market, Reaction} from '../model/types.ts';
+import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
 import {usernameKey} from '../model/username.ts';
 import type {HubSource} from './hubSource.ts';
 import {emptyHub} from './hubState.ts';
@@ -73,6 +74,9 @@ export function recordAgainst(opponentId: string): HeadToHead {
 }
 export const me = () => (hub.memberId ? memberById(hub.memberId) : null);
 export const gameById = (id: string): Game | null => hub.games[id] ?? null;
+/** the numbers so far of a prop's player, while his game is followed; null when they are not known */
+export const statsOf = ({gameId, prop}: Pick<BetLeg, 'gameId' | 'prop'>): PlayerStats | null =>
+  (prop && hub.livePlayers[gameId]?.[prop.playerId]) ?? null;
 
 /** a game's markets: live ones first, then the pregame lines and props */
 export function marketsOfGame(gameId: string): Market[] {

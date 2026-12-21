@@ -2,11 +2,13 @@
      the same line is still open, their pick can be tailed or faded: it goes on the slip. -->
 <script lang="ts">
   import {fade, tail} from '../../../app/betSlip.svelte.ts';
-  import {gameById, hub, marketsOfGame, memberById, type PublicBet} from '../../../app/hub.svelte.ts';
+  import {gameById, hub, marketsOfGame, memberById, statsOf, type PublicBet} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {reorder, rise} from '../../../kit/transitions.ts';
   import {canFade, marketRefusal} from '../../../model/betting.ts';
+  import {propProgress} from '../../../model/propProgress.ts';
   import type {Bet, BetLeg} from '../../../model/types.ts';
+  import PropCount from '../PropCount.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
   import {standingOf} from './standingWords.ts';
@@ -36,14 +38,16 @@
   {#each bets as bet (bet.id)}
     {const print = $derived(priceOf(bet))}
     {const leg = $derived(bet.legs.find((one) => one.gameId === gameId))}
+    {const prop = $derived(leg ? propProgress(leg, statsOf(leg)) : null)}
     {const member = $derived(memberById(bet.memberId))}
     <li animate:reorder in:rise={{y: 10}}>
       <button class="bet" onclick={() => navigator.push({screen: 'member', memberId: bet.memberId})}>
         <span class="who">{member?.username ?? 'A member'}</span>
         <span class="pick">{print.pick} <span class="soft">{print.price}</span></span>
         {#if bet.legs.length > 1 && leg}<span class="soft">{leg.label} in this game</span>{/if}
+        {#if prop}<PropCount progress={prop} look="printed" />{/if}
         <span class="how">
-          {#if leg}<StandingMark standing={standingOf(leg, gameById(gameId))} />{/if}
+          {#if leg}<StandingMark standing={standingOf(leg, gameById(gameId), statsOf(leg))} />{/if}
           <span class="soft">
             {bet.isAllIn ? 'All In' : ''}{bet.isAllIn && bet.stake !== null ? ', ' : ''}{bet.stake === null
               ? ''

@@ -32,7 +32,35 @@ export interface Game {
   awayScore: number | null;
   /** as fans say it: "Q3 4:12", "Halftime", "Final/OT"; empty before the start */
   clockLabel: string;
+  /** only while it is played, and only when the feed says; stored copies without one are normal */
+  situation?: GameSituation;
 }
+
+/** Football, on a down. Between plays that have none (a kickoff, a try) there is no situation. */
+export interface FootballSituation {
+  kind: 'football';
+  possession: 'home' | 'away';
+  /** 1 to 4 */
+  down: number;
+  /** yards to a first down */
+  distance: number;
+  /** yards from the home team's goal line to the ball, 1 to 99 */
+  yardLine: number;
+  homeTimeouts?: number;
+  awayTimeouts?: number;
+}
+export interface BaseballSituation {
+  kind: 'baseball';
+  onFirst: boolean;
+  onSecond: boolean;
+  onThird: boolean;
+  balls: number;
+  strikes: number;
+  outs: number;
+  batter?: string;
+  pitcher?: string;
+}
+export type GameSituation = FootballSituation | BaseballSituation;
 
 export type MarketKind = 'moneyline' | 'spread' | 'total' | 'playerProp';
 export type MarketPhase = 'pregame' | 'live';
@@ -66,6 +94,9 @@ export type PropStat =
   | 'hits'
   | 'totalBases'
   | 'homeRuns';
+
+/** a player's numbers so far; only the known ones */
+export type PlayerStats = Partial<Record<PropStat, number>>;
 
 export interface PropSubject {
   /** ESPN's athlete id */
@@ -122,6 +153,8 @@ export interface BetLeg {
   gameLabel: string;
   gameStartsAt: number;
   result: LegResult;
+  /** a graded player prop: the player's final number. Bets settled before it was kept have none. */
+  statValue?: number;
 }
 
 export interface BetOffer {

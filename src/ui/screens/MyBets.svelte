@@ -1,7 +1,7 @@
 <!-- My bets: the week on one board, then every open ticket as it stands right now (an answer wanted first, then holds,
      live ones, and the ones still to come), and the settled ones by week. -->
 <script lang="ts">
-  import {hub} from '../../app/hub.svelte.ts';
+  import {gameById, hub, showLive} from '../../app/hub.svelte.ts';
   import {myOpenBets, mySettledWeeks, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
@@ -35,6 +35,24 @@
       {title: 'Still to come', bets: open.upcoming},
     ].filter((section) => section.bets.length),
   );
+  /** a player's numbers are read only while someone looks on: here they do */
+  const propGameIds = $derived(
+    [
+      ...new Set(
+        open.live.flatMap(({legs}) =>
+          legs
+            .filter(({prop, result, gameId}) => prop && result === 'open' && gameById(gameId)?.state === 'live')
+            .map(({gameId}) => gameId),
+        ),
+      ),
+    ]
+      .sort()
+      .join(' '),
+  );
+  $effect(() => {
+    const releases = propGameIds ? propGameIds.split(' ').map(showLive) : [];
+    return () => releases.forEach((release) => release());
+  });
   const rowPrint = (bet: Bet) => {
     const print = printOfBet(bet);
     return bet.isPractice ? {...print, detail: 'practice, ' + print.detail} : print;

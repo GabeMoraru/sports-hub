@@ -8,6 +8,7 @@ import type {
   League,
   Market,
   Member,
+  PlayerStats,
   PlayoffMatch,
   Standing,
   Week,
@@ -30,6 +31,8 @@ export interface HubState {
   games: Record<string, Game>;
   props: Record<string, Market[]>;
   liveMarkets: Record<string, Market[]>;
+  /** by game, then by player: the numbers so far of those bet on; read through statsOf */
+  livePlayers: Record<string, Record<string, PlayerStats>>;
   myBets: Bet[] | null;
   otherBets: PublicBet[] | null;
   standings: Standing[] | null;
@@ -54,6 +57,7 @@ export const emptyHub = () => ({
   games: {},
   props: {},
   liveMarkets: {},
+  livePlayers: {},
   myBets: null,
   otherBets: null,
   standings: null,

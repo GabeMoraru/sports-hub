@@ -1,5 +1,6 @@
 /* ESPN's scoreboard to Game[]. */
 import type {Game, GameState, League, Team} from '../../../src/model/types.ts';
+import {parseSituation} from './espn-situation.ts';
 
 export interface RawCompetitor {
   homeAway?: string;
@@ -22,7 +23,7 @@ interface RawStatus {
 interface RawEvent {
   id?: string;
   date?: string;
-  competitions?: {competitors?: RawCompetitor[]; status?: RawStatus}[];
+  competitions?: {competitors?: RawCompetitor[]; status?: RawStatus; situation?: unknown}[];
   status?: RawStatus;
 }
 
@@ -88,18 +89,18 @@ export function parseScoreboard(league: League, json: unknown): Game[] {
     const state = gameState(status);
     const hasScore = state === 'live' || state === 'final';
     const score = (c: RawCompetitor) => (hasScore && c.score ? Number(c.score) : null);
-    return [
-      {
-        id: event.id,
-        league,
-        startsAt,
-        state,
-        home: homeTeam,
-        away: awayTeam,
-        homeScore: score(home),
-        awayScore: score(away),
-        clockLabel: clockLabel(league, state, status),
-      },
-    ];
+    const game: Game = {
+      id: event.id,
+      league,
+      startsAt,
+      state,
+      home: homeTeam,
+      away: awayTeam,
+      homeScore: score(home),
+      awayScore: score(away),
+      clockLabel: clockLabel(league, state, status),
+    };
+    const situation = parseSituation(league, competition?.situation, game);
+    return [situation ? {...game, situation} : game];
   });
 }
