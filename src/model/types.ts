@@ -122,6 +122,12 @@ export interface BetLeg {
   result: LegResult;
 }
 
+export interface BetOffer {
+  legs: {line: number | null; price: AmericanPrice}[];
+  /** walking away without an answer: the stake goes back */
+  expiresAt: number;
+}
+
 export interface Bet {
   id: string;
   memberId: string;
@@ -138,6 +144,8 @@ export interface Bet {
   isPractice: boolean;
   status: BetStatus;
   offeredPrice: AmericanPrice | null;
+  /** the new terms while `oddsChanged`: one per leg, in order (a line may have moved, not only a price) */
+  offer: BetOffer | null;
   /** the club sees it before the game starts because the bettor chose to */
   isShared: boolean;
   tailedBetId: string | null;
