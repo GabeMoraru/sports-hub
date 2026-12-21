@@ -17,6 +17,8 @@ const SPEND_CAP_AMOUNT = 15;
 const SPEND_CAPS = {'Cloud Run': '152E-C115-5142', 'Cloud Run functions': '29E7-DA93-CA13'};
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+/** said again at the end, where they are not scrolled away */
+const warnings = [];
 const step = (text) => console.log('\n== ' + text);
 function run(command, args, {isQuiet = false} = {}) {
   return execFileSync(command, args, {
@@ -164,7 +166,8 @@ for (const [service, id] of Object.entries(SPEND_CAPS)) {
       spendCap: {inputState: 'CONFIGURED'},
     }),
   });
-  if (!created.ok) throw new Error(`Google refused the spend cap on ${service}: ` + (await created.text()));
+  // the usage breaker and the budget above are the limit; this only backs them up, so without it the app still goes out
+  if (!created.ok) warnings.push(`Google refused its extra spend cap on ${service}: ` + (await created.text()));
 }
 
 step('The log filter');
@@ -211,4 +214,5 @@ if (!deploy()) {
   await new Promise((resolve) => setTimeout(resolve, 120_000));
   if (!deploy()) throw new Error('The deploy failed: send Claude the lines above');
 }
+for (const warning of warnings) console.log('\nSend this to Claude (the $5 limit itself is on): ' + warning);
 console.log(`\nDone: https://${PROJECT}.web.app`);
