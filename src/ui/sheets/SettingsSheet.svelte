@@ -1,11 +1,12 @@
-<!-- Settings: the account (when the backend is on), Add to Home Screen (its demo, again), and about. -->
+<!-- Settings: the account (when the backend is on), my username, Add to Home Screen (its demo, again), and about. -->
 <script lang="ts">
   import appConfig from '../../../app.config.ts';
   import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
+  import {me} from '../../app/hub.svelte.ts';
   import {canAddToHomeScreen} from '../../kit/platform.ts';
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
-  import {openHomeScreenGuide} from './index.ts';
+  import {openHomeScreenGuide, openUsername} from './index.ts';
 
   const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
@@ -45,6 +46,16 @@
   {/if}
 {/if}
 
+{#if me()}
+  <ul class="group">
+    <li>
+      <button class="groupRow" id="openUsername" onclick={openUsername}>
+        <Icon name="pencil" />Username<span class="detail name">{me()?.username}</span>
+      </button>
+    </li>
+  </ul>
+{/if}
+
 <!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
 <ul class="group">
   <li>
@@ -63,6 +74,9 @@
   .email {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .name {
+    overflow-wrap: anywhere;
   }
   .danger {
     color: var(--color-danger);
