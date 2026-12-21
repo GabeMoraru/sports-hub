@@ -75,7 +75,7 @@
   const isProblem = $derived(!!heldTicket || (!!view.message && view.phase !== 'accepted'));
 
   const action = $derived.by((): {label: string; run?: () => void} => {
-    if (view.phase === 'placing') return {label: 'Placing your bet'};
+    if (view.phase === 'placing') return {label: 'Sending your bet…'};
     if (view.phase === 'accepted') return {label: 'Done', run: finish};
     if (view.phase === 'pending') return {label: 'See my bets', run: leaveForBets};
     if (heldTicket) return {label: 'Take the new price', run: () => void answerOffer(true)};

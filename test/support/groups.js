@@ -29,7 +29,15 @@ export const GROUPS = [
     'test/conventions.js',
   ],
   ['test/docs.js', 'test/history.js'],
-  ['test/mobile.js', 'test/install.js', 'test/store.js', 'test/welcome.js', 'test/table.js', 'test/home.js'],
+  [
+    'test/mobile.js',
+    'test/install.js',
+    'test/store.js',
+    'test/connection.js',
+    'test/welcome.js',
+    'test/table.js',
+    'test/home.js',
+  ],
 ];
 
 const testDir = fileURLToPath(new URL('..', import.meta.url));
