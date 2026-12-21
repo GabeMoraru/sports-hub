@@ -5,13 +5,13 @@ are stored, who may write them and what the phone may ask for. Change it in the 
 
 ## Parts
 
-| Part              | Folder                   | Does                                                                               | Never                                           |
-| ----------------- | ------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Rules             | `src/model/`             | odds math, bets, parlays, settlement, live hold, weeks, standings, playoffs, tiers | imports anything outside `src/model/`           |
-| Server            | `functions/`             | reads the feeds, stores lines, accepts and settles bets, closes weeks              | trusts a price, stake or time sent by the phone |
-| Data on the phone | `src/app/club.svelte.ts` | one store the screens read; Firebase or sample data behind it                      | lets a screen see which one it is               |
-| Screens           | `src/ui/`                | shows it                                                                           | holds a rule                                    |
-| Scenes            | `src/ui/scenes/`         | the 3D and canvas moments                                                          | reads the store: they take plain values         |
+| Part              | Folder                  | Does                                                                               | Never                                           |
+| ----------------- | ----------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Rules             | `src/model/`            | odds math, bets, parlays, settlement, live hold, weeks, standings, playoffs, tiers | imports anything outside `src/model/`           |
+| Server            | `functions/`            | reads the feeds, stores lines, accepts and settles bets, closes weeks              | trusts a price, stake or time sent by the phone |
+| Data on the phone | `src/app/hub.svelte.ts` | one store the screens read; Firebase or sample data behind it                      | lets a screen see which one it is               |
+| Screens           | `src/ui/`               | shows it                                                                           | holds a rule                                    |
+| Scenes            | `src/ui/scenes/`        | the 3D and canvas moments                                                          | reads the store: they take plain values         |
 
 The server bundles `src/model/` (esbuild), so both sides run the same rules.
 
@@ -34,10 +34,12 @@ Each market has one owner, so the feeds never disagree on a price.
 
 ## Stored data
 
-Firestore, readable by approved members only, written only by the server unless noted:
+There are no groups and no approval: whoever signs in with Google and picks a username is a member, and everyone is in the
+same season. Firestore, readable by members only (signed in, with a member document), written only by the server:
 
 | Path                                  | Holds                                                                    | Who reads                                                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                              | nobody                                                                                                         |
 | `members/{memberId}`                  | `Member`                                                                 | members; a person can create their own with role `waiting`                                                     |
 | `games/{gameId}`                      | `Game`                                                                   | members                                                                                                        |
 | `boards/{league}`                     | today's games and their pregame game lines, one small document           | members                                                                                                        |
@@ -47,7 +49,7 @@ Firestore, readable by approved members only, written only by the server unless 
 | `bets/{betId}`                        | `Bet`                                                                    | the bettor; others when shared, once every leg's game has started (stake hidden), or once betting closes (all) |
 | `publicBets/{betId}`                  | the copy of a bet others may see now, without stake until betting closes | members                                                                                                        |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                            | that member                                                                                                    |
-| `seasons/{seasonId}`                  | standings, playoff bracket                                               | members                                                                                                        |
+| `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                         | members                                                                                                        |
 | `feed/{itemId}`                       | `FeedItem`                                                               | members; reactions go through the server                                                                       |
 
 Realtime Database: `live/{gameId}` holds the game's live markets and score, `watching/{gameId}/{memberId}` is written by a phone
@@ -66,7 +68,7 @@ Callable functions. Each returns a value or throws a code the interface has word
 | `shareBet`         | `betId`                                                                                                                                 | nothing                                                     |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
-`bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`.
+`bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `usernameTaken`, `usernameNotAllowed`.
 
 `requestId` makes a retry safe: the same id never places two bets.
 
