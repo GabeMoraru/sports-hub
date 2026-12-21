@@ -35,7 +35,8 @@ winning never makes the next win easier.
 
 - Every bet is accepted by the server at a price it has just checked. A live bet waits out a hold first.
 - Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
-- Everyone gets the same three profit boosts and the same boosted game. Tiers (Bronze to Diamond) unlock looks, never odds.
+- Everyone gets the same three profit boosts and the same boosted game,
+  which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

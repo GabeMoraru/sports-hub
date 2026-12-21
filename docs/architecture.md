@@ -50,6 +50,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then) | members                                   |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                                                                              | that member                               |
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                                                                           | members                                   |
+| `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy) and how each finished season ended         | members                                   |
 | `feed/{itemId}`                       | `FeedItem`                                                                                                                 | members; reactions go through the server  |
 
 The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, when each
@@ -57,6 +58,12 @@ game's props were read), `settlements/{gameId}` (games to grade, and when to loo
 Google account became, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
 changes when a game's state, start or final score does; the running score is on the board and in `live/`.
+
+A member's `history` is written in the same batch as the week's `results`, so it says nothing before the week is final. The
+phone holds only the member's newest 100 bets: weeks and trophies come from the history first, and from those bets for the
+week being played or a week without a record. `src/model/honours.ts` works both out. `functions/src/weeks/correctWeek.ts`
+(owner only, BACKEND.md) grades a final week again and works out everything after it anew: results, history, standings,
+bracket and news, but not the tiers. It is also how a week that was final before histories existed gets its records.
 
 Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince}`, `playing/{league}/{gameId}` is true
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
@@ -80,7 +87,7 @@ Callable functions. Each returns a value or throws a code the interface has word
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
 prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`,
-`usernameChangedRecently` (one change every 7 days), `signUpsFull` (100 members),
+`usernameChangedRecently` (one change every 7 days; `details.retryAt` says when the next may be), `signUpsFull` (100 members),
 `alreadySignedUp` (this Google account is or was a member under another sign-in; the owner can let it back in), `tooManyRequests` (a limit a minute and a day, and 200 bets a week).
 Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
 `{marketId, side, line, price}` of each leg, and places nothing; a better price at the same line is simply taken.
@@ -125,7 +132,8 @@ in their hold are turned away. Its bets are void only once ESPN has said the sam
 ## House limits
 
 Weekly bankroll 1,000. Stake 25 or more. 250 per game across every bet and parlay touching it, 100 of it live. One All In a
-week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 chips, single bets at +200 or shorter.
+week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 chips, single bets at +200 or shorter,
+and one more on the boosted game.
 Parlays 2 to 6 legs, one per game. A week counts with five settled bets and 750 chips on them in all.
 
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
@@ -137,6 +145,16 @@ assists. Payouts round down to a whole chip and stop at 1,000,000.
 Picked by the server as the week opens: Sunday's last NFL game. Without one, the last Sunday game of the first league that has
 any, in the order NBA, college football, college basketball, MLB; games starting together go to the lowest ESPN id. No Sunday
 games: none. When Sunday's schedule cannot be read as the week opens, the pick is made at the next look.
+
+It gives every member a fourth 30% boost that works on that game only, under the same terms as the others. The first boost
+used on the game is that one, so it never costs one of the three (`boostsLeftOn` in `src/model/limits.ts`).
+
+## Results not seen yet
+
+A result is seen in the reveal. Until then nothing on the member's own phone gives it away, whether it is good or bad: the
+bankroll and the week's profit are dark, that week is face down on Profile and its trophies wait, their row in the week's
+table has no place, and their own news stays out of the feed (`src/app/unseenResults.svelte.ts`). The bet slip always works with, and says, the
+true amount. Nobody out of chips is offered a bet meanwhile.
 
 ## Season rules
 
