@@ -21,6 +21,9 @@
      $effect(() => showGame(gameId));
    (A live game you have an open bet on is followed without asking.)
 
+   SHOWING A MEMBER. `$effect(() => showHistory(memberId))` fills `hub.history[memberId]`: final weeks and past seasons, one
+   read. Screens read it through mySeason.ts.
+
    BETTING. betSlip.svelte.ts: `toggleSelection(marketId, side)` from an odds button; `slip` and `slipView()` drive the
    sheet; `placeSlip()`. See the top of that file.
 
@@ -28,7 +31,8 @@
    `answerOddsChange(betId, accept)`, `react(feedItemId, reaction | null)`, `shareBet(betId)`. Each rejects with a
    CallError: show `callMessage(error)` where the tap was.
 
-   RESULTS. unseenResults.svelte.ts: `unseenResults()` (biggest last), `markSeen(betId)`.
+   RESULTS. unseenResults.svelte.ts: `unseenResults()` (biggest last), `markSeen(betId)`. Until they are seen, nothing
+   but the bet slip may give them away: show `shownChips()`, never `hub.chips`, and `shownFeed()`, never `hub.feed`.
 
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
@@ -92,6 +96,7 @@ const wiring = startHub(hub, (loaded) => {
 /** resolves once the source is loaded and being watched */
 export const hubStarted = wiring.started;
 export const showGame = (gameId: string) => wiring.showGame(gameId);
+export const showHistory = (memberId: string) => wiring.showHistory(memberId);
 export const showLive = (gameId: string) => wiring.showLive(gameId);
 
 export async function loadedSource(): Promise<HubSource> {

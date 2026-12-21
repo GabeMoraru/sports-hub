@@ -8,15 +8,16 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import appConfig from '../../../app.config.ts';
-  import {isBettingOpen, myPlayoffs, myWeek, standingRows} from '../../app/homeWeek.ts';
-  import {gameById, hub} from '../../app/hub.svelte.ts';
+  import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
+  import {hub} from '../../app/hub.svelte.ts';
+  import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
-  import {unseenResults} from '../../app/unseenResults.svelte.ts';
+  import {shownFeed, unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
-  import {BOOSTS_PER_WEEK, boostsLeft, isUnsettled} from '../../model/limits.ts';
+  import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import BoardGame from '../parts/BoardGame.svelte';
+  import CountedWeek from '../parts/CountedWeek.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
-  import CountedWeek from '../parts/home/CountedWeek.svelte';
   import Feed from '../parts/home/Feed.svelte';
   import MatchBoard from '../parts/home/MatchBoard.svelte';
   import MyTickets from '../parts/home/MyTickets.svelte';
@@ -48,14 +49,11 @@
   const playoffs = $derived(myPlayoffs());
   const openBets = $derived((hub.myBets ?? []).filter(isUnsettled));
   const weekBets = $derived((hub.myBets ?? []).filter((bet) => bet.weekId === week?.id));
-  const boostedGame = $derived(week?.boostedGameId ? gameById(week.boostedGameId) : null);
-  const isBoostedShown = $derived(
-    isOpen && !mine?.isBroke && (boostedGame?.state === 'scheduled' || boostedGame?.state === 'live'),
-  );
-  const boosts = $derived(boostsLeft(weekBets));
+  // someone with nothing to bet is offered nothing, seen or not
+  const canBet = $derived(isOpen && !isOutOfChips());
+  const boosted = $derived(canBet ? boostedGame() : null);
 
-  // what the board says now; a result I haven't seen keeps my own week face down
-  const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs, waiting > 0]) : '');
+  const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
   const isPosting = $derived(!!boardSays && untrack(() => postedBoard) !== boardSays);
   $effect(() => {
     if (boardSays) postedBoard = boardSays;
@@ -84,7 +82,7 @@
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
 
     {#if playoffs?.match}
-      <MatchBoard match={playoffs.match} isMineHeld={waiting > 0} {isPosting} />
+      <MatchBoard match={playoffs.match} {isPosting} />
     {:else if playoffs}
       <EmptyState title={playoffs.headline} text={playoffs.text}>
         {#snippet action()}
@@ -94,10 +92,10 @@
         {/snippet}
       </EmptyState>
     {:else}
-      <StandingBoard {rows} isBettingOpen={isOpen || !week} isMineHeld={waiting > 0} {isPosting} />
+      <StandingBoard {rows} isBettingOpen={isOpen || !week} {isPosting} />
     {/if}
 
-    {#if week && mine?.isBroke}
+    {#if week && mine?.isOut}
       <div class="note">
         <p class="strong">You’re out of chips for this week</p>
         <p>
@@ -110,7 +108,7 @@
 
     {#if openBets.length}
       <MyTickets bets={openBets} />
-    {:else if hub.myBets && isOpen && !mine?.isBroke}
+    {:else if hub.myBets && canBet}
       <EmptyState
         title={weekBets.length
           ? 'Nothing riding right now'
@@ -133,18 +131,20 @@
       </EmptyState>
     {/if}
 
-    {#if isBoostedShown && boostedGame}
-      {#snippet boostNote()}{boosts} of your {BOOSTS_PER_WEEK} boosts left{/snippet}
+    {#if boosted}
+      {#snippet boostNote()}{mine?.isGameBoostLeft
+          ? `On top of your ${BOOSTS_PER_WEEK} this week`
+          : 'Extra boost used'}{/snippet}
       <SectionHeading title="Boosted game" aside={boostNote} />
       <div class="boosted">
         <div class="columns" aria-hidden="true">
           <span></span><span>Spread</span><span>Total</span><span>Moneyline</span>
         </div>
-        <BoardGame game={boostedGame} />
+        <BoardGame game={boosted} />
       </div>
     {/if}
 
-    <Feed items={hub.feed} {now} />
+    <Feed items={shownFeed()} {now} />
   {/if}
 </TabScreen>
 

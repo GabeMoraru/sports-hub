@@ -5,6 +5,7 @@ import {championOf} from '../model/season.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
 import type {PublicBet} from '../model/visibility.ts';
 import {hub} from './hub.svelte.ts';
+import {shownChips, unseenResults} from './unseenResults.svelte.ts';
 
 const REMEMBERED = 40;
 const watched = persisted('watchedReveals', 1, (saved) => {
@@ -28,9 +29,17 @@ export function weekRows(isClosed = isBettingClosed()): WeekRow[] {
   const memberIds = hub.members
     .map((member) => member.id)
     .sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) || (a < b ? -1 : 1));
-  const bets: PublicBet[] | null = hub.otherBets && hub.myBets ? [...hub.myBets, ...hub.otherBets] : null;
-  const mine = hub.memberId && hub.chips !== null ? {[hub.memberId]: hub.chips} : {};
-  return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls: isClosed ? hub.bankrolls : mine, isClosed});
+  const waiting = unseenResults().map((bet) => bet.id);
+  // a result I have not seen yet is still running, as far as this table tells
+  const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
+  const bets: PublicBet[] | null = hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
+  const bankrolls: Record<string, number> = isClosed ? {...hub.bankrolls} : {};
+  const chips = shownChips();
+  if (hub.memberId) {
+    if (chips === null) delete bankrolls[hub.memberId];
+    else bankrolls[hub.memberId] = chips;
+  }
+  return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls, isClosed});
 }
 
 /** everyone's bankroll is public and this member has not watched them turn over yet */

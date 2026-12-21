@@ -53,6 +53,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       delete hub.liveMarkets[gameId];
     };
   });
+  const historyWatches = refCounted((memberId) =>
+    source.watchHistory(memberId, (history) => (hub.history[memberId] = history)),
+  );
   /** tells the server a live board is on screen, only while the app is in front */
   const presence = refCounted((gameId) => {
     let release: Stop = () => {};
@@ -207,6 +210,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         .catch((error: unknown) => console.warn('Could not refresh ' + gameId, error));
       return holding(() => [propWatches.hold(gameId), liveWatches.hold(gameId), presence.hold(gameId)]);
     },
+    showHistory: (memberId: string) => holding(() => [historyWatches.hold(memberId)]),
     showLive: (gameId: string) => holding(() => [liveWatches.hold(gameId), presence.hold(gameId)]),
   };
 }

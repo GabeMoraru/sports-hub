@@ -105,6 +105,7 @@ const SHARED_DOCUMENTS = [
   'props/401',
   'seasons/s1',
   'feed/f1',
+  'history/bob',
   'publicBets/b1',
   'weeks/open',
 ];

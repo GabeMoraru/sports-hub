@@ -61,7 +61,10 @@ export interface PickView {
   stake: number | null;
   payout: number;
   toWin: number;
+  /** a boost can go on it: the price is short enough and one is left for this game */
   canBoost: boolean;
+  /** it is the week's boosted game, whose own boost is still there: it goes first */
+  hasGameBoost: boolean;
   isBoosted: boolean;
 }
 
@@ -78,6 +81,7 @@ export interface SlipView {
   toWin: number;
   payout: number;
   canBoost: boolean;
+  /** of the three that go on any game */
   boostsLeft: number;
   canAllIn: boolean;
   /** one sentence to show by the button, null when there is nothing to say */

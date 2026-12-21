@@ -1,6 +1,7 @@
 <!-- My week in one look: my place, then what holds it up or what it still needs. -->
 <script lang="ts">
   import {hub} from '../../../app/hub.svelte.ts';
+  import {isMyWeekHeld} from '../../../app/unseenResults.svelte.ts';
   import {
     BETS_FOR_A_COUNTED_WEEK,
     CHIPS_FOR_A_COUNTED_WEEK,
@@ -15,12 +16,14 @@
 
   const mine = $derived(rows.find((row) => row.memberId === hub.memberId));
   const progress = $derived(progressOfWeek(hub.myBets ?? [], hub.memberId ?? '', hub.week?.id ?? ''));
+  const isHeld = $derived(isMyWeekHeld());
   const isFinal = $derived(hub.week?.status === 'final');
 
   const title = $derived.by(() => {
     if (isRevealing) return 'Betting is closed. Bankrolls are turning over.';
     if (!mine) return '';
     if (isClosed) {
+      if (isHeld) return 'Your results come first';
       if (!mine.canCount) return 'This week won’t count';
       if (!mine.record) return 'Bankrolls are on their way';
       const {wins, losses, ties} = mine.record;
@@ -47,7 +50,9 @@
     </p>
     {#if hub.week}<p>Bankrolls turn over {dayAndTime(hub.week.bettingClosesAt)}, when betting closes.</p>{/if}
   {:else if mine}
-    {#if !mine.canCount}
+    {#if isHeld}
+      <p>Your place shows once you’ve seen them.</p>
+    {:else if !mine.canCount}
       <p>It takes {BETS_FOR_A_COUNTED_WEEK} bets with {CHIPS_FOR_A_COUNTED_WEEK} chips on them.</p>
     {:else if mine.riding}
       <p>{count(mine.riding, 'chip')} still riding. {count(mine.open, 'bet')} can move this.</p>

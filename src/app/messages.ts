@@ -1,4 +1,5 @@
 /* What the interface says when a bet or a call is refused. One sentence, plain words, what to do next. */
+import {dayKey} from './days.ts';
 import {CallError} from './hubSource.ts';
 import type {CallCode} from './hubSource.ts';
 
@@ -28,5 +29,19 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   unknown: 'Something went wrong. Try again.',
 };
 
+/** "on Tuesday, January 5", or "today at 4:15 PM" */
+function when(at: number): string {
+  const date = new Date(at);
+  if (dayKey(at) === dayKey(Date.now()))
+    return `today at ${date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}`;
+  return `on ${date.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'})}`;
+}
+
 /** the words for a failed call */
-export const callMessage = (error: unknown) => CALL_MESSAGES[error instanceof CallError ? error.code : 'unknown'];
+export function callMessage(error: unknown): string {
+  if (!(error instanceof CallError)) return CALL_MESSAGES.unknown;
+  const {code, retryAt} = error;
+  if (code === 'usernameChangedRecently' && retryAt && retryAt > Date.now())
+    return `You can change your username again ${when(retryAt)}.`;
+  return CALL_MESSAGES[code];
+}

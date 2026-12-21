@@ -242,7 +242,7 @@ export async function placeSlip() {
       delete requestIds[content];
       setTicket(ticketFor(unit.key, bet));
     } catch (error) {
-      const {code, legs} = error instanceof CallError ? error : new CallError('unknown', error);
+      const {code, legs} = error instanceof CallError ? error : new CallError('unknown', {cause: error});
       if (code !== 'offline') delete requestIds[content];
       if (!(error instanceof CallError)) console.error('Placing a bet failed', error);
       for (const change of legs) {

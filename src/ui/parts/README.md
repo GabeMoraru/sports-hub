@@ -14,7 +14,8 @@ materials mean is in DESIGN.md.
 **Lamps: what is being counted**
 
 - `LampDigits`: a score or chips; `countFrom` runs it up.
-- `Bankroll`: my chips, for a screen's bar.
+- `Bankroll`: my chips, for a screen's bar; dark while results wait to be seen, and then the way to them.
+- `CountedWeek`: the two conditions of a counted week, with more counts under them where a screen has any.
 
 **Paper: your bet**
 
@@ -45,5 +46,5 @@ materials mean is in DESIGN.md.
 
 **One screen's own**
 
-- `home/`: the week's clock, the three-row board, the counted week's lamps, my tickets with live scores, the feed.
+- `home/`: the week's clock, the three-row board, my tickets with live scores, the feed.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up.

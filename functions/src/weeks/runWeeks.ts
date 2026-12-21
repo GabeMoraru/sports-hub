@@ -17,7 +17,8 @@ import {
   type StoredBet,
   type StoredWeek,
 } from '../server.ts';
-import {finalizeWeek, type StoredSeason} from './finalizeWeek.ts';
+import {finalizeWeek} from './finalizeWeek.ts';
+import {newSeason, type StoredSeason} from './season.ts';
 
 /** what the one warm instance remembers between runs */
 export interface WeekMemory {
@@ -113,17 +114,7 @@ async function openWeek(server: Server, previous: StoredWeek | null): Promise<vo
   // the chips first: once the week exists, people bet
   await giveBankrolls(server, week.id);
   const batch = firestore.batch().create(firestore.doc('weeks/' + week.id), week);
-  if (isNewSeason) {
-    const fresh: StoredSeason = {
-      seasonId,
-      standings: [],
-      headToHead: season?.headToHead ?? [],
-      bracket: [],
-      seeds: [],
-      isFinished: false,
-    };
-    batch.set(firestore.doc('seasons/' + seasonId), fresh);
-  }
+  if (isNewSeason) batch.set(firestore.doc('seasons/' + seasonId), newSeason(seasonId, season?.headToHead ?? []));
   await batch.commit();
   // whoever signed up in between
   await giveBankrolls(server, week.id);
