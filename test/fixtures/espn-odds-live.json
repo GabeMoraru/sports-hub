@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "provider": {"id": "100"},
+      "spread": 9.5,
+      "overUnder": 133.5,
+      "overOdds": -115.0,
+      "underOdds": -105.0,
+      "homeTeamOdds": {"moneyLine": 352, "spreadOdds": -112.0, "current": {"pointSpread": {"american": "+9.5"}}},
+      "awayTeamOdds": {"moneyLine": -451, "spreadOdds": -108.0, "current": {"pointSpread": {"american": "-9.5"}}}
+    },
+    {
+      "provider": {"id": "200"},
+      "spread": 23.5,
+      "overUnder": 122.5,
+      "overOdds": -135.0,
+      "underOdds": 105.0,
+      "homeTeamOdds": {"spreadOdds": 130.0, "current": {"pointSpread": {"american": "+23.5"}}},
+      "awayTeamOdds": {"spreadOdds": -166.0, "current": {"pointSpread": {"american": "-23.5"}}}
+    }
+  ]
+}
