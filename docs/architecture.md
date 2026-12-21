@@ -52,7 +52,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                                                                           | members                                   |
 | `feed/{itemId}`                       | `FeedItem`                                                                                                                 | members; reactions go through the server  |
 
-The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, when each
+The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, the spending limit, when each
 game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
 Google account became, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
@@ -65,7 +65,8 @@ while it shows a live board (removed on disconnect). The live poller reads only 
 
 ## What the phone can ask
 
-Callable functions. Each returns a value or throws a code the interface has words for.
+One callable function, `call`, answers `{name, input}` for every call below (`functions/src/calls.ts`): one door means a
+flood fills one small instance. Each returns a value or throws a code the interface has words for.
 
 | Call               | Input                                                                                                                                   | Returns                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

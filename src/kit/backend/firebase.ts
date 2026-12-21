@@ -126,7 +126,8 @@ export function createFirebaseData(config: FirebaseOptions, emulatorHost: string
           ),
         fail,
       ),
-    call: async (name, input) => (await httpsCallable(functions, name)(input)).data,
+    // one function answers them all (functions/src/calls.ts)
+    call: async (name, input) => (await httpsCallable(functions, 'call')({name, input})).data,
     watchValue: (path, next, fail) => onValue(ref(realtime(), path), (snapshot) => next(snapshot.val()), fail),
     setWhileConnected(path) {
       const target = ref(realtime(), path);
