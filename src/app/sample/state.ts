@@ -96,6 +96,7 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
       wins: 0,
       losses: 0,
       ties: 0,
+      weekShares: 0,
       totalProfit: 0,
       isInPlayoffPosition: false,
     }));

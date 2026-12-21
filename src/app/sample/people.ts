@@ -40,6 +40,7 @@ export const standings = (): Standing[] =>
     wins,
     losses,
     ties,
+    weekShares: (wins + ties / 2) / (ROWS.length - 1),
     totalProfit,
     isInPlayoffPosition: index < playoffSize(ROWS.length),
   }));

@@ -123,9 +123,12 @@ function closedWeek(weekId: string, rows: WeekRow[]): WeekRow[] {
 
 // ---- the season
 
-const gamesWon = ({wins, ties}: Record3) => wins + ties / 2;
-/** how many games `a` is ahead of `b`, as standings count it: half a game for each win and each loss apart */
-export const gamesAhead = (a: Record3, b: Record3) => (a.wins - b.wins + (b.losses - a.losses)) / 2;
+/**
+ * How many games `a` is ahead of `b`: the gap in what the ranking goes by, in games of a week with everyone in it. So it
+ * always agrees with the places, however many played each week.
+ */
+export const gamesAhead = (a: Standing, b: Standing, members: number) =>
+  Math.round((a.weekShares - b.weekShares) * (members - 1) * 2) / 2;
 
 export interface SeasonRow extends Standing {
   /** games clear of the first member out (above the line) or behind the last one in (below it, negative); null before
@@ -156,7 +159,7 @@ export function seasonTable(standings: readonly Standing[]): SeasonTable {
     const other = row.isInPlayoffPosition ? firstOut : standings[lastIn];
     return {
       ...row,
-      gamesFromLine: hasStarted && other && !isShortOfWeeks ? gamesAhead(row, other) : null,
+      gamesFromLine: hasStarted && other && !isShortOfWeeks ? gamesAhead(row, other, standings.length) : null,
       isShortOfWeeks,
     };
   });
@@ -172,10 +175,11 @@ export function reachOfOneWeek(standings: readonly Standing[], memberId: string)
   const index = standings.findIndex((row) => row.memberId === memberId);
   if (index < 0 || standings.length < 2) return null;
   const games = standings.length - 1;
-  const mine = gamesWon(standings[index]);
+  const mine = standings[index].weekShares * games;
+  const gap = (won: number) => Math.round(won * 1e6) / 1e6;
   const countPassed = (gaps: number[]) =>
-    gaps.sort((a, b) => b - a).reduce((passed, gap) => passed + Number(games - passed >= gap), 0);
-  const above = standings.slice(0, index).map((row) => gamesWon(row) - mine);
-  const below = standings.slice(index + 1).map((row) => mine - gamesWon(row));
+    gaps.sort((a, b) => b - a).reduce((passed, lead) => passed + Number(games - passed >= lead), 0);
+  const above = standings.slice(0, index).map((row) => gap(row.weekShares * games - mine));
+  const below = standings.slice(index + 1).map((row) => gap(mine - row.weekShares * games));
   return {best: index + 1 - countPassed(above), worst: index + 1 + countPassed(below)};
 }

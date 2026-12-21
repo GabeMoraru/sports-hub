@@ -53,6 +53,8 @@ const standing = (memberId, rank, wins, losses, isInPlayoffPosition) => ({
   wins,
   losses,
   ties: 0,
+  // five members: a week is four games
+  weekShares: wins / 4,
   totalProfit: 0,
   isInPlayoffPosition,
 });
@@ -68,6 +70,16 @@ same([table.lineAfter, table.seats], [3, 2]);
 same(
   table.rows.map((row) => row.gamesFromLine),
   [6, null, 3, -3, -7],
+);
+// weeks with few players: the record says behind, the ranking says ahead, and the gap goes by the ranking
+const uneven = seasonTable([
+  {...standing('a', 1, 3, 3, true), weekShares: 2},
+  {...standing('b', 2, 4, 2, false), weekShares: 1},
+]);
+same(
+  uneven.rows.map((row) => row.gamesFromLine),
+  [1, -1],
+  'the line agrees with the places',
 );
 same(table.rows[1].isShortOfWeeks, true, 'ranked above the line, but out of weeks');
 same(reachOfOneWeek(five5, 'b'), {best: 1, worst: 4});

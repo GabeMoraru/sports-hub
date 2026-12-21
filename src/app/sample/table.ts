@@ -37,6 +37,7 @@ export function resizeTable(state: SampleState, count: number, weeks: number) {
       wins,
       losses: games - wins,
       ties: 0,
+      weekShares: wins / (count - 1),
       totalProfit: Math.round((wins - games / 2) * 31),
       isInPlayoffPosition: index < playoffSize(count),
     };
