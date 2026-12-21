@@ -96,6 +96,9 @@ export function showScene(name) {
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
       break;
+    case 'gameBaseball':
+      navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'mlb-tor-sea'});
+      break;
     // a game to come (props), and one that is over (closing lines, settled bets)
     case 'gameProps':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-dal-phi'});
@@ -267,6 +270,7 @@ export const SCENES = [
   'standings',
   'profile',
   'game',
+  'gameBaseball',
   'slip',
   'slipAccepted',
   'slipEmpty',

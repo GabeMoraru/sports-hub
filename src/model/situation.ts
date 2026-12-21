@@ -24,3 +24,23 @@ export function spotWords({yardLine}: FootballSituation, {home, away}: Pick<Game
 }
 
 export const isInScoringPosition = ({onSecond, onThird}: BaseballSituation) => onSecond || onThird;
+
+const occupied = ({onFirst, onSecond, onThird}: BaseballSituation) =>
+  [onThird && 3, onSecond && 2, onFirst && 1].filter((base) => base !== false);
+/** Who went where between two looks at the same half inning: from a base (0: the batter) to a base, 4 for home, or null
+    for a runner who is out. Nobody passes the runner ahead, and one who can have stayed has. */
+export function runnersBetween(before: BaseballSituation, after: BaseballSituation, runs: number) {
+  const moves: {from: number; to: number | null}[] = [];
+  const runners = occupied(before);
+  for (const base of occupied(after)) {
+    // whoever was already past this base has left it
+    while (runners.length && runners[0] > base) moves.push({from: runners.shift()!, to: null});
+    moves.push({from: runners.shift() ?? 0, to: base});
+  }
+  moves.push(...runners.map((from) => ({from, to: null})));
+  // the runners in front are the ones who scored
+  let home = runs;
+  return moves
+    .sort((a, b) => b.from - a.from)
+    .map((move) => (move.to === null && home-- > 0 ? {from: move.from, to: 4} : move));
+}

@@ -1,13 +1,15 @@
 <!-- One leg and how it is doing right now. `isAlone`: a single, whose pick stands on the paper above: only the game, its
-     score in lamps while it runs, and the gauge. Otherwise a parlay's leg: a mark, the pick, the game, the words. -->
+     score in lamps while it runs (a prop: the player's number), and the gauge. Otherwise a parlay's leg: a mark, the pick, the game, the words. -->
 <script lang="ts">
-  import {gameById} from '../../../app/hub.svelte.ts';
+  import {gameById, statsOf} from '../../../app/hub.svelte.ts';
   import {formatPrice} from '../../../model/odds.ts';
   import {legProgress, type LegState} from '../../../model/progress.ts';
+  import {propProgress} from '../../../model/propProgress.ts';
   import type {BetLeg} from '../../../model/types.ts';
   import Icon from '../Icon.svelte';
   import type {IconName} from '../icons.ts';
   import LampDigits from '../LampDigits.svelte';
+  import PropCount from '../PropCount.svelte';
   import TeamShield from '../TeamShield.svelte';
   import LegGauge from './LegGauge.svelte';
   import {gameWords, gaugeOf, progressWords} from './progressWords.ts';
@@ -15,8 +17,9 @@
   let {leg, isAlone = false, withPrice = false}: {leg: BetLeg; isAlone?: boolean; withPrice?: boolean} = $props();
 
   const game = $derived(gameById(leg.gameId));
-  const progress = $derived(legProgress(leg, game));
-  const said = $derived(progressWords(leg, progress));
+  const progress = $derived(legProgress(leg, game, statsOf(leg)));
+  const prop = $derived(propProgress(leg, statsOf(leg)));
+  const said = $derived(progressWords(leg, progress, prop));
   const isRunning = $derived(leg.result === 'open' && game?.state === 'live');
   const gauge = $derived(isRunning ? gaugeOf(leg, progress) : null);
   const MARKS: Partial<Record<LegState, IconName>> = {won: 'check', lost: 'close', push: 'minus', void: 'minus'};
@@ -35,7 +38,7 @@
         <span>{leg.label}</span>{#if withPrice}<span class="price">{formatPrice(leg.price)}</span>{/if}
       </span>
     {/if}
-    {#if isAlone && isRunning && game}
+    {#if isAlone && isRunning && game && !prop}
       <span class="score">
         {#each ['away', 'home'] as const as side (side)}
           {const points = $derived(side === 'home' ? game.homeScore : game.awayScore)}
@@ -48,6 +51,9 @@
       </span>
     {:else}
       <span class="game">{gameWords(leg, game)}</span>
+    {/if}
+    {#if prop}
+      <span class="count"><PropCount progress={prop} look={isRunning ? 'row' : 'printed'} /></span>
     {/if}
     {#if gauge}<LegGauge {...gauge} tone={said.tone} />{/if}
     {#if said.words}<span class={['words', said.tone]}>{said.words}</span>{/if}
@@ -105,6 +111,10 @@
     align-items: center;
     gap: var(--space-4);
     margin-bottom: 2px;
+  }
+  .count {
+    grid-column: 1 / -1;
+    margin-block: 2px;
   }
   .team {
     display: flex;

@@ -110,8 +110,7 @@ export function buildWorld(now: number, random: Random): SampleWorld {
         teamId,
         stat: stat as PropStat,
       };
-      if (row.state === 'live')
-        ((players[id] ??= {})[prop.playerId] ??= {})[prop.stat] = soFar ?? 0;
+      if (row.state === 'live') ((players[id] ??= {})[prop.playerId] ??= {})[prop.stat] = soFar ?? 0;
       add(
         id,
         'playerProp',

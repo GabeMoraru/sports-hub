@@ -166,30 +166,24 @@ export const SITUATIONS: Record<string, GameSituation> = {
 
 /** the made-up stars of the sample games, by team: name, stat, line, over price (null: an anytime touchdown), and the
     number so far in a game being played */
-export const PLAYERS: [
-  team: string,
-  name: string,
-  stat: string,
-  line: number | null,
-  price: number,
-  soFar?: number,
-][] = [
-  ['KC', 'Dante Marlow', 'passingYards', 274.5, -115, 213],
-  ['KC', 'Theo Vance', 'receptions', 5.5, -130, 6],
-  ['KC', 'Theo Vance', 'anytimeTouchdown', null, 115],
-  ['BUF', 'Cole Ransom', 'passingYards', 248.5, -110, 188],
-  ['BUF', 'Micah Stroud', 'rushingYards', 68.5, -105, 41],
-  ['PHI', 'Ellis Boone', 'rushingYards', 88.5, -120],
-  ['PHI', 'Ellis Boone', 'anytimeTouchdown', null, -145],
-  ['DAL', 'Rhett Calloway', 'receivingYards', 79.5, -110],
-  ['SEA', 'Jonah Pike', 'passingTouchdowns', 1.5, -135],
-  ['NY', 'Marcus Hale', 'points', 27.5, -115, 16],
-  ['NY', 'Marcus Hale', 'assists', 6.5, 105, 4],
-  ['BOS', 'Isaiah Trent', 'threes', 3.5, -125, 2],
-  ['LAL', 'Andre Whitlock', 'pointsReboundsAssists', 41.5, -110],
-  ['DEN', 'Nikola Varga', 'rebounds', 12.5, -105],
-  ['MIL', 'Deshawn Orr', 'points', 30.5, -110],
-  ['LAD', 'Kenji Abara', 'totalBases', 1.5, -120],
-  ['LAD', 'Kenji Abara', 'homeRuns', 0.5, 260],
-  ['NYY', 'Wade Lockhart', 'strikeouts', 6.5, -140],
-];
+export const PLAYERS: [team: string, name: string, stat: string, line: number | null, price: number, soFar?: number][] =
+  [
+    ['KC', 'Dante Marlow', 'passingYards', 274.5, -115, 213],
+    ['KC', 'Theo Vance', 'receptions', 5.5, -130, 6],
+    ['KC', 'Theo Vance', 'anytimeTouchdown', null, 115],
+    ['BUF', 'Cole Ransom', 'passingYards', 248.5, -110, 188],
+    ['BUF', 'Micah Stroud', 'rushingYards', 68.5, -105, 41],
+    ['PHI', 'Ellis Boone', 'rushingYards', 88.5, -120],
+    ['PHI', 'Ellis Boone', 'anytimeTouchdown', null, -145],
+    ['DAL', 'Rhett Calloway', 'receivingYards', 79.5, -110],
+    ['SEA', 'Jonah Pike', 'passingTouchdowns', 1.5, -135],
+    ['NY', 'Marcus Hale', 'points', 27.5, -115, 16],
+    ['NY', 'Marcus Hale', 'assists', 6.5, 105, 4],
+    ['BOS', 'Isaiah Trent', 'threes', 3.5, -125, 2],
+    ['LAL', 'Andre Whitlock', 'pointsReboundsAssists', 41.5, -110],
+    ['DEN', 'Nikola Varga', 'rebounds', 12.5, -105],
+    ['MIL', 'Deshawn Orr', 'points', 30.5, -110],
+    ['LAD', 'Kenji Abara', 'totalBases', 1.5, -120],
+    ['LAD', 'Kenji Abara', 'homeRuns', 0.5, 260],
+    ['NYY', 'Wade Lockhart', 'strikeouts', 6.5, -140],
+  ];

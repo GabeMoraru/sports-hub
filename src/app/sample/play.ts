@@ -38,7 +38,8 @@ function nextPitch(situation: BaseballSituation, random: Random): BaseballSituat
   if (draw < 0.34 && balls < 3) return {...situation, balls: balls + 1};
   if (draw < 0.66 && strikes < 2) return {...situation, strikes: strikes + 1};
   // the inning goes on for as long as its clock does
-  if (draw < 0.84) return {...situation, ...newCount(random), ...(outs < 2 ? {outs: outs + 1} : {...emptyBases, outs: 0})};
+  if (draw < 0.84)
+    return {...situation, ...newCount(random), ...(outs < 2 ? {outs: outs + 1} : {...emptyBases, outs: 0})};
   return {...situation, ...newCount(random), onFirst: true, onSecond: onFirst, onThird: onSecond || situation.onThird};
 }
 

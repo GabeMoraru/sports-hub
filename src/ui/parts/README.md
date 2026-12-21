@@ -14,6 +14,7 @@ materials mean is in DESIGN.md.
 **Lamps: what is being counted**
 
 - `LampDigits`: a score or chips; `countFrom` runs it up.
+- `PropCount`: a prop's player against the bet's number, "18 of 24.5 points"; also as plain type, on paper.
 - `Bankroll`: my chips, for a screen's bar.
 
 **Paper: your bet**

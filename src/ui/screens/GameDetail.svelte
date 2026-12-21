@@ -15,6 +15,7 @@
   import HeldBet from '../parts/game/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
+  import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
   import {heldStateOf, type HeldState} from '../parts/game/heldBets.ts';
   import {offeredProps} from '../parts/game/propsView.ts';
@@ -69,6 +70,8 @@
     return state === 'live' && score.length < 15 ? `${score}, ${clockLabel.slice(0, 9)}` : score;
   }
   const news = $derived(game && gameNews(game, hub, ticker.now));
+  /** who has the ball, or who is at bat; the arena's own label says it to a screen reader */
+  const situation = $derived(game?.state === 'live' ? situationWords(game) : null);
 </script>
 
 <!-- another game is another screen: from its top -->
@@ -77,6 +80,7 @@
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
+      {#if situation}<p class="news" aria-hidden="true" transition:fold>{situation}</p>{/if}
       <div class="offline"><OfflineLine /></div>
       {#if game.state === 'final'}
         <FinalLines {game} />

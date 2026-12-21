@@ -1,15 +1,19 @@
-<!-- Under a ticket: one leg's game as it stands, the score in lamps, and what the pick needs. -->
+<!-- Under a ticket: one leg's game as it stands, the score (or a prop's number) in lamps, and what the pick
+     needs. -->
 <script lang="ts">
-  import {gameById} from '../../../app/hub.svelte.ts';
+  import {gameById, statsOf} from '../../../app/hub.svelte.ts';
   import {pulse} from '../../../kit/transitions.ts';
+  import {propProgress, propWords} from '../../../model/propProgress.ts';
   import {legStandingNow} from '../../../model/reasons.ts';
   import type {BetLeg} from '../../../model/types.ts';
   import LampDigits from '../LampDigits.svelte';
+  import PropCount from '../PropCount.svelte';
 
   let {leg, isNamed}: {leg: BetLeg; /** a parlay: say which leg this is */ isNamed: boolean} = $props();
 
   const game = $derived(gameById(leg.gameId));
-  const standing = $derived(game && legStandingNow(leg, game));
+  const prop = $derived(propProgress(leg, statsOf(leg)));
+  const standing = $derived(prop ? propWords(leg, prop) : game && legStandingNow(leg, game));
 </script>
 
 {#if game}
@@ -20,15 +24,19 @@
         <i></i><span class="srOnly">Live, </span>{game.clockLabel}{isNamed ? `, ${leg.label}` : ''}
       </span>
     </div>
-    <div class="score">
-      {#each ['away', 'home'] as const as side (side)}
-        {const score = $derived(side === 'home' ? game.homeScore : game.awayScore)}
-        <span class="team">
-          <span aria-hidden="true">{game[side].abbreviation}</span>
-          <LampDigits value={score} figures={2} pitch={2.8} label="{game[side].name} {score ?? 'no score'}" />
-        </span>
-      {/each}
-    </div>
+    {#if prop}
+      <PropCount progress={prop} look="stacked" />
+    {:else}
+      <div class="score">
+        {#each ['away', 'home'] as const as side (side)}
+          {const score = $derived(side === 'home' ? game.homeScore : game.awayScore)}
+          <span class="team">
+            <span aria-hidden="true">{game[side].abbreviation}</span>
+            <LampDigits value={score} figures={2} pitch={2.8} label="{game[side].name} {score ?? 'no score'}" />
+          </span>
+        {/each}
+      </div>
+    {/if}
   </div>
 {/if}
 

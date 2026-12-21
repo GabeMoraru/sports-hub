@@ -1,10 +1,12 @@
 <!-- One of my bets on this game, as a ticket with how it stands at the present score. A parlay lists its legs, each with
      its own standing. Canary while it can still win, enamel once it is settled. -->
 <script lang="ts">
-  import {gameById} from '../../../app/hub.svelte.ts';
+  import {gameById, statsOf} from '../../../app/hub.svelte.ts';
   import {formatPrice} from '../../../model/odds.ts';
-  import type {Bet} from '../../../model/types.ts';
+  import {propProgress} from '../../../model/propProgress.ts';
+  import type {Bet, BetLeg} from '../../../model/types.ts';
   import Paper from '../Paper.svelte';
+  import PropCount from '../PropCount.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
   import {standingOf} from './standingWords.ts';
@@ -28,6 +30,11 @@
   );
 </script>
 
+{#snippet count(leg: BetLeg)}
+  {const prop = $derived(propProgress(leg, statsOf(leg)))}
+  {#if prop}<PropCount progress={prop} look="printed" />{/if}
+{/snippet}
+
 <article class={['ticket', !isOpen && 'settled']}>
   {#if isOpen}<Paper edges="left" />{/if}
   <div class="print">
@@ -40,15 +47,19 @@
         {#each bet.legs as leg (leg.marketId + leg.side)}
           <li>
             <span class="leg">{leg.label} <span class="soft">{formatPrice(leg.price)}</span></span>
-            <StandingMark standing={standingOf(leg, gameById(leg.gameId))} isOnPaper={isOpen} />
+            <StandingMark standing={standingOf(leg, gameById(leg.gameId), statsOf(leg))} isOnPaper={isOpen} />
+            {@render count(leg)}
           </li>
         {/each}
       </ul>
+    {:else}
+      {@render count(bet.legs[0])}
     {/if}
     <div class="row foot">
       <span class="soft">{money}{bet.boostPercent ? ', boosted' : ''}</span>
       {#if !isParlay && isOpen}
-        <StandingMark standing={standingOf(bet.legs[0], gameById(bet.legs[0].gameId))} isOnPaper />
+        {const [leg] = $derived(bet.legs)}
+        <StandingMark standing={standingOf(leg, gameById(leg.gameId), statsOf(leg))} isOnPaper />
       {:else if result}
         <span class={['result', bet.status]}>{result}</span>
       {/if}
@@ -78,7 +89,8 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  .foot {
+  .foot,
+  li {
     flex-wrap: wrap;
   }
   h3,
