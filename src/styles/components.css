@@ -130,3 +130,12 @@ button.groupRow:active {
 .problem.blocking {
   color: var(--color-danger);
 }
+
+/* the foot (App.svelte) keeps its place while the screens above it change; a full screen fades it away */
+::view-transition-group(app-foot) {
+  z-index: 5;
+}
+::view-transition-old(app-foot),
+::view-transition-new(app-foot) {
+  animation-duration: var(--duration-fast);
+}

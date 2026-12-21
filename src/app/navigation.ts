@@ -1,7 +1,42 @@
-/* The app's screens and the one navigator that moves between them (kit/navigation.svelte.ts). Screens are rendered by
-   App.svelte from `navigator.current`; components move with navigator.push / pop, never by writing the stack. */
+/* The app's screens and the one navigator that moves between them (kit/navigation.svelte.ts). App.svelte renders
+   `navigator.current`; components move with `openTab`, `navigator.push` and `navigator.pop`, never by writing the stack.
+   The stack is always Home, then the open tab (unless that is Home), then whatever was pushed from it. */
+import {viewTransition} from '../kit/motion.ts';
 import {createNavigator} from '../kit/navigation.svelte.ts';
 
-export type AppRoute = {screen: 'home'} | {screen: 'playground'};
+export const TABS = ['home', 'odds', 'bets', 'standings', 'profile'] as const;
+export type Tab = (typeof TABS)[number];
+
+export type AppRoute =
+  | {screen: Tab}
+  /** one game: its lines, props and other members' bets on it */
+  | {screen: 'game'; gameId: string}
+  /** the bet slip, on the counter */
+  | {screen: 'slip'}
+  /** an All In that was just accepted, on the big board */
+  | {screen: 'allIn'; betId: string}
+  /** settled bets not seen yet, one after another; or one of them */
+  | {screen: 'result'; betId?: string}
+  | {screen: 'member'; memberId: string}
+  | {screen: 'bracket'};
+
+/** these fill the screen: no tab bar, no docked slip */
+const FULL_SCREENS: readonly AppRoute['screen'][] = ['slip', 'allIn', 'result'];
+export const isFullScreen = (route: AppRoute) => FULL_SCREENS.includes(route.screen);
 
 export const navigator = createNavigator<AppRoute>({screen: 'home'});
+
+const isTab = (screen: AppRoute['screen']): screen is Tab => (TABS as readonly string[]).includes(screen);
+/** the tab the current screen belongs to */
+export const currentTab = (): Tab => {
+  const screen = navigator.stack.findLast((route) => isTab(route.screen))?.screen;
+  return screen && isTab(screen) ? screen : 'home';
+};
+
+/** shows a tab from its top; tapping the open tab goes back to its first screen */
+export function openTab(tab: Tab) {
+  if (navigator.current.screen === tab) return;
+  viewTransition(currentTab() === tab ? 'pop' : 'fade', () =>
+    navigator.resetTo({screen: 'home'}, ...(tab === 'home' ? [] : [{screen: tab}])),
+  );
+}

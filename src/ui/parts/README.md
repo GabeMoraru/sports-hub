@@ -1,0 +1,33 @@
+# Shared parts
+
+One line each; the comment at the top of a file has its props. Screens import these, never copy them. What the three
+materials mean is in DESIGN.md.
+
+**Flaps: what the book posts**
+
+- `Flap`: a price you can bet, with its picked, moved and suspended states.
+- `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
+- `Shutter`: the slats and lock over anything not on offer.
+- `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
+
+**Lamps: what is being counted**
+
+- `LampDigits`: a score or chips; `countFrom` runs it up.
+- `Bankroll`: my chips, for a screen's bar.
+
+**Paper: your bet**
+
+- `Ticket`: a bet as a full ticket: draft, pending, open, won, lost, push, void.
+- `TicketRow`: a bet in a list.
+- `Paper`: the bare ticket stock, to print something else on.
+- `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
+- `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
+
+**Everything else**
+
+- `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
+- `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
+- `TeamShield`: a team's logo or abbreviation.
+- `TabStrip`: tabs inside a screen (leagues, open and settled).
+- `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.

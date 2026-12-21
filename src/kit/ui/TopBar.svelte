@@ -1,7 +1,7 @@
 <!-- A screen's bar under the status bar: back button, a title, actions. Its scroll edge, iOS style: while the content
      beneath is scrolled, the bar frosts (a blur that fades out at its foot) so nothing reads through the status bar.
      `scrolled` (0-1) comes from the screen's scroll (kit/ui/Screen.svelte); `title` shows once the large title has
-     scrolled under the bar (titleShown). -->
+     scrolled under the bar (titleShown). `leading` replaces the back button and the centered title (a tab's own title). -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
 
@@ -10,12 +10,14 @@
     titleShown = true,
     onback,
     backLabel = 'Back',
+    leading,
     actions,
   }: {
     title?: string;
     titleShown?: boolean;
     onback?: () => void;
     backLabel?: string;
+    leading?: Snippet;
     actions?: Snippet;
   } = $props();
 </script>
@@ -28,10 +30,14 @@
         <button class="barButton back" id="back" aria-label={backLabel} onclick={onback}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
+      {:else}
+        {@render leading?.()}
       {/if}
     </div>
     <!-- the screen's heading is its large title or VoiceOver's screen label; this is its visual echo -->
-    <span class={['title', titleShown && 'shown']} aria-hidden="true">{title}</span>
+    <span class={['title', titleShown && (onback || !leading) && 'shown']} aria-hidden="true">
+      {leading && !onback ? '' : title}
+    </span>
     <div class="trailing">{@render actions?.()}</div>
   </div>
 </header>

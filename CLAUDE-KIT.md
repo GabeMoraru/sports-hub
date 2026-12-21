@@ -107,7 +107,7 @@ on `context.canvas`, draws in `frame()` (return true to keep animating, false to
 `pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
 the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
 motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`);
-`orb.ts` is the 3D example, `sparks.ts` the 2D one. Colors come from theme tokens (`cssColor`). Tests run WebGL in
+`src/ui/scenes/` holds the app's own. Colors come from theme tokens (`cssColor`). Tests run WebGL in
 software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
 
 ## Room to be extraordinary
