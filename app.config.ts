@@ -28,8 +28,8 @@ const config: AppConfig = {
   shortName: 'Sports Hub',
   description: 'A no-money sportsbook for friends and family.',
   slug: 'sports-hub',
-  backgroundColor: '#000000',
-  accentColor: '#0a84ff',
+  backgroundColor: '#20254a',
+  accentColor: '#ffc928',
   firebase: {apiKey: '', authDomain: '', projectId: '', appId: ''},
 };
 

@@ -30,6 +30,10 @@ export function createNavigator<AppRoute extends Route>(home: AppRoute) {
     get current(): AppRoute {
       return state.stack[state.stack.length - 1];
     },
+    /** every screen open, the home screen first (read only: move with push, pop and resetTo) */
+    get stack(): readonly AppRoute[] {
+      return state.stack;
+    },
     /** how many screens deep (1 on the home screen) */
     get depth(): number {
       return state.stack.length;

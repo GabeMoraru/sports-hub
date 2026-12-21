@@ -5,19 +5,61 @@
 
 /** Runs in the page: builds and shows scene `name`. Returns a short description. */
 export function showScene(name) {
-  const {pace, navigator, openSettings, sheets} = T;
+  const {pace, navigator, openSettings, sheets, clearSlip, toggleSelection, chooseLeague, hub} = T;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
   sheets.open.length = 0;
+  clearSlip();
+  chooseLeague('nfl');
+  /** puts the pregame spread of each of the first `count` upcoming games on the slip */
+  const pick = (count) => {
+    const upcoming = hub.boards.nfl.games.filter((game) => game.state === 'scheduled').map((game) => game.id);
+    const markets = hub.boards.nfl.markets.filter(
+      (market) => market.kind === 'spread' && market.status === 'open' && upcoming.includes(market.gameId),
+    );
+    for (const market of markets.slice(0, count)) toggleSelection(market.id, 'home');
+  };
+  const home = {screen: 'home'};
   switch (name) {
     case 'home':
-      navigator.resetTo({screen: 'home'});
+      navigator.resetTo(home);
       break;
-    case 'playground':
-      navigator.resetTo({screen: 'home'}, {screen: 'playground'});
+    case 'odds':
+    case 'bets':
+    case 'standings':
+    case 'profile':
+      navigator.resetTo(home, {screen: name});
+      break;
+    case 'oddsPicked':
+      navigator.resetTo(home, {screen: 'odds'});
+      pick(2);
+      break;
+    case 'game':
+      navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
+      break;
+    case 'slip':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      break;
+    case 'slipAccepted':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setStake(50);
+      T.slip.tickets = [{key: T.slip.picks[0].key, phase: 'accepted', betId: null, code: null}];
+      break;
+    case 'slipEmpty':
+      navigator.resetTo(home, {screen: 'slip'});
+      break;
+    case 'picks':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(2);
+      void T.openPicks();
+      break;
+    case 'allIn':
+      navigator.resetTo(home, {screen: 'allIn', betId: hub.myBets.find((bet) => bet.status === 'open').id});
       break;
     case 'settings':
-      navigator.resetTo({screen: 'home'});
+      navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
       break;
     default:
@@ -27,4 +69,18 @@ export function showScene(name) {
 }
 
 /** every scene the crawlers and the fit test visit */
-export const SCENES = ['home', 'playground', 'settings'];
+export const SCENES = [
+  'home',
+  'odds',
+  'oddsPicked',
+  'bets',
+  'standings',
+  'profile',
+  'game',
+  'slip',
+  'slipAccepted',
+  'slipEmpty',
+  'picks',
+  'allIn',
+  'settings',
+];

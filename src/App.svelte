@@ -1,17 +1,84 @@
-<!-- The app shell: the screen on top of the navigator's stack, and the open sheets. -->
+<!-- The app shell: the screen on top of the navigator's stack, the foot (docked bet slip and tab bar), and the open
+     sheets. Before there is a member, Welcome stands in for all of it. -->
 <script lang="ts">
-  import {navigator} from './app/navigation.ts';
+  import {hub} from './app/hub.svelte.ts';
+  import {isFullScreen, navigator} from './app/navigation.ts';
+  import {slip} from './app/betSlip.svelte.ts';
   import SheetHost from './kit/ui/SheetHost.svelte';
+  import SlipDock from './ui/parts/SlipDock.svelte';
+  import TabBar from './ui/parts/TabBar.svelte';
+  import AllIn from './ui/screens/AllIn.svelte';
+  import BetSlip from './ui/screens/BetSlip.svelte';
+  import Bracket from './ui/screens/Bracket.svelte';
+  import GameDetail from './ui/screens/GameDetail.svelte';
   import Home from './ui/screens/Home.svelte';
-  import Playground from './ui/screens/Playground.svelte';
+  import MemberDetail from './ui/screens/MemberDetail.svelte';
+  import MyBets from './ui/screens/MyBets.svelte';
+  import Odds from './ui/screens/Odds.svelte';
+  import Profile from './ui/screens/Profile.svelte';
+  import Results from './ui/screens/Results.svelte';
+  import Standings from './ui/screens/Standings.svelte';
+  import Welcome from './ui/screens/Welcome.svelte';
 
   const route = $derived(navigator.current);
+  const isMember = $derived(hub.status === 'ready' || hub.status === 'loading');
+  const hasFoot = $derived(isMember && !isFullScreen(route));
+  const hasDock = $derived(hasFoot && slip.picks.length > 0);
 </script>
 
-{#if route.screen === 'home'}
-  <Home />
-{:else if route.screen === 'playground'}
-  <Playground />
-{/if}
+<div class={['shell', hasFoot && 'withFoot', hasDock && 'withDock']}>
+  {#if !isMember}
+    <Welcome />
+  {:else if route.screen === 'home'}
+    <Home />
+  {:else if route.screen === 'odds'}
+    <Odds />
+  {:else if route.screen === 'bets'}
+    <MyBets />
+  {:else if route.screen === 'standings'}
+    <Standings />
+  {:else if route.screen === 'profile'}
+    <Profile />
+  {:else if route.screen === 'game'}
+    <GameDetail gameId={route.gameId} />
+  {:else if route.screen === 'slip'}
+    <BetSlip />
+  {:else if route.screen === 'allIn'}
+    <AllIn betId={route.betId} />
+  {:else if route.screen === 'result'}
+    <Results betId={route.betId} />
+  {:else if route.screen === 'member'}
+    <MemberDetail memberId={route.memberId} />
+  {:else if route.screen === 'bracket'}
+    <Bracket />
+  {/if}
+  {#if hasFoot}
+    <div class="foot">
+      {#if hasDock}<SlipDock />{/if}
+      <TabBar />
+    </div>
+  {/if}
+</div>
 
 <SheetHost />
+
+<style>
+  .shell {
+    --tab-bar-height: 54px;
+    --dock-height: 60px;
+    position: relative;
+  }
+  .withFoot {
+    --app-foot: var(--tab-bar-height);
+  }
+  .withDock {
+    --app-foot: calc(var(--tab-bar-height) + var(--dock-height));
+  }
+  /* it stays put while the screens above it change (its own part of every View Transition) */
+  .foot {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 20;
+    view-transition-name: app-foot;
+  }
+</style>

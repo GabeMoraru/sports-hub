@@ -31,6 +31,7 @@ try {
 
       if (!userAgent || homeScreenApp) {
         assert.equal(await guide.count(), 0, `no guide (${where})`);
+        await page.locator('#tab-profile').tap();
         await page.locator('#openSettings').tap();
         await page.locator('[data-sheet="Settings"]').waitFor();
         const replay = page.locator('#openHomeScreenGuide');
@@ -102,6 +103,7 @@ try {
       assert.equal(await guide.count(), 0, `the guide offers itself once (${where})`);
 
       // Settings opens it again
+      await page.locator('#tab-profile').tap();
       await page.locator('#openSettings').tap();
       await page.locator('#openHomeScreenGuide').tap();
       await clip.waitFor({timeout: 10000}).catch(() => assert.fail('Settings opens the guide'));

@@ -1,5 +1,5 @@
 // The production bundle as GitHub Pages serves it (under /<slug>/, pages cached max-age=600): it boots without errors;
-// its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the 3D Playground)
+// its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the bet slip's 3D counter)
 // still opens offline; a slow network launches from the cache; pruning drops only older builds' files; and a new
 // deploy reaches the app (src/kit/update.ts): on return from the background, never under a tap since the return or an
 // open sheet, and a relaunch gets past the HTTP cache.
@@ -40,7 +40,7 @@ const precacheFilesOf = (dir) => {
 };
 const precacheFiles = precacheFilesOf(currentDir);
 assert.ok(
-  precacheFiles.some((file) => /^assets\/orb-.+\.js$/.test(file)),
+  precacheFiles.some((file) => /^assets\/counter-.+\.js$/.test(file)),
   `the lazy 3D scene is precached: ${precacheFiles}`,
 );
 for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), `precached ${file} exists`);
@@ -120,16 +120,19 @@ try {
   }, 'every built file is precached in 15 s');
   console.log('Passed service worker precaches the build');
 
-  // offline: the app launches from the cache, and the 3D Playground, never opened online, opens and draws
+  // offline: the app launches from the cache, and the bet slip's 3D counter, never opened online, opens and draws
   await page.context().setOffline(true);
   await page.reload();
   await page.waitForSelector(HOME, {timeout: 15000});
-  await page.click('#openPlayground');
-  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 15000});
+  await page.click('#tab-odds');
+  await page.locator('.flap:enabled').first().click();
+  await page.click('#openSlip');
+  await page.waitForSelector('[data-screen=slip] canvas.stage[data-ready]', {timeout: 15000});
   await page.click('#back');
+  await page.click('#tab-home');
   await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
-  console.log('Passed offline launch opens the lazy 3D Playground');
+  console.log('Passed offline launch opens the lazy 3D bet slip');
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
@@ -198,26 +201,29 @@ try {
   await stays('no new deploy: no reload');
   // the first return after a deploy: the worker still holds the old page, so the check must reach the network
   // ...from a screen deep in the app: the reload lands back on it
-  // drawn, not just open: leaving while the scene's code still loads cancels the request, which would count as failed
-  const SCENE_DRAWN = '[data-screen=playground] canvas[data-ready]';
-  await page.click('#openPlayground');
-  await page.waitForSelector(SCENE_DRAWN, {timeout: 15000});
+  // (a filled bet slip holds the reload back, so not from there)
+  const GAME = '[data-screen=game]';
+  await page.click('#tab-odds');
+  await page.locator('button.opener').first().click();
+  await page.waitForSelector(GAME, {timeout: 15000});
   servedDir = nextDir;
-  await reloadsOnto(true, SCENE_DRAWN);
+  await reloadsOnto(true, GAME);
   await page.click('#back');
+  await page.click('#tab-home');
   await page.waitForSelector(HOME);
   console.log('Passed a return after a deploy reloads onto it, on the same screen');
 
   servedDir = currentDir;
   await comeBack(true);
   await stays('a tap since the return: no reload under the finger');
+  await page.click('#tab-profile');
   await page.click('#openSettings');
   await page.waitForSelector('[role=dialog]');
   await comeBack(false);
   await stays('a sheet is open: no reload');
   await page.click('#closeSheet');
   await page.waitForSelector('[role=dialog]', {state: 'detached'});
-  await reloadsOnto(false);
+  await reloadsOnto(false, '[data-screen=profile]');
   console.log('Passed no reload under a tap or an open sheet; the next return reloads');
 
   // a relaunch while the HTTP cache still holds the old page (max-age=600) opens the new deploy
