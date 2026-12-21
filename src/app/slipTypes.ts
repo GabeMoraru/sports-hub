@@ -1,0 +1,88 @@
+/* The bet slip's shapes (betSlip.svelte.ts). */
+import type {SelectionSide} from '../model/types.ts';
+import type {CallCode} from './clubSource.ts';
+
+export interface SlipPick {
+  /** `<marketId>:<side>`, the selection's id */
+  key: string;
+  marketId: string;
+  side: SelectionSide;
+  /** the numbers the bettor has seen and agreed to */
+  seenLine: number | null;
+  seenPrice: number;
+  /** singles only: this pick's own stake, when it differs from the slip's */
+  stake: number | null;
+  /** fresh numbers the server sent with a refusal, used until the market's own copy catches up */
+  offered: {line: number | null; price: number; seenAt: number} | null;
+}
+
+/** where one bet of the slip is (a parlay is one bet; singles are one each) */
+export type TicketPhase = 'placing' | 'pending' | 'accepted' | 'oddsChanged' | 'rejected';
+export interface Ticket {
+  /** the pick's key, or 'parlay' */
+  key: string;
+  phase: TicketPhase;
+  betId: string | null;
+  code: CallCode | null;
+}
+
+export interface Slip {
+  picks: SlipPick[];
+  mode: 'singles' | 'parlay';
+  /** the stake of the single or the parlay, and of each single without its own */
+  stake: number | null;
+  /** the pick (or 'parlay') the boost is on */
+  boostOn: string | null;
+  isAllIn: boolean;
+  isShared: boolean;
+  tailedBetId: string | null;
+  fadedBetId: string | null;
+  /** what was sent and how it went; empty while editing */
+  tickets: Ticket[];
+}
+
+export type SlipPhase = 'editing' | TicketPhase;
+
+export interface PickView {
+  key: string;
+  marketId: string;
+  side: SelectionSide;
+  /** "Chiefs -3.5" and "BUF @ KC" */
+  label: string;
+  gameLabel: string;
+  isLive: boolean;
+  /** what it takes right now */
+  line: number | null;
+  price: number;
+  /** set when the numbers moved since the bettor last agreed; `needsAccept` when worse or the line moved */
+  change: {line: number | null; price: number; better: boolean; needsAccept: boolean} | null;
+  /** plain words when this pick can't be bet ("suspended", "closed"), else null */
+  problem: string | null;
+  stake: number | null;
+  payout: number;
+  toWin: number;
+  canBoost: boolean;
+  isBoosted: boolean;
+}
+
+export interface SlipView {
+  picks: PickView[];
+  phase: SlipPhase;
+  mode: 'singles' | 'parlay';
+  /** false when two picks share a game: singles only */
+  canParlay: boolean;
+  /** the parlay's price, null in singles or with one pick */
+  parlayPrice: number | null;
+  /** the whole slip */
+  totalStake: number;
+  toWin: number;
+  payout: number;
+  canBoost: boolean;
+  boostsLeft: number;
+  canAllIn: boolean;
+  /** one sentence to show by the button, null when there is nothing to say */
+  message: string | null;
+  /** the Place button works */
+  canPlace: boolean;
+  needsAccept: boolean;
+}
