@@ -1,0 +1,154 @@
+// The ESPN adapters' parsers in plain Node, on small trimmed samples of its answers (test/fixtures/espn-*.json), and the
+// sanity checks every market passes.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {
+  arePricesSane,
+  carryOver,
+  createEspn,
+  parseAmericanPrice,
+  parseBoxScore,
+  parseDidNotPlay,
+  parseGameOdds,
+  parsePlays,
+  parseProps,
+  parseRoster,
+  parseScoreboard,
+} from '../functions/src/feeds/index.ts';
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url)));
+const prices = (market) => market.selections.map((s) => [s.side, s.line, s.price]);
+
+// scoreboard
+const games = parseScoreboard('ncaab', fixture('espn-scoreboard-ncaab'));
+const byState = Object.fromEntries(games.toReversed().map((game) => [game.state, game]));
+assert.ok(games.some((game) => game.clockLabel === 'Halftime'));
+assert.equal(byState.live.clockLabel, 'H2 1:39');
+assert.deepEqual([byState.live.homeScore, byState.live.awayScore], [47, 71]);
+assert.equal(byState.live.home.location, 'Missouri State');
+assert.match(byState.live.home.color, /^#[0-9a-f]{6}$/);
+assert.equal(byState.scheduled.homeScore, null);
+assert.equal(byState.scheduled.clockLabel, '');
+assert.equal(byState.canceled.clockLabel, 'Canceled');
+assert.match(byState.final.clockLabel, /^Final/);
+assert.throws(() => parseScoreboard('nba', {}), /no events/);
+
+// game lines
+const oddsSample = fixture('espn-odds-live');
+const markets = parseGameOdds('ncaab', 'g1', oddsSample, 1000);
+const market = (id) => markets.find((m) => m.id === id);
+assert.deepEqual(prices(market('g1:spread')), [
+  ['away', -9.5, -108],
+  ['home', 9.5, -112],
+]);
+assert.deepEqual(prices(market('g1:total')), [
+  ['over', 133.5, -115],
+  ['under', 133.5, -105],
+]);
+assert.equal(market('g1:moneyline').status, 'open');
+assert.equal(market('g1:spread:live').status, 'open');
+// the live moneyline is off the board on both sides
+assert.equal(market('g1:moneyline:live').status, 'suspended');
+assert.deepEqual(market('g1:moneyline:live').selections, []);
+const oneSideGone = structuredClone(oddsSample);
+oneSideGone.items[1].awayTeamOdds.spreadOdds = null;
+assert.equal(
+  parseGameOdds('ncaab', 'g1', oneSideGone, 1000).find((m) => m.id === 'g1:spread:live').status,
+  'suspended',
+);
+const absurd = structuredClone(oddsSample);
+absurd.items[0].overUnder = 13.5;
+absurd.items[0].homeTeamOdds.spreadOdds = 250;
+const absurdMarkets = parseGameOdds('ncaab', 'g1', absurd, 1000);
+assert.equal(absurdMarkets.find((m) => m.id === 'g1:total').status, 'suspended');
+assert.equal(absurdMarkets.find((m) => m.id === 'g1:spread').status, 'suspended');
+
+// movedAt stays while nothing moves, and a lock keeps the last line under it
+const later = parseGameOdds('ncaab', 'g1', oddsSample, 2000).find((m) => m.id === 'g1:spread');
+assert.equal(carryOver(market('g1:spread'), later).movedAt, 1000);
+assert.equal(carryOver(market('g1:spread'), {...later, selections: []}).selections.length, 2);
+
+assert.ok(arePricesSane(-110, -110));
+assert.ok(!arePricesSane(120, 120), 'no margin');
+assert.ok(!arePricesSane(-200, -200), 'too much margin');
+assert.equal(parseAmericanPrice('EVEN'), 100);
+assert.equal(parseAmericanPrice('-50'), null);
+assert.equal(parseAmericanPrice(''), null);
+
+// props: the over comes first and nothing says so
+const roster = parseRoster('9', {athletes: [{id: '1966', displayName: 'First Player'}]}).concat(
+  parseRoster('8', {athletes: [{position: 'guard', items: [{id: '2581018', displayName: 'Second Player'}]}]}),
+);
+const propsSample = fixture('espn-props');
+const props = parseProps('g2', [propsSample], roster, 1000);
+const points = props.find((m) => m.id === 'g2:playerProp:1966:points:17.5');
+assert.deepEqual(prices(points), [
+  ['over', 17.5, -114],
+  ['under', 17.5, -111],
+]);
+assert.equal(points.status, 'open');
+assert.equal(points.prop.teamId, '9');
+assert.ok(
+  props.every((m) => m.kind === 'playerProp' && m.selections.length === 2),
+  'milestones are left out',
+);
+// a third row for the same number means the pairing cannot be trusted; a stranger is not offered
+const tripled = {items: [...propsSample.items, propsSample.items[0]]};
+assert.ok(!parseProps('g2', [tripled], roster, 1000).some((m) => m.id === points.id));
+assert.deepEqual(parseProps('g2', [propsSample], [], 1000), []);
+const homeRun = {
+  athlete: {$ref: 'x/athletes/1966?lang=en'},
+  type: {id: '240', name: 'Home Runs Milestones'},
+  odds: {american: {value: '+630'}},
+  current: {target: {value: 1}},
+};
+const [yes] = parseProps('g3', [{items: [homeRun]}], roster, 1000);
+assert.deepEqual(prices(yes), [['yes', null, 630]]);
+assert.equal(yes.id, 'g3:playerProp:1966:homeRuns:0.5');
+
+// box scores
+const nba = parseBoxScore('nba', fixture('espn-summary-nba'));
+assert.ok(nba.isFinal);
+assert.deepEqual(nba.players['6583'].stats, {
+  points: 23,
+  rebounds: 9,
+  assists: 3,
+  threes: 0,
+  pointsReboundsAssists: 35,
+});
+assert.deepEqual(nba.players['2581184'], {played: false, stats: {}});
+const nfl = parseBoxScore('nfl', fixture('espn-summary-nfl')).players;
+assert.equal(nfl['3046779'].stats.passingYards, 167);
+assert.equal(nfl['4429795'].stats.anytimeTouchdown, 2);
+assert.equal(nfl['4426388'].stats.receptions, 6);
+assert.equal(nfl['3046779'].stats.anytimeTouchdown, 0, 'passing is not scoring');
+const mlbSample = fixture('espn-summary-mlb');
+const mlb = parseBoxScore('mlb', mlbSample).players;
+assert.deepEqual(mlb['4917869'].stats, {hits: 2, homeRuns: 0, totalBases: 3});
+assert.deepEqual(mlb['40937'].stats, {strikeouts: 3});
+assert.ok(!('totalBases' in parseBoxScore('mlb', {...mlbSample, plays: []}).players['4917869'].stats));
+assert.deepEqual(parseDidNotPlay({entries: [{playerId: 7, didNotPlay: true}, {playerId: 8}]}), ['7']);
+
+// plays, both shapes
+const basketballPlays = parsePlays(fixture('espn-summary-nba'));
+assert.equal(basketballPlays.length, 6);
+assert.equal(basketballPlays[1].isScoring, true);
+assert.equal(basketballPlays[1].at, Date.parse('2026-12-20T20:11:29Z'));
+assert.equal(parsePlays(fixture('espn-summary-nfl')).length, 3, 'the current drive repeats a play');
+
+// the fetch layer: every address is new, so a cached copy is never read
+const urls = [];
+const espn = createEspn({
+  now: () => 5,
+  fetch: async (url) => {
+    urls.push(url);
+    return {ok: true, status: 200, json: async () => ({items: []})};
+  },
+});
+await espn.gameOdds('nba', '1');
+await espn.gameOdds('nba', '1');
+assert.equal(new Set(urls).size, 2);
+const failing = createEspn({fetch: async () => ({ok: false, status: 503, json: async () => null})});
+await assert.rejects(failing.scoreboard('nfl'), {status: 503});
+
+console.log(`Passed feeds: ESPN scoreboard, lines, ${props.length} props, box scores and plays`);
