@@ -1,9 +1,11 @@
-/* A member's season from their own bets: profit by week, and the trophies those weeks and bets have earned. */
+/* A member's season: profit by week, and the trophies its weeks and bets have earned. The server keeps each final week as
+   a `WeekRecord` (history/{memberId}); the phone works out the week being played from its own bets. Both go through the
+   same functions, so a trophy never depends on which of the two it came from. */
 import {isUnsettled} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
-import type {AmericanPrice, Bet, PlayoffMatch, Week} from './types.ts';
+import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
 /** a win at this price or longer is a longshot */
 export const LONGSHOT_PRICE = 500;
@@ -21,85 +23,207 @@ export function settledWeek(memberId: string, weekId: string, bets: readonly Bet
   );
 }
 
-export interface SeasonWeek {
-  number: number;
-  weekId: string;
-  when: 'past' | 'now' | 'ahead';
-  isCounted: boolean;
-  settledBets: number;
-  /** null: not played yet, or not all of its bets are at hand */
-  profit: number | null;
+// ---- winners worth keeping
+
+/** what is kept of a winning bet: enough for its trophy long after the bet itself has left the phone */
+export interface KeptBet {
+  id: string;
+  /** "Chiefs -3.5", one for each leg that won */
+  picks: string[];
+  /** "NE @ KC", the first of them */
+  gameLabel: string;
+  stake: number;
+  payout: number;
+  /** what it was paid at: pushed and voided legs drop out */
+  price: AmericanPrice;
+  isAllIn: boolean;
+  placedAt: number;
+}
+export const profitOfKept = ({payout, stake}: KeptBet) => payout - stake;
+
+function keep(bet: Bet): KeptBet[] {
+  const won = bet.legs.filter((leg) => leg.result === 'won');
+  if (bet.status !== 'won' || bet.isPractice || !won.length) return [];
+  const {id, stake, payout, isAllIn, placedAt} = bet;
+  const price = parlayPrice(won.map((leg) => leg.price));
+  return [
+    {id, picks: won.map((leg) => leg.label), gameLabel: won[0].gameLabel, stake, payout, price, isAllIn, placedAt},
+  ];
 }
 
-/**
- * Every week of the season, played or not. `bets`: newest first; when they are not all of them (`isWhole` false), the
- * week of the oldest one and those before it are unknown rather than wrong.
- */
-export function seasonWeeks(memberId: string, week: Week, bets: readonly Bet[], isWhole: boolean): SeasonWeek[] {
-  const numberOf = (weekId: string | undefined) => Number(weekId?.slice(weekId.lastIndexOf('-w') + 2) ?? 0);
-  const firstWhole = isWhole ? 1 : numberOf(bets.at(-1)?.weekId) + 1;
+/** the winner each trophy goes to. The best of every week's best is the season's best, so weeks can be kept alone. */
+function trophyBets(kept: readonly KeptBet[]) {
+  const byProfit = [...kept].sort((a, b) => profitOfKept(b) - profitOfKept(a) || b.placedAt - a.placedAt);
+  const top = (some: KeptBet[], measure: (one: KeptBet) => number): KeptBet | null =>
+    some.sort((a, b) => measure(b) - measure(a))[0] ?? null;
+  return {
+    best: byProfit[0] ?? null,
+    longshot: top(
+      byProfit.filter(({price}) => price >= LONGSHOT_PRICE),
+      ({price}) => price,
+    ),
+    parlay: top(
+      byProfit.filter(({picks}) => picks.length >= PARLAY_TROPHY_LEGS),
+      ({picks}) => picks.length,
+    ),
+    allIn: byProfit.find(({isAllIn}) => isAllIn) ?? null,
+  };
+}
+const worthKeeping = (kept: readonly KeptBet[]) => [
+  ...new Set(Object.values(trophyBets(kept)).filter((one) => one !== null)),
+];
+
+// ---- what is stored
+
+/** one member's week, in final numbers */
+export interface WeekRecord {
+  number: number;
+  profit: number;
+  settledBets: number;
+  isCounted: boolean;
+  wins: number;
+  losses: number;
+  pushes: number;
+  kept: KeptBet[];
+}
+/** how a finished season went for one member */
+export interface SeasonEnd {
+  /** among those who played; null: sat it out */
+  rank: number | null;
+  members: number;
+  isInPlayoffs: boolean;
+  championId: string | null;
+}
+export interface SeasonRecord {
+  /** by week number */
+  weeks: Record<string, WeekRecord>;
+  /** null while it is being played */
+  end: SeasonEnd | null;
+}
+/** history/{memberId} */
+export interface MemberHistory {
+  memberId: string;
+  seasons: Record<string, SeasonRecord>;
+}
+
+/** `bets`: the member's bets of that week, in any order */
+export function weekRecord(
+  number: number,
+  {profit, settledBets, isCounted}: Pick<WeekResult, 'profit' | 'settledBets' | 'isCounted'>,
+  bets: readonly Bet[],
+): WeekRecord {
+  const count = (status: Bet['status']) => bets.filter((bet) => bet.status === status && !bet.isPractice).length;
+  return {
+    number,
+    profit,
+    settledBets,
+    isCounted,
+    wins: count('won'),
+    losses: count('lost'),
+    pushes: count('push'),
+    kept: worthKeeping(bets.flatMap(keep)),
+  };
+}
+
+const isInBracket = (memberId: string, bracket: readonly PlayoffMatch[]) =>
+  bracket.some((match) => match.higherSeedId === memberId || match.lowerSeedId === memberId);
+
+/** `ranked`: the members who played, best first */
+export function seasonEnd(
+  memberId: string,
+  ranked: readonly string[],
+  bracket: readonly PlayoffMatch[],
+): SeasonEnd {
+  return {
+    rank: ranked.indexOf(memberId) + 1 || null,
+    members: ranked.length,
+    isInPlayoffs: isInBracket(memberId, bracket),
+    championId: championOf(bracket),
+  };
+}
+
+// ---- a season, week by week
+
+export interface SeasonWeek extends Omit<WeekRecord, 'profit'> {
+  weekId: string;
+  when: 'past' | 'now' | 'ahead';
+  /** null: not played yet, not known, or held back (`isHeld`) */
+  profit: number | null;
+  /** it has results the member has not seen yet */
+  isHeld: boolean;
+}
+export interface SeasonView {
+  memberId: string;
+  week: Pick<Week, 'id' | 'seasonId' | 'number'> & Partial<Pick<Week, 'status'>>;
+  /** newest first */
+  bets: readonly Bet[];
+  /** false: older bets of the season may be missing, so the week of the oldest one is unknown rather than wrong */
+  isWhole: boolean;
+  /** the final weeks as the server keeps them; they win over what the bets say */
+  stored?: SeasonRecord['weeks'];
+  /** results not seen yet: nothing here may give them away */
+  unseenIds?: readonly string[];
+}
+
+/** Every week of the season, played or not. */
+export function seasonWeeks({memberId, week, bets, isWhole, stored = {}, unseenIds = []}: SeasonView): SeasonWeek[] {
+  const numberOf = (weekId: string) => Number(weekId.slice(weekId.lastIndexOf('-w') + 2));
+  const oldest = bets.at(-1);
+  const firstWhole = isWhole ? 1 : oldest ? numberOf(oldest.weekId) + 1 : Infinity;
   return Array.from({length: Math.max(REGULAR_WEEKS, week.number)}, (_, index): SeasonWeek => {
     const number = index + 1;
-    const when = number < week.number ? 'past' : number === week.number ? 'now' : 'ahead';
-    const weekId = when === 'now' ? week.id : `${week.seasonId}-w${number}`;
-    const summary = settledWeek(memberId, weekId, bets);
-    const isKnown = when !== 'ahead' && number >= firstWhole;
-    return {
-      number,
-      weekId,
-      when,
-      isCounted: isKnown && isCountedWeek(summary),
-      settledBets: isKnown ? summary.settledBets : 0,
-      profit: isKnown ? summary.profit : null,
+    const isNow = number === week.number && week.status !== 'final';
+    const when = isNow ? 'now' : number <= week.number ? 'past' : 'ahead';
+    const weekId = number === week.number ? week.id : `${week.seasonId}-w${number}`;
+    const own = bets.filter((bet) => bet.weekId === weekId);
+    const seen = own.filter((bet) => !unseenIds.includes(bet.id));
+    const record = (some: readonly Bet[]) => {
+      const summary = settledWeek(memberId, weekId, some);
+      return weekRecord(number, {...summary, isCounted: isCountedWeek(summary)}, some);
     };
+    const known = stored[number] ?? (when !== 'ahead' && number >= firstWhole ? record(own) : null);
+    if (!known) return {...record([]), weekId, when, isHeld: false, profit: null};
+    if (seen.length === own.length) return {...known, weekId, when, isHeld: false};
+    const kept = known.kept.filter((one) => !unseenIds.includes(one.id));
+    return {...record(seen), kept, weekId, when, isHeld: true, profit: null};
   });
 }
 
-/** real bets that won, the most profit first */
-const wins = (bets: readonly Bet[]) =>
-  bets
-    .filter((bet) => bet.status === 'won' && !bet.isPractice)
-    .sort((a, b) => b.payout - b.stake - (a.payout - a.stake) || b.placedAt - a.placedAt);
+export const bestWin = (weeks: readonly SeasonWeek[]): KeptBet | null =>
+  trophyBets(weeks.flatMap(({kept}) => kept)).best;
 
-export const bestWin = (bets: readonly Bet[]): Bet | null => wins(bets)[0] ?? null;
-
-export function betRecord(bets: readonly Bet[]): {wins: number; losses: number; pushes: number} {
-  const count = (status: Bet['status']) => bets.filter((bet) => bet.status === status && !bet.isPractice).length;
-  return {wins: count('won'), losses: count('lost'), pushes: count('push')};
+export function betRecord(weeks: readonly SeasonWeek[]): {wins: number; losses: number; pushes: number} {
+  const total = (key: 'wins' | 'losses' | 'pushes') => weeks.reduce((sum, week) => sum + week[key], 0);
+  return {wins: total('wins'), losses: total('losses'), pushes: total('pushes')};
 }
-
-const wonLegs = (bet: Bet) => bet.legs.filter((leg) => leg.result === 'won');
-/** the price a winner was paid at: pushed and voided legs drop out */
-export const wonPrice = (bet: Bet): AmericanPrice => parlayPrice(wonLegs(bet).map((leg) => leg.price));
 
 export type HonourKind = 'champion' | 'playoffs' | 'bestWeek' | 'longshot' | 'parlay' | 'allIn';
 export interface Honour {
   kind: HonourKind;
   isEarned: boolean;
   /** the bet that earned it, if a bet did */
-  bet: Bet | null;
+  bet: KeptBet | null;
   /** the week that earned it, if a week did */
-  week: SeasonWeek | null;
+  week: Pick<WeekRecord, 'number' | 'profit' | 'settledBets'> | null;
 }
 
-/** the season's trophies, in the order they stand in the case, earned or not */
+/** what the playoffs came to for a member, from the live bracket */
+export const playoffHonours = (memberId: string, bracket: readonly PlayoffMatch[]) => ({
+  isInPlayoffs: isInBracket(memberId, bracket),
+  isChampion: championOf(bracket) === memberId,
+});
+
+/** a season's trophies, in the order they stand in the case, earned or not */
 export function seasonHonours(
-  memberId: string,
-  bets: readonly Bet[],
-  weeks: readonly SeasonWeek[],
-  bracket: readonly PlayoffMatch[],
+  weeks: readonly (Omit<WeekRecord, 'profit'> & {profit: number | null; when?: SeasonWeek['when']})[],
+  {isInPlayoffs, isChampion}: {isInPlayoffs: boolean; isChampion: boolean},
 ): Honour[] {
-  const seasonBets = wins(bets.filter((bet) => weeks.some((week) => week.weekId === bet.weekId)));
-  const longshot = seasonBets
-    .filter((bet) => wonLegs(bet).length > 0 && wonPrice(bet) >= LONGSHOT_PRICE)
-    .sort((a, b) => wonPrice(b) - wonPrice(a))[0];
-  const parlay = seasonBets
-    .filter((bet) => wonLegs(bet).length >= PARLAY_TROPHY_LEGS)
-    .sort((a, b) => wonLegs(b).length - wonLegs(a).length)[0];
-  const best = weeks
-    .filter((week) => week.when === 'past' && week.isCounted && (week.profit ?? 0) > 0)
-    .sort((a, b) => b.profit! - a.profit!)[0];
-  const isInBracket = bracket.some((match) => match.higherSeedId === memberId || match.lowerSeedId === memberId);
+  const {longshot, parlay, allIn} = trophyBets(weeks.flatMap(({kept}) => kept));
+  const [best] = weeks
+    .flatMap(({number, settledBets, profit, isCounted, when = 'past'}) =>
+      when === 'past' && isCounted && profit !== null && profit > 0 ? [{number, settledBets, profit}] : [],
+    )
+    .sort((a, b) => b.profit - a.profit);
   const honour = (kind: HonourKind, isEarned: boolean, of: Partial<Honour> = {}): Honour => ({
     kind,
     isEarned,
@@ -107,16 +231,40 @@ export function seasonHonours(
     week: null,
     ...of,
   });
-  const fromBet = (kind: HonourKind, bet: Bet | undefined) => honour(kind, !!bet, {bet: bet ?? null});
   return [
     honour('bestWeek', !!best, {week: best ?? null}),
-    fromBet('longshot', longshot),
-    fromBet('parlay', parlay),
-    fromBet(
-      'allIn',
-      seasonBets.find((bet) => bet.isAllIn),
-    ),
-    honour('playoffs', isInBracket),
-    honour('champion', championOf(bracket) === memberId),
+    honour('longshot', !!longshot, {bet: longshot}),
+    honour('parlay', !!parlay, {bet: parlay}),
+    honour('allIn', !!allIn, {bet: allIn}),
+    honour('playoffs', isInPlayoffs),
+    honour('champion', isChampion),
   ];
+}
+
+// ---- seasons gone by
+
+/** the hardest to come by first: a past season stands in the case as the first of these it earned */
+const RAREST_FIRST: readonly HonourKind[] = ['champion', 'playoffs', 'allIn', 'longshot', 'parlay', 'bestWeek'];
+
+export interface PastSeason {
+  seasonId: string;
+  number: number;
+  end: SeasonEnd;
+  /** earned ones only, the rarest first */
+  honours: Honour[];
+}
+
+/** the finished seasons a member played in, newest first */
+export function pastSeasons(history: MemberHistory | null, currentSeasonId: string | null): PastSeason[] {
+  return Object.entries(history?.seasons ?? {})
+    .flatMap(([seasonId, {weeks, end}]): PastSeason[] => {
+      if (!end || end.rank === null || seasonId === currentSeasonId) return [];
+      const {isInPlayoffs, championId} = end;
+      const isChampion = championId === history!.memberId;
+      const honours = seasonHonours(Object.values(weeks), {isInPlayoffs, isChampion})
+        .filter(({isEarned}) => isEarned)
+        .sort((a, b) => RAREST_FIRST.indexOf(a.kind) - RAREST_FIRST.indexOf(b.kind));
+      return [{seasonId, number: Number(seasonId.replace(/\D/g, '')), end, honours}];
+    })
+    .sort((a, b) => b.number - a.number);
 }

@@ -4,7 +4,7 @@ import {gameLabel, selectionLabel} from './labels.ts';
 import {
   allInsLeft,
   areOpposite,
-  boostsLeft,
+  boostsLeftOn,
   chipsOnGame,
   GAME_LIMIT,
   isBroke,
@@ -181,8 +181,8 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
   const legs = legsOf(slip, context);
   if (!Array.isArray(legs)) return legs;
   const prices = legs.map((leg) => leg.price);
-  if (slip.useBoost && (isPractice || boostsLeft(weekBets) === 0 || !isBoostable(prices)))
-    return refuse('noBoostsLeft');
+  const canBoost = isBoostable(prices) && boostsLeftOn(legs[0].gameId, weekBets, week.boostedGameId ?? null) > 0;
+  if (slip.useBoost && (isPractice || !canBoost)) return refuse('noBoostsLeft');
   // practice bets and counted ones never share a limit
   const refusal = limitRefusal(
     slip,

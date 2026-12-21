@@ -37,9 +37,25 @@ export function isBroke(bankroll: number, weekBets: readonly Bet[]): boolean {
   return bankroll < MIN_STAKE && !weekBets.some((bet) => !bet.isPractice && isUnsettled(bet));
 }
 
-export function boostsLeft(weekBets: readonly Bet[]): number {
-  const used = weekBets.filter((bet) => !bet.isPractice && isStanding(bet) && bet.boostPercent > 0).length;
-  return Math.max(0, BOOSTS_PER_WEEK - used);
+const boostedBets = (weekBets: readonly Bet[]) =>
+  weekBets.filter((bet) => !bet.isPractice && isStanding(bet) && bet.boostPercent > 0);
+
+/** the week's boosted game takes one boost of its own, on top of the three: the first one used on it is that one */
+export function isGameBoostLeft(weekBets: readonly Bet[], boostedGameId: string | null): boolean {
+  if (boostedGameId === null) return false;
+  return !boostedBets(weekBets).some((bet) => bet.legs.some((leg) => leg.gameId === boostedGameId));
+}
+
+/** of the three that go on any game */
+export function boostsLeft(weekBets: readonly Bet[], boostedGameId: string | null): number {
+  const isGameBoostUsed = boostedGameId !== null && !isGameBoostLeft(weekBets, boostedGameId);
+  return Math.max(0, BOOSTS_PER_WEEK - boostedBets(weekBets).length + Number(isGameBoostUsed));
+}
+
+/** how many more boosts a member can put on this game */
+export function boostsLeftOn(gameId: string, weekBets: readonly Bet[], boostedGameId: string | null): number {
+  const isGameBoost = gameId === boostedGameId && isGameBoostLeft(weekBets, boostedGameId);
+  return boostsLeft(weekBets, boostedGameId) + Number(isGameBoost);
 }
 
 export function allInsLeft(weekBets: readonly Bet[]): number {
