@@ -127,7 +127,7 @@ export interface ChipBody {
 /** adds the three meshes to `scene`; `draw` places them. Waits for the app's font, which is printed on them. */
 export async function createChipMeshes(scene: Scene, capacity: number) {
   const fontFamily = cssColor('--font-family-display');
-  await document.fonts.load(`800 100px ${fontFamily}`, '0125');
+  await document.fonts.load(`800 100px ${fontFamily}`, '0125').catch(() => []);
   const geometry = chipGeometry();
   const meshes = new Map(
     CHIP_WORTHS.map((worth) => {

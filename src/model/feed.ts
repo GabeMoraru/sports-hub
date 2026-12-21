@@ -7,7 +7,7 @@ import type {Bet, BetLeg, FeedItem, FeedKind, Game, Week} from './types.ts';
 import {betVisibility} from './visibility.ts';
 
 /** a win worth telling: this much profit, or a price this long */
-const BIG_WIN_PROFIT = 300;
+export const BIG_WIN_PROFIT = 300;
 const BIG_WIN_PRICE = 400;
 /** lost by no more than this: half a point on a total, one point on a spread */
 const BAD_BEAT_MARGIN = 1;

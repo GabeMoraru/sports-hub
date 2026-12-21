@@ -25,8 +25,11 @@
       made.layout(rows);
     });
     $effect(() => made.post(lines, {withoutMotion: isStill}));
-    // the letters are drawn in the app's own face: again, once it is here
-    void document.fonts.load('750 20px Archivo').then(() => !isGone && made.layout(rows));
+    // the letters are drawn in the app's own face: again, once it is here (never, if it can't load: the system's stay)
+    document.fonts.load('750 20px Archivo').then(
+      () => !isGone && made.layout(rows),
+      () => {},
+    );
     return () => {
       isGone = true;
       made.dispose();

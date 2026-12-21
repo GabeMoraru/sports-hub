@@ -42,3 +42,8 @@ materials mean is in DESIGN.md.
 
 **`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);
 `BracketTree` and `MatchPlate` draw the bracket; `Champion` puts the winner on the 3D board (`src/ui/scenes/bracketWall.ts`).
+
+**One screen's own**
+
+- `home/`: the week's clock, the three-row board, the counted week's lamps, my tickets with live scores, the feed.
+- `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up.
