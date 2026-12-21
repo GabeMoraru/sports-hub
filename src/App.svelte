@@ -1,7 +1,8 @@
 <!-- The app shell: the screen on top of the navigator's stack, the foot (docked bet slip and tab bar), and the open
-     sheets. Before there is a member, Welcome stands in for all of it. -->
+     sheets. Welcome lies over all of it until there is a member and their first minute is done (app/firstRun.svelte.ts);
+     when it fades away the screen beneath is already there. -->
 <script lang="ts">
-  import {hub} from './app/hub.svelte.ts';
+  import {welcomeStep} from './app/firstRun.svelte.ts';
   import {isFullScreen, navigator} from './app/navigation.ts';
   import {slip} from './app/betSlip.svelte.ts';
   import SheetHost from './kit/ui/SheetHost.svelte';
@@ -21,14 +22,14 @@
   import Welcome from './ui/screens/Welcome.svelte';
 
   const route = $derived(navigator.current);
-  const isMember = $derived(hub.status === 'ready' || hub.status === 'loading');
-  const hasFoot = $derived(isMember && !isFullScreen(route));
+  const isWelcoming = $derived(welcomeStep() !== null);
+  const hasFoot = $derived(!isWelcoming && !isFullScreen(route));
   const hasDock = $derived(hasFoot && slip.picks.length > 0);
 </script>
 
 <div class={['shell', hasFoot && 'withFoot', hasDock && 'withDock']}>
-  {#if !isMember}
-    <Welcome />
+  {#if isWelcoming}
+    <div class="beneath"></div>
   {:else if route.screen === 'home'}
     <Home />
   {:else if route.screen === 'odds'}
@@ -58,6 +59,7 @@
       <TabBar />
     </div>
   {/if}
+  {#if isWelcoming}<Welcome />{/if}
 </div>
 
 <SheetHost />
@@ -73,6 +75,10 @@
   }
   .withDock {
     --app-foot: calc(var(--tab-bar-height) + var(--dock-height));
+  }
+  /* nothing yet, but as tall as a screen: Welcome lies over it */
+  .beneath {
+    height: var(--screen);
   }
   /* it stays put while the screens above it change (its own part of every View Transition) */
   .foot {
