@@ -1,0 +1,63 @@
+/* The end of a live bet's hold: decided by the rules from prices read after it (src/model/liveHold.ts). */
+import {answerOffer, decideHold, holdEndsAt} from '../../../src/model/liveHold.ts';
+import type {Market} from '../../../src/model/types.ts';
+import {changeBet} from '../bets/changeBet.ts';
+import {AUDIT_AFTER} from '../bets/settle.ts';
+import {propsForBet} from '../lines/props.ts';
+import {MINUTE, readGames, runAll, type Server, type StoredBet} from '../server.ts';
+import type {LiveNode} from './poll.ts';
+
+/** the pregame legs of a parlay that waits for its live one: they must still be on offer too */
+async function readPregameMarkets(server: Server, bet: StoredBet): Promise<Market[]> {
+  const legs = bet.legs.filter(({phase}) => phase === 'pregame');
+  const games = await readGames(
+    server,
+    legs.map(({gameId}) => gameId),
+  );
+  const read = await Promise.all(
+    legs.map(async ({gameId, league, marketKind}) => {
+      const game = games.find(({id}) => id === gameId);
+      if (marketKind !== 'playerProp') return server.feeds.gameOdds(league, gameId);
+      return (game && (await propsForBet(server, game))) ?? [];
+    }),
+  );
+  return read.flat();
+}
+
+async function endHold(server: Server, waiting: StoredBet, nodes: ReadonlyMap<string, LiveNode>): Promise<void> {
+  const now = server.now();
+  if (waiting.status === 'oddsChanged') {
+    if (now < (waiting.offer?.expiresAt ?? 0)) return;
+    await changeBet(server, waiting.id, (bet, {week}) =>
+      server.now() >= (bet.offer?.expiresAt ?? Infinity) ? answerOffer(bet, false, week, server.now()) : bet,
+    );
+    return;
+  }
+  if (now < holdEndsAt(waiting)) return;
+  const liveLegs = waiting.legs.filter(({phase}) => phase === 'live');
+  const live = liveLegs.flatMap(({gameId}) => nodes.get(gameId)?.markets ?? []);
+  // a game that could not be read this round: its last known price is too old, so the rules wait or give up
+  const unread = liveLegs
+    .filter(({gameId}) => !nodes.has(gameId))
+    .flatMap(({gameId, marketId}) => [{id: marketId, gameId, status: 'open', checkedAt: 0} as Market]);
+  const pregame = await readPregameMarkets(server, waiting).catch((error: unknown) => {
+    // tried again next round; after two minutes the rules turn the bet away with whatever is known
+    if (now < holdEndsAt(waiting) + 2 * MINUTE) throw error;
+    return [];
+  });
+  const markets = [...live, ...unread, ...pregame];
+  const movedAt = (marketId: string) => markets.find(({id}) => id === marketId)?.movedAt ?? 0;
+  await changeBet(server, waiting.id, (bet, situation) => decideHold(bet, markets, situation.now), {
+    notes: (next) =>
+      next.status === 'open' && next.acceptedAt !== null
+        ? {lineMovedAt: next.legs.map((leg) => movedAt(leg.marketId)), auditAt: next.acceptedAt + AUDIT_AFTER}
+        : undefined,
+  });
+}
+
+export async function endHolds(server: Server, waiting: readonly StoredBet[], nodes: ReadonlyMap<string, LiveNode>) {
+  await runAll(
+    'Ending a hold',
+    waiting.map((bet) => endHold(server, bet, nodes)),
+  );
+}

@@ -1,0 +1,150 @@
+// Grading: once, again when a score is corrected, never after the week is final.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import type {FeedItem, Game, Market} from '../../src/model/types.ts';
+import {placeBet} from '../src/bets/placeBet.ts';
+import {findOverdueGames, settleDueGames} from '../src/bets/settle.ts';
+import {createBoardMemory, refreshBoards} from '../src/lines/boards.ts';
+import {HOUR, MINUTE} from '../src/server.ts';
+import {
+  addGame,
+  addMember,
+  addWeek,
+  chipsOf,
+  feeds,
+  isLedgerRight,
+  ledgerOf,
+  passTime,
+  read,
+  server,
+  setClock,
+  setSpread,
+  slip,
+  storedBet,
+  THURSDAY,
+} from './support/hub.ts';
+
+const finish = (id: string, homeScore: number, awayScore: number, change: Partial<Game> = {}) =>
+  feeds.games.set(id, {...(feeds.games.get(id) as Game), state: 'final', homeScore, awayScore, ...change});
+
+async function setUp() {
+  await addWeek();
+  await addMember('ann');
+  await addGame('401');
+  setSpread('401');
+}
+
+test('a finished game is found by the board, graded once, and corrected', async () => {
+  await setUp();
+  const memory = createBoardMemory();
+  await refreshBoards(server, memory);
+  const bet = await placeBet(server, 'ann', slip('401'));
+  setClock(THURSDAY + 6 * HOUR);
+  finish('401', 110, 100);
+  await refreshBoards(server, memory);
+
+  await Promise.all([settleDueGames(server), settleDueGames(server)]);
+  await settleDueGames(server);
+  assert.equal((await storedBet(bet.id)).status, 'won');
+  assert.equal(await chipsOf('ann'), 1090);
+  assert.equal((await ledgerOf('ann')).length, 3);
+
+  // looked at again with nothing new: nothing happens
+  passTime(11 * MINUTE);
+  await settleDueGames(server);
+  assert.equal((await ledgerOf('ann')).length, 3);
+
+  // the league takes seven points back
+  finish('401', 103, 100);
+  passTime(2 * HOUR);
+  await settleDueGames(server);
+  assert.equal((await storedBet(bet.id)).status, 'lost');
+  assert.equal(await chipsOf('ann'), 900);
+  const correction = (await ledgerOf('ann')).find(({kind}) => kind === 'correction');
+  assert.deepEqual([correction?.id, correction?.chips], [bet.id + ':correction:1', -190]);
+
+  // and gives them back
+  finish('401', 110, 100);
+  passTime(7 * HOUR);
+  await settleDueGames(server);
+  assert.equal(await chipsOf('ann'), 1090);
+  assert.ok(await isLedgerRight('ann'));
+  assert.equal((await read<Game>('games/401'))?.homeScore, 110);
+});
+
+test('a corrected result takes back what the feed said', async () => {
+  await setUp();
+  setSpread('401', 450);
+  const bet = await placeBet(server, 'ann', slip('401', {}, {seenPrice: 450}));
+  setClock(THURSDAY + 6 * HOUR);
+  finish('401', 110, 100);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  assert.equal(await read(`feed/${bet.id}:bigWin`), undefined, 'three hours after the start is not overdue yet');
+  passTime(3 * HOUR);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  const item = await read<FeedItem>(`feed/${bet.id}:bigWin`);
+  assert.equal(item?.kind, 'bigWin');
+  finish('401', 101, 100);
+  passTime(2 * HOUR);
+  await settleDueGames(server);
+  assert.equal(await read(`feed/${bet.id}:bigWin`), undefined);
+  assert.equal((await read<FeedItem>(`feed/${bet.id}:badBeat`))?.kind, undefined);
+});
+
+test('a canceled game gives the stake back', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', slip('401'));
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 0, 0, {state: 'canceled', homeScore: null, awayScore: null});
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  assert.equal((await storedBet(bet.id)).status, 'void');
+  assert.equal(await chipsOf('ann'), 1000);
+});
+
+test('a prop waits for the final box score; a player who sat out gives the stake back', async () => {
+  await setUp();
+  const prop = (playerId: string): Market => {
+    const id = `401:playerProp:${playerId}:points:20.5`;
+    return {
+      id,
+      gameId: '401',
+      kind: 'playerProp',
+      phase: 'pregame',
+      status: 'open',
+      selections: [{id: id + ':over', side: 'over', line: 20.5, price: -110}],
+      prop: {playerId, playerName: 'Player ' + playerId, teamId: '1', stat: 'points'},
+      checkedAt: 0,
+      movedAt: 0,
+    };
+  };
+  feeds.props.set('401', [prop('7'), prop('8')]);
+  const place = (playerId: string) =>
+    placeBet(server, 'ann', slip('401', {}, {marketId: prop(playerId).id, side: 'over', seenLine: 20.5}));
+  const played = await place('7');
+  const satOut = await place('8');
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 110, 100);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  assert.equal((await storedBet(played.id)).status, 'open');
+  feeds.boxScores.set('401', {7: {didPlay: true, stats: {points: 31}}});
+  passTime(3 * MINUTE);
+  await settleDueGames(server);
+  assert.equal((await storedBet(played.id)).status, 'won');
+  assert.equal((await storedBet(satOut.id)).status, 'void');
+  assert.equal(await chipsOf('ann'), 1090);
+});
+
+test('nothing changes once the week is final', async () => {
+  await setUp();
+  const bet = await placeBet(server, 'ann', slip('401'));
+  await addWeek({status: 'final'});
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 110, 100);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  assert.equal((await storedBet(bet.id)).status, 'open');
+});

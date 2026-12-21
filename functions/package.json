@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test --test-concurrency=1 \"test/*.test.ts\""
   },
   "dependencies": {
     "firebase-admin": "^14.7.0",
