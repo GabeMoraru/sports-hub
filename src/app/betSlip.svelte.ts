@@ -1,0 +1,266 @@
+/* THE BET SLIP. An odds button calls `toggleSelection(marketId, side)` and lights up when `isOnSlip(marketId, side)`.
+   The sheet draws `slipView()` (use it in `$derived`): picks with their current price, `change` (the old line and price)
+   when it moved, `problem` when suspended or closed, to-win amounts, `message` (one sentence, or null) and `canPlace`.
+     setStake(chips, key?)   the slip's stake; with a pick's key, that single's own
+     setMode('singles' | 'parlay'), setBoost(on, key?), setAllIn(on), setShared(on), removePick(key), clearSlip()
+     acceptChanges()         agrees to the new numbers (then Place again)
+     placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
+                             'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
+     answerOffer(accept)     a live bet held on a worse price (phase 'oddsChanged', ticket has a betId)
+     tail(bet) / fade(bet)   fill the slip from another member's bet (false when its lines are gone)
+   After 'accepted', the next change to the slip starts a new one; call clearSlip() when the confirmation closes. */
+import {haptic} from '../kit/haptics.ts';
+import {addReloadGuard} from '../kit/update.ts';
+import {canFade, oppositeSelection} from '../model/betting.ts';
+import type {PublicBet} from './hubSource.ts';
+import {CallError} from './hubSource.ts';
+import {hub, loadedSource, marketById} from './hub.svelte.ts';
+import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
+import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
+import {currentNumbers, inputFor, unitsOf, viewOf} from './slipView.ts';
+
+export type {PickView, Slip, SlipPhase, SlipPick, SlipView, Ticket, TicketPhase} from './slipTypes.ts';
+
+const emptySlip = (): Slip => ({
+  picks: [],
+  mode: 'singles',
+  stake: null,
+  boostOn: null,
+  isAllIn: false,
+  isShared: false,
+  tailedBetId: null,
+  fadedBetId: null,
+  tickets: [],
+});
+
+export const slip: Slip = $state(emptySlip());
+/** request ids by what was sent: a retry after a lost connection can't place a second bet */
+const requestIds: Record<string, string> = {};
+
+addReloadGuard(() => slip.picks.length > 0);
+
+const context = () => ({hub, marketById, now: Date.now()});
+export const slipView = (): SlipView => viewOf(slip, context());
+export const isOnSlip = (marketId: string, side: SelectionSide) =>
+  slip.picks.some((pick) => pick.key === `${marketId}:${side}`);
+
+/** any change after an answer starts over; nothing changes while a bet is in the air */
+function editing(): boolean {
+  if (slip.tickets.some((ticket) => ticket.phase === 'placing')) return false;
+  if (slip.tickets.length && slip.tickets.every((ticket) => ticket.phase === 'accepted'))
+    Object.assign(slip, emptySlip());
+  else slip.tickets = [];
+  return true;
+}
+
+export function clearSlip() {
+  Object.assign(slip, emptySlip());
+}
+
+const sharesNoGame = () => new Set(slip.picks.map((pick) => pick.marketId.split(':')[0])).size === slip.picks.length;
+
+function pickFor(market: Market, side: SelectionSide): SlipPick | null {
+  const selection = market.selections.find((one) => one.side === side);
+  if (!selection) return null;
+  return {
+    key: `${market.id}:${side}`,
+    marketId: market.id,
+    side,
+    seenLine: selection.line,
+    seenPrice: selection.price,
+    stake: null,
+    offered: null,
+  };
+}
+
+export function removePick(key: string) {
+  if (!editing()) return;
+  slip.picks = slip.picks.filter((pick) => pick.key !== key);
+  if (slip.boostOn === key) slip.boostOn = null;
+  if (slip.picks.length < 2) slip.mode = 'singles';
+  if (!slip.picks.length) clearSlip();
+}
+
+export function toggleSelection(marketId: string, side: SelectionSide) {
+  const market = marketById(marketId);
+  if (!market) return;
+  haptic();
+  if (isOnSlip(marketId, side)) return removePick(`${marketId}:${side}`);
+  const pick = pickFor(market, side);
+  if (!pick || market.status !== 'open' || !editing()) return;
+  const couldParlay = slip.picks.length > 0 && sharesNoGame();
+  // the other side of the same market replaces this one
+  slip.picks = [...slip.picks.filter((one) => one.marketId !== marketId), pick];
+  slip.tailedBetId = slip.fadedBetId = null;
+  // like a sportsbook: a second game makes it a parlay, a second pick from one game makes it singles
+  if (!sharesNoGame()) slip.mode = 'singles';
+  else if (slip.picks.length === 2 && couldParlay) slip.mode = 'parlay';
+  syncAllIn();
+}
+
+/** All In means all of it, on one bet */
+function syncAllIn() {
+  if (!slip.isAllIn) return;
+  if (unitsOf(slip).length !== 1) slip.isAllIn = false;
+  else {
+    slip.stake = hub.chips;
+    for (const pick of slip.picks) pick.stake = null;
+  }
+}
+
+export function setStake(chips: number | null, key?: string) {
+  if (!editing()) return;
+  const stake = chips === null || !Number.isFinite(chips) || chips <= 0 ? null : Math.floor(chips);
+  const pick = key ? slip.picks.find((one) => one.key === key) : null;
+  if (pick) pick.stake = stake;
+  else slip.stake = stake;
+  slip.isAllIn = false;
+}
+
+export function setMode(mode: Slip['mode']) {
+  if (!editing()) return;
+  slip.mode = mode;
+  if (mode === 'parlay') slip.boostOn = null;
+  syncAllIn();
+}
+
+export function setBoost(on: boolean, key = slip.picks[0]?.key) {
+  if (!editing()) return;
+  haptic();
+  slip.boostOn = on ? (key ?? null) : null;
+}
+
+export function setAllIn(on: boolean) {
+  if (!editing()) return;
+  haptic();
+  slip.isAllIn = on && unitsOf(slip).length === 1;
+  if (slip.isAllIn) syncAllIn();
+  else slip.stake = null;
+}
+
+export function setShared(on: boolean) {
+  if (!editing()) return;
+  haptic();
+  slip.isShared = on;
+}
+
+export function acceptChanges() {
+  if (!editing()) return;
+  for (const pick of slip.picks) {
+    const {line, price} = currentNumbers(pick, marketById(pick.marketId));
+    pick.seenLine = line;
+    pick.seenPrice = price;
+  }
+}
+
+/** the same pick today: a pregame line that has gone live is found under its live market */
+function marketForLeg(leg: BetLeg): Market | null {
+  const pregame = leg.marketId.replace(/:live$/, '');
+  const found = [marketById(pregame + ':live'), marketById(pregame)];
+  return found.find((market) => market?.status === 'open') ?? null;
+}
+
+export function tail(bet: Bet | PublicBet): boolean {
+  const picks = bet.legs.map((leg) => {
+    const market = marketForLeg(leg);
+    return market && pickFor(market, leg.side);
+  });
+  if (picks.some((pick) => !pick)) return false;
+  clearSlip();
+  slip.picks = picks as SlipPick[];
+  slip.mode = picks.length > 1 ? 'parlay' : 'singles';
+  slip.tailedBetId = bet.id;
+  haptic();
+  return true;
+}
+
+export function fade(bet: Bet | PublicBet): boolean {
+  const leg = bet.legs[0];
+  const market = leg && marketForLeg(leg);
+  if (!market || !canFade(bet as Bet, market)) return false;
+  const other = oppositeSelection(market, leg.side);
+  const pick = other && pickFor(market, other.side);
+  if (!pick) return false;
+  clearSlip();
+  slip.picks = [pick];
+  slip.fadedBetId = bet.id;
+  haptic();
+  return true;
+}
+
+function setTicket(ticket: Ticket) {
+  const index = slip.tickets.findIndex((one) => one.key === ticket.key);
+  if (index < 0) slip.tickets.push(ticket);
+  else slip.tickets[index] = ticket;
+}
+
+const ticketFor = (key: string, bet: Bet): Ticket => ({
+  key,
+  betId: bet.id,
+  phase:
+    bet.status === 'pending' || bet.status === 'oddsChanged'
+      ? bet.status
+      : bet.status === 'rejected'
+        ? 'rejected'
+        : 'accepted',
+  code: bet.status === 'rejected' ? 'marketSuspended' : null,
+});
+
+/** follows held live bets to their answer (the server writes it on the bet) */
+$effect.root(() => {
+  $effect(() => {
+    for (const ticket of slip.tickets) {
+      if (ticket.phase !== 'pending' || !ticket.betId) continue;
+      const bet = hub.myBets?.find((one) => one.id === ticket.betId);
+      if (bet && bet.status !== 'pending') setTicket(ticketFor(ticket.key, bet));
+    }
+  });
+});
+
+export async function placeSlip() {
+  if (!slipView().canPlace) return;
+  haptic();
+  const now = context();
+  const sends = unitsOf(slip).map((unit) => {
+    const input = inputFor(slip, unit, '', now);
+    const content = JSON.stringify(input);
+    input.requestId = requestIds[content] ??= crypto.randomUUID();
+    return {unit, input, content};
+  });
+  slip.tickets = sends.map(({unit}) => ({key: unit.key, phase: 'placing', betId: null, code: null}));
+  const source = await loadedSource();
+  for (const {unit, input, content} of sends) {
+    try {
+      const bet = await source.placeBet(input);
+      delete requestIds[content];
+      setTicket(ticketFor(unit.key, bet));
+    } catch (error) {
+      const {code, legs} = error instanceof CallError ? error : new CallError('unknown', error);
+      if (code !== 'offline') delete requestIds[content];
+      if (!(error instanceof CallError)) console.error('Placing a bet failed', error);
+      for (const change of legs) {
+        const pick = slip.picks.find((one) => one.key === `${change.marketId}:${change.side}`);
+        if (pick) pick.offered = {line: change.line, price: change.price, seenAt: Date.now()};
+      }
+      setTicket({key: unit.key, betId: null, phase: code === 'oddsChanged' ? 'oddsChanged' : 'rejected', code});
+    }
+  }
+  // singles that went through leave the slip once the rest need another look
+  const done = slip.tickets.filter((ticket) => ticket.phase === 'accepted' || ticket.phase === 'pending');
+  if (done.length && done.length < slip.tickets.length)
+    slip.picks = slip.picks.filter((pick) => !done.some((ticket) => ticket.key === pick.key));
+}
+
+export async function answerOffer(accept: boolean) {
+  const ticket = slip.tickets.find((one) => one.phase === 'oddsChanged' && one.betId);
+  if (!ticket?.betId) return;
+  setTicket({...ticket, phase: 'placing'});
+  try {
+    const bet = await (await loadedSource()).answerOddsChange(ticket.betId, accept);
+    if (accept) setTicket(ticketFor(ticket.key, bet));
+    else clearSlip();
+  } catch (error) {
+    const code = error instanceof CallError ? error.code : 'unknown';
+    setTicket({...ticket, code});
+  }
+}

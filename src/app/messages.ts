@@ -1,0 +1,31 @@
+/* What the interface says when a bet or a call is refused. One sentence, plain words, what to do next. */
+import {CallError} from './hubSource.ts';
+import type {CallCode} from './hubSource.ts';
+
+export const CALL_MESSAGES: Record<CallCode, string> = {
+  marketSuspended: 'This line is suspended right now. Try again in a moment.',
+  marketClosed: 'This line is closed. Take it off your slip.',
+  oddsChanged: 'The odds changed. Accept the new price to place the bet.',
+  notEnoughChips: 'You don’t have enough chips for that.',
+  stakeTooSmall: 'The smallest bet is 25 chips.',
+  gameLimit: 'That goes over the limit for one game: 250 chips.',
+  liveGameLimit: 'That goes over the live limit for one game: 100 chips.',
+  bothSides: 'You already have the other side of this one.',
+  sameGameParlay: 'A parlay takes one pick per game.',
+  tooManyLegs: 'A parlay holds 6 picks at most.',
+  noBoostsLeft: 'You’ve used all your boosts this week.',
+  allInUsed: 'You’ve used your All In this week.',
+  bettingClosed: 'Betting is closed for this week.',
+  notAMember: 'Sign in and pick a username first.',
+  usernameTaken: 'That username is taken. Try another.',
+  usernameNotAllowed: 'Use 3 to 16 letters, numbers or underscores.',
+  signUpsFull: 'Sign-ups are full right now.',
+  noOtherSide: 'This one is only offered one way, so it can’t be faded.',
+  usernameChangedRecently: 'You changed your username recently. Try again later.',
+  tooManyRequests: 'Too many tries. Wait a minute.',
+  offline: 'No connection. Nothing was confirmed: try again.',
+  unknown: 'Something went wrong. Try again.',
+};
+
+/** the words for a failed call */
+export const callMessage = (error: unknown) => CALL_MESSAGES[error instanceof CallError ? error.code : 'unknown'];

@@ -20,7 +20,7 @@ export interface AppConfig {
   accentColor: string;
   /** Firebase web config (not a secret: firestore.rules decide who reads what). Empty apiKey = no sign-in, saves stay
       on the device. See BACKEND.md. */
-  firebase: {apiKey: string; authDomain: string; projectId: string; appId: string};
+  firebase: {apiKey: string; authDomain: string; projectId: string; appId: string; databaseURL?: string};
 }
 
 const config: AppConfig = {

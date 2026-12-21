@@ -1,0 +1,212 @@
+/* Feeds the store from a HubSource: which watches run when, and the copy kept for the next launch. The only code
+   that writes `hub`. */
+import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
+import {LEAGUES} from '../model/types.ts';
+import type {Bet, Game} from '../model/types.ts';
+import type {HubState} from './hubState.ts';
+import type {HubSource, Stop} from './hubSource.ts';
+import {keepCopy, restoreCopy, forgetCopy} from './lastSeenCopy.svelte.ts';
+import {refCounted} from './refCounted.ts';
+
+const OPEN_STATUSES: Bet['status'][] = ['pending', 'oddsChanged', 'open'];
+
+async function loadSource(): Promise<HubSource> {
+  if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
+  return (await import('./sample/sampleSource.ts')).createSampleSource(new URLSearchParams(location.search));
+}
+
+export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
+  let source: HubSource;
+  let stops: Stop[] = [];
+  let weekStops: Stop[] = [];
+  let gameStops: Stop[] = [];
+
+  const heard = () => {
+    hub.updatedAt = Date.now();
+    hub.isStale = false;
+  };
+  const storeGames = (games: Game[]) => {
+    for (const game of games) hub.games[game.id] = game;
+  };
+  /** games/{id} changes only with the state: a board's or a live copy has the newer score and clock */
+  const storeGameDocuments = (games: Game[]) =>
+    storeGames(
+      games.filter(
+        (game) =>
+          game.state === 'final' ||
+          !(hub.liveMarkets[game.id] || hub.boards[game.league]?.games.some((one) => one.id === game.id)),
+      ),
+    );
+
+  // asked for by screens before the source is ready: the watches start then
+  const propWatches = refCounted((gameId) => source.watchProps(gameId, (markets) => (hub.props[gameId] = markets)));
+  const liveWatches = refCounted((gameId) => {
+    const stop = source.watchLive(gameId, (live) => {
+      if (!live) return void delete hub.liveMarkets[gameId];
+      hub.liveMarkets[gameId] = live.markets;
+      // the live score and clock are newer than the board's
+      storeGames([{...hub.games[gameId], ...live.game, id: gameId}]);
+    });
+    return () => {
+      stop();
+      // nobody is listening: old live prices must not stay on screen
+      delete hub.liveMarkets[gameId];
+    };
+  });
+  /** tells the server a live board is on screen, only while the app is in front */
+  const presence = refCounted((gameId) => {
+    let release: Stop = () => {};
+    const follow = () => {
+      release();
+      release = document.hidden ? () => {} : source.watching(gameId);
+    };
+    follow();
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      document.removeEventListener('visibilitychange', follow);
+      release();
+    };
+  });
+
+  function watchWeek(weekId: string, seasonId: string, everyone: boolean) {
+    weekStops.forEach((stop) => stop());
+    weekStops = [
+      source.watchBankrolls(weekId, everyone, (bankrolls) => {
+        hub.bankrolls = Object.fromEntries(bankrolls.map((one) => [one.memberId, one.chips]));
+        hub.chips = hub.bankrolls[hub.memberId ?? ''] ?? null;
+      }),
+      source.watchOtherBets(weekId, (bets) => (hub.otherBets = bets)),
+      source.watchSeason(seasonId, (season) => {
+        hub.standings = season.standings;
+        hub.bracket = season.bracket;
+        hub.headToHead = season.headToHead;
+      }),
+    ];
+  }
+
+  let watchedBetGames = '';
+  /** games of my bets that today's boards may not hold, and live prices for the ones still running */
+  function followBetGames(bets: Bet[]) {
+    const all = [...new Set(bets.flatMap((bet) => bet.legs.map((leg) => leg.gameId)))].sort();
+    const open = [
+      ...new Set(
+        bets.filter((bet) => OPEN_STATUSES.includes(bet.status)).flatMap((bet) => bet.legs.map((leg) => leg.gameId)),
+      ),
+    ].sort();
+    const key = all.join() + '|' + open.join();
+    if (key === watchedBetGames) return;
+    watchedBetGames = key;
+    const previous = gameStops;
+    gameStops = [
+      ...(all.length ? [source.watchGames(all, storeGameDocuments)] : []),
+      // no presence: the server already reads games with live bets
+      ...open.map((gameId) => liveWatches.hold(gameId)),
+    ];
+    previous.forEach((stop) => stop());
+  }
+
+  let watchingHub = false;
+  function watchHub() {
+    if (watchingHub) return;
+    watchingHub = true;
+    let weekKey = '';
+    stops = [
+      source.watchMembers((members) => {
+        hub.members = members;
+        heard();
+      }),
+      source.watchWeek((week) => {
+        hub.week = week;
+        if (!week) {
+          hub.standings = hub.bracket = hub.headToHead = hub.otherBets = [];
+          return;
+        }
+        const everyone = week.status !== 'open';
+        const key = week.id + everyone;
+        if (key !== weekKey) watchWeek(week.id, week.seasonId, everyone);
+        weekKey = key;
+      }),
+      ...LEAGUES.map((league) =>
+        source.watchBoard(league, (board) => {
+          hub.boards[league] = board;
+          // a live copy is newer than the board
+          storeGames(board.games.filter((game) => !hub.liveMarkets[game.id]));
+        }),
+      ),
+      source.watchMyBets((bets) => {
+        hub.myBets = bets;
+        followBetGames(bets);
+      }),
+      source.watchFeed((feed) => (hub.feed = feed)),
+    ];
+  }
+
+  function stopWatchingHub() {
+    watchingHub = false;
+    watchedBetGames = '';
+    [...stops, ...weekStops, ...gameStops].forEach((stop) => stop());
+    stops = weekStops = gameStops = [];
+  }
+
+  const started = loadSource().then(
+    (loaded) => {
+      source = loaded;
+      onSource(loaded);
+      hub.isSample = loaded.isSample;
+      if (!loaded.isSample) restoreCopy(hub);
+      loaded.watchSession((session) => {
+        const wasMember = hub.memberId;
+        if (session.state === 'loading') return void (hub.isOffline = session.isOffline);
+        // another person's copy is never shown
+        if (wasMember && session.memberId !== wasMember) {
+          stopWatchingHub();
+          forgetCopy(hub);
+        }
+        hub.isOffline = session.isOffline;
+        hub.status = session.state;
+        hub.memberId = session.memberId;
+        if (session.state === 'ready') watchHub();
+        else stopWatchingHub();
+      });
+      if (!loaded.isSample) keepCopy(hub);
+    },
+    (error: unknown) => {
+      // the lazy chunk or the SDK failed to load: show the last copy, try again when the connection returns
+      console.warn('The data could not load', error);
+      hub.isOffline = true;
+      restoreCopy(hub);
+      addEventListener('online', () => location.reload(), {once: true});
+      throw error;
+    },
+  );
+  // reported above; callers that await it see the rejection themselves
+  started.catch(() => {});
+
+  /** holds watches once the source is ready; the release works before then too */
+  const holding = (take: () => Stop[]) => {
+    let releases: Stop[] | null = null;
+    let released = false;
+    started.then(
+      () => {
+        if (!released) releases = take();
+      },
+      () => {},
+    );
+    return () => {
+      released = true;
+      releases?.forEach((release) => release());
+    };
+  };
+
+  return {
+    started,
+    showGame(gameId: string) {
+      // props older than ten minutes are refreshed by the server; a failure leaves the copy that is there
+      started
+        .then(() => source.openGame(gameId))
+        .catch((error: unknown) => console.warn('Could not refresh ' + gameId, error));
+      return holding(() => [propWatches.hold(gameId), liveWatches.hold(gameId), presence.hold(gameId)]);
+    },
+    showLive: (gameId: string) => holding(() => [liveWatches.hold(gameId), presence.hold(gameId)]),
+  };
+}

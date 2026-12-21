@@ -1,0 +1,134 @@
+/* The sample's bets: open and settled, of every status, at the sample world's prices. */
+import {gameLabel, selectionLabel} from '../../model/labels.ts';
+import {BOOST_PERCENT, payoutOf} from '../../model/odds.ts';
+import type {Bet, BetLeg, BetStatus, LegResult, SelectionSide} from '../../model/types.ts';
+import {ME, idOf} from './people.ts';
+import {MINUTE} from './world.ts';
+import type {SampleWorld} from './world.ts';
+
+export const WEEK_ID = 'sample-w6';
+const HOUR = 60 * MINUTE;
+
+export function legFor(world: SampleWorld, marketId: string, side: SelectionSide, result: LegResult = 'open'): BetLeg {
+  const market = world.markets.get(marketId);
+  const selection = market?.selections.find((one) => one.side === side);
+  const game = market && world.games.get(market.gameId);
+  if (!market || !selection || !game) throw new Error(`The sample has no ${marketId}:${side}`);
+  const {line, price} = selection;
+  return {
+    gameId: game.id,
+    league: game.league,
+    marketId,
+    marketKind: market.kind,
+    phase: market.phase,
+    side,
+    line,
+    price,
+    prop: market.prop,
+    label: selectionLabel({kind: market.kind, side, line, prop: market.prop}, game),
+    gameLabel: gameLabel(game),
+    gameStartsAt: game.startsAt,
+    result,
+  };
+}
+
+/** [marketId, side] per leg */
+export type Picks = [string, SelectionSide][];
+
+export interface BetOptions {
+  boost?: boolean;
+  allIn?: boolean;
+  shared?: boolean;
+  /** how long ago it was placed and, for a settled one, settled */
+  placedAgo?: number;
+  settledAgo?: number;
+}
+
+const LEG_RESULT: Partial<Record<BetStatus, LegResult>> = {won: 'won', lost: 'lost', push: 'push', void: 'void'};
+
+export function sampleBet(
+  world: SampleWorld,
+  now: number,
+  memberId: string,
+  name: string,
+  picks: Picks,
+  stake: number,
+  status: BetStatus,
+  {boost, allIn, shared, placedAgo = 5 * HOUR, settledAgo = 30 * HOUR}: BetOptions = {},
+): Bet {
+  const legs = picks.map(([marketId, side]) => legFor(world, marketId, side, LEG_RESULT[status] ?? 'open'));
+  const boostPercent = boost ? BOOST_PERCENT : 0;
+  const isSettled = ['won', 'lost', 'push', 'void', 'rejected'].includes(status);
+  return {
+    id: `${memberId}.${name}`,
+    memberId,
+    weekId: WEEK_ID,
+    legs,
+    stake,
+    payout: payoutOf(
+      stake,
+      legs.map((leg) => leg.price),
+      boostPercent,
+    ),
+    boostPercent,
+    isAllIn: !!allIn,
+    isPractice: false,
+    status,
+    offeredPrice: null,
+    offer: null,
+    isShared: !!shared,
+    tailedBetId: null,
+    fadedBetId: null,
+    placedAt: now - placedAgo,
+    acceptedAt: status === 'pending' || status === 'rejected' ? null : now - placedAgo,
+    settledAt: isSettled ? now - settledAgo : null,
+  };
+}
+
+export function myBets(world: SampleWorld, now: number): Bet[] {
+  const bet = (name: string, picks: Picks, stake: number, status: BetStatus, options?: BetOptions) =>
+    sampleBet(world, now, ME, name, picks, stake, status, options);
+  return [
+    bet('live-hold', [['nfl-buf-kc:total:live', 'over']], 40, 'pending', {placedAgo: 24_000}),
+    bet('live-chiefs', [['nfl-buf-kc:spread:live', 'home']], 60, 'open', {placedAgo: 35 * MINUTE}),
+    bet(
+      'weekend-parlay',
+      [
+        ['nfl-dal-phi:moneyline', 'home'],
+        ['nba-den-lal:total', 'over'],
+        ['ncaab-duke-unc:spread', 'home'],
+      ],
+      50,
+      'open',
+      {shared: true, placedAgo: 3 * HOUR},
+    ),
+    bet('boosted-knicks', [['nba-bos-ny:moneyline', 'home']], 100, 'open', {boost: true}),
+    bet('lions', [['nfl-gb-det:spread', 'home']], 100, 'won', {boost: true, placedAgo: 40 * HOUR}),
+    bet('under-cubs', [['mlb-atl-chc:total', 'under']], 60, 'lost', {placedAgo: 42 * HOUR}),
+    bet('pushed', [['nfl-gb-det:total', 'over']], 50, 'push', {placedAgo: 44 * HOUR}),
+    bet('scratched', [['mlb-atl-chc:moneyline', 'away']], 30, 'void', {placedAgo: 46 * HOUR}),
+    bet('locked', [['nba-bos-ny:total:live', 'under']], 25, 'rejected', {placedAgo: 48 * HOUR}),
+  ];
+}
+
+export function otherBets(world: SampleWorld, now: number): Bet[] {
+  const bet = (username: string, picks: Picks, stake: number, status: BetStatus, options?: BetOptions) =>
+    sampleBet(world, now, idOf(username), picks[0][0], picks, stake, status, options);
+  return [
+    bet('ParlayPenguin', [['nba-mia-mil:spread', 'home']], 150, 'open', {shared: true}),
+    bet('ChalkWitch', [['nfl-buf-kc:moneyline', 'away']], 100, 'open', {placedAgo: 4 * HOUR}),
+    bet('Underdog_Deluxe1', [['ncaaf-ore-osu:spread', 'home']], 200, 'open'),
+    bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 420, 'open', {allIn: true, shared: true}),
+    bet(
+      'moose',
+      [
+        ['nfl-gb-det:moneyline', 'home'],
+        ['mlb-atl-chc:spread', 'away'],
+      ],
+      80,
+      'won',
+      {settledAgo: 4 * HOUR},
+    ),
+    bet('zed', [['nfl-gb-det:spread', 'away']], 250, 'lost', {settledAgo: 4 * HOUR}),
+  ];
+}

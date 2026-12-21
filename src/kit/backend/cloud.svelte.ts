@@ -17,7 +17,7 @@ addReloadGuard(() => account.busy);
 
 /** the dev server opened over Wi-Fi (http://<mac>.local:5173): the Firebase emulators on that Mac, under a demo-
     project, so it can never reach production */
-const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
+export const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
 /** how long sign-out waits for unsent changes before asking */
 const SIGN_OUT_SEND_WAIT_MS = 3000;
 /** which account the device's saves belong to: another account's sign-in starts from nothing */
@@ -36,18 +36,17 @@ export const account = $state({
   signOutWouldLoseChanges: false,
 });
 
+/** the Firebase project to talk to: the app's, or its demo- twin on the emulators */
+export const backendConfig = () =>
+  EMULATOR_HOST ? {...appConfig.firebase, projectId: 'demo-' + appConfig.slug} : appConfig.firebase;
+
 let backend: SyncBackend | null = null;
 let backendLoading: Promise<SyncBackend> | null = null;
 function loadBackend(): Promise<SyncBackend> {
   if (window.firebaseStandIn) return Promise.resolve(window.firebaseStandIn);
   // a failed load (an offline launch) is tried again on the next call
   return (backendLoading ??= import('./firebase.ts')
-    .then(({createFirebaseBackend}) =>
-      createFirebaseBackend(
-        EMULATOR_HOST ? {...appConfig.firebase, projectId: 'demo-' + appConfig.slug} : appConfig.firebase,
-        EMULATOR_HOST,
-      ),
-    )
+    .then(({createFirebaseBackend}) => createFirebaseBackend(backendConfig(), EMULATOR_HOST))
     .catch((error: unknown) => {
       backendLoading = null;
       throw error;
