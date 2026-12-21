@@ -214,6 +214,8 @@ export interface Standing {
   wins: number;
   losses: number;
   ties: number;
+  /** the weekly win shares added up (40% for a missed week): what the ranking goes by */
+  weekShares: number;
   totalProfit: number;
   isInPlayoffPosition: boolean;
 }

@@ -2,6 +2,7 @@
    the model decides bets, holds and settlement. Time is paced (kit/pace.svelte.ts), so a test can hold it still. */
 import {afterPaced} from '../../kit/pace.svelte.ts';
 import {decideBet} from '../../model/betting.ts';
+import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {feedItemsFor, sharedBetItem} from '../../model/feed.ts';
 import {answerOffer, decideHold, holdEndsAt} from '../../model/liveHold.ts';
 import {usernameKey, usernameProblem} from '../../model/username.ts';
@@ -236,6 +237,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         joinedAt: Date.now(),
       };
       state.members = [...state.members.filter((one) => one.id !== ME), member];
+      // someone new: no bets yet, and the whole weekly bankroll
+      state.myBets = [];
+      ledger.length = 0;
+      state.chips[ME] = WEEKLY_BANKROLL;
       state.session = {...state.session, state: 'ready', memberId: ME};
       publish();
       return structuredClone(member);

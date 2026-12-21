@@ -1,33 +1,86 @@
-# Design
+# Design: Tote Board
 
-No design yet. The base ships no look of its own: `src/styles/theme.css` holds iOS's dark system colors and text
-styles as placeholders, so a new app starts plain, and its design is made with the owner (the impeccable plugin's
-commands read PRODUCT.md and this file, and its document command records the finished system here).
+An old race track's tote board, run as a modern sportsbook. The layout stays the one bettors know (rows of games, three
+price columns, a slip at the foot); the board supplies the surfaces, the numerals and the motion.
 
-What stays fixed is the set of token names: the kit and every component read them, and components never write a raw
-color or curve (`test/conventions.js`). An app's design gives them values, and may add tokens of its own.
+**One rule decides what anything looks like.**
 
-## The tokens and their roles
+- **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
+- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
+- **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
+- Everything else is plain Archivo on enamel. If a thing is none of the three, it gets no material.
 
-- Background `--color-background` (also `backgroundColor` in `app.config.ts`, for the launch screen and first paint).
-  Always dark: the status bar's text is white over it.
-- Surfaces: `--color-surface` (cards, sheets), `--color-surface-raised` (buttons, fields), `--color-surface-pressed`
-  (the `:active` state). Lines: `--color-line`. The dim behind a sheet: `--color-scrim`.
-- Text: `--color-text`, `--color-text-muted` (secondary), `--color-text-faint` (placeholders, hints).
-- Accent `--color-accent` (also `accentColor`), `--color-accent-strong` (pressed), `--color-on-accent` (text on it):
-  the one main action per view, focus rings. Signals: `--color-warm` (highlights), `--color-danger`,
-  `--color-success`.
-- Type: `--font-family-text`, `--font-family-display`, and the styles `--font-large-title`, `--font-title`,
-  `--font-headline`, `--font-body`, `--font-callout`, `--font-caption`. Fields stay at 16 px or more (iOS zooms into
-  smaller ones).
-- Shape and space: `--radius-small`, `--radius-medium`, `--radius-large`, `--radius-sheet`, `--radius-pill`; `--shadow-raised`; the
-  spacing steps `--space-1` … `--space-8` and `--page-gutter`. Tap targets stay at least `--tap-min` (44 px).
-- Motion: `--ease-out` (settling in), `--ease-in` (exits), `--ease-spring` (pops), `--ease-sheet` and
-  `--ease-screen` (iOS's sheet and push curves); `--duration-fast` (also the longest fade reduced motion allows),
-  `--duration-base`, `--duration-slow`, `--duration-screen`.
+**Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
+screen (a list of your open tickets counts as one). Never canary for a link, a label or decoration. It also sits close
+to several teams' gold, so a team mark never stands on canary.
+
+## Tokens (`src/styles/theme.css`; components never write a raw color, curve, size or radius)
+
+- Ground: `--color-background` (also `backgroundColor` in `app.config.ts`), `--color-surface` (sheets, bars),
+  `--color-surface-raised` (buttons), `--color-surface-pressed` (`:active`), `--color-line`, `--color-scrim`.
+- Text: `--color-text`, `--color-text-muted` (secondary), `--color-text-faint` (placeholders, disabled; 4.5:1 on the
+  background and surface only).
+- Yours: `--color-accent` (also `accentColor`), `--color-accent-strong` (pressed), `--color-on-accent`.
+- Signals: `--color-success`, `--color-warm` (changed, look again), `--color-danger` (stopped). Always with a word, a
+  sign or a shape, never color alone.
+- Flaps: `--color-flap`, `--color-flap-top`, `--color-hinge`, `--color-seam`, `--color-shutter` (suspended).
+- Lamps: `--color-lamp`, `--color-lamp-off`.
+- Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
+  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
+  `--color-chip-100`.
+- Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
+  punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
+- Space: `--space-1` to `--space-8`, `--page-gutter`; tap targets at least `--tap-min`.
+
+## Type
+
+Archivo, one variable file, at four widths: `--width-poster` (tickets), `--width-condensed` (team names),
+`--width-figure` (prices and other figures), `--width-wide` (the logotype). Widths are how the voice changes; there is
+no second display face. The `font` shorthand resets the width, so set `font-stretch` after it. Chivo Mono
+(`--font-serial`) is only for a ticket's machine-printed serial. Figures are tabular everywhere.
+
+Headings are sentence case at `--font-title` or `--font-headline`. No small uppercase labels above headings.
+
+## Motion
+
+- A flap falls under gravity (`--ease-flap`), riffles through the real prices between, lands with one bounce. A few at
+  a time: when a whole board changes at once, only what is on screen turns.
+- Lamps heat in 28 ms and cool in 95.
+- Paper is printed, stamped, punched, torn. It never fades away.
+- One big moment: all in. A win takes about four seconds and can be skipped; a loss about two, with no replay and
+  nothing that invites the next bet.
+- Reduced motion: the end state, by a fade of `--duration-fast` at most.
+- `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
+
+## Sheets, errors, waiting
+
+- **Sheets** are for a detail or a short choice, on `--color-surface` with no material of their own: a flap, lamp or
+  ticket inside one still means what it means outside. One main action, at the foot, named by what it does ("Place 100
+  chips"). The bet slip is a screen, not a sheet: it holds a 3D scene, and the stage rests under an open sheet.
+- **Errors** are said where they happened, in the interface's words, with what to do next: `.problem` (warm) when the
+  person can fix it here ("The price moved. Accept +115 to place it."), `.problem.blocking` (danger) when it is stopped.
+  Never a toast, never a stamp: stamps are results.
+- **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words.
+- **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
+- **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
+- **Loading** is blank flaps in place (`Flap.svelte` with no price), never a spinner over the board.
+- **Empty** says why in one sentence and offers the next step only when there is one (`EmptyState.svelte`).
+
+## Honesty
+
+- Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
+- Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers.
+- A hidden bankroll is a blank flap, never a guess or a blurred number.
+- Real team logos sit in a shield holder (`TeamShield.svelte`); without one, the abbreviation in the team's colors.
+
+## Limits
+
+- Canary is loud. The two-object ceiling is what keeps it meaningful.
+- Lamp digits read worse than type below 18 px tall: scores and bankroll only, always with a text label.
+- The 3D scenes have been measured only in a software renderer. 60 fps on a phone is unproven, which is why they step
+  down in quality on a measured frame time.
 
 ## Shared components
 
-`src/styles/components.css`: `.button` (`.primary` for the one main action, `.danger`), grouped lists (`.group`,
-`.groupRow`, `.groupLabel`) and `.field`, all built from the tokens; `.barButton` (`src/kit/styles/kit.css`) for bars
-and sheet heads. Restyle them freely.
+`src/styles/components.css`: `.button` (`.primary`, `.danger`), `.group`, `.groupRow`, `.groupLabel`, `.field`,
+`.problem`; `.barButton` (`src/kit/styles/kit.css`). Parts, one line each, are listed in `src/ui/parts/README.md`.

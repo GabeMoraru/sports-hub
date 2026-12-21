@@ -1,22 +1,23 @@
 /* The made-up members: playful usernames (one as long as allowed, one as short) and their season so far. */
+import {playoffSize} from '../../model/season.ts';
 import type {HeadToHead, Member, Standing, Tier} from '../../model/types.ts';
 
 const DAY = 86_400_000;
 
 /** username, tier, wins, losses, ties, profit, previous rank */
 const ROWS: [string, Tier, number, number, number, number, number][] = [
-  ['ParlayPenguin', 'diamond', 54, 12, 0, 2310, 1],
-  ['ChalkWitch', 'platinum', 48, 18, 0, 1540, 3],
-  ['Underdog_Deluxe1', 'gold', 45, 20, 1, 1185, 2],
-  ['CouchCommish', 'gold', 41, 25, 0, 870, 6],
-  ['moose', 'silver', 38, 28, 0, 655, 4],
-  ['SnackSpread', 'gold', 35, 30, 1, 410, 5],
-  ['HalftimeHero', 'silver', 30, 36, 0, -90, 7],
-  ['zed', 'bronze', 27, 38, 1, -340, 9],
-  ['PushPrincess', 'silver', 25, 41, 0, -515, 8],
-  ['BadBeatBarry', 'bronze', 21, 45, 0, -980, 10],
-  ['over_enjoyer', 'bronze', 17, 48, 1, -1420, 11],
-  ['NanaTakesUnder', 'bronze', 12, 54, 0, -1765, 12],
+  ['ParlayPenguin', 'diamond', 46, 9, 0, 2310, 1],
+  ['ChalkWitch', 'platinum', 41, 14, 0, 1540, 3],
+  ['Underdog_Deluxe1', 'gold', 38, 16, 1, 1185, 2],
+  ['CouchCommish', 'gold', 34, 21, 0, 870, 6],
+  ['moose', 'silver', 32, 23, 0, 655, 4],
+  ['SnackSpread', 'gold', 29, 25, 1, 410, 5],
+  ['HalftimeHero', 'silver', 25, 30, 0, -90, 7],
+  ['zed', 'bronze', 22, 32, 1, -340, 9],
+  ['PushPrincess', 'silver', 20, 35, 0, -515, 8],
+  ['BadBeatBarry', 'bronze', 17, 38, 0, -980, 10],
+  ['over_enjoyer', 'bronze', 14, 40, 1, -1420, 11],
+  ['NanaTakesUnder', 'bronze', 10, 45, 0, -1765, 12],
 ];
 
 export const idOf = (username: string) => 'sample-' + username.toLowerCase();
@@ -39,8 +40,9 @@ export const standings = (): Standing[] =>
     wins,
     losses,
     ties,
+    weekShares: (wins + ties / 2) / (ROWS.length - 1),
     totalProfit,
-    isInPlayoffPosition: index < 8,
+    isInPlayoffPosition: index < playoffSize(ROWS.length),
   }));
 
 /** my record against everyone else */

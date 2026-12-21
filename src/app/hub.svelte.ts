@@ -31,7 +31,8 @@
    RESULTS. unseenResults.svelte.ts: `unseenResults()` (biggest last), `markSeen(betId)`.
 
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
-   emptyFeed | offline | longNames | marketsSuspended. `&seed=7` changes the dice. Hold it still with pace.scale. */
+   emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
+   championshipLost | fourMembers | fiftyMembers. `&seed=7` changes the dice. Hold it still with pace.scale. */
 import type {Game, HeadToHead, Market, Reaction} from '../model/types.ts';
 import {usernameKey} from '../model/username.ts';
 import type {HubSource} from './hubSource.ts';

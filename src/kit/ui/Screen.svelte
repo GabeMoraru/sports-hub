@@ -2,9 +2,11 @@
      bar and the home indicator. With `largeTitle`, the title sits big at the top of the content and moves into the bar
      as it scrolls away, iOS style. `onback` shows the back button and lets a swipe from the left edge (or Escape, on a
      keyboard, with no sheet open) go back.
+     `leading`: what stands at the bar's left when there is no back button (a tab's title), in place of the centered one.
      `immersive`: no bar and no padding (a full-bleed 3D or game screen); a scrim keeps the status bar readable.
      Both edges: nothing readable or tappable under the status bar's blur (--top-clear) or the home indicator
-     (--bottom-clear); content scrolls under a frosted top bar and fades out at the foot. test/mobile.js checks. -->
+     (--bottom-clear), nor under a bar the app docks at the foot (--app-foot: its height, set by the app around the
+     screen; 0 without one); content scrolls under a frosted top bar and fades out at the foot. test/mobile.js checks. -->
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import {draggable} from '../gesture.ts';
@@ -18,6 +20,7 @@
     onback,
     immersive = false,
     titleTransitionName,
+    leading,
     actions,
     children,
   }: {
@@ -30,6 +33,7 @@
     /** a view-transition-name for the large title: the element that opened this screen, given the same name, morphs
         into it on push and back on pop (e.g. a list row's title) */
     titleTransitionName?: string;
+    leading?: Snippet;
     actions?: Snippet;
     children: Snippet;
   } = $props();
@@ -84,7 +88,7 @@
     <div class="statusScrim" aria-hidden="true"></div>
     <div class="immersiveContent">{@render children()}</div>
   {:else}
-    <TopBar {title} {titleShown} {onback} {actions} />
+    <TopBar {title} {titleShown} {onback} {leading} {actions} />
     <div class="scroller" {@attach followScroll}>
       {#if largeTitle}<h1 class="largeTitle" style:view-transition-name={titleTransitionName}>{title}</h1>{/if}
       {@render children()}
@@ -105,7 +109,7 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     padding: calc(var(--top-clear) + 52px) calc(var(--page-gutter) + var(--safe-right))
-      calc(var(--bottom-clear) + var(--space-6)) calc(var(--page-gutter) + var(--safe-left));
+      calc(var(--app-foot, 0px) + var(--bottom-clear) + var(--space-6)) calc(var(--page-gutter) + var(--safe-left));
     -webkit-overflow-scrolling: touch;
   }
   .largeTitle {

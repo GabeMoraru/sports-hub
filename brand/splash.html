@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The launch screen: the icon's flap alone on the board's enamel, in the middle of the screen. The app's first frame
+     (src/ui/screens/Welcome.svelte, while it waits) draws the same flap at the same size and place, so the icon seems to
+     open into the app. 34vw here is `.markWaiting` there; the crop is the flap's well in icon.svg. -->
+<html>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #20254a;
+    }
+    span {
+      width: 34vw;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border-radius: 10.8%;
+    }
+    img {
+      display: block;
+      width: 120.19%;
+      margin: -10.09% 0 0 -10.09%;
+    }
+  </style>
+  <body>
+    <span><img src="icon.svg" alt="" /></span>
+  </body>
+</html>

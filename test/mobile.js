@@ -92,7 +92,7 @@ try {
     }
     if (phone.desktop) {
       // a keyboard: Escape closes the top sheet first, and goes back once none is open
-      await page.evaluate(showScene, 'playground');
+      await page.evaluate(showScene, 'slip');
       // focus moves into the sheet, the page behind it can't take any, and closing gives it back
       const focusIsOn = (selector) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
       const opener = page.locator('[data-screen] button').first();
@@ -106,7 +106,7 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('[role=dialog]').waitFor({state: 'detached'});
       if (!(await focusIsOn('[data-opener]'))) problems.push('desktop: a closed sheet does not give the focus back');
-      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'playground')
+      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'slip')
         problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
       await page.keyboard.press('Escape');
       await page

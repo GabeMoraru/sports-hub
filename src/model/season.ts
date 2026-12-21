@@ -120,13 +120,14 @@ export function rankStandings(
   const active = weeksPlayed === 0 ? rows : rows.filter((row) => row.countedWeeks > 0);
   const seats = Math.min(playoffSize(active.length), largestBracket(canQualify.length));
   const inPosition = new Set(canQualify.slice(0, seats).map(({memberId}) => memberId));
-  return rows.map(({memberId, wins, losses, ties, totalProfit, previousRank}, index) => ({
+  return rows.map(({memberId, wins, losses, ties, share, totalProfit, previousRank}, index) => ({
     memberId,
     rank: index + 1,
     previousRank,
     wins,
     losses,
     ties,
+    weekShares: share / 1e9,
     totalProfit,
     isInPlayoffPosition: inPosition.has(memberId),
   }));
