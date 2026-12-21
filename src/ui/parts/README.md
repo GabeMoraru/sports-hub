@@ -24,6 +24,11 @@ materials mean is in DESIGN.md.
 - `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
 - `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
 
+**The way in** (`welcome/`, only for the welcome screen)
+
+- `LetterBoard`: the big board, sixteen letter flaps to a row, on one canvas (`letterBoard.ts`).
+- `BrandFlap`: the icon's flap, as the launch screen shows it.
+
 **Everything else**
 
 - `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.

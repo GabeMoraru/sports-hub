@@ -3,6 +3,7 @@ import './styles/theme.css';
 import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
+import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
 import {canAddToHomeScreen} from './kit/platform.ts';
@@ -23,11 +24,13 @@ trackKeyboardInset();
 mount(App, {target: document.body});
 startCloudSync();
 
-// a first visit in iPhone Safari: once the first screen has settled, show how to add the app to the Home Screen, once
+// a member in iPhone Safari who hasn't seen it: once the first screen has settled, show how to add the app to the Home
+// Screen, once. Someone new meets it as a step of the welcome screen instead (ui/parts/welcome/Opening.svelte)
 const HOME_SCREEN_GUIDE_OFFERED_KEY = storageKey('homeScreenGuideOffered', 1);
 const HOME_SCREEN_GUIDE_DELAY_MS = 1200;
 setTimeout(() => {
   if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
+  if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
   // saved first: a reload mid-guide doesn't bring it back
   save(HOME_SCREEN_GUIDE_OFFERED_KEY, true);
   void openHomeScreenGuide();

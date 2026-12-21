@@ -5,12 +5,27 @@
 
 /** Runs in the page: builds and shows scene `name`. Returns a short description. */
 export function showScene(name) {
-  const {pace, navigator, openSettings, sheets, clearSlip, toggleSelection, chooseLeague, hub} = T;
+  const {
+    pace,
+    navigator,
+    openSettings,
+    sheets,
+    clearSlip,
+    toggleSelection,
+    chooseLeague,
+    hub,
+    firstRun,
+    firstRunSaved,
+  } = T;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
   sheets.open.length = 0;
   clearSlip();
   chooseLeague('nfl');
+  // the sample season is already someone's: the welcome scenes step back from it
+  hub.status = 'ready';
+  firstRun.stage = null;
+  firstRunSaved.value.hasBeenMember = name === 'signedOut';
   /** puts the pregame spread of each of the first `count` upcoming games on the slip */
   const pick = (count) => {
     const upcoming = hub.boards.nfl.games.filter((game) => game.state === 'scheduled').map((game) => game.id);
@@ -62,6 +77,19 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
       break;
+    case 'welcome':
+    case 'signedOut':
+      hub.status = 'signedOut';
+      break;
+    case 'chooseUsername':
+      hub.status = 'choosingUsername';
+      break;
+    case 'posted':
+    case 'practice':
+      firstRunSaved.value.hasSeenPractice = false;
+      firstRun.username = 'CouchCommish';
+      firstRun.stage = name;
+      break;
     default:
       throw new Error('unknown scene ' + name);
   }
@@ -83,4 +111,9 @@ export const SCENES = [
   'picks',
   'allIn',
   'settings',
+  'welcome',
+  'signedOut',
+  'chooseUsername',
+  'posted',
+  'practice',
 ];
