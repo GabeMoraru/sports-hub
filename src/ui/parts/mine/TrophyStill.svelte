@@ -2,24 +2,24 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {drawTrophy, loadTrophyFonts, type TrophyPiece} from '../../scenes/trophyArt.ts';
-  import {HELD, layoutCase, OUTLINES, type Place} from '../../scenes/trophyShapes.ts';
+  import {HELD, layoutCase, OUTLINES, type CaseCounts, type Place} from '../../scenes/trophyShapes.ts';
   import type {CasePiece} from '../../scenes/trophyCase.ts';
 
   let {
     pieces,
-    places,
+    counts,
     width,
     heldId,
     onshown,
   }: {
     pieces: readonly CasePiece[];
-    places: number;
+    counts: CaseCounts;
     width: number;
     heldId: string | null;
     onshown: () => void;
   } = $props();
   onMount(() => onshown());
-  const layout = $derived(layoutCase(width, places));
+  const layout = $derived(layoutCase(width, counts));
   const print = (piece: TrophyPiece) => (canvas: HTMLCanvasElement) => {
     void loadTrophyFonts().then(() => {
       const {ink} = drawTrophy(piece);

@@ -39,6 +39,10 @@ looks first, so running it again is safe, and is also how a new version of the s
 - **Remove an account:** in Cloud Shell, in the `sports-hub` folder: `npm run remove-account -- theirusername`. It asks
   before it deletes their sign-in, profile, bets and settings. The same Google account can then sign up again; without this
   it cannot, even after deleting its own sign-in.
+- **A league corrected a result after Tuesday 6:00:** `npm run correct-week -- s1-w3` in the same folder (season 1, week 3). It
+  reads that week's games again, regrades the bets and puts the standings, playoffs, trophies and news right. Tiers stay.
+  It says whose week changed. Run it once for each week that was final before trophies were kept, too. A correction to
+  the last regular week can change who is in the playoffs, even after they have started.
 - **More people:** sign-ups stop at 100. Change `MAX_MEMBERS` in the file `functions/.env.sports-hub-club` in Cloud
   Shell, then the line from step 2.
 - **Everything stopped working at once?** A kill switch has probably cut the billing: see "Turning it back on" below.
@@ -98,7 +102,8 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - Calls: about 140,000 of 2 million. Schedules: 3, all free.
 - Firestore: about 41,000 of 50,000 reads and 4,000 of 20,000 writes on an ordinary day. The server's own checks are 9,000
   of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.03
-  for each extra 100,000 reads.
+  for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
+  Tuesday.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
   Cloud Run › Metrics.

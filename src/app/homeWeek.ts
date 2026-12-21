@@ -1,32 +1,12 @@
 /* What Home says about the week: how mine is going, who is just ahead and behind, and my playoff match. Read inside
    `$derived`. Profit here is what settled bets made: chips on a bet still running are neither won nor lost. */
-import {isBroke, isUnsettled, WEEKLY_BANKROLL} from '../model/limits.ts';
-import {championOf, isCountedWeek} from '../model/season.ts';
-import {ledgerFor, summarizeWeek} from '../model/settlement.ts';
+import {isUnsettled, WEEKLY_BANKROLL} from '../model/limits.ts';
+import {championOf} from '../model/season.ts';
 import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
-
-export interface MyWeek {
-  settledBets: number;
-  settledChips: number;
-  profit: number;
-  isCounted: boolean;
-  isBroke: boolean;
-}
-
-const myWeekBets = () => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
-
-/** null while it loads */
-export function myWeek(): MyWeek | null {
-  const {week, memberId} = hub;
-  if (!week || !memberId || !hub.myBets) return null;
-  const bets = myWeekBets();
-  const settled = bets.filter((bet) => !isUnsettled(bet));
-  const ledger = settled.flatMap((bet) => ledgerFor(bet, [], 0));
-  const summary = summarizeWeek(memberId, week.id, settled, ledger);
-  return {...summary, isCounted: isCountedWeek(summary), isBroke: hub.chips !== null && isBroke(hub.chips, bets)};
-}
+import {isOutOfChips, myWeek} from './mySeason.ts';
+import {isMyWeekHeld} from './unseenResults.svelte.ts';
 
 export interface StandingRow {
   memberId: string;
@@ -37,7 +17,7 @@ export interface StandingRow {
   previousPlace: number | null;
   /** the season's record, "41-25" */
   record: string | null;
-  /** this week's profit; null: hidden from me until betting closes, or not known */
+  /** this week's profit; null: hidden from me until betting closes, held back until I have seen it, or not known */
   profit: number | null;
 }
 
@@ -55,10 +35,11 @@ function around<Row extends {isMe: boolean}>(rows: Row[]): Row[] {
 /** everyone's bets are readable once betting closes, so chips still riding can be added back */
 function profitAtClose(memberId: string): number | null {
   const chips = hub.bankrolls[memberId];
-  if (chips === undefined) return null;
-  const bets: (Bet | PublicBet)[] = memberId === hub.memberId ? myWeekBets() : (hub.otherBets ?? []);
+  const isMe = memberId === hub.memberId;
+  if (chips === undefined || (isMe && isMyWeekHeld())) return null;
+  const bets: (Bet | PublicBet)[] = (isMe ? hub.myBets : hub.otherBets) ?? [];
   const riding = bets
-    .filter((bet) => bet.memberId === memberId && !bet.isPractice && isUnsettled(bet))
+    .filter((bet) => bet.memberId === memberId && bet.weekId === hub.week?.id && !bet.isPractice && isUnsettled(bet))
     .reduce((sum, bet) => sum + (bet.stake ?? 0), 0);
   return chips + riding - WEEKLY_BANKROLL;
 }
@@ -94,7 +75,9 @@ export function standingRows(): StandingRow[] | null {
       .filter((row) => row.profit !== null)
       .sort((a, b) => b.profit! - a.profit!)
       .map((row, _, all) => ({...row, place: 1 + all.filter((other) => other.profit! > row.profit!).length}));
-    return around(placed);
+    const mine = rows.find((row) => row.isMe);
+    // held back until I have seen my results: no place either, it would tell
+    return mine?.profit === null ? [...placed.slice(0, NEIGHBOURS * 2), mine] : around(placed);
   }
   const ranked = [...standings].sort((a, b) => a.rank - b.rank);
   if (!isSeasonUnderWay() || !ranked.some((one) => one.memberId === memberId)) return [rowOf(memberId, null)];
@@ -161,5 +144,5 @@ export const betOfItem = (item: FeedItem): Bet | PublicBet | null =>
 export function canTail(bet: Bet | PublicBet): boolean {
   if (bet.memberId === hub.memberId || bet.status !== 'open' || !isBettingOpen() || hub.isOffline) return false;
   const isOver = bet.legs.some((leg) => ['final', 'canceled', 'postponed'].includes(hub.games[leg.gameId]?.state));
-  return !isOver && !myWeek()?.isBroke;
+  return !isOver && !isOutOfChips();
 }

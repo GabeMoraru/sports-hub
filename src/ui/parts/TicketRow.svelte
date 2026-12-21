@@ -1,9 +1,10 @@
-<!-- A bet in a list: canary while it can still win, enamel once it is settled. A tap opens it. -->
+<!-- A bet in a list: canary while it can still win, enamel once it is settled. A tap opens it; without `onclick` it only says
+     how it went. -->
 <script lang="ts">
   import Paper from './Paper.svelte';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
-  let {print, onclick}: {print: TicketPrint; onclick: () => void} = $props();
+  let {print, onclick}: {print: TicketPrint; onclick?: () => void} = $props();
 
   const isLive = $derived(print.state === 'open' || print.state === 'pending' || print.state === 'draft');
   const OUTCOMES: Partial<Record<TicketState, string>> = {
@@ -16,7 +17,12 @@
   const outcome = $derived(OUTCOMES[print.state]);
 </script>
 
-<button class={['ticketRow', !isLive && 'settled']} {onclick}>
+<svelte:element
+  this={onclick ? 'button' : 'div'}
+  class={['ticketRow', !isLive && 'settled']}
+  role={onclick ? 'button' : 'group'}
+  {onclick}
+>
   {#if isLive}<Paper edges="left" />{/if}
   <span class="words">
     <span class="pick">{print.pick}</span>
@@ -30,7 +36,7 @@
         : ''}
     </span>
   </span>
-</button>
+</svelte:element>
 
 <style>
   .ticketRow {
@@ -48,7 +54,7 @@
     text-align: left;
     transition: transform var(--duration-fast) var(--ease-out);
   }
-  .ticketRow:active {
+  button.ticketRow:active {
     transform: scale(0.98);
   }
   .settled {

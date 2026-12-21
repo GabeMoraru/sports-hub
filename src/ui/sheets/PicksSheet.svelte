@@ -67,7 +67,7 @@
               onchange={(event) => setStake(chipsIn(event), pick.key)}
             />
           </label>
-          {#if pick.canBoost && view.boostsLeft > 0}
+          {#if pick.canBoost}
             <button
               class={['button toggle', pick.isBoosted && 'on']}
               aria-pressed={slip.boostOn === pick.key}

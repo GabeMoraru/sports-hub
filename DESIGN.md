@@ -9,6 +9,7 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
+  This season stands on top; under it each past season is one piece, the hardest thing it won.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -74,6 +75,7 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.
+- Results not seen yet leave my own lamps dark, won or lost alike. The bet slip still says the true amount.
 - Real team logos sit in a shield holder (`TeamShield.svelte`); without one, the abbreviation in the team's colors.
 
 ## Limits

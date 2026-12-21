@@ -1,15 +1,17 @@
-<!-- Another member through my eyes: our head-to-head, their season, and the bets I may see, to tail if I like one.
+<!-- Another member through my eyes: our head-to-head, their season and the ones before it, and the bets I may see, to tail if I like one.
      Stakes and their bankroll stay hidden until betting closes. -->
 <script lang="ts">
-  import {hub, memberById, recordAgainst} from '../../app/hub.svelte.ts';
-  import {standingOf} from '../../app/mySeason.ts';
+  import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
+  import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
+  import {shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
   import {ordinal, recordWords, signed} from '../parts/mine/progressWords.ts';
   import SeenBet from '../parts/mine/SeenBet.svelte';
-  import {TIER_NAMES} from '../parts/mine/trophies.ts';
+  import {finishWords, honourList, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
+  import WeekBars from '../parts/mine/WeekBars.svelte';
   import OfflineLine from '../parts/OfflineLine.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
 
@@ -20,7 +22,13 @@
   const meetings = $derived(record.wins + record.losses + record.ties);
   const standing = $derived(standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
-  const chips = $derived(hub.bankrolls[memberId]);
+  const chips = $derived(isMe ? (shownChips() ?? undefined) : hub.bankrolls[memberId]);
+  $effect(() => showHistory(memberId));
+  // others' weeks are known once they are final; mine are all on my profile
+  const season = $derived(isMe ? null : seasonOf(memberId));
+  const hasWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0));
+  const earned = $derived(season ? trophyPlaces(season.honours, () => false).filter((place) => place.isEarned) : []);
+  const nameOf = (id: string) => (id === hub.memberId ? 'You' : (memberById(id)?.username ?? null));
   const isOpenWeek = $derived(hub.week?.status === 'open');
   const bets = $derived(hub.otherBets?.filter((bet) => bet.memberId === memberId) ?? null);
   const closes = $derived(
@@ -88,6 +96,33 @@
         <dd class="bankroll"><FlapCard face={figure(chips === undefined ? '' : chips.toLocaleString('en-US'))} /></dd>
       </div>
     </dl>
+
+    {#if season && hasWeeks}
+      <SectionHeading title="Profit by week" />
+      <WeekBars weeks={season.weeks} />
+      {#if earned.length}
+        <dl>
+          {#each earned as { id, title, note } (id)}
+            <div>
+              <dt>{title}</dt>
+              <dd class="small">{note}</dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
+    {/if}
+    {#if season?.past.length}
+      <SectionHeading title="Past seasons" />
+      <ul class="past">
+        {#each season.past as past (past.seasonId)}
+          <li>
+            <strong>Season {past.number}</strong>
+            <p>{finishWords(past, memberId, nameOf)}</p>
+            {#if honourList(past)}<p>Took {honourList(past)}.</p>{/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     {#if !isMe}
       <SectionHeading title="Bets this week" />
@@ -170,6 +205,18 @@
     margin: 0;
     font: var(--font-ticket-row);
     font-stretch: var(--width-figure);
+  }
+  .small {
+    font: var(--font-callout);
+    text-align: right;
+  }
+  .past li {
+    font: var(--font-callout);
+    color: var(--color-text-muted);
+  }
+  .past strong {
+    font: var(--font-headline);
+    color: var(--color-text);
   }
   .bankroll {
     width: 78px;

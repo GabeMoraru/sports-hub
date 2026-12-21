@@ -1,26 +1,32 @@
-<!-- Profile: my season, worth being proud of. The trophy case with my season ticket, profit by week, the best win, and my record
-     against everyone. Settings opens from the bar. -->
+<!-- Profile: my season, worth being proud of, and the ones before it. The trophy case with my season ticket, profit by week,
+     the best win, and my record against everyone. What waits in the results says nothing here. Settings opens from the bar. -->
 <script lang="ts">
-  import {hub, me} from '../../app/hub.svelte.ts';
+  import {hub, me, memberById, showHistory} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
   import {ordinal, recordWords, signed} from '../parts/mine/progressWords.ts';
   import Rivals from '../parts/mine/Rivals.svelte';
-  import {casePieces, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
+  import {casePieces, pastPlaces, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
   import TrophyCase from '../parts/mine/TrophyCase.svelte';
   import WeekBars from '../parts/mine/WeekBars.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import {printOfBet} from '../parts/ticketPrint.ts';
+  import {printOfKept} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {openSettings, openTicket, openUsername} from '../sheets/index.ts';
 
+  $effect(() => (hub.memberId ? showHistory(hub.memberId) : undefined));
+  // the case is built once: with the past seasons in it, unless the server can't be asked
+  const isHistoryIn = $derived(hub.isOffline || hub.isStale || hub.history[hub.memberId ?? ''] !== undefined);
   const member = $derived(me());
   const season = $derived(mySeason());
   const standing = $derived(standingOf(hub.memberId));
   const total = $derived(hub.standings?.length ?? 0);
-  const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0));
+  const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0 || week.isHeld));
+  const isTotalHeld = $derived(!!season?.weeks.some((week) => week.isHeld && week.when === 'past'));
+  const isOnPhone = (betId: string) => !!hub.myBets?.some((bet) => bet.id === betId);
+  const nameOf = (memberId: string) => memberById(memberId)?.username ?? null;
   const ticketLabel = $derived(
     member
       ? `${TIER_NAMES[member.tier]} season ticket for ${member.username}` +
@@ -36,22 +42,24 @@
     </button>
   {/snippet}
 
-  {#if member && season && hub.standings}
+  {#if member && season && hub.standings && isHistoryIn}
     <TrophyCase
-      pieces={casePieces(season.honours, member, standing, total)}
-      places={trophyPlaces(season.honours)}
+      pieces={casePieces(season.honours, member, standing, total, season.past)}
+      places={[...trophyPlaces(season.honours, isOnPhone), ...pastPlaces(season.past, member.id, nameOf)]}
       {ticketLabel}
     >
       <button class="button" id="changeUsername" onclick={openUsername}><Icon name="pencil" />Change username</button>
     </TrophyCase>
 
     <SectionHeading title="Profit by week">
-      {#snippet aside()}{standing && playedWeeks ? `${signed(standing.totalProfit)} on finished weeks` : ''}{/snippet}
+      {#snippet aside()}{standing && playedWeeks && !isTotalHeld
+          ? `${signed(standing.totalProfit)} on finished weeks`
+          : ''}{/snippet}
     </SectionHeading>
     {#if playedWeeks}
       <WeekBars weeks={season.weeks} />
       {#if !season.isWhole}
-        <p class="note">Weeks further back than your last 100 bets aren’t shown.</p>
+        <p class="note">Weeks from before Sports Hub kept them aren’t shown.</p>
       {/if}
     {:else}
       <p class="note">Your first settled bet starts this chart.</p>
@@ -64,7 +72,7 @@
     </SectionHeading>
     {#if season.bestWin}
       {const best = $derived(season.bestWin)}
-      <TicketRow print={printOfBet(best)} onclick={() => openTicket(best.id)} />
+      <TicketRow print={printOfKept(best)} onclick={isOnPhone(best.id) ? () => openTicket(best.id) : undefined} />
     {:else}
       <p class="note">Your biggest winner of the season is kept here.</p>
     {/if}

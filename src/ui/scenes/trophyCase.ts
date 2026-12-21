@@ -1,4 +1,4 @@
-/* The trophy case: the season ticket and every trophy earned, as pressed foil on one canvas. It draws only while
+/* The trophy case: the season ticket, every trophy earned and the past seasons under them, as pressed foil on one canvas. It draws only while
    something moves: the light (a finger, the phone's tilt, the page scrolling by), the foil being pressed on when the
    case first shows, or a piece picked up. Reduced motion: the finished pieces under a light that stays put. */
 import {Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene as ThreeScene, Vector2} from 'three';
@@ -6,7 +6,7 @@ import type {SceneContext, SceneModule} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
 import {drawShards, drawTrophy, loadTrophyFonts, type TrophyPiece} from './trophyArt.ts';
 import {CAMERA_Z, createFoil, SHADOW_SPREAD, shardTexture, type Foil} from './trophyFoil.ts';
-import {HELD, layoutCase, OUTLINES, type Place} from './trophyShapes.ts';
+import {HELD, layoutCase, OUTLINES, type CaseCounts, type Place} from './trophyShapes.ts';
 
 /** what the page around the case tells it */
 export interface CaseControls {
@@ -53,16 +53,16 @@ interface Standing {
 
 export function trophyCase(
   pieces: readonly CasePiece[],
-  places: number,
+  counts: CaseCounts,
   connect: (controls: CaseControls) => void,
 ): SceneModule {
-  return {default: (context) => createCase(context, pieces, places, connect)};
+  return {default: (context) => createCase(context, pieces, counts, connect)};
 }
 
 async function createCase(
   context: SceneContext,
   pieces: readonly CasePiece[],
-  places: number,
+  counts: CaseCounts,
   connect: (controls: CaseControls) => void,
 ) {
   const {renderer, fit, dispose: disposeRenderer} = createThreeRenderer(context);
@@ -76,7 +76,7 @@ async function createCase(
   const lightX = spring(REST_LIGHT.x);
   let scrollShare = 0;
   let heldId: string | null = null;
-  let layout = layoutCase(context.width, places);
+  let layout = layoutCase(context.width, counts);
   let isDisposed = false;
 
   await loadTrophyFonts();
@@ -106,7 +106,7 @@ async function createCase(
   }
 
   function measure() {
-    layout = layoutCase(context.width, places);
+    layout = layoutCase(context.width, counts);
     camera.fov = (2 * Math.atan(context.height / 2 / CAMERA_Z) * 180) / Math.PI;
     camera.aspect = context.width / context.height;
     camera.updateProjectionMatrix();

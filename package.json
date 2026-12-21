@@ -22,6 +22,7 @@
     "test:rules": "npx --yes firebase-tools@15.40.0 emulators:exec --only firestore,database --project demo-sports-hub \"node test/support/rules.js\"",
     "test:server": "npm run typecheck:server && npx --yes firebase-tools@15.40.0 emulators:exec --only firestore,database --project demo-sports-hub \"npm --prefix functions test\"",
     "deploy:server": "node scripts/deploy-server.js",
+    "correct-week": "node functions/scripts/correct-week.js",
     "remove-account": "node functions/scripts/remove-account.js",
     "assets": "node scripts/assets.js"
   },

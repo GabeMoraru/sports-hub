@@ -24,6 +24,7 @@
   const settled = $derived(mySettledWeeks());
   /** out of chips with nothing in play: no way to bet, so nothing asks for one */
   const isOut = $derived(!!myWeek()?.isOut);
+  const isHeld = $derived(!!myWeek()?.isHeld);
   const waiting = $derived(unseenResults().length);
   const openCount = $derived(open.offers.length + open.held.length + open.live.length + open.upcoming.length);
   const sections = $derived(
@@ -73,6 +74,8 @@
       {:else}
         {#if isOut}
           <EmptyState title="No open tickets" text="That’s your week. How each ticket went is under Settled." />
+        {:else if isHeld}
+          <EmptyState title="No open tickets" text="Your results are in. See how they went first." />
         {:else}
           <EmptyState title="No open tickets" text="Pick a price on the odds board and your ticket prints here.">
             {#snippet action()}<button class="button" onclick={() => openTab('odds')}>See the odds</button>{/snippet}
@@ -84,7 +87,7 @@
     <div class="panel" in:rise>
       {#each settled as { weekId, title, profit, bets } (weekId)}
         <section>
-          <SectionHeading {title}>{#snippet aside()}{signed(profit)}{/snippet}</SectionHeading>
+          <SectionHeading {title}>{#snippet aside()}{profit === null ? '' : signed(profit)}{/snippet}</SectionHeading>
           <ul class="rows">
             {#each bets as bet (bet.id)}
               <li><TicketRow print={rowPrint(bet)} onclick={() => openTicket(bet.id)} /></li>

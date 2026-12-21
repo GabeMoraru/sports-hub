@@ -1,5 +1,5 @@
 <!-- Profit by week: a bar up or down from the even line, its number at its end. A week that did not count is hollow; one
-     still being played says so; one not played yet, or not known, is only its place. -->
+     still being played says so; one with results to see first is a blank flap; one not played yet, or not known, is only its place. -->
 <script lang="ts">
   import type {SeasonWeek} from '../../../model/honours.ts';
   import {signed} from './progressWords.ts';
@@ -16,9 +16,10 @@
   const hasUncounted = $derived(weeks.some((week) => week.when === 'past' && week.settledBets > 0 && !week.isCounted));
   const heightOf = (profit: number) => Math.max(SHORTEST, Math.abs(profit) * perChip);
 
-  function spoken({number, when, profit, isCounted, settledBets}: SeasonWeek): string {
+  function spoken({number, when, profit, isHeld, isCounted, settledBets}: SeasonWeek): string {
     if (when === 'ahead') return `Week ${number}: not played yet`;
-    if (profit === null) return `Week ${number}: not on this phone`;
+    if (isHeld) return `Week ${number}: shows after your results`;
+    if (profit === null) return `Week ${number}: ${when === 'now' ? 'still going' : 'not known'}`;
     if (when === 'past' && !settledBets) return `Week ${number}: no bets`;
     const note = when === 'now' ? ', still going' : isCounted ? '' : ', did not count';
     return `Week ${number}: ${signed(profit)} chips${note}`;
@@ -32,7 +33,9 @@
     <li>
       <span class="srOnly">{spoken(week)}</span>
       <span class="plot" aria-hidden="true">
-        {#if profit !== null && isPlayed}
+        {#if week.isHeld}
+          <span class="faceDown"></span>
+        {:else if profit !== null && isPlayed}
           <span
             class={['bar', profit < 0 ? 'down' : 'up', !week.isCounted && 'hollow']}
             style:height="{heightOf(profit)}px"
@@ -77,6 +80,17 @@
     margin-left: -11px;
     --tone: var(--color-success);
     background: var(--tone);
+  }
+  .faceDown {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--above) + 5px);
+    width: 26px;
+    height: 30px;
+    margin-left: -13px;
+    border-radius: var(--radius-flap);
+    background: linear-gradient(var(--color-flap-top) 50%, var(--color-flap) 50%);
+    box-shadow: var(--shadow-recess);
   }
   .up {
     bottom: calc(var(--below) + 20px);

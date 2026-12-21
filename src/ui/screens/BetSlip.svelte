@@ -106,6 +106,9 @@
     clearSlip();
   });
 
+  const boostWords = $derived(
+    view.picks[0]?.hasGameBoost ? 'the boosted game’s own' : `${view.boostsLeft} left this week`,
+  );
   const hasBoost = $derived(view.canBoost && view.picks.length === 1 && isEditing);
 </script>
 
@@ -166,7 +169,7 @@
               in:popIn
               out:popOut
               aria-pressed={!!slip.boostOn}
-              aria-label="{BOOST_PERCENT}% boost, {view.boostsLeft} left this week"
+              aria-label="{BOOST_PERCENT}% boost, {boostWords}"
               onclick={() => setBoost(!slip.boostOn)}
             >
               {BOOST_PERCENT}% boost

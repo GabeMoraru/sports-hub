@@ -1,4 +1,5 @@
 /* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {MemberHistory} from '../model/honours.ts';
 import type {
   Bet,
   FeedItem,
@@ -35,6 +36,8 @@ export interface HubState {
   bracket: PlayoffMatch[] | null;
   headToHead: HeadToHead[] | null;
   feed: FeedItem[] | null;
+  /** by member, while `showHistory` asks for it; missing while it loads */
+  history: Record<string, MemberHistory | null>;
 }
 
 export const emptyHub = () => ({
@@ -57,4 +60,5 @@ export const emptyHub = () => ({
   bracket: null,
   headToHead: null,
   feed: null,
+  history: {},
 });

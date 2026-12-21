@@ -34,6 +34,10 @@ service cloud.firestore {
     match /seasons/{seasonId} {
       allow read: if isMember();
     }
+    // a member's final weeks and finished seasons: written when a week's results are, so never early
+    match /history/{memberId} {
+      allow get: if isMember();
+    }
     match /feed/{itemId} {
       allow read: if isMember();
     }

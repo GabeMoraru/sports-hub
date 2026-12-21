@@ -1,11 +1,13 @@
 // The week's clock: opening, closing, finishing, a crash in the middle, and a whole season to its champion.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import type {MemberHistory} from '../../src/model/honours.ts';
 import type {Game, Member, WeekResult} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
 import {findOverdueGames, settleDueGames} from '../src/bets/settle.ts';
 import {HOUR, MINUTE, type Server, type StoredWeek} from '../src/server.ts';
-import type {StoredSeason} from '../src/weeks/finalizeWeek.ts';
+import {correctWeek} from '../src/weeks/correctWeek.ts';
+import type {StoredSeason} from '../src/weeks/season.ts';
 import {createWeekMemory, runWeeks} from '../src/weeks/runWeeks.ts';
 import {
   addGame,
@@ -29,6 +31,7 @@ import {
 
 const run = (hub: Server = server) => runWeeks(hub, createWeekMemory());
 const week = (id = 's1-w1') => read<StoredWeek>('weeks/' + id);
+const history = (id: string) => read<MemberHistory>('history/' + id);
 const season = (id = 's1') => read<StoredSeason>('seasons/' + id);
 
 test('the first week opens with chips for everyone and closes at Monday’s first game', async () => {
@@ -90,6 +93,7 @@ async function playedWeek() {
 const outcome = async () => ({
   results: (await week())?.results?.toSorted((a, b) => (a.memberId < b.memberId ? -1 : 1)),
   season: await season(),
+  history: [await history('ann'), await history('ben')],
   ann: await chipsOf('ann'),
   ben: await chipsOf('ben'),
 });
@@ -132,6 +136,62 @@ test('Tuesday’s results, standings, records and news', async () => {
   assert.equal((await week('s1-w2'))?.status, 'open');
   assert.equal(await chipsOf('ann', 's1-w2'), 1000);
   assert.ok(await isLedgerRight('ann'));
+  const {1: annWeek} = (await history('ann'))!.seasons.s1.weeks;
+  const {kept, ...numbers} = annWeek;
+  assert.deepEqual(numbers, {
+    number: 1,
+    profit: 680,
+    settledBets: 5,
+    isCounted: true,
+    wins: 5,
+    losses: 0,
+    pushes: 0,
+  });
+  assert.deepEqual([kept.length, kept[0].picks.length, kept[0].payout], [1, 1, 286]);
+  assert.deepEqual((await history('ben'))?.seasons.s1.weeks[1].kept, []);
+  assert.equal((await history('ben'))?.seasons.s1.end, null);
+});
+
+test('a final week says nothing before it is final, and a late correction puts everything right', async () => {
+  await playedWeek();
+  assert.equal(await history('ann'), undefined);
+  await assert.rejects(correctWeek(server, 's1-w1'), /not final/);
+  setClock(NEXT_TUESDAY + MINUTE);
+  await run();
+  await run();
+  const before = await outcome();
+  await server.firestore.doc('feed/s1-w1:weeklyWinner').update({reactions: {fire: ['ben']}});
+  assert.deepEqual(await correctWeek(server, 's1-w1'), {unreadGames: [], changed: []});
+  assert.deepEqual(await outcome(), before, 'nothing to correct, nothing changes');
+
+  // three of the scores were wrong: the away side had covered. One game has left the feed.
+  for (const id of ['401', '402', '403'])
+    feeds.games.set(id, {...(feeds.games.get(id) as Game), homeScore: 100, awayScore: 130});
+  feeds.games.delete('405');
+  const {unreadGames, changed} = await correctWeek(server, 's1-w1');
+  assert.deepEqual(unreadGames, ['405']);
+  assert.deepEqual(changed.map(({memberId, before: was, after}) => [memberId, was, after]).toSorted(), [
+    ['ann', 680, -178],
+    ['ben', -750, 108],
+  ]);
+  const after = await outcome();
+  assert.deepEqual(
+    after.season?.standings.map(({memberId}) => memberId),
+    ['ben', 'ann'],
+  );
+  assert.equal(after.season?.headToHead[0].memberId, 'ben');
+  assert.deepEqual(
+    after.history.map((one) => [one?.seasons.s1.weeks[1].profit, one?.seasons.s1.weeks[1].wins]),
+    [
+      [-178, 2],
+      [108, 3],
+    ],
+  );
+  assert.ok((await isLedgerRight('ann')) && (await isLedgerRight('ben')));
+  const news = await read<{memberId: string; reactions: object}>('feed/s1-w1:weeklyWinner');
+  assert.deepEqual([news?.memberId, news?.reactions], ['ben', {fire: ['ben']}]);
+  assert.equal((await week('s1-w2'))?.status, 'open', 'the week being played goes on');
+  assert.equal(await chipsOf('ann', 's1-w2'), 1000);
 });
 
 test('a week close that crashes at any step ends the same when run again', async () => {
@@ -243,6 +303,24 @@ test('a season runs to its champion, moves the tiers and starts the next', async
   assert.equal((await read<Member>('members/dan'))?.tier, 'bronze');
   assert.equal((await week('s2-w1'))?.status, 'open');
   assert.equal((await read<{text: string}>('feed/s1-w9:champion'))?.text, 'won the season');
+  const kept = async (id: string) => (await history(id))?.seasons.s1;
+  assert.deepEqual((await kept('ann'))?.end, {rank: 1, members: 4, isInPlayoffs: true, championId: 'ann'});
+  assert.deepEqual((await kept('dan'))?.end, {rank: 4, members: 4, isInPlayoffs: true, championId: 'ann'});
+  assert.equal(Object.keys((await kept('ann'))?.weeks ?? {}).length, 9);
+
+  // the final was scored wrong: the cup changes hands, the regular season stays, the new season goes on
+  const nextSeason = await season('s2');
+  const {firestore} = server;
+  await firestore.doc('ledger/s1-w9-ann:payout').update({chips: 50});
+  await correctWeek(server, 's1-w9');
+  const corrected = await season();
+  assert.equal(corrected?.bracket.at(-1)?.winnerId, 'ben');
+  assert.deepEqual(corrected?.standings, done?.standings);
+  for (const id of ['ann', 'dan']) assert.equal((await kept(id))?.end?.championId, 'ben');
+  assert.equal((await read<{memberId: string}>('feed/s1-w9:champion'))?.memberId, 'ben');
+  assert.deepEqual((await season('s2'))?.standings, nextSeason?.standings);
+  assert.deepEqual((await season('s2'))?.headToHead, corrected?.headToHead);
+  assert.equal((await read<Member>('members/ann'))?.tier, 'silver', 'tiers stay as they were given');
 });
 
 test('a feed that has been down since before the last game ended holds the week open, not for ever', async () => {

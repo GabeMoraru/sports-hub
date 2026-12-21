@@ -129,6 +129,7 @@ test('removing an account takes everything of theirs and nothing of others’', 
   await addGame('401');
   setSpread('401');
   for (const id of ['u1', 'u2']) await placeBet(server, id, slip('401', {isShared: true}));
+  for (const id of ['u1', 'u2']) await server.firestore.doc('history/' + id).set({memberId: id, seasons: {}});
   await server.firestore.doc('users/u1/docs/x').set({updatedAt: 1, j: '{}'});
   const deleted: string[] = [];
   const auth = {
@@ -139,7 +140,7 @@ test('removing an account takes everything of theirs and nothing of others’', 
   await removeAccount(server, auth, 'CASEY');
   await assert.rejects(removeAccount(server, auth, 'casey'), /Nobody/);
   assert.deepEqual(deleted, ['u1']);
-  for (const name of ['bets', 'publicBets', 'ledger', 'feed']) {
+  for (const name of ['bets', 'publicBets', 'ledger', 'feed', 'history']) {
     const {docs} = await server.firestore.collection(name).get();
     assert.ok(docs.length > 0 && docs.every((found) => found.data().memberId === 'u2'), name);
   }
