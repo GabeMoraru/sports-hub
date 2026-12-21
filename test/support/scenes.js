@@ -158,6 +158,15 @@ export function showScene(name) {
     case 'homeResultsWaiting':
       showHome({myBets: [...justSettled(), ...loaded.myBets.filter((bet) => !bet.settledAt)]});
       break;
+    // last week's results and this week's, none of them seen yet
+    case 'betsResultsWaiting':
+    case 'profileResultsWaiting':
+      hub.myBets = [
+        ...justSettled().filter((bet) => /w[56]$/.test(bet.weekId)),
+        ...loaded.myBets.filter((bet) => !bet.settledAt || !/w[56]$/.test(bet.weekId)),
+      ];
+      navigator.resetTo(home, {screen: name === 'betsResultsWaiting' ? 'bets' : 'profile'});
+      break;
     case 'homeBroke':
       showHome({chips: 0, myBets: loaded.myBets.filter((bet) => bet.status === 'lost')});
       break;
@@ -241,6 +250,10 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       requestAnimationFrame(() => document.querySelector('#screen-profile .place.earned')?.click());
       break;
+    case 'pastSeasonHeld':
+      navigator.resetTo(home, {screen: 'profile'});
+      requestAnimationFrame(() => [...document.querySelectorAll('#screen-profile .place.earned')].at(-1)?.click());
+      break;
     case 'username':
       navigator.resetTo(home, {screen: 'profile'});
       void T.openUsername();
@@ -287,6 +300,8 @@ export const SCENES = [
   'champion',
   'homeFirstWeek',
   'homeResultsWaiting',
+  'betsResultsWaiting',
+  'profileResultsWaiting',
   'homeBroke',
   'homeClosed',
   'homePlayoffs',
@@ -300,6 +315,7 @@ export const SCENES = [
   'betsOffer',
   'ticket',
   'trophyHeld',
+  'pastSeasonHeld',
   'username',
   'member',
 ];

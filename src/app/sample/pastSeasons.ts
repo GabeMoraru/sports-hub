@@ -38,7 +38,7 @@ export function memberHistories(members: readonly Member[], earlier: readonly Be
   const mine = recordsOf(earlier);
   const champions = {s2: idOf('ChalkWitch'), s1: ME};
   const end = (index: number, championId: string, memberId: string): SeasonEnd => {
-    const rank = memberId === championId ? 1 : 2 + ((index * 5 + 6) % (members.length - 1));
+    const rank = memberId === championId ? 1 : 2 + ((index * 5 + 8) % (members.length - 1));
     return {rank, members: members.length, isInPlayoffs: rank <= 4, championId};
   };
   return Object.fromEntries(

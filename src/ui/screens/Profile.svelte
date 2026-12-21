@@ -23,7 +23,7 @@
   const season = $derived(mySeason());
   const standing = $derived(standingOf(hub.memberId));
   const total = $derived(hub.standings?.length ?? 0);
-  const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0));
+  const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0 || week.isHeld));
   const isTotalHeld = $derived(!!season?.weeks.some((week) => week.isHeld && week.when === 'past'));
   const isOnPhone = (betId: string) => !!hub.myBets?.some((bet) => bet.id === betId);
   const nameOf = (memberId: string) => memberById(memberId)?.username ?? null;

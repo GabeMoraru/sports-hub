@@ -146,10 +146,8 @@
   {/if}
 
   <div class={['words', held && 'hushed']} inert={!!held}>
-    {#if layout.pastHeading !== null}
-      <h3 class="pastHeading" style:top="{layout.pastHeading}px">Past seasons</h3>
-    {/if}
     {#each places as place, index (place.id)}
+      {#if index === counts.season}<h3 class="pastHeading" style:top="{layout.pastHeading}px">Past seasons</h3>{/if}
       {const at = $derived(layout.places[index])}
       {const column = $derived((width - 24) / 3)}
       <svelte:element

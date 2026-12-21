@@ -179,7 +179,18 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           headToHead: listOf<HeadToHead>(stored?.headToHead),
         }),
       ),
-    watchHistory: (memberId, next) => document<MemberHistory>('history/' + memberId, next),
+    watchHistory(memberId, next) {
+      const path = 'history/' + memberId;
+      return backend.watchDocument(
+        path,
+        (data) => next(data as MemberHistory | null),
+        (error) => {
+          // a server that does not keep histories yet: the phone's own bets still say something
+          failed(path)(error);
+          next(null);
+        },
+      );
+    },
     watchFeed: (next) => documents<FeedItem>('feed', {orderBy: ['at', 'desc'], limit: FEED_LIMIT}, next),
     watching: (gameId) => (user ? backend.setWhileConnected(`watching/${gameId}/${user.uid}`) : () => {}),
     openGame: async (gameId) => void (await call('openGame', {gameId})),

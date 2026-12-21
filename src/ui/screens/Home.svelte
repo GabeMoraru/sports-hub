@@ -14,8 +14,7 @@
   import {navigator, openTab} from '../../app/navigation.ts';
   import {shownFeed, unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
-  import {isUnsettled} from '../../model/limits.ts';
-  import {BOOST_PERCENT} from '../../model/odds.ts';
+  import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import CountedWeek from '../parts/CountedWeek.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -134,7 +133,7 @@
 
     {#if boosted}
       {#snippet boostNote()}{mine?.isGameBoostLeft
-          ? `One extra ${BOOST_PERCENT}% boost, only here`
+          ? `On top of your ${BOOSTS_PER_WEEK} this week`
           : 'Extra boost used'}{/snippet}
       <SectionHeading title="Boosted game" aside={boostNote} />
       <div class="boosted">

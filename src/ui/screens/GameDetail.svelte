@@ -80,7 +80,7 @@
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
       {#if hasOwnBoost(gameId)}
-        <p class="news" transition:fold>This week’s boosted game: one extra {BOOST_PERCENT}% boost, only here.</p>
+        <p class="news" transition:fold>Boosted game: an extra {BOOST_PERCENT}% boost, only here.</p>
       {/if}
       <div class="offline"><OfflineLine /></div>
       {#if game.state === 'final'}

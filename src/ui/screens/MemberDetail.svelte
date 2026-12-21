@@ -118,7 +118,7 @@
           <li>
             <strong>Season {past.number}</strong>
             <p>{finishWords(past, memberId, nameOf)}</p>
-            {#if past.honours.length}<p>Took {honourList(past)}.</p>{/if}
+            {#if honourList(past)}<p>Took {honourList(past)}.</p>{/if}
           </li>
         {/each}
       </ul>

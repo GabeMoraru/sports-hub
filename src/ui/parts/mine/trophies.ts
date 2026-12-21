@@ -113,18 +113,24 @@ const inShort = ({kind, bet, week}: Honour): string => {
   if (kind === 'longshot') return `a longshot at ${formatPrice(bet?.price ?? 0)}`;
   if (kind === 'parlay') return `a ${bet?.picks.length}-leg parlay`;
   if (kind === 'allIn') return `an All In for ${bet ? profitOf(bet) : ''}`;
-  return kind === 'playoffs' ? 'a place in the playoffs' : 'the season itself';
+  return 'a place in the playoffs';
 };
 const listWords = new Intl.ListFormat('en', {type: 'conjunction'});
 
 /** "3rd of 12. ChalkWitch won it." */
 export function finishWords({end}: PastSeason, memberId: string, nameOf: (id: string) => string | null): string {
   const place = end.rank === null ? '' : `${ordinal(end.rank)} of ${end.members}`;
-  if (end.championId === memberId) return `Champion, ${place}`;
+  if (end.championId === memberId) return `Champion, ${place} in the regular season.`;
   const champion = end.championId && nameOf(end.championId);
-  return champion ? `${place}. ${champion} won it.` : place;
+  return champion ? `${place}. ${champion} won it.` : `${place}.`;
 }
-export const honourList = ({honours}: PastSeason) => listWords.format(honours.map(inShort));
+/** what else it left behind: a champion's place in the playoffs goes without saying. '' for nothing */
+export function honourList({honours}: PastSeason): string {
+  const isChampion = honours[0]?.kind === 'champion';
+  return listWords.format(
+    honours.filter(({kind}) => !isChampion || (kind !== 'champion' && kind !== 'playoffs')).map(inShort),
+  );
+}
 
 export function pastPlaces(
   seasons: readonly PastSeason[],
@@ -134,14 +140,13 @@ export function pastPlaces(
   return seasons.slice(0, PAST_SEASONS_SHOWN).map((season): TrophyPlace => {
     const {seasonId, number, end, honours} = season;
     const isChampion = end.championId === memberId;
+    const took = honourList(season);
     return {
       id: seasonId,
       shape: honours[0]?.kind ?? 'champion',
       title: `Season ${number}`,
       note: isChampion ? 'Champion' : `${ordinal(end.rank ?? 0)} of ${end.members}`,
-      story: honours.length
-        ? `${finishWords(season, memberId, nameOf)}${isChampion ? '.' : ''} You took ${honourList(season)}.`
-        : '',
+      story: [finishWords(season, memberId, nameOf), took && `You took ${took}.`].filter(Boolean).join(' '),
       isEarned: honours.length > 0,
       isPast: true,
       betId: null,

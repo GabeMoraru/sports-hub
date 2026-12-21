@@ -41,6 +41,7 @@
     border: 0;
     background: none;
     font: var(--font-caption);
+    white-space: nowrap;
     color: var(--color-text-muted);
   }
   .see {
