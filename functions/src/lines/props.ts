@@ -4,7 +4,17 @@ import type {Game, Market} from '../../../src/model/types.ts';
 import {isPropsReadCounted, type PropsAnswer} from '../feedSource.ts';
 import {carryOver} from '../feeds/index.ts';
 import {badRequest, Refusal} from '../refusal.ts';
-import {HOUR, isGameId, MINUTE, SECOND, readGames, serverNote, type Server, type StoredBoard, type StoredProps} from '../server.ts';
+import {
+  HOUR,
+  isGameId,
+  MINUTE,
+  SECOND,
+  readGames,
+  serverNote,
+  type Server,
+  type StoredBoard,
+  type StoredProps,
+} from '../server.ts';
 import {returnSgoEvents, sgoUseNote, spendSgoEvents, type SgoPurpose} from './sgoBudget.ts';
 
 const BROWSING_MAXIMUM_AGE = 10 * MINUTE;

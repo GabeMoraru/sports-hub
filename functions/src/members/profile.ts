@@ -63,8 +63,7 @@ export async function createProfile(
     transaction.create(found.ref, joined);
     transaction.create(claimed.ref, {memberId: uid, claimedAt: now});
     transaction.set(counted.ref, {count: count + 1});
-    if (fresh && !hasChips)
-      transaction.set(fresh.reference, fresh.bankroll).set(fresh.entryReference, fresh.entry);
+    if (fresh && !hasChips) transaction.set(fresh.reference, fresh.bankroll).set(fresh.entryReference, fresh.entry);
     transaction.set(firestore.doc('feed/joined:' + uid), {
       id: 'joined:' + uid,
       kind: 'memberJoined',

@@ -1,0 +1,152 @@
+// npm run deploy:server: sets up everything BACKEND.md does not ask the owner to click, then deploys. Safe to run again:
+// each step looks before it makes anything. Needs gcloud, signed in as the project's owner (Cloud Shell has both).
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
+const PROJECT = 'sports-hub-club';
+const REGION = 'us-central1';
+const DATABASE = PROJECT + '-default-rtdb';
+const TOPIC = 'billing-alerts';
+const BUDGET = 'Sports Hub limit';
+/** the same number as DISCONNECT_AT_DOLLARS in functions/src/billing.ts */
+const BUDGET_AMOUNT = 5;
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+const step = (text) => console.log('\n== ' + text);
+function run(command, args, {isQuiet = false} = {}) {
+  return execFileSync(command, args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: isQuiet ? ['ignore', 'pipe', 'pipe'] : ['inherit', 'inherit', 'inherit'],
+  });
+}
+/** true when the command succeeds: "is it there already?" */
+const isOk = (command, args) => spawnSync(command, args, {cwd: root, stdio: 'ignore'}).status === 0;
+const gcloud = (...args) => run('gcloud', [...args, '--project', PROJECT, '--quiet']);
+const ask = (...args) => run('gcloud', [...args, '--project', PROJECT, '--quiet'], {isQuiet: true}).trim();
+const has = (...args) => isOk('gcloud', [...args, '--project', PROJECT, '--quiet']);
+const FIREBASE = ['--yes', 'firebase-tools@15.40.0'];
+const firebase = (...args) => run('npx', [...FIREBASE, ...args, '--project', PROJECT]);
+
+step('Who is signed in');
+if (!isOk('gcloud', ['--version'])) throw new Error('gcloud is missing: run this in https://shell.cloud.google.com');
+if (!has('projects', 'describe', PROJECT)) throw new Error(`This Google account cannot see ${PROJECT}: gcloud auth login`);
+if (!isOk('npx', [...FIREBASE, 'apps:list', '--project', PROJECT]))
+  run('npx', [...FIREBASE, 'login', '--no-localhost', '--reauth']);
+const projectNumber = ask('projects', 'describe', PROJECT, '--format=value(projectNumber)');
+
+step('The Google services it uses');
+const services =
+  'cloudfunctions run cloudbuild artifactregistry eventarc pubsub cloudscheduler secretmanager firestore ' +
+  'firebasedatabase firebaserules firebasehosting identitytoolkit cloudbilling billingbudgets cloudresourcemanager';
+gcloud('services', 'enable', ...services.split(' ').map((name) => name + '.googleapis.com'));
+
+step('The databases');
+if (!has('firestore', 'databases', 'describe', '--database=(default)'))
+  gcloud('firestore', 'databases', 'create', '--database=(default)', '--location=' + REGION);
+const token = run('gcloud', ['auth', 'print-access-token'], {isQuiet: true}).trim();
+const instances = `https://firebasedatabase.googleapis.com/v1beta/projects/${projectNumber}/locations/${REGION}/instances`;
+const headers = {authorization: 'Bearer ' + token, 'content-type': 'application/json', 'x-goog-user-project': PROJECT};
+if (!(await fetch(`${instances}/${DATABASE}`, {headers})).ok) {
+  const created = await fetch(`${instances}?databaseId=${DATABASE}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({type: 'DEFAULT_DATABASE'}),
+  });
+  if (!created.ok) throw new Error('The Realtime Database could not be made: ' + (await created.text()));
+}
+
+step('The SportsGameOdds key');
+if (!has('secrets', 'versions', 'access', 'latest', '--secret=SGO_API_KEY')) {
+  console.log('Paste the key and press return. It stays hidden, and goes to Google Secret Manager only.');
+  firebase('functions:secrets:set', 'SGO_API_KEY');
+}
+
+step('The sign-in settings of the app');
+const configPath = root + 'app.config.ts';
+const config = readFileSync(configPath, 'utf8');
+if (/apiKey: ''/.test(config)) {
+  const listApps = () =>
+    JSON.parse(run('npx', [...FIREBASE, 'apps:list', 'WEB', '--json', '--project', PROJECT], {isQuiet: true})).result;
+  if (!listApps().length) firebase('apps:create', 'WEB', 'Sports Hub');
+  const {appId} = listApps()[0];
+  const answer = run('npx', [...FIREBASE, 'apps:sdkconfig', 'WEB', appId, '--json', '--project', PROJECT], {
+    isQuiet: true,
+  });
+  const {apiKey} = JSON.parse(answer).result.sdkConfig;
+  const line = `firebase: {
+    apiKey: '${apiKey}',
+    authDomain: '${PROJECT}.web.app',
+    projectId: '${PROJECT}',
+    appId: '${appId}',
+    databaseURL: 'https://${DATABASE}.firebaseio.com',
+  },`;
+  const filled = config.replace(/firebase: \{apiKey: ''.*\},/, line);
+  if (filled === config) throw new Error('app.config.ts has changed shape: fill in its firebase settings by hand');
+  writeFileSync(configPath, filled);
+  console.log(`These belong in the repository too (they are not secret). Send them to Claude:\n\n  ${line}\n`);
+}
+
+step('Building');
+const environment = root + `functions/.env.${PROJECT}`;
+if (!existsSync(environment)) writeFileSync(environment, 'MAX_MEMBERS=100\n');
+if (!existsSync(root + 'node_modules')) run('npm', ['ci']);
+run('npm', ['ci', '--prefix', 'functions']);
+run('npm', ['run', 'build']);
+
+step('The billing limit');
+if (!has('pubsub', 'topics', 'describe', TOPIC)) gcloud('pubsub', 'topics', 'create', TOPIC);
+const serviceAccount = `serviceAccount:${projectNumber}-compute@developer.gserviceaccount.com`;
+// what the functions run as: the last two let the kill switch see and cut the billing
+for (const role of [
+  'datastore.user',
+  'firebasedatabase.admin',
+  'eventarc.eventReceiver',
+  'run.invoker',
+  'cloudbuild.builds.builder',
+  'browser',
+  'billing.projectManager',
+])
+  ask('projects', 'add-iam-policy-binding', PROJECT, `--member=${serviceAccount}`, `--role=roles/${role}`, '--condition=None');
+const billingAccount = ask('billing', 'projects', 'describe', PROJECT, '--format=value(billingAccountName)').replace(
+  'billingAccounts/',
+  '',
+);
+if (!billingAccount) throw new Error('No billing account is linked: Firebase console, Upgrade to Blaze');
+const budgets = ask('billing', 'budgets', 'list', '--billing-account=' + billingAccount, '--format=value(displayName)');
+if (!budgets.split('\n').includes(BUDGET))
+  gcloud(
+    'billing',
+    'budgets',
+    'create',
+    '--billing-account=' + billingAccount,
+    '--display-name=' + BUDGET,
+    '--budget-amount=' + BUDGET_AMOUNT,
+    `--filter-projects=projects/${PROJECT}`,
+    '--threshold-rule=percent=0.2',
+    '--threshold-rule=percent=1.0',
+    `--notifications-rule-pubsub-topic=projects/${PROJECT}/topics/${TOPIC}`,
+  );
+
+step('Deploying');
+const deploy = () =>
+  isOkLoud('npx', [
+    ...FIREBASE,
+    'deploy',
+    '--only',
+    'firestore,database,functions,hosting',
+    '--force',
+    '--project',
+    PROJECT,
+  ]);
+function isOkLoud(command, args) {
+  return spawnSync(command, args, {cwd: root, stdio: 'inherit'}).status === 0;
+}
+if (!deploy()) {
+  // the first deploy of a new project often fails while Google hands out its own permissions
+  console.log('\nTrying once more in two minutes: a new project needs a moment.');
+  await new Promise((resolve) => setTimeout(resolve, 120_000));
+  if (!deploy()) throw new Error('The deploy failed: send Claude the lines above');
+}
+console.log(`\nDone: https://${PROJECT}.web.app`);

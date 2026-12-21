@@ -131,7 +131,6 @@ export async function writeBet(server: Server, transaction: Transaction, change:
     transaction.set(firestore.doc('feed/' + item.id), old ? {...item, at: old.at, reactions: old.reactions} : item);
   }
   // a corrected result takes back what it said before
-  for (const old of posted)
-    if (old.exists && !items.some((item) => item.id === old.id)) transaction.delete(old.ref);
+  for (const old of posted) if (old.exists && !items.some((item) => item.id === old.id)) transaction.delete(old.ref);
   return stored;
 }

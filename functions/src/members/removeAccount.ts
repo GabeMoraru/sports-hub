@@ -1,5 +1,5 @@
 /* Takes one person out: their sign-in, profile, name, bets and settings. Run by the owner from
-   scripts/remove-account.js, never by the app. Finished weeks keep the results others earned against them. */
+   functions/scripts/remove-account.js, never by the app. Finished weeks keep the results others earned against them. */
 import type {Auth} from 'firebase-admin/auth';
 import type {Member} from '../../../src/model/types.ts';
 import {usernameKey} from '../../../src/model/username.ts';

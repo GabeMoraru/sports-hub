@@ -86,7 +86,10 @@ test('two pollers never run at once, and a crashed one is replaced', async () =>
   const [one, two] = await Promise.all(['b', 'c'].map((holder) => holdLease(server, holder)));
   assert.ok(!one && !two);
   // "other" is still at work after the waiting time
-  const renewing = {...server, sleep: async (ms: number) => (await server.sleep(ms), void (await holdLease(server, 'other')))};
+  const renewing = {
+    ...server,
+    sleep: async (ms: number) => (await server.sleep(ms), void (await holdLease(server, 'other'))),
+  };
   assert.equal(await pollLive(renewing, 'a'), 'busy');
   assert.equal(feeds.reads.gameOdds, 0);
   // it crashed: its lease runs out
@@ -135,7 +138,7 @@ test('a worse price asks the bettor; walking away returns the stake', async () =
 
   const second = await placeBet(server, 'ann', liveSlip({}));
   assert.equal(second.status, 'pending');
-}, );
+});
 
 test('an unanswered offer runs out and the stake comes back', async () => {
   await setUp();

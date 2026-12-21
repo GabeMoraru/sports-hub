@@ -103,13 +103,25 @@ test('Tuesday’s results, standings, records and news', async () => {
   await run();
   const {results, season: after} = await outcome();
   assert.deepEqual(
-    results?.map(({profit, wins, losses, isCounted, settledBets}: WeekResult) => [profit, wins, losses, isCounted, settledBets]),
+    results?.map(({profit, wins, losses, isCounted, settledBets}: WeekResult) => [
+      profit,
+      wins,
+      losses,
+      isCounted,
+      settledBets,
+    ]),
     [
       [225, 1, 0, true, 5],
       [-250, 0, 1, true, 5],
     ],
   );
-  assert.deepEqual(after?.standings.map(({memberId, rank}) => [memberId, rank]), [['ann', 1], ['ben', 2]]);
+  assert.deepEqual(
+    after?.standings.map(({memberId, rank}) => [memberId, rank]),
+    [
+      ['ann', 1],
+      ['ben', 2],
+    ],
+  );
   assert.deepEqual(after?.headToHead[0], {memberId: 'ann', opponentId: 'ben', wins: 1, losses: 0, ties: 0});
   assert.equal((await read<{text: string}>('feed/s1-w1:weeklyWinner'))?.text, 'won the week with +225 chips');
   assert.equal((await week())?.status, 'final');

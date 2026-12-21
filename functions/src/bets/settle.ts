@@ -48,7 +48,13 @@ function voidPastPosted(bet: StoredBet, scoredAt: ReadonlyMap<string, readonly n
   const late = bet.legs.filter((leg, index) =>
     isPastPosted(bet, leg, scoredAt.get(leg.gameId) ?? [], [bet.lineMovedAt[index] ?? 0]),
   );
-  return late.length ? voidLegs(bet, late.map((leg) => leg.gameId), now) : bet;
+  return late.length
+    ? voidLegs(
+        bet,
+        late.map((leg) => leg.gameId),
+        now,
+      )
+    : bet;
 }
 
 /** the game as it stands now, and the statistics its props need */
@@ -58,12 +64,12 @@ async function readFacts(server: Server, settlement: Settlement, gameBets: reado
   if (!game || !isOver(game)) return null;
   const legs = gameBets.flatMap((bet) => bet.legs.filter((leg) => leg.gameId === gameId));
   const playerIds = [...new Set(legs.flatMap((leg) => (leg.prop ? [leg.prop.playerId] : [])))];
-  const players = game.state === 'final' && playerIds.length ? await server.feeds.boxScore(game, playerIds) : null;
-  const {id, state, homeScore, awayScore} = game;
-  const facts: GameFacts = {id, state, homeScore, awayScore, players};
+  const boxScore = game.state === 'final' && playerIds.length ? await server.feeds.boxScore(game, playerIds) : null;
+  const facts: GameFacts = {id: gameId, ...pickScore(game), players: null, ...boxScore};
   // a prop waits for the final box score, which can come minutes after the final score
-  return {game, facts, isWaitingForBoxScore: game.state === 'final' && playerIds.length > 0 && !players};
+  return {game, facts, isWaitingForBoxScore: game.state === 'final' && playerIds.length > 0 && !boxScore};
 }
+const pickScore = ({league, state, homeScore, awayScore}: Game) => ({league, state, homeScore, awayScore});
 
 /** when to look again: later and later, a last time just before the week is final, then never */
 async function nextLook(server: Server, checks: number, gameBets: readonly StoredBet[]): Promise<number | null> {
@@ -165,4 +171,3 @@ export async function findOverdueGames(server: Server): Promise<void> {
   for (const game of games) settlementDue(server, batch, game);
   await batch.commit();
 }
-

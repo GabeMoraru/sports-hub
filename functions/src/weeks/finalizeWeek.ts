@@ -75,7 +75,13 @@ export function advanceSeason(
   return {...season, standings, headToHead: records, seeds, bracket, isFinished};
 }
 
-function weekNews(week: StoredWeek, season: StoredSeason, before: StoredSeason, results: readonly WeekResult[], at: number) {
+function weekNews(
+  week: StoredWeek,
+  season: StoredSeason,
+  before: StoredSeason,
+  results: readonly WeekResult[],
+  at: number,
+) {
   const item = (kind: FeedKind, memberId: string, text: string, suffix: string = kind): FeedItem => ({
     id: `${week.id}:${suffix}`,
     kind,

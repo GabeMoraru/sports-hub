@@ -130,7 +130,7 @@ test('a prop waits for the final box score; a player who sat out gives the stake
   await findOverdueGames(server);
   await settleDueGames(server);
   assert.equal((await storedBet(played.id)).status, 'open');
-  feeds.boxScores.set('401', {7: {didPlay: true, stats: {points: 31}}});
+  feeds.boxScores.set('401', {7: {played: true, stats: {points: 31}}});
   passTime(3 * MINUTE);
   await settleDueGames(server);
   assert.equal((await storedBet(played.id)).status, 'won');

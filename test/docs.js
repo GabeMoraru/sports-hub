@@ -14,7 +14,7 @@ const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {
 const docs = tracked.filter((path) => /^[^/]+\.md$/.test(path));
 assert.ok(docs.includes('CLAUDE.md') && docs.includes('CLAUDE-KIT.md'), `expected the agent docs, found ${docs}`);
 const code = tracked.filter((path) =>
-  /^(src|test|public|scripts|brand|\.github|\.claude)\/.*\.(ts|js|mjs|svelte|css|json|yml|html|svg)$|^[^/]+\.(js|ts|json|html|rules)$/.test(
+  /^(src|functions|test|public|scripts|brand|\.github|\.claude)\/.*\.(ts|js|mjs|svelte|css|json|yml|html|svg)$|^[^/]+\.(js|ts|json|html|rules)$/.test(
     path,
   ),
 );

@@ -1,5 +1,4 @@
 /* The real feeds behind FeedSource: ESPN and SportsGameOdds (feeds/). */
-import type {PlayerLine} from '../../src/model/settlement.ts';
 import type {Game, League} from '../../src/model/types.ts';
 import {isPropsReadCounted, type FeedSource, type PropsAnswer, type PropsRequest} from './feedSource.ts';
 import {createEspn, createSgo, matchSgoGame, parseSgoEvent, type FetchLike, type RosterPlayer} from './feeds/index.ts';
@@ -64,18 +63,12 @@ export function createRealFeeds({fetch, now, sgoApiKey}: RealFeedsOptions): Feed
     async boxScore(game, playerIds) {
       const {isFinal, players} = await espn.boxScore(game.league, game.id);
       if (!isFinal) return null;
-      const lines: Record<string, PlayerLine> = {};
-      for (const [id, {played, stats}] of Object.entries(players)) lines[id] = {didPlay: played, stats};
-      // football lists only players with a statistic: the others are in the game's roster, played or not
       const isFootball = game.league === 'nfl' || game.league === 'ncaaf';
-      const unlisted = playerIds.filter((id) => !lines[id]);
-      if (isFootball && unlisted.length) {
-        const teams = [game.home.id, game.away.id];
-        const absent = await Promise.all(teams.map((teamId) => espn.didNotPlay(game.league, game.id, teamId)));
-        const didNotPlay = new Set(absent.flat());
-        for (const id of unlisted) lines[id] = {didPlay: !didNotPlay.has(id), stats: {}};
-      }
-      return lines;
+      // football lists only players with a statistic: who sat out is in the game's roster
+      if (!isFootball || playerIds.every((id) => players[id])) return {players};
+      const teams = [game.home.id, game.away.id];
+      const absent = await Promise.all(teams.map((teamId) => espn.didNotPlay(game.league, game.id, teamId)));
+      return {players, didNotPlay: absent.flat()};
     },
   };
 }

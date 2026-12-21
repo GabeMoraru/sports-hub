@@ -12,8 +12,16 @@
       "collectionGroup": "bets",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "isRevealed", "order": "ASCENDING"},
+        {"fieldPath": "isPublic", "order": "ASCENDING"},
         {"fieldPath": "revealAt", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "bets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "isUnsettled", "order": "ASCENDING"},
+        {"fieldPath": "lastGameStartsAt", "order": "ASCENDING"}
       ]
     },
     {
@@ -25,5 +33,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {"collectionGroup": "boards", "fieldPath": "games", "indexes": []},
+    {"collectionGroup": "boards", "fieldPath": "markets", "indexes": []},
+    {"collectionGroup": "props", "fieldPath": "markets", "indexes": []},
+    {"collectionGroup": "seasons", "fieldPath": "headToHead", "indexes": []},
+    {"collectionGroup": "weeks", "fieldPath": "results", "indexes": []}
+  ]
 }

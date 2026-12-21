@@ -68,7 +68,7 @@ const source: FeedSource = {
     return {games: [{gameId: game.id, sgoEventId: 'event-' + game.id, markets}], events};
   },
   plays: async (_league, gameId) => feeds.plays.get(gameId) ?? [],
-  boxScore: async ({id}) => feeds.boxScores.get(id) ?? null,
+  boxScore: async ({id}) => (feeds.boxScores.has(id) ? {players: feeds.boxScores.get(id) ?? null} : null),
 };
 export const server: Server = {
   firestore,
@@ -146,7 +146,11 @@ export async function addGame(id: string, change: Partial<Game> = {}): Promise<G
   return game;
 }
 /** a point spread, home at `line`; live when asked */
-export function setSpread(gameId: string, price = -110, {line = -3.5, live = false, status = 'open' as Market['status']} = {}) {
+export function setSpread(
+  gameId: string,
+  price = -110,
+  {line = -3.5, live = false, status = 'open' as Market['status']} = {},
+) {
   const id = `${gameId}:spread${live ? ':live' : ''}`;
   const market: Market = {
     id,
@@ -190,7 +194,9 @@ export async function ledgerOf(memberId: string) {
 }
 /** the bankroll always equals the ledger */
 export async function isLedgerRight(memberId: string, weekId = WEEK_ID) {
-  const sum = (await ledgerOf(memberId)).filter((e) => e.weekId === weekId).reduce((total, {chips}) => total + chips, 0);
+  const sum = (await ledgerOf(memberId))
+    .filter((e) => e.weekId === weekId)
+    .reduce((total, {chips}) => total + chips, 0);
   return sum === (await chipsOf(memberId, weekId));
 }
 /** the code a call was refused with, or 'accepted' */

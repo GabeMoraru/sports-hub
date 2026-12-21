@@ -68,13 +68,23 @@ function followMarket(previous: Market | undefined, fresh: Market): Market {
 
 const withoutTime = (market: Market) => JSON.stringify({...market, checkedAt: 0});
 
-async function readGame(server: Server, game: Game, scoreboard: Promise<Game[]>, memory: PollMemory): Promise<LiveNode> {
+async function readGame(
+  server: Server,
+  game: Game,
+  scoreboard: Promise<Game[]>,
+  memory: PollMemory,
+): Promise<LiveNode> {
   const before = memory.nodes.get(game.id) as LiveNode;
   const [games, odds] = await Promise.all([scoreboard, server.feeds.gameOdds(game.league, game.id)]);
   const current = games.find(({id}) => id === game.id) ?? game;
   const isPlaying = current.state === 'live';
   const fresh = odds.filter(({phase}) => phase === 'live');
-  const markets = fresh.map((market) => followMarket(before.markets.find(({id}) => id === market.id), market));
+  const markets = fresh.map((market) =>
+    followMarket(
+      before.markets.find(({id}) => id === market.id),
+      market,
+    ),
+  );
   // a market the source no longer lists is locked while the game goes on
   for (const old of before.markets)
     if (!markets.some(({id}) => id === old.id)) markets.push({...old, status: 'suspended', checkedAt: server.now()});
@@ -114,8 +124,7 @@ async function pollRound(server: Server, openBetGameIds: readonly string[], memo
   const gameIds = new Set([...watched, ...waiting.flatMap(liveGameIdsOf), ...openBetGameIds]);
   const games = await findLiveGames(server, gameIds, memory);
   const scoreboards = new Map<League, Promise<Game[]>>();
-  for (const {league} of games)
-    if (!scoreboards.has(league)) scoreboards.set(league, server.feeds.scoreboard(league));
+  for (const {league} of games) if (!scoreboards.has(league)) scoreboards.set(league, server.feeds.scoreboard(league));
   const nodes = new Map<string, LiveNode>();
   await runAll(
     'Reading a live game',

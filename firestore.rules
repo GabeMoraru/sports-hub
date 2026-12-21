@@ -1,6 +1,7 @@
 rules_version = '2';
 // Who sees what (docs/architecture.md). The server (functions/) writes everything through the Admin SDK, which these
-// rules do not bind; a phone writes two things only: its own request to join, and its own synced settings.
+// rules do not bind; a phone writes its own synced settings and nothing else. A member is whoever has a member
+// document, which createProfile makes with the username.
 // The Realtime Database's rules are database.rules.json. Test both: npm run test:rules (test/support/rules.js).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -9,36 +10,18 @@ service cloud.firestore {
     }
     function isMember() {
       return request.auth != null
-        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role in ['owner', 'member'];
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
     }
     // betting has closed for the week: stakes and bankrolls are no longer secret
     function isClosed(weekId) {
       return get(/databases/$(database)/documents/weeks/$(weekId)).data.bettingClosesAt <= request.time.toMillis();
     }
 
+    // one's own even when it is not there yet: that is how the app knows to ask for a username
     match /members/{memberId} {
       allow get: if isSelf(memberId) || isMember();
       allow list: if isMember();
-      // a stranger may ask to join: a name, a Google photo, and nothing that means anything
-      allow create: if isSelf(memberId)
-        && request.resource.data.keys().hasAll(['id', 'displayName', 'photoUrl', 'role'])
-        && request.resource.data.keys().hasOnly(['id', 'displayName', 'photoUrl', 'role', 'tier', 'joinedAt'])
-        && request.resource.data.id == memberId
-        && request.resource.data.role == 'waiting'
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() >= 1
-        && request.resource.data.displayName.size() <= 40
-        && request.resource.data.photoUrl is string
-        && request.resource.data.photoUrl.size() <= 500
-        && (request.resource.data.photoUrl == ''
-          || request.resource.data.photoUrl.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'))
-        && request.resource.data.get('tier', 'bronze') == 'bronze'
-        // the phone's clock may be a little off
-        && request.resource.data.get('joinedAt', request.time.toMillis()) is number
-        && request.resource.data.get('joinedAt', request.time.toMillis()) <= request.time.toMillis() + 86400000
-        && request.resource.data.get('joinedAt', request.time.toMillis()) >= request.time.toMillis() - 86400000;
     }
-
     match /games/{gameId} {
       allow read: if isMember();
     }

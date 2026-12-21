@@ -1,6 +1,6 @@
 /* What the server needs from the feeds, whoever provides them: realFeeds.ts wires ESPN and SportsGameOdds, tests make
    their own. Every read is fresh. */
-import type {PlayerLine} from '../../src/model/settlement.ts';
+import type {GameFacts} from '../../src/model/settlement.ts';
 import type {Game, League, Market} from '../../src/model/types.ts';
 import type {Play} from './feeds/index.ts';
 
@@ -27,8 +27,8 @@ export interface FeedSource {
   /** player props before the start */
   props(request: PropsRequest): Promise<PropsAnswer>;
   plays(league: League, gameId: string): Promise<Play[]>;
-  /** the final box score for these players, or null while it is not final. A player it leaves out did not play. */
-  boxScore(game: Game, playerIds: readonly string[]): Promise<Record<string, PlayerLine> | null>;
+  /** the final box score, with what the rules need to grade props on these players; null while it is not final */
+  boxScore(game: Game, playerIds: readonly string[]): Promise<Pick<GameFacts, 'players' | 'didNotPlay'> | null>;
 }
 
 /** these leagues' props cost SportsGameOdds events; ESPN's are free */

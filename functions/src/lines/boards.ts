@@ -87,7 +87,14 @@ export async function refreshBoard(server: Server, league: League, memory: Board
     .flatMap(({id}) => {
       const previous = before.markets.filter(({gameId}) => gameId === id);
       const fresh = read.get(id);
-      return fresh ? fresh.map((market) => carryOver(previous.find((old) => old.id === market.id), market)) : previous;
+      return fresh
+        ? fresh.map((market) =>
+            carryOver(
+              previous.find((old) => old.id === market.id),
+              market,
+            ),
+          )
+        : previous;
     });
   const board: StoredBoard = {league, games, markets, checkedAt: isScoreboardDue ? now : before.checkedAt};
   if (stored && withoutTimes(board) === withoutTimes(before)) {
