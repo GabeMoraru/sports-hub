@@ -1,0 +1,124 @@
+// Run with Playwright. The app fits every common iPhone (test/support/app.js IPHONES: SE, base, Pro, Pro Max) in every
+// scene (test/support/scenes.js): the screen is exactly one screen tall and never scrolls sideways; the root stays free
+// to grow (the Home Screen's fix for WebKit bug 301108, kit/styles/kit.css); every control is on screen, unclipped and
+// at least 44 px to tap; every field's text is 16px or more; and nothing tappable that stays put sits under the status
+// bar's blur (--top-clear) or the home indicator (--bottom-clear). Content that scrolls may pass under both edges: that
+// is what the frost and fade are for.
+// In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
+import assert from 'node:assert/strict';
+import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
+import {SCENES, showScene} from './support/scenes.js';
+
+const STATUS_BAR_CLEARANCE_PX = 20;
+const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
+
+const browser = await launch();
+try {
+  const problems = [];
+  await oneAtATime(Object.entries({...IPHONES, desktop: DESKTOP}), async ([phoneName, phone]) => {
+    const page = await newPhonePage(browser, {phone});
+    await open(page);
+    for (const scene of SCENES) {
+      await page.evaluate(showScene, scene);
+      // until every entrance has landed (a software-rendered 3D scene can make frames slow)
+      await waitForStillness(page);
+      await page.waitForTimeout(150);
+      const found = await page.evaluate(
+        ({phone, statusBarClearance, homeIndicatorClearance}) => {
+          const out = [];
+          const width = innerWidth,
+            height = innerHeight;
+          const topClear = phone.safeTop + statusBarClearance,
+            bottomClear = Math.max(phone.safeBottom, homeIndicatorClearance);
+          if (document.documentElement.scrollWidth > width) out.push('the page scrolls sideways');
+          if (document.documentElement.scrollHeight > height + 1) out.push('the page itself scrolls');
+          for (const root of [document.documentElement, document.body])
+            if (getComputedStyle(root).overflowY !== 'visible')
+              out.push(root.tagName + ' clips: the Home Screen keeps a dead strip (WebKit bug 301108)');
+          const screen = document.querySelector('[data-screen]')?.getBoundingClientRect();
+          if (!screen || Math.abs(screen.height - height) > 1) out.push('the screen is not one screen tall');
+          const sheetOpen = document.querySelector('[role=dialog]');
+          // a desktop window: the app is a centered column, and everything tappable stays inside it
+          const column = document.body.getBoundingClientRect();
+          if (phone.desktop && (column.width > 480.5 || Math.abs(column.left - (width - column.right)) > 1))
+            out.push(`the app is not a centered column (${Math.round(column.left)}–${Math.round(column.right)})`);
+          // inside something that scrolls: it may pass under the edges
+          const scrolls = (el) => {
+            for (let node = el.parentElement; node; node = node.parentElement) {
+              const style = getComputedStyle(node);
+              if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return true;
+            }
+            return false;
+          };
+          for (const el of document.querySelectorAll('button, [role=button], input, textarea, a[href]')) {
+            if (!el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+            if (sheetOpen && !sheetOpen.contains(el)) continue;
+            const r = el.getBoundingClientRect();
+            const name =
+              (el.id ? '#' + el.id : el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24)) || el.tagName;
+            const scrolling = scrolls(el);
+            if (r.left < -0.5 || r.right > width + 0.5) out.push(`${name} is off screen sideways`);
+            if (phone.desktop && (r.left < column.left - 0.5 || r.right > column.right + 0.5))
+              out.push(`${name} is outside the app's column`);
+            if (!scrolling && (r.top < -0.5 || r.bottom > height + 0.5)) {
+              // what placed it there: the sheet, the keyboard inset the kit measured, the visual viewport, the scroll
+              const sheet = el.closest('[role=dialog]')?.getBoundingClientRect();
+              const keyboard =
+                getComputedStyle(document.documentElement).getPropertyValue('--keyboard-inset') || 'unset';
+              out.push(
+                `${name} is off screen (${Math.round(r.top)}–${Math.round(r.bottom)}; sheet ${sheet ? `${Math.round(sheet.top)}–${Math.round(sheet.bottom)}` : 'none'}, keyboard inset ${keyboard}, visual viewport ${Math.round(visualViewport.height)} at ${Math.round(visualViewport.offsetTop)}, scrollY ${scrollY})`,
+              );
+            }
+            if (Math.min(r.width, r.height) < 43.5)
+              out.push(`${name} is too small to tap (${Math.round(r.width)}×${Math.round(r.height)})`);
+            if (el.scrollWidth > el.clientWidth + 1 && el.tagName === 'BUTTON') out.push(`${name}'s label is clipped`);
+            if (!scrolling && r.top < topClear - 0.5)
+              out.push(`${name} is under the status bar (top ${Math.round(r.top)})`);
+            if (!scrolling && r.bottom > height - bottomClear + 0.5)
+              out.push(`${name} is on the home indicator (bottom ${Math.round(r.bottom)} of ${height})`);
+          }
+          // iOS zooms into a field under 16px and a Home Screen app stays zoomed: a component's own `font:` can undo
+          // kit.css's floor (an invisible select over a custom control still takes focus, so opacity doesn't excuse it)
+          for (const field of document.querySelectorAll('input, textarea, select')) {
+            const size = parseFloat(getComputedStyle(field).fontSize);
+            if (field.checkVisibility() && size < 16)
+              out.push(`${field.id ? '#' + field.id : field.tagName} field text is ${size}px (iOS zooms under 16px)`);
+          }
+          return out;
+        },
+        {phone, statusBarClearance: STATUS_BAR_CLEARANCE_PX, homeIndicatorClearance: HOME_INDICATOR_MIN_CLEARANCE_PX},
+      );
+      for (const problem of found) problems.push(`${phoneName} ${phone.width}×${phone.height} ${scene}: ${problem}`);
+    }
+    if (phone.desktop) {
+      // a keyboard: Escape closes the top sheet first, and goes back once none is open
+      await page.evaluate(showScene, 'playground');
+      // focus moves into the sheet, the page behind it can't take any, and closing gives it back
+      const focusIsOn = (selector) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
+      const opener = page.locator('[data-screen] button').first();
+      await opener.evaluate((button) => button.setAttribute('data-opener', ''));
+      await opener.focus();
+      await page.evaluate(() => void T.openSettings());
+      await page.locator('[role=dialog]').waitFor();
+      if (!(await focusIsOn('[role=dialog]'))) problems.push('desktop: an open sheet does not take the focus');
+      if (!(await page.evaluate(() => !!document.querySelector('[data-screen]').closest('[inert]'))))
+        problems.push('desktop: the page behind an open sheet still takes focus');
+      await page.keyboard.press('Escape');
+      await page.locator('[role=dialog]').waitFor({state: 'detached'});
+      if (!(await focusIsOn('[data-opener]'))) problems.push('desktop: a closed sheet does not give the focus back');
+      if ((await page.evaluate(() => T.navigator.current.screen)) !== 'playground')
+        problems.push('desktop: Escape with a sheet open went back instead of closing the sheet');
+      await page.keyboard.press('Escape');
+      await page
+        // the screen change waits for frames, slow with 3D drawn in software on a busy CI runner
+        .waitForFunction(() => T.navigator.current.screen === 'home', null, {timeout: 15000})
+        .catch(() => problems.push('desktop: Escape does not go back'));
+    }
+    problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));
+    await page.context().close();
+  });
+  assert.deepEqual(problems, [], problems.length + ' layout problems');
+  console.log(`Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')} and a desktop window`);
+} finally {
+  await browser.close();
+}

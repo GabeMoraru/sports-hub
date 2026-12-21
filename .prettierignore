@@ -1,0 +1,11 @@
+dist/
+node_modules/
+package-lock.json
+.claude/worktrees/
+public/
+test-results/
+.claude/skills/
+.claude/agents/
+.impeccable/
+functions/node_modules/
+functions/lib/

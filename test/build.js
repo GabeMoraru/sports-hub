@@ -1,0 +1,256 @@
+// The production bundle as GitHub Pages serves it (under /<slug>/, pages cached max-age=600): it boots without errors;
+// its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the 3D Playground)
+// still opens offline; a slow network launches from the cache; pruning drops only older builds' files; and a new
+// deploy reaches the app (src/kit/update.ts): on return from the background, never under a tap since the return or an
+// open sheet, and a relaunch gets past the HTTP cache.
+// Run: node test/build.js. The other tests use the test build (window.T, no service worker); this one boots the bundle
+// as published.
+import assert from 'node:assert/strict';
+import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {extname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'vite';
+import appConfig from '../app.config.ts';
+import {launch, newPhonePage} from './support/app.js';
+import fakeFirebase from './support/firebase.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+// two deploys: the same app, its scripts under new names (as any code change gives them)
+const currentDir = mkdtempSync(join(tmpdir(), 'app-dist-')),
+  nextDir = mkdtempSync(join(tmpdir(), 'app-dist-next-'));
+const nextNames = 'assets/[name]-next-[hash].js';
+await Promise.all([
+  build({root, logLevel: 'error', build: {outDir: currentDir, emptyOutDir: true}}),
+  build({
+    root,
+    logLevel: 'error',
+    build: {
+      outDir: nextDir,
+      emptyOutDir: true,
+      rolldownOptions: {output: {entryFileNames: nextNames, chunkFileNames: nextNames}},
+    },
+  }),
+]);
+/** every file the worker must precache: what sw-config.js lists, read back from the build */
+const precacheFilesOf = (dir) => {
+  const config = readFileSync(join(dir, 'sw-config.js'), 'utf8');
+  return JSON.parse(config.match(/PRECACHE_FILES = (\[.*\]);/)[1]);
+};
+const precacheFiles = precacheFilesOf(currentDir);
+assert.ok(
+  precacheFiles.some((file) => /^assets\/orb-.+\.js$/.test(file)),
+  `the lazy 3D scene is precached: ${precacheFiles}`,
+);
+for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), `precached ${file} exists`);
+
+// a static host like GitHub Pages, under the app's sub-path: a missing file is a 404, a deploy swaps every file at once
+const BASE = `/${appConfig.slug}/`;
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+};
+let servedDir = currentDir,
+  pageDelayMs = 0,
+  delayedPagesInFlight = 0;
+const server = createServer(async (request, response) => {
+  let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
+  if (!path.startsWith(BASE)) return response.writeHead(404).end();
+  path = path.slice(BASE.length) || 'index.html';
+  const isPage = extname(path) === '.html';
+  if (isPage && pageDelayMs) {
+    delayedPagesInFlight++;
+    await new Promise((resolve) => setTimeout(resolve, pageDelayMs));
+    delayedPagesInFlight--;
+  }
+  const file = join(servedDir, path);
+  if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+  // GitHub Pages lets browsers keep a page for 10 minutes
+  const caching = isPage ? {'cache-control': 'max-age=600'} : {};
+  response
+    .writeHead(200, {'content-type': TYPES[extname(path)] ?? 'application/octet-stream', ...caching})
+    .end(readFileSync(file));
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const appUrl = `http://127.0.0.1:${server.address().port}${BASE}`;
+/** the entry script the open page loaded: its name tells the two deploys apart */
+const entryScript = (page) => page.locator('script[type="module"][src]').getAttribute('src');
+const cachedPaths = (page) =>
+  page.evaluate(
+    async (cacheName) => (await (await caches.open(cacheName)).keys()).map((r) => new URL(r.url).pathname),
+    appConfig.slug,
+  );
+const HOME = '[data-screen=home]';
+/** waits (polling: page.waitForFunction would take an async check's promise as truthy) until `check` holds */
+async function eventually(check, what, timeoutMs = 15000) {
+  for (const giveUpAt = Date.now() + timeoutMs; ; await new Promise((resolve) => setTimeout(resolve, 100))) {
+    if (await check()) return;
+    assert.ok(Date.now() < giveUpAt, what);
+  }
+}
+
+const browser = await launch();
+try {
+  const page = await newPhonePage(browser);
+  // the production bundle, but never a real Firebase project: its sign-in iframe holds the page's load event
+  await page.context().addInitScript(fakeFirebase);
+  const {errors} = page;
+  page.on('requestfailed', (request) => {
+    // a navigation the test itself abandons is not the app's failure
+    if (!request.url().endsWith(BASE)) errors.push('failed ' + request.url());
+  });
+  await page.goto(appUrl);
+  await page.waitForSelector(HOME, {timeout: 15000});
+  assert.equal(await page.evaluate(() => 'T' in window), false, 'the published bundle exposes no window.T');
+  assert.deepEqual(errors, []);
+  console.log('Passed production bundle boot');
+
+  // the worker precaches every built file (lazy chunks too) once installed
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await eventually(async () => {
+    const cachedNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
+    return precacheFiles.every((file) => cachedNames.includes(file.split('/').pop()));
+  }, 'every built file is precached in 15 s');
+  console.log('Passed service worker precaches the build');
+
+  // offline: the app launches from the cache, and the 3D Playground, never opened online, opens and draws
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector(HOME, {timeout: 15000});
+  await page.click('#openPlayground');
+  await page.waitForSelector('[data-screen=playground] canvas[data-ready]', {timeout: 15000});
+  await page.click('#back');
+  await page.waitForSelector(HOME, {timeout: 15000});
+  assert.deepEqual(errors, []);
+  console.log('Passed offline launch opens the lazy 3D Playground');
+
+  // a weak signal: the page answers late, so the launch shows the cached copy
+  await page.context().setOffline(false);
+  pageDelayMs = 10_000;
+  const launchStartedAt = Date.now();
+  await page.reload({waitUntil: 'commit'});
+  await page.waitForSelector(HOME, {timeout: 8000});
+  assert.ok(Date.now() - launchStartedAt < 8000, 'a slow network launches from the cache');
+  pageDelayMs = 0;
+  // the late page still lands (and refreshes the cached copy); the next load of that page waits for it
+  await eventually(() => delayedPagesInFlight === 0, 'the late page lands');
+  console.log('Passed slow network launches from the cache');
+
+  // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy chunks included)
+  await page.evaluate(
+    async ({base, cacheName}) => {
+      const cache = await caches.open(cacheName),
+        longAgo = String(Date.now() - 31 * 864e5);
+      const aged = async (response) => {
+        const headers = new Headers(response.headers);
+        headers.set('x-cached-at', longAgo);
+        return new Response(await response.blob(), {headers});
+      };
+      for (const request of await cache.keys())
+        if (request.url.includes('/assets/')) await cache.put(request, await aged(await cache.match(request)));
+      await cache.put(
+        base + 'assets/older-build.js',
+        await aged(new Response('', {headers: {'content-type': 'text/javascript'}})),
+      );
+    },
+    {base: new URL(appUrl).href, cacheName: appConfig.slug},
+  );
+  // any navigation online prunes; one that doesn't boot the app, so no launch stamps its files again first
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.src = './manifest.webmanifest';
+    document.body.append(frame);
+  });
+  await eventually(
+    async () => !(await cachedPaths(page)).some((path) => path.endsWith('/older-build.js')),
+    'an older build is pruned',
+    10000,
+  );
+  const keptNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
+  for (const file of precacheFiles) assert.ok(keptNames.includes(file.split('/').pop()), `${file} kept`);
+  console.log('Passed prune drops only older builds');
+
+  // back from the background (and, with `tap`, a tap right after)
+  const comeBack = (tap) =>
+    page.evaluate((tap) => {
+      window.stillHere = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (tap) document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+    }, tap);
+  const stays = async (why) => {
+    await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => window.stillHere), true, why);
+  };
+  const reloadsOnto = async (next, screen = HOME) => {
+    await Promise.all([page.waitForEvent('load'), comeBack(false)]);
+    (next ? assert.match : assert.doesNotMatch)(await entryScript(page), /-next-/);
+    await page.waitForSelector(screen, {timeout: 15000});
+  };
+
+  await comeBack(false);
+  await stays('no new deploy: no reload');
+  // the first return after a deploy: the worker still holds the old page, so the check must reach the network
+  // ...from a screen deep in the app: the reload lands back on it
+  await page.click('#openPlayground');
+  await page.waitForSelector('[data-screen=playground]');
+  servedDir = nextDir;
+  await reloadsOnto(true, '[data-screen=playground]');
+  await page.click('#back');
+  await page.waitForSelector(HOME);
+  console.log('Passed a return after a deploy reloads onto it, on the same screen');
+
+  servedDir = currentDir;
+  await comeBack(true);
+  await stays('a tap since the return: no reload under the finger');
+  await page.click('#openSettings');
+  await page.waitForSelector('[role=dialog]');
+  await comeBack(false);
+  await stays('a sheet is open: no reload');
+  await page.click('#closeSheet');
+  await page.waitForSelector('[role=dialog]', {state: 'detached'});
+  await reloadsOnto(false);
+  console.log('Passed no reload under a tap or an open sheet; the next return reloads');
+
+  // a relaunch while the HTTP cache still holds the old page (max-age=600) opens the new deploy
+  servedDir = nextDir;
+  await page.goto(appUrl);
+  await page.waitForSelector(HOME);
+  assert.match(await entryScript(page), /-next-/, 'a relaunch gets past the HTTP cache onto the new deploy');
+  console.log('Passed a relaunch after a deploy opens it');
+
+  // the page takes longer than the worker waits (NAVIGATION_TIMEOUT_MS): the launch shows the saved page, then the
+  // launch check reloads onto the deploy
+  pageDelayMs = 3500;
+  servedDir = currentDir;
+  await page.goto(appUrl);
+  assert.match(await entryScript(page), /-next-/, 'a slow launch shows the saved page');
+  await page.waitForEvent('load', {timeout: 15000});
+  pageDelayMs = 0;
+  await page.waitForSelector(HOME);
+  assert.doesNotMatch(await entryScript(page), /-next-/, 'the launch check reloads onto the deploy');
+  console.log('Passed a slow launch that showed the saved page reloads onto the new deploy');
+
+  // left open and untouched: a deploy still arrives (the idle check), with no return from the background
+  const idleContext = await browser.newContext({viewport: {width: 402, height: 874}, serviceWorkers: 'block'});
+  await idleContext.addInitScript(fakeFirebase);
+  const idle = await idleContext.newPage();
+  await idle.clock.install();
+  servedDir = currentDir;
+  await idle.goto(appUrl);
+  await idle.waitForSelector(HOME);
+  servedDir = nextDir;
+  await Promise.all([idle.waitForEvent('load', {timeout: 15000}), idle.clock.fastForward('04:00')]);
+  assert.match(await idle.locator('script[type="module"][src]').getAttribute('src'), /-next-/);
+  await idleContext.close();
+  console.log('Passed an idle open app reloads onto a new deploy');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+  for (const dir of [currentDir, nextDir]) rmSync(dir, {recursive: true, force: true});
+}

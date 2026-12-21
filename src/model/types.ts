@@ -1,0 +1,242 @@
+/* The shared vocabulary: what a game, a line, a bet and a season are. Plain data, used by the phone, the server
+   (functions/) and the tests. Times are epoch milliseconds, chips are whole numbers, prices are American odds
+   (whole numbers, never between -100 and 100). */
+
+export type League = 'nba' | 'nfl' | 'mlb' | 'ncaab' | 'ncaaf';
+export const LEAGUES: readonly League[] = ['nfl', 'nba', 'ncaaf', 'ncaab', 'mlb'];
+
+export type AmericanPrice = number;
+export type GameState = 'scheduled' | 'live' | 'final' | 'postponed' | 'canceled';
+
+export interface Team {
+  id: string;
+  abbreviation: string;
+  name: string;
+  /** #rrggbb */
+  color: string;
+  alternateColor: string;
+  logoUrl: string;
+}
+
+export interface Game {
+  /** ESPN's event id */
+  id: string;
+  league: League;
+  startsAt: number;
+  state: GameState;
+  home: Team;
+  away: Team;
+  homeScore: number | null;
+  awayScore: number | null;
+  /** as fans say it: "Q3 4:12", "Halftime", "Final/OT"; empty before the start */
+  clockLabel: string;
+}
+
+export type MarketKind = 'moneyline' | 'spread' | 'total' | 'playerProp';
+export type MarketPhase = 'pregame' | 'live';
+/** suspended: shown with a lock, takes no bets. closed: gone for good */
+export type MarketStatus = 'open' | 'suspended' | 'closed';
+export type SelectionSide = 'home' | 'away' | 'over' | 'under' | 'yes';
+
+export interface Selection {
+  /** `<marketId>:<side>` */
+  id: string;
+  side: SelectionSide;
+  /** the spread from this side's point of view (-3.5), the total or prop number (47.5); null for a moneyline */
+  line: number | null;
+  price: AmericanPrice;
+}
+
+/** the statistics a prop can be settled on, from ESPN's final box score */
+export type PropStat =
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'threes'
+  | 'pointsReboundsAssists'
+  | 'passingYards'
+  | 'passingTouchdowns'
+  | 'rushingYards'
+  | 'receivingYards'
+  | 'receptions'
+  | 'anytimeTouchdown'
+  | 'strikeouts'
+  | 'hits'
+  | 'totalBases'
+  | 'homeRuns';
+
+export interface PropSubject {
+  /** ESPN's athlete id */
+  playerId: string;
+  playerName: string;
+  teamId: string;
+  stat: PropStat;
+}
+
+export interface Market {
+  /** `<gameId>:<kind>` or `<gameId>:playerProp:<playerId>:<stat>:<line>`; a live market ends in `:live` */
+  id: string;
+  gameId: string;
+  kind: MarketKind;
+  phase: MarketPhase;
+  status: MarketStatus;
+  /** two sides, or one ('yes') for a prop offered one way */
+  selections: Selection[];
+  prop: PropSubject | null;
+  /** when the source was last read, and when the line or price last moved */
+  checkedAt: number;
+  movedAt: number;
+}
+
+export type BetStatus =
+  /** a live bet waiting out its hold */
+  | 'pending'
+  /** the hold ended on a worse price: the bettor has to accept `offeredPrice` or walk away */
+  | 'oddsChanged'
+  | 'open'
+  | 'won'
+  | 'lost'
+  | 'push'
+  /** stake returned: a canceled game, a player who sat out, a bet placed after the score it was betting on */
+  | 'void'
+  /** never accepted: the market locked during the hold; stake returned */
+  | 'rejected';
+export type LegResult = 'open' | 'won' | 'lost' | 'push' | 'void';
+
+export interface BetLeg {
+  gameId: string;
+  league: League;
+  marketId: string;
+  marketKind: MarketKind;
+  phase: MarketPhase;
+  side: SelectionSide;
+  line: number | null;
+  /** the price accepted, fixed for good */
+  price: AmericanPrice;
+  prop: PropSubject | null;
+  /** "Chiefs -3.5", "Over 47.5", "Jalen Brunson 25+ Points" */
+  label: string;
+  /** "NE @ KC" */
+  gameLabel: string;
+  gameStartsAt: number;
+  result: LegResult;
+}
+
+export interface Bet {
+  id: string;
+  memberId: string;
+  weekId: string;
+  /** one leg is a single, 2 to 6 a parlay */
+  legs: BetLeg[];
+  stake: number;
+  /** what the bet pays on a win, stake included, boost included */
+  payout: number;
+  /** percent added to the profit on the first BOOST_STAKE_LIMIT chips; 0 without a boost */
+  boostPercent: number;
+  isAllIn: boolean;
+  /** a bet after going broke: tracked, never counted */
+  isPractice: boolean;
+  status: BetStatus;
+  offeredPrice: AmericanPrice | null;
+  /** the club sees it before the game starts because the bettor chose to */
+  isShared: boolean;
+  tailedBetId: string | null;
+  fadedBetId: string | null;
+  placedAt: number;
+  acceptedAt: number | null;
+  settledAt: number | null;
+}
+
+/** one change to a week's bankroll. The id makes it happen once: `<betId>:stake`, `<betId>:payout`, `<betId>:correction:<n>` */
+export interface LedgerEntry {
+  id: string;
+  memberId: string;
+  weekId: string;
+  betId: string | null;
+  kind: 'weeklyBankroll' | 'stake' | 'payout' | 'refund' | 'correction';
+  chips: number;
+  at: number;
+}
+
+export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
+
+export interface Member {
+  id: string;
+  displayName: string;
+  photoUrl: string;
+  role: 'owner' | 'member' | 'waiting';
+  tier: Tier;
+  joinedAt: number;
+}
+
+export interface Week {
+  /** `<seasonId>-w<number>` */
+  id: string;
+  seasonId: string;
+  number: number;
+  stage: 'regular' | 'playoffs';
+  opensAt: number;
+  /** the start of Monday's first game: no bets after it, live ones included */
+  bettingClosesAt: number;
+  /** Tuesday 6:00 Eastern: results are final */
+  finalizesAt: number;
+  boostedGameId: string | null;
+  status: 'open' | 'bettingClosed' | 'final';
+}
+
+export interface WeekResult {
+  memberId: string;
+  weekId: string;
+  profit: number;
+  settledBets: number;
+  /** five settled bets, voids aside */
+  isCounted: boolean;
+  /** against everyone else that week */
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
+export interface Standing {
+  memberId: string;
+  rank: number;
+  previousRank: number | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  totalProfit: number;
+  isInPlayoffPosition: boolean;
+}
+
+export interface PlayoffMatch {
+  id: string;
+  round: number;
+  higherSeedId: string | null;
+  lowerSeedId: string | null;
+  higherSeedProfit: number | null;
+  lowerSeedProfit: number | null;
+  winnerId: string | null;
+}
+
+export interface Rivalry {
+  weekId: string;
+  memberId: string;
+  rivalId: string;
+  allTimeWins: number;
+  allTimeLosses: number;
+}
+
+export type FeedKind =
+  'bigWin' | 'bust' | 'allIn' | 'rankChange' | 'badBeat' | 'sharedBet' | 'weeklyWinner' | 'memberJoined';
+export type Reaction = 'fire' | 'laugh' | 'skull' | 'respect';
+
+export interface FeedItem {
+  id: string;
+  kind: FeedKind;
+  memberId: string;
+  betId: string | null;
+  text: string;
+  at: number;
+  /** member ids by reaction */
+  reactions: Partial<Record<Reaction, string[]>>;
+}

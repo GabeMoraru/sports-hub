@@ -1,0 +1,21 @@
+rules_version = '2';
+// Each account reads and writes only its own documents: users/<uid>/docs/<key> = {updatedAt, j} (src/kit/backend/
+// cloud.svelte.ts). A write must be newer than the stored copy (last writer wins, by the time it was made), so a
+// device that was offline can't overwrite a newer change with an older one. Everything else is refused.
+// Deploy: firebase deploy --only firestore:rules. Test: npm run test:rules (test/support/rules.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/docs/{key} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && key.size() <= 128
+        && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
+        && request.resource.data.updatedAt is number
+        && request.resource.data.j is string
+        && request.resource.data.j.size() <= 900000
+        && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

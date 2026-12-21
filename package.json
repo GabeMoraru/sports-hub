@@ -1,0 +1,44 @@
+{
+  "name": "sports-hub",
+  "private": true,
+  "description": "Sports Hub: A private, no-money sportsbook for one club of friends.",
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint --cache --cache-strategy content .",
+    "format": "prettier --write --cache .",
+    "format:check": "prettier --check --cache .",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check": "node scripts/parallel.js lint format:check typecheck build",
+    "test": "node --test --test-global-setup=test/support/setup.js --test-concurrency=4 \"test/*.js\"",
+    "test:quick": "files=$(node test/support/groups.js quick) && node --test --test-global-setup=test/support/setup.js --test-concurrency=4 $files",
+    "test:install": "playwright install chromium",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-rulescheck \"node test/support/rules.js\"",
+    "assets": "node scripts/assets.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/three": "^0.187.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "three": "^0.188.0"
+  }
+}

@@ -1,0 +1,54 @@
+# Lint, format check, types and production build, alongside every test file in parallel jobs. Read-only token, so
+# running PR code here is safe. Auto-merge (auto-merge.yml) waits for this to pass, then deploy.yml publishes the build
+# made here.
+name: CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# a new push to a PR cancels its older run; runs on main always finish
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      # lint, format:check, typecheck and build at once (scripts/parallel.js)
+      - run: npm run check
+      # the production build, named by the tree it was built from (the PR merged into main): after the auto-merge,
+      # deploy.yml publishes it if main's tree is still the same, instead of building again
+      - id: tree
+        if: github.event_name == 'pull_request'
+        run: echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ steps.tree.outputs.sha }}
+          path: dist
+          retention-days: 1
+  test:
+    runs-on: ubuntu-latest
+    # the test files in jobs of even CI time (test/support/groups.js, which fails the job when a file is in none): each
+    # tap crawler split over two runners (CRAWL_SHARD) crawling with CRAWL_PAGES pages at once (a runner has 4 vCPUs),
+    # the rest in groups. The matrix lists every job groups.js makes (it fails on a mismatch).
+    strategy:
+      # every job finishes: one run shows every failure, so a fix needs one push, not several
+      fail-fast: false
+      matrix:
+        job: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
+      - run: |
+          files=$(node test/support/groups.js ${{ matrix.job }}/7)
+          export CRAWL_SHARD=$(node test/support/groups.js shard ${{ matrix.job }}/7)
+          node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
+        env:
+          CRAWL_PAGES: 3

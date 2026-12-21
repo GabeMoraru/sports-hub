@@ -1,3 +1,13 @@
+node_modules
+dist/
+test-results/
+.eslintcache
+.DS_Store
+*-debug.log
+# agents' git worktrees, and each person's own Claude Code settings
+.claude/worktrees/
+.claude/settings.local.json
+
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.
 # The **/ prefix covers .impeccable at the repo root or in a nested workspace.
@@ -24,3 +34,10 @@
 
 # Impeccable engine binary, downloaded per machine
 .claude/skills/impeccable/scripts/bin/
+
+# Firebase server build and emulator logs
+functions/lib/
+functions/node_modules/
+functions/.secret.local
+functions/.env*
+*-debug.log

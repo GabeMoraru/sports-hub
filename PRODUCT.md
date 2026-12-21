@@ -1,0 +1,65 @@
+# Sports Hub
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+Used on iPhone from a Safari Add to Home Screen icon (standalone) first; on desktop as a centered phone-width column.
+
+## Users
+
+About 10 to 50 friends and family the owner knows by real name. They open the app before and during games, one-handed,
+often with a game on TV and other people in the room. Some have used DraftKings or FanDuel; some have never placed a bet.
+
+## Product Purpose
+
+Give people who enjoy sports betting the week-long tension of a sportsbook with nothing to deposit, buy or cash out.
+Success: someone who would have opened a betting app on Sunday opens this one instead.
+
+## Positioning
+
+Real prices, no money, and everyone you bet against is someone you know. A week starts everyone level at 1,000 chips, and
+winning never makes the next win easier.
+
+## Operating Context
+
+- The week runs Tuesday to Monday. Monday's first game closes betting; the last games decide the week.
+- One club, one permanent link. The owner approves each person.
+- NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, and live lines.
+- Prices come from ESPN (DraftKings lines) and SportsGameOdds.
+
+## Capabilities and Constraints
+
+- Every bet is accepted by the server at a price it has just checked. A live bet waits out a hold first.
+- Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
+- Everyone gets the same three profit boosts and the same boosted game. Tiers (Bronze to Diamond) unlock looks, never odds.
+- Going broke ends the week; practice bets do not count.
+- Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
+- The interface must work offline for what was last loaded, and without WebGL.
+
+## Brand Commitments
+
+- Name: Sports Hub. Real names and photos of members, real team logos and colors.
+- The background stays dark (the iPhone status bar's text is white).
+- Not green casino felt, and not the neon-on-black of real sportsbooks.
+
+## Evidence on Hand
+
+Real games, lines, props, logos and player photos from the two feeds. No testimonials, usage numbers or press: never invent any.
+Sample members in demos and tests are made up.
+
+## Product Principles
+
+- Familiar in the hand, unforgettable in the moment: standard sportsbook layout, with the personality spent on turning a
+  boost card, pushing chips forward, and watching a bet live or die.
+- Losing has weight, and is honest and quick. Never punish, never bait: no push to bet again after a loss.
+- Nothing is sold, and chips never become anything else.
+- Rarer looks for doing well, never stronger odds.
+- The club is the point: wins, busts and rivalries have witnesses.
+
+## Accessibility & Inclusion
+
+Reduced motion is respected everywhere with a still version. Status never rests on color alone (odds moves, wins and losses
+carry a sign, word or shape). Every betting term has a one-line explanation. Touch targets are at least 44 px.

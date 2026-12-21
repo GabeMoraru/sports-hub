@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The app icon: full bleed, square corners (iOS rounds it). scripts/assets.js renders every size from this file;
+       after changing it run `npm run assets`. Starter art: a glowing glass orb on the ink night sky. -->
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#1d2440" />
+      <stop offset="0.55" stop-color="#111522" />
+      <stop offset="1" stop-color="#0d0f14" />
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0.45" stop-color="#7c9cff" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#7c9cff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glass" cx="38%" cy="32%" r="72%">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.22" stop-color="#d9e2ff" />
+      <stop offset="0.6" stop-color="#7c9cff" />
+      <stop offset="1" stop-color="#3a4fb8" />
+    </radialGradient>
+    <radialGradient id="rim" cx="68%" cy="74%" r="60%">
+      <stop offset="0.55" stop-color="#ff8a65" stop-opacity="0" />
+      <stop offset="0.92" stop-color="#ff8a65" stop-opacity="0.9" />
+      <stop offset="1" stop-color="#ffb08f" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)" />
+  <circle cx="512" cy="512" r="420" fill="url(#halo)" />
+  <circle cx="512" cy="512" r="250" fill="url(#glass)" />
+  <circle cx="512" cy="512" r="250" fill="url(#rim)" />
+  <ellipse cx="430" cy="410" rx="78" ry="46" fill="#ffffff" fill-opacity="0.75" transform="rotate(-32 430 410)" />
+  <g fill="#ffb08f">
+    <circle cx="214" cy="300" r="7" opacity="0.8" />
+    <circle cx="820" cy="260" r="5" opacity="0.7" />
+    <circle cx="860" cy="640" r="8" opacity="0.8" />
+    <circle cx="170" cy="700" r="5" opacity="0.6" />
+    <circle cx="700" cy="860" r="6" opacity="0.7" />
+    <circle cx="330" cy="850" r="4" opacity="0.6" />
+  </g>
+</svg>

@@ -1,0 +1,59 @@
+import './kit/styles/kit.css';
+import './styles/theme.css';
+import './styles/components.css';
+import {mount} from 'svelte';
+import App from './App.svelte';
+import {startCloudSync} from './kit/backend/cloud.svelte.ts';
+import {trackKeyboardInset} from './kit/keyboard.ts';
+import {canAddToHomeScreen} from './kit/platform.ts';
+import {anySheetOpen} from './kit/sheets.svelte.ts';
+import {forgetEverythingSaved, loadSaved, save, storageKey} from './kit/storage.ts';
+import {installPressFeedback} from './kit/transitions.ts';
+import {registerServiceWorker, watchForNewBuild} from './kit/update.ts';
+import {openHomeScreenGuide} from './ui/sheets/index.ts';
+
+// dev server only: ?fresh forgets everything this app saved on this device, for a first-run look
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
+  forgetEverythingSaved();
+  history.replaceState(null, '', location.pathname);
+}
+
+installPressFeedback();
+trackKeyboardInset();
+mount(App, {target: document.body});
+startCloudSync();
+
+// a first visit in iPhone Safari: once the first screen has settled, show how to add the app to the Home Screen, once
+const HOME_SCREEN_GUIDE_OFFERED_KEY = storageKey('homeScreenGuideOffered', 1);
+const HOME_SCREEN_GUIDE_DELAY_MS = 1200;
+setTimeout(() => {
+  if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
+  // saved first: a reload mid-guide doesn't bring it back
+  save(HOME_SCREEN_GUIDE_OFFERED_KEY, true);
+  void openHomeScreenGuide();
+}, HOME_SCREEN_GUIDE_DELAY_MS);
+
+// production bundles (the test build too): a deploy while the app is open reloads into it, never under an open sheet
+// or a focused field (the app's state is saved, and the screen comes back as it was)
+if (import.meta.env.PROD)
+  watchForNewBuild(() => !anySheetOpen() && !document.activeElement?.matches('input, textarea, [contenteditable]'));
+// production only: offline launch (public/sw.js); the dev server and the test build stay uncached
+if (import.meta.env.PROD && import.meta.env.MODE !== 'test' && 'serviceWorker' in navigator)
+  addEventListener('load', () =>
+    registerServiceWorker().catch((error: unknown) =>
+      console.error('Service worker registration failed: no offline launch', error),
+    ),
+  );
+
+// dev server and test build (`--mode test`) only: window.T reads any module's live exports (T.board, T.navigator)
+if (import.meta.env.DEV || import.meta.env.MODE === 'test')
+  void Promise.all(
+    Object.values(import.meta.glob(['./**/*.ts', '!./main.ts', '!./ui/scenes/**', '!./kit/stage/three.ts'])).map(
+      (load) => load(),
+    ),
+  ).then((modules) => {
+    (window as unknown as {T: unknown}).T = new Proxy(
+      {},
+      {get: (_, name) => (modules as Record<string | symbol, unknown>[]).find((module) => name in module)?.[name]},
+    );
+  });
