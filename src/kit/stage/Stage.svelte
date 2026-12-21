@@ -45,6 +45,7 @@
       // dynamic resolution: a scene whose frames run slow (an older iPhone, software WebGL) draws at fewer pixels,
       // stepping down until it keeps up, instead of stuttering
       renderScale = 1,
+      drawnScale = 1,
       slowFrameCheck = {frames: 0, milliseconds: 0},
       onScreen = true,
       animating = false;
@@ -72,6 +73,11 @@
       lastTime = time;
       if (sinceLastFrame) adaptResolution(sinceLastFrame);
       animating = !!instance!.frame(time, delta) && !context.reducedMotion;
+      // the picture a scene rests on is drawn once at full resolution: only motion needs fewer pixels
+      if (drawnScale !== (animating ? renderScale : 1)) {
+        fit();
+        instance!.frame(time, 0);
+      }
       // a count tests read (test/stage.js); a property, not an attribute: a DOM change every frame would never let the
       // page look settled
       (canvas as HTMLCanvasElement & {framesDrawn?: number}).framesDrawn = framesDrawn += 1;
@@ -86,20 +92,23 @@
       slowFrameCheck = {frames: 0, milliseconds: 0};
       if (averageMilliseconds <= SLOW_FRAME_MILLISECONDS || renderScale <= MIN_RENDER_SCALE) return;
       renderScale = Math.max(MIN_RENDER_SCALE, renderScale * 0.75);
+      fit();
+    }
+    function fit() {
       measure();
       instance?.resize?.(context);
     }
     function measure() {
+      drawnScale = animating ? renderScale : 1;
       const box = canvas.getBoundingClientRect();
       context.width = Math.max(1, Math.round(box.width));
       context.height = Math.max(1, Math.round(box.height));
-      context.pixelRatio = Math.min(maxPixelRatio, window.devicePixelRatio || 1) * renderScale;
+      context.pixelRatio = Math.min(maxPixelRatio, window.devicePixelRatio || 1) * drawnScale;
       canvas.width = Math.round(context.width * context.pixelRatio);
       canvas.height = Math.round(context.height * context.pixelRatio);
     }
     const resizeObserver = new ResizeObserver(() => {
-      measure();
-      instance?.resize?.(context);
+      fit();
       requestFrame();
     });
     const visibilityObserver = new IntersectionObserver(([entry]) => {

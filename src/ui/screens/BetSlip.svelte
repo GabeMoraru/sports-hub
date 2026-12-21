@@ -105,6 +105,8 @@
     replaceScreen({screen: 'allIn', betId});
     clearSlip();
   });
+
+  const hasBoost = $derived(view.canBoost && view.picks.length === 1 && isEditing);
 </script>
 
 <Screen id="slip" title="Bet slip" immersive onback={() => navigator.pop()}>
@@ -157,7 +159,7 @@
           </div>
         {/if}
         <div class="actions">
-          {#if view.canBoost && view.picks.length === 1 && isEditing}
+          {#if hasBoost}
             <button
               class={['button boost', slip.boostOn && 'on']}
               id="boost"
@@ -174,7 +176,7 @@
             <button class="button" id="declineOffer" onclick={() => void answerOffer(false)}>No thanks</button>
           {/if}
           <button class="button primary" id="placeBet" disabled={!action.run} onclick={() => action.run?.()}>
-            <span {@attach reprint(action.label)}>{action.label}</span>
+            <span {@attach reprint(`${action.label} ${hasBoost}`)}>{action.label}</span>
           </button>
         </div>
       </div>
