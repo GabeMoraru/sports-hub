@@ -138,7 +138,7 @@ export interface Bet {
   isPractice: boolean;
   status: BetStatus;
   offeredPrice: AmericanPrice | null;
-  /** the club sees it before the game starts because the bettor chose to */
+  /** everyone sees it before the game starts because the bettor chose to */
   isShared: boolean;
   tailedBetId: string | null;
   fadedBetId: string | null;
@@ -162,9 +162,9 @@ export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
 
 export interface Member {
   id: string;
-  displayName: string;
+  /** chosen at sign-up, unique whatever its case: 3 to 16 letters, digits or underscores */
+  username: string;
   photoUrl: string;
-  role: 'owner' | 'member' | 'waiting';
   tier: Tier;
   joinedAt: number;
 }
@@ -218,12 +218,13 @@ export interface PlayoffMatch {
   winnerId: string | null;
 }
 
-export interface Rivalry {
-  weekId: string;
+/** how one person has done against another, over every counted week they both played */
+export interface HeadToHead {
   memberId: string;
-  rivalId: string;
-  allTimeWins: number;
-  allTimeLosses: number;
+  opponentId: string;
+  wins: number;
+  losses: number;
+  ties: number;
 }
 
 export type FeedKind =

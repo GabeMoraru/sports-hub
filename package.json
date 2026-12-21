@@ -1,7 +1,7 @@
 {
   "name": "sports-hub",
   "private": true,
-  "description": "Sports Hub: A private, no-money sportsbook for one club of friends.",
+  "description": "Sports Hub: A no-money sportsbook for friends and family.",
   "engines": {
     "node": ">=24"
   },
