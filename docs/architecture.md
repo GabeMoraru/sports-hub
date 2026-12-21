@@ -52,7 +52,13 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                         | members                                                                                                        |
 | `feed/{itemId}`                       | `FeedItem`                                                               | members; reactions go through the server                                                                       |
 
-Realtime Database: `live/{gameId}` holds the game's live markets and score, `watching/{gameId}/{memberId}` is written by a phone
+The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, when each
+game's props were read) and `settlements/{gameId}` (games to grade, and when to look again). A stored bet also carries a few
+fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
+changes when a game's state, start or final score does; the running score is on the board and in `live/`.
+
+Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt}`, `members/{memberId}` is true for each member
+(its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone
 while it shows a live board (removed on disconnect). The live poller reads only games someone watches or has a live bet on.
 
 ## What the phone can ask
@@ -71,9 +77,21 @@ Callable functions. Each returns a value or throws a code the interface has word
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
-prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`.
+prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`,
+`usernameChangedRecently` (one change every 7 days), `signUpsFull` (100 members), `tooManyRequests` (a limit a minute, and 200 bets a week).
+Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
+`{marketId, side, line, price}` of each leg, and places nothing; a better price at the same line is simply taken.
 
 `requestId` makes a retry safe: the same id never places two bets.
+
+## How old a price may be
+
+The rules engine does not look at a price's age; the server does. A pregame game line is read from ESPN for every bet and must
+be under 12 seconds old when the bet is stored, or it is read again. An ESPN prop may be 30 seconds old, a SportsGameOdds one 3
+minutes. When the source does not answer, or the budget is spent, the bet is refused (`marketSuspended`).
+
+SportsGameOdds events: 300 a day and 2,100 a month for opening games, 2,400 a month with bets. A game's first read looks for its
+id among up to 20 games starting at the same time and stores all their props; later reads cost 1.
 
 ## A live bet
 
@@ -93,6 +111,12 @@ Parlays 2 to 6 legs, one per game. A week counts with five settled bets and 750 
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
 bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +
 assists. Payouts round down to a whole chip and stop at 1,000,000.
+
+## The boosted game
+
+Picked by the server as the week opens: Sunday's last NFL game. Without one, the last Sunday game of the first league that has
+any, in the order NBA, college football, college basketball, MLB; games starting together go to the lowest ESPN id. No Sunday
+games: none. When Sunday's schedule cannot be read as the week opens, the pick is made at the next look.
 
 ## Season rules
 

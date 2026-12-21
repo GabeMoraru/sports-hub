@@ -124,7 +124,14 @@ export default ts.config(
   },
   // tests and scripts run in Node; the callbacks tests pass to page.evaluate run in the browser
   {
-    files: ['test/**/*.js', 'scripts/**/*.js', '.claude/hooks/**/*.mjs', '*.config.*'],
+    files: [
+      'test/**/*.js',
+      'scripts/**/*.js',
+      'functions/*.js',
+      'functions/scripts/*.js',
+      '.claude/hooks/**/*.mjs',
+      '*.config.*',
+    ],
     languageOptions: {globals: {...globals.node, ...globals.browser, T: 'readonly'}},
     rules: {'no-console': 'off'},
   },

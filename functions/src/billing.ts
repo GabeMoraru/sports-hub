@@ -60,7 +60,10 @@ export async function handleBudget(
   billing: BillingApi,
 ): Promise<'kept' | 'alreadyOff' | 'disconnected'> {
   const review = reviewBudget(notification, publishedAt, now);
-  if (!review.disconnect) return 'kept';
+  if (!review.disconnect) {
+    console.warn('Billing stays on: ' + review.why);
+    return 'kept';
+  }
   if (!(await billing.isLinked())) return 'alreadyOff';
   console.error('Disconnecting billing: ' + review.why);
   await billing.unlink();
