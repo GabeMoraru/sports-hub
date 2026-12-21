@@ -1,0 +1,180 @@
+// Weeks on New York's clock, the season, playoffs, tiers, head-to-head and usernames, in plain Node.
+import assert from 'node:assert/strict';
+import * as season from '../src/model/season.ts';
+import {usernameKey, usernameProblem} from '../src/model/username.ts';
+import {bettingClosesAt, createWeek, weekBoundsAt, weekStatusAt} from '../src/model/week.ts';
+
+const {playWeek, rankStandings} = season;
+let cases = 0;
+const same = (actual, expected, what) => (cases++, assert.deepEqual(actual, expected, what));
+
+// ---- weeks
+const iso = (at) => new Date(at).toISOString().slice(0, 16);
+for (const [at, opens, monday, finalizes] of [
+  ['2026-10-21T16:00Z', '2026-10-20T10:00', '2026-10-26T10:00', '2026-10-27T10:00'],
+  ['2026-10-20T09:59Z', '2026-10-13T10:00', '2026-10-19T10:00', '2026-10-20T10:00'], // Tuesday 5:59
+  ['2026-10-20T10:00Z', '2026-10-20T10:00', '2026-10-26T10:00', '2026-10-27T10:00'], // Tuesday 6:00
+  ['2026-10-30T12:00Z', '2026-10-27T10:00', '2026-11-02T11:00', '2026-11-03T11:00'], // clocks go back
+  ['2026-11-01T06:30Z', '2026-10-27T10:00', '2026-11-02T11:00', '2026-11-03T11:00'], // the hour that happens twice
+  ['2027-03-14T07:30Z', '2027-03-09T11:00', '2027-03-15T10:00', '2027-03-16T10:00'], // clocks go forward
+  ['2027-01-01T04:00Z', '2026-12-29T11:00', '2027-01-04T11:00', '2027-01-05T11:00'], // over New Year
+]) {
+  const bounds = weekBoundsAt(Date.parse(at));
+  same([iso(bounds.opensAt), iso(bounds.mondayStartsAt), iso(bounds.finalizesAt)], [opens, monday, finalizes], at);
+}
+const game = (startsAt, state = 'scheduled') => ({startsAt: Date.parse(startsAt), state});
+const bounds = weekBoundsAt(Date.parse('2026-10-21T16:00Z'));
+for (const [games, closes] of [
+  [[], '2026-10-27T10:00'],
+  [[game('2026-10-27T00:15Z'), game('2026-10-26T23:00Z'), game('2026-10-25T17:00Z')], '2026-10-26T23:00'],
+  [[game('2026-10-26T23:00Z', 'canceled'), game('2026-10-27T00:15Z')], '2026-10-27T00:15'],
+  [[game('2026-10-26T04:30Z'), game('2026-10-28T23:00Z')], '2026-10-27T10:00'], // half past midnight is still Sunday
+])
+  same(iso(bettingClosesAt(bounds, games)), closes);
+const week = createWeek({seasonId: 's1', number: 2, stage: 'regular', boostedGameId: null}, bounds.opensAt, [
+  game('2026-10-26T23:00Z'),
+]);
+same([week.id, iso(week.bettingClosesAt)], ['s1-w2', '2026-10-26T23:00']);
+const statuses = [week.opensAt, week.bettingClosesAt, week.finalizesAt].map((at) => weekStatusAt(week, at));
+same(statuses, ['open', 'bettingClosed', 'final']);
+
+// ---- all-play weeks
+const summary = (memberId, profit, settledBets = 5) => ({memberId, profit, settledBets});
+const recordsOf = (results) => Object.fromEntries(results.map((r) => [r.memberId, [r.wins, r.losses, r.ties]]));
+same(recordsOf(playWeek('w1', [summary('a', 300), summary('b', -50), summary('c', -50), summary('d', -1000)])), {
+  a: [3, 0, 0],
+  b: [1, 1, 1],
+  c: [1, 1, 1],
+  d: [0, 3, 0],
+});
+const mixed = playWeek('w1', [
+  ...['a', 'b', 'c', 'd', 'e'].map((id, i) => summary(id, 100 - i * 50)), // 100, 50, 0, -50, -100
+  summary('missed', 0, 0),
+  summary('oneLuckyBet', 900, 1),
+  summary('oneBadBet', -1000, 1),
+  summary('stoppedAtFour', -60, 4),
+]);
+same(recordsOf(mixed), {
+  a: [4, 0, 0],
+  b: [3, 1, 0],
+  c: [2, 2, 0],
+  d: [1, 3, 0],
+  e: [0, 4, 0],
+  missed: [2, 3, 0],
+  oneLuckyBet: [2, 3, 0],
+  oneBadBet: [0, 5, 0],
+  stoppedAtFour: [1, 4, 0],
+});
+same(recordsOf(playWeek('w1', [summary('a', -5), summary('b', 0, 0)])), {a: [1, 0, 0], b: [0, 1, 0]}, 'alone');
+
+// ---- standings
+const ranks = (ids, results) => rankStandings(ids, results).map((row) => row.memberId);
+same(ranks(['a', 'b', 'c'], playWeek('w1', [summary('a', 1), summary('b', 5), summary('c', 3)])), ['b', 'c', 'a']);
+const tied = [
+  ...playWeek('w1', [summary('a', 100), summary('b', 0)]),
+  ...playWeek('w2', [summary('a', 0), summary('b', 150)]),
+];
+same(ranks(['a', 'b'], tied), ['b', 'a'], 'level on wins: total profit');
+const level = [
+  ...playWeek('w1', [summary('a', 100), summary('b', 0)]),
+  ...playWeek('w2', [summary('a', 0), summary('b', 100)]),
+];
+same(ranks(['b', 'a'], level), ['a', 'b'], 'level on everything: always the same order');
+const everyWeek = (count, make) => Array.from({length: count}, (_, i) => playWeek(`w${i + 1}`, make(i))).flat();
+const ids = (count) => Array.from({length: count}, (_, i) => 'm' + String(i + 1).padStart(2, '0'));
+for (const [members, seats] of [
+  [1, 0],
+  [3, 2],
+  [4, 4],
+  [15, 4],
+  [16, 8],
+  [50, 8],
+])
+  same(rankStandings(ids(members), []).filter((row) => row.isInPlayoffPosition).length, seats, `${members} members`);
+// a late account with one brilliant week cannot take a seat, and empty accounts change nothing
+const regulars = ids(6);
+const late = everyWeek(7, (i) => [
+  ...regulars.map((id, place) => summary(id, -place)),
+  ...(i === 6 ? [summary('late', 5000)] : []),
+]);
+const table = rankStandings([...regulars, 'late'], late);
+same(
+  table.filter((row) => row.isInPlayoffPosition).map((row) => row.memberId),
+  regulars.slice(0, 4),
+);
+const extras = Array.from({length: 40}, (_, i) => summary('extra' + i, 0, 0));
+const padded = everyWeek(7, (i) => [...regulars.map((id, place) => summary(id, -place)), ...(i % 2 ? extras : [])]);
+const paddedTable = rankStandings([...regulars, ...extras.map((extra) => extra.memberId)], padded);
+same(paddedTable.filter((row) => row.isInPlayoffPosition).length, 4, 'empty accounts do not add playoff seats');
+same(paddedTable.find((row) => row.memberId === 'm01').wins, 35, 'nor wins');
+
+// ---- playoffs
+const counted = (profits) =>
+  Object.entries(profits).map(([memberId, profit]) => ({memberId, profit, isCounted: profit !== null}));
+const seeds = ids(8);
+const pairsOf = (bracket, round) =>
+  bracket.filter((match) => match.round === round).map((match) => [match.higherSeedId, match.lowerSeedId]);
+let bracket = season.createBracket('s1', seeds);
+same(pairsOf(bracket, 1), [
+  ['m01', 'm08'],
+  ['m04', 'm05'],
+  ['m02', 'm07'],
+  ['m03', 'm06'],
+]);
+const firstRound = counted({m01: 10, m08: 10, m04: 0, m05: 1, m02: null, m07: -900, m03: null, m06: null});
+bracket = season.playRound(bracket, seeds, 1, firstRound);
+same(
+  pairsOf(bracket, 2),
+  [
+    ['m01', 'm05'],
+    ['m03', 'm07'],
+  ],
+  'a tie and an empty pair go to the higher seed; a week that counts beats one that does not',
+);
+same(season.playRound(bracket, seeds, 1, firstRound), bracket, 'playing a round twice');
+bracket = season.playRound(bracket, seeds, 2, counted({m01: 5, m05: 6, m03: 9, m07: 1}));
+same(pairsOf(bracket, 3), [['m03', 'm05']]);
+same(season.championOf(bracket), null);
+same(season.championOf(season.playRound(bracket, seeds, 3, counted({m03: 1, m05: 2}))), 'm05');
+
+// ---- tiers, head-to-head
+const finish = (rank, more = {}) => ({rank, members: 20, isChampion: false, countedWeeks: 7, ...more});
+for (const [from, result, to] of [
+  ['bronze', finish(1), 'silver'],
+  ['platinum', finish(9, {isChampion: true}), 'diamond'],
+  ['diamond', finish(1), 'diamond'],
+  ['diamond', finish(20), 'platinum'],
+  ['gold', finish(10), 'gold'],
+  ['gold', finish(1, {countedWeeks: 0}), 'silver'],
+  ['bronze', null, 'bronze'],
+])
+  same(season.nextTier(from, result), to);
+const meetings = [
+  ...playWeek('w1', [summary('a', 5), summary('b', 1)]),
+  ...playWeek('w2', [summary('a', 5), summary('b', 9)]),
+  ...playWeek('w3', [summary('a', 5), summary('b', 5)]),
+  ...playWeek('w4', [summary('a', 5), summary('b', 1, 4)]),
+];
+same(season.headToHead('a', 'b', meetings), {memberId: 'a', opponentId: 'b', wins: 1, losses: 1, ties: 1});
+
+// ---- usernames
+const good = ['Sam', 'big_dog_42', 'x_1', 'badminton', 'Sixteen_letters_', 'housecat', 'ownerless'];
+const bad = [
+  'ab',
+  'seventeen_letters',
+  'no spaces',
+  'émile',
+  'a-b-c',
+  '___',
+  '__sam__',
+  'admin',
+  'Adm1n_2',
+  'MOD',
+  'm_0_d',
+];
+bad.push('SportsHub', 'Sp0rts_Hub_1', 'DraftKings', 'moderator_x', 'null', 'sam\n');
+for (const name of good) same(usernameProblem(name), null, name);
+for (const name of bad) same(usernameProblem(name), 'usernameNotAllowed', name);
+same(usernameKey('Big_Dog'), usernameKey('big_dog'));
+
+console.log(`Passed model-season: ${cases} cases`);
