@@ -110,6 +110,7 @@
     color: var(--color-text-muted);
     text-wrap: pretty;
     overflow-wrap: anywhere;
+    transition: color var(--duration-fast) var(--ease-out);
   }
   .says span {
     display: block;
