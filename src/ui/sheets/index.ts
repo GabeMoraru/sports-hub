@@ -4,6 +4,8 @@ import {openSheet} from '../../kit/sheets.svelte.ts';
 import PicksSheet from './PicksSheet.svelte';
 import ScoringSheet from './ScoringSheet.svelte';
 import SettingsSheet from './SettingsSheet.svelte';
+import TicketSheet from './TicketSheet.svelte';
+import UsernameSheet from './UsernameSheet.svelte';
 
 export const openSettings = () => openSheet('Settings', SettingsSheet, {});
 /** the Add to Home Screen guide: a miniature iPhone acting out each tap (lazy: only Safari visitors see it) */
@@ -13,3 +15,6 @@ export const openHomeScreenGuide = () =>
 export const openPicks = () => openSheet('Your picks', PicksSheet, {});
 /** how the standings are scored */
 export const openScoring = () => openSheet('How the table works', ScoringSheet, {});
+/** one of my bets in full */
+export const openTicket = (betId: string) => openSheet('Ticket', TicketSheet, {betId});
+export const openUsername = () => openSheet('Change username', UsernameSheet, {});

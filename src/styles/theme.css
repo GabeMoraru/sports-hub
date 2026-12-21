@@ -66,6 +66,12 @@
   --color-chip-5: #f3efe4;
   --color-chip-25: #4b63e6;
   --color-chip-100: #14162a;
+  /* foil: what a season earned (the trophy case only). The bare metal of each tier at full light */
+  --color-foil-bronze: #e0a37c;
+  --color-foil-silver: #d6d9e2;
+  --color-foil-gold: #ecd08a;
+  --color-foil-platinum: #dfe9ee;
+  --color-foil-diamond: #d9f0fb;
 
   /* ---- type: Archivo at one of four widths. The font shorthand resets the width: set font-stretch after it */
   --font-family-text: 'Archivo', -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;

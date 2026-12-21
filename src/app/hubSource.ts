@@ -16,6 +16,9 @@ import type {
   Week,
 } from '../model/types.ts';
 
+/** how many of my newest bets the store holds */
+export const MY_BETS_LIMIT = 100;
+
 export type Stop = () => void;
 export type Watch<Value> = (next: (value: Value) => void) => Stop;
 

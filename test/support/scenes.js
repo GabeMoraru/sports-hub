@@ -76,6 +76,9 @@ export function showScene(name) {
     loaded.myBets
       .filter((bet) => bet.settledAt)
       .map((bet) => ({...bet, id: `${bet.id}-${Math.random()}`, settledAt: Date.now()}));
+  /** open or settled: the screen keeps the tab the scene before left it on */
+  const showBetsTab = (index) =>
+    requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -212,6 +215,43 @@ export function showScene(name) {
       firstRun.username = 'CouchCommish';
       firstRun.stage = name;
       break;
+    case 'betsSettled':
+      navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(1);
+      break;
+    case 'betsOffer': {
+      // a live bet come back from its hold at another number (the sample's own hold may be over by now)
+      const held = hub.myBets.find((bet) => bet.legs[0].phase === 'live' && bet.status !== 'rejected');
+      const [leg] = held.legs;
+      Object.assign(held, {
+        status: 'oddsChanged',
+        offeredPrice: -118,
+        offer: {legs: [{line: leg.line + 1, price: -118}], expiresAt: Date.now() + 24000},
+      });
+      navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(0);
+      break;
+    }
+    case 'ticket':
+      navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(0);
+      void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && !bet.isShared).id);
+      break;
+    case 'trophyHeld':
+      navigator.resetTo(home, {screen: 'profile'});
+      requestAnimationFrame(() => document.querySelector('#screen-profile .place.earned')?.click());
+      break;
+    case 'username':
+      navigator.resetTo(home, {screen: 'profile'});
+      void T.openUsername();
+      break;
+    case 'member':
+      // someone with a bet to tail
+      navigator.resetTo(home, {
+        screen: 'member',
+        memberId: hub.otherBets.find((bet) => bet.status === 'open' && bet.isShared).memberId,
+      });
+      break;
     default:
       throw new Error('unknown scene ' + name);
   }
@@ -256,4 +296,10 @@ export const SCENES = [
   'resultLost',
   'gameProps',
   'gameFinal',
+  'betsSettled',
+  'betsOffer',
+  'ticket',
+  'trophyHeld',
+  'username',
+  'member',
 ];

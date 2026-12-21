@@ -5,13 +5,12 @@ import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
 import type {Bet, FeedItem, Game, HeadToHead, Market, Member, PlayoffMatch, Standing, Week} from '../model/types.ts';
-import {CALL_CODES, CallError} from './hubSource.ts';
+import {CALL_CODES, CallError, MY_BETS_LIMIT} from './hubSource.ts';
 import type {CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
 
 /** how long a cache-only answer may be "still connecting" before it is called offline */
 const OFFLINE_AFTER_MS = 4000;
 const FEED_LIMIT = 50;
-const MY_BETS_LIMIT = 100;
 
 const listOf = <Value>(stored: unknown): Value[] =>
   Array.isArray(stored) ? (stored as Value[]) : Object.values((stored ?? {}) as Record<string, Value>);

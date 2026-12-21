@@ -4,6 +4,7 @@ import type {Session} from '../hubSource.ts';
 import {myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
 import type {Picks} from './bets.ts';
 import {feed} from './feed.ts';
+import {earlierBets} from './history.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
@@ -80,6 +81,8 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     feed: feed(now),
   };
   SHAPES[scenario]?.(state);
+  // a season that has begun has a past; the first week has none
+  if (state.myBets.length) state.myBets.push(...earlierBets(now, 6));
   return state;
 }
 
