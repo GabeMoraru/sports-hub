@@ -1,7 +1,7 @@
 /* A game's player props, read when someone needs them: opening the game (a copy up to 10 minutes old will do) or
    betting on one (a newer copy). One reader at a time per game, counted against the SportsGameOdds budget. */
 import type {Game, Market} from '../../../src/model/types.ts';
-import {isPropsReadCounted, type PropsAnswer} from '../feedSource.ts';
+import {isPropsReadCounted, PropsReadError, type PropsAnswer} from '../feedSource.ts';
 import {carryOver} from '../feeds/index.ts';
 import {badRequest, Refusal} from '../refusal.ts';
 import {
@@ -78,12 +78,12 @@ async function readAndStore(server: Server, game: Game, claim: Claim & {state: '
     (other) => other.id !== game.id && Math.abs(other.startsAt - game.startsAt) <= 20 * MINUTE,
   );
   const {sgoEventId} = claim.note;
-  const answer: PropsAnswer = await server.feeds.props({
-    game,
-    sgoEventId,
-    gamesAround: [game, ...nearby],
-    maximumEvents: claim.maximumEvents,
-  });
+  const answer: PropsAnswer = await server.feeds
+    .props({game, sgoEventId, gamesAround: [game, ...nearby], maximumEvents: claim.maximumEvents})
+    .catch(async (error: unknown) => {
+      if (error instanceof PropsReadError) await returnSgoEvents(server, claim.maximumEvents - error.events);
+      throw error;
+    });
   await returnSgoEvents(server, claim.maximumEvents - answer.events);
 
   const checkedAt = server.now();

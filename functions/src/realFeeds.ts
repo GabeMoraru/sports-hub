@@ -1,7 +1,14 @@
 /* The real feeds behind FeedSource: ESPN and SportsGameOdds (feeds/). */
 import type {Game, League} from '../../src/model/types.ts';
-import {isPropsReadCounted, type FeedSource, type PropsAnswer, type PropsRequest} from './feedSource.ts';
+import {
+  isPropsReadCounted,
+  PropsReadError,
+  type FeedSource,
+  type PropsAnswer,
+  type PropsRequest,
+} from './feedSource.ts';
 import {createEspn, createSgo, matchSgoGame, parseSgoEvent, type FetchLike, type RosterPlayer} from './feeds/index.ts';
+import {FeedError} from './feeds/http.ts';
 import {DAY, MINUTE} from './server.ts';
 
 const americanDay = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York'});
@@ -33,21 +40,36 @@ export function createRealFeeds({fetch, now, sgoApiKey}: RealFeedsOptions): Feed
   async function sgoProps({game, sgoEventId, gamesAround, maximumEvents}: PropsRequest): Promise<PropsAnswer> {
     const {league} = game;
     if (!isPropsReadCounted(league)) throw new Error(`${league} props come from ESPN`);
-    const {events} = await createSgo({fetch, apiKey: sgoApiKey()}).events({
-      league,
-      maximumEvents,
-      ...(sgoEventId
-        ? {eventIds: [sgoEventId]}
-        : {startsAfter: game.startsAt - 20 * MINUTE, startsBefore: game.startsAt + 20 * MINUTE}),
+    // the free reads first: failing after the counted one would waste it
+    await rostersOf(game).catch((error: unknown) => {
+      throw new PropsReadError(error, 0);
     });
+    const {events} = await createSgo({fetch, apiKey: sgoApiKey()})
+      .events({
+        league,
+        maximumEvents,
+        ...(sgoEventId
+          ? {eventIds: [sgoEventId]}
+          : {startsAfter: game.startsAt - 20 * MINUTE, startsBefore: game.startsAt + 20 * MINUTE}),
+      })
+      .catch((error: unknown) => {
+        // an answer without events counts as one; one that never came may have cost everything asked for
+        throw error instanceof FeedError ? new PropsReadError(error, 1) : error;
+      });
     const games: PropsAnswer['games'] = [];
     for (const event of events) {
       const matched = matchSgoGame(league, event, gamesAround);
       if (!matched) continue;
-      const {markets} = parseSgoEvent(league, event, matched, await rostersOf(matched), now());
+      const roster = await rostersOf(matched).catch((error: unknown) => {
+        console.error(`Reading the rosters of game ${matched.id} failed`, error);
+        return null;
+      });
+      if (!roster) continue;
+      const {markets} = parseSgoEvent(league, event, matched, roster, now());
       games.push({gameId: matched.id, sgoEventId: event.eventID ?? null, markets});
     }
-    return {games, events: events.length};
+    // SportsGameOdds counts an empty answer as one
+    return {games, events: Math.max(1, events.length)};
   }
 
   return {

@@ -19,6 +19,15 @@ export interface PropsAnswer {
   events: number;
 }
 
+/** a read that failed before the source gave anything: it cost `events` and no more */
+export class PropsReadError extends Error {
+  readonly events: number;
+  constructor(cause: unknown, events: number) {
+    super('Reading props failed', {cause});
+    this.events = events;
+  }
+}
+
 export interface FeedSource {
   /** today's games (this week's for the NFL), or those of the American day `at` falls on */
   scoreboard(league: League, at?: number): Promise<Game[]>;
