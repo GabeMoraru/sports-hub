@@ -186,7 +186,9 @@ test('a prop waits for the final box score; a player who sat out gives the stake
   passTime(3 * MINUTE);
   await settleDueGames(server);
   assert.equal((await storedBet(played.id)).status, 'won');
+  assert.equal((await storedBet(played.id)).legs[0].statValue, 31, 'the number stays with the bet');
   assert.equal((await storedBet(satOut.id)).status, 'void');
+  assert.ok(!('statValue' in (await storedBet(satOut.id)).legs[0]));
   assert.equal(await chipsOf('ann'), 1090);
 });
 

@@ -2,13 +2,13 @@
    here is safe to run again: the same facts give the same bet and no new ledger entries. */
 import {WEEKLY_BANKROLL} from './limits.ts';
 import {payoutOf} from './odds.ts';
-import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PropStat, PropSubject} from './types.ts';
+import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PlayerStats, PropSubject} from './types.ts';
 
 export interface PlayerLine {
   /** false: listed but did not play, which voids the bet */
   played: boolean;
   /** a stat left out is not known (never read as zero): the leg waits for it */
-  stats: Partial<Record<PropStat, number>>;
+  stats: PlayerStats;
 }
 export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore'> {
   /** the final box score, by ESPN athlete id; null until it is in */
@@ -30,6 +30,13 @@ function propValue({playerId, stat}: PropSubject, facts: GameFacts): number | 'd
   return facts.didNotPlay.includes(playerId) ? 'didNotPlay' : 0;
 }
 
+/** how far a prop is past its number (positive) or short of it (negative) with the player at `value` */
+export function propMargin({side, line}: Pick<BetLeg, 'side' | 'line'>, value: number): number {
+  // "to score a touchdown", "25+": reaching the number is enough, so it cannot push
+  if (side === 'yes') return value - (line === null ? 0.5 : Math.ceil(line) - 0.5);
+  return side === 'under' ? (line ?? 0) - value : value - (line ?? 0);
+}
+
 /**
  * How far a leg won (positive) or lost (negative) by, in points or in the stat; 0 is a push. Null when there is nothing
  * to measure: not final, the statistic is not known, or the player did not play.
@@ -39,10 +46,7 @@ export function legMargin(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'pr
   const {side, line} = leg;
   if (leg.marketKind === 'playerProp') {
     const value = leg.prop && propValue(leg.prop, facts);
-    if (value === null || value === 'didNotPlay') return null;
-    // "to score a touchdown", "25+": reaching the number is enough, so it cannot push
-    if (side === 'yes') return value - (line === null ? 0.5 : Math.ceil(line) - 0.5);
-    return side === 'under' ? (line ?? 0) - value : value - (line ?? 0);
+    return value === null || value === 'didNotPlay' ? null : propMargin(leg, value);
   }
   const {homeScore, awayScore} = facts;
   if (homeScore === null || awayScore === null) return null;
@@ -71,10 +75,20 @@ function statusFrom(legs: readonly BetLeg[]): BetStatus {
   return has('push') ? 'push' : 'void';
 }
 
-/** the bet with these leg results: a pushed or voided leg drops out of a parlay's price */
-function withResults(bet: Bet, results: readonly LegResult[], at: number): Bet {
-  if (results.every((result, index) => result === bet.legs[index].result)) return bet;
-  const legs = bet.legs.map((leg, index) => ({...leg, result: results[index]}));
+/** what is known of a leg now: its result and, for a player prop, the number it was graded on */
+type LegOutcome = Pick<BetLeg, 'result' | 'statValue'>;
+
+function withOutcome({statValue: _old, ...leg}: BetLeg, {result, statValue}: LegOutcome): BetLeg {
+  // left out rather than undefined, which the database refuses
+  return {...leg, result, ...(statValue === undefined ? {} : {statValue})};
+}
+
+/** the bet with these outcomes: a pushed or voided leg drops out of a parlay's price */
+function withOutcomes(bet: Bet, outcomes: readonly LegOutcome[], at: number): Bet {
+  const isSame = ({result, statValue}: LegOutcome, index: number) =>
+    result === bet.legs[index].result && statValue === bet.legs[index].statValue;
+  if (outcomes.every(isSame)) return bet;
+  const legs = bet.legs.map((leg, index) => withOutcome(leg, outcomes[index]));
   const status = statusFrom(legs);
   const prices = legs.filter((leg) => leg.result !== 'push' && leg.result !== 'void').map((leg) => leg.price);
   return {
@@ -92,20 +106,22 @@ const canSettle = (bet: Bet) => ['open', 'won', 'lost', 'push'].includes(bet.sta
 /** Grades a bet with whatever is known now. Returns the same object when nothing changed; a corrected score regrades. */
 export function settleBet(bet: Bet, facts: readonly GameFacts[], at: number): Bet {
   if (!canSettle(bet)) return bet;
-  const results = bet.legs.map((leg) => {
+  const outcomes = bet.legs.map((leg): LegOutcome => {
     const game = facts.find((candidate) => candidate.id === leg.gameId);
-    if (!game || leg.result === 'void') return leg.result;
+    if (!game || leg.result === 'void') return leg;
     const result = gradeLeg(leg, game);
-    return result === 'open' ? leg.result : result;
+    if (result === 'open') return leg;
+    const value = leg.marketKind === 'playerProp' && leg.prop ? propValue(leg.prop, game) : null;
+    return typeof value === 'number' ? {result, statValue: value} : {result};
   });
-  return withResults(bet, results, at);
+  return withOutcomes(bet, outcomes, at);
 }
 
 /** takes legs out of a bet, by game: a past-posted live leg, mostly. The rest of a parlay stands. */
 export function voidLegs(bet: Bet, gameIds: readonly string[], at: number): Bet {
   if (!canSettle(bet)) return bet;
-  const results = bet.legs.map((leg) => (gameIds.includes(leg.gameId) ? 'void' : leg.result));
-  return withResults(bet, results, at);
+  const outcomes = bet.legs.map((leg): LegOutcome => (gameIds.includes(leg.gameId) ? {result: 'void'} : leg));
+  return withOutcomes(bet, outcomes, at);
 }
 
 /** at Tuesday 6:00: a game that never finished gives its stake back, and a bet still in its hold was never made */

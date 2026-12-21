@@ -7,7 +7,15 @@ import {
   type PropsAnswer,
   type PropsRequest,
 } from './feedSource.ts';
-import {createEspn, createSgo, matchSgoGame, parseSgoEvent, type FetchLike, type RosterPlayer} from './feeds/index.ts';
+import {
+  createEspn,
+  createSgo,
+  matchSgoGame,
+  parseSgoEvent,
+  statsSoFar,
+  type FetchLike,
+  type RosterPlayer,
+} from './feeds/index.ts';
 import {FeedError} from './feeds/http.ts';
 import {DAY, MINUTE} from './server.ts';
 
@@ -82,6 +90,7 @@ export function createRealFeeds({fetch, now, sgoApiKey}: RealFeedsOptions): Feed
       return {games: [{gameId: game.id, sgoEventId: null, markets}], events: 0};
     },
     plays: (league, gameId) => espn.plays(league, gameId),
+    playerStats: async ({league, id}, playerIds) => statsSoFar(league, await espn.boxScore(league, id), playerIds),
     async boxScore(game, playerIds) {
       const {isFinal, players} = await espn.boxScore(game.league, game.id);
       if (!isFinal) return null;

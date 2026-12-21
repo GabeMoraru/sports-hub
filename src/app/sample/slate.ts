@@ -1,6 +1,6 @@
 /* The sample slate: which games are on, and how each stands when the app opens. Teams are real; players are made
    up, so no real person gets invented numbers. Times are minutes from launch. */
-import type {GameState, League} from '../../model/types.ts';
+import type {GameSituation, GameState, League} from '../../model/types.ts';
 
 /** abbreviation, name, color, alternate color */
 export type TeamRow = [string, string, string, string];
@@ -122,22 +122,70 @@ export const SLATE: GameRow[] = [
     ['final', -4 * HOUR, 'Final/10', [5, 4]],
     [1.5, 7.5, [-112, -108]],
   ),
+  row(
+    'mlb',
+    ['TOR', 'Blue Jays', '#134a8e', '#e8291c'],
+    ['SEA', 'Mariners', '#005c5c', '#c4ced4'],
+    ['live', -80, 'Bot 6th', [3, 2]],
+    [-1.5, 7.5, [118, -140]],
+  ),
 ];
 
-/** the made-up stars of the sample games, by team: name, stat, line, over price (null: an anytime touchdown) */
-export const PLAYERS: [team: string, name: string, stat: string, line: number | null, price: number][] = [
-  ['KC', 'Dante Marlow', 'passingYards', 274.5, -115],
-  ['KC', 'Theo Vance', 'receptions', 5.5, -130],
+/** where the games being played stand, by id; one without (halftime) has nothing to show */
+export const SITUATIONS: Record<string, GameSituation> = {
+  'nfl-buf-kc': {
+    kind: 'football',
+    possession: 'home',
+    down: 3,
+    distance: 4,
+    yardLine: 84,
+    homeTimeouts: 3,
+    awayTimeouts: 2,
+  },
+  'ncaaf-ore-osu': {
+    kind: 'football',
+    possession: 'away',
+    down: 2,
+    distance: 7,
+    yardLine: 62,
+    homeTimeouts: 1,
+    awayTimeouts: 3,
+  },
+  'mlb-tor-sea': {
+    kind: 'baseball',
+    onFirst: true,
+    onSecond: false,
+    onThird: true,
+    balls: 2,
+    strikes: 1,
+    outs: 1,
+    batter: 'R. Quist',
+    pitcher: 'W. Lockhart',
+  },
+};
+
+/** the made-up stars of the sample games, by team: name, stat, line, over price (null: an anytime touchdown), and the
+    number so far in a game being played */
+export const PLAYERS: [
+  team: string,
+  name: string,
+  stat: string,
+  line: number | null,
+  price: number,
+  soFar?: number,
+][] = [
+  ['KC', 'Dante Marlow', 'passingYards', 274.5, -115, 213],
+  ['KC', 'Theo Vance', 'receptions', 5.5, -130, 6],
   ['KC', 'Theo Vance', 'anytimeTouchdown', null, 115],
-  ['BUF', 'Cole Ransom', 'passingYards', 248.5, -110],
-  ['BUF', 'Micah Stroud', 'rushingYards', 68.5, -105],
+  ['BUF', 'Cole Ransom', 'passingYards', 248.5, -110, 188],
+  ['BUF', 'Micah Stroud', 'rushingYards', 68.5, -105, 41],
   ['PHI', 'Ellis Boone', 'rushingYards', 88.5, -120],
   ['PHI', 'Ellis Boone', 'anytimeTouchdown', null, -145],
   ['DAL', 'Rhett Calloway', 'receivingYards', 79.5, -110],
   ['SEA', 'Jonah Pike', 'passingTouchdowns', 1.5, -135],
-  ['NY', 'Marcus Hale', 'points', 27.5, -115],
-  ['NY', 'Marcus Hale', 'assists', 6.5, 105],
-  ['BOS', 'Isaiah Trent', 'threes', 3.5, -125],
+  ['NY', 'Marcus Hale', 'points', 27.5, -115, 16],
+  ['NY', 'Marcus Hale', 'assists', 6.5, 105, 4],
+  ['BOS', 'Isaiah Trent', 'threes', 3.5, -125, 2],
   ['LAL', 'Andre Whitlock', 'pointsReboundsAssists', 41.5, -110],
   ['DEN', 'Nikola Varga', 'rebounds', 12.5, -105],
   ['MIL', 'Deshawn Orr', 'points', 30.5, -110],

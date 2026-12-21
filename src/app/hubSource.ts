@@ -9,6 +9,7 @@ import type {
   League,
   Market,
   Member,
+  PlayerStats,
   PlayoffMatch,
   Reaction,
   SelectionSide,
@@ -48,11 +49,12 @@ export interface Board {
   markets: Market[];
 }
 
-/** a game as it is being played: the newest score and clock, and its live markets */
+/** a game as it is being played: the newest score, clock and situation, its live markets and the players bet on */
 export interface LiveGame {
   gameId: string;
   game: Game;
   markets: Market[];
+  players: Record<string, PlayerStats>;
 }
 
 export interface Season {

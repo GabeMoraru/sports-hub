@@ -20,6 +20,12 @@ export const STAT_NAMES: Record<PropStat, string> = {
   homeRuns: 'Home Runs',
 };
 
+/** a statistic after a number: "24 points", "1 rebound" */
+export function statNoun(stat: PropStat, value: number): string {
+  const noun = stat === 'anytimeTouchdown' ? 'touchdowns' : STAT_NAMES[stat].toLowerCase();
+  return value === 1 ? noun.replace(/s$/, '') : noun;
+}
+
 export interface LabelParts {
   kind: MarketKind;
   side: SelectionSide;

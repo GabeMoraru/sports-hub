@@ -1,6 +1,7 @@
-/* How a bet is doing while its game is on, from the score so far. A result is still only a result at the final. */
+/* How a bet is doing while its game is on, from the score so far and a prop's player. A result is still only a result at the final. */
+import {propProgress} from './propProgress.ts';
 import {legMargin} from './settlement.ts';
-import type {Bet, BetLeg, Game} from './types.ts';
+import type {Bet, BetLeg, Game, PlayerStats} from './types.ts';
 
 export type LegState =
   /** the game has not started */
@@ -9,7 +10,7 @@ export type LegState =
   | 'ahead'
   | 'level'
   | 'behind'
-  /** the game is on, but this pick can't be measured from the score (a player's statistic) */
+  /** the game is on, but this pick can't be measured: a player whose number is not known */
   | 'unmeasured'
   /** graded: settlement has spoken */
   | 'won'
@@ -23,14 +24,17 @@ export interface LegProgress {
   margin: number | null;
 }
 
-type MeasuredLeg = Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop' | 'result'>;
+type MeasuredLeg = Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop' | 'result' | 'statValue'>;
 
-export function legProgress(leg: MeasuredLeg, game: Game | null): LegProgress {
+function marginNow(leg: MeasuredLeg, game: Game, stats: PlayerStats | null): number | null {
+  if (leg.marketKind === 'playerProp') return propProgress(leg, stats)?.margin ?? null;
+  return legMargin(leg, {...game, state: 'final', players: null});
+}
+
+/** `stats`: a prop's player so far, when known */
+export function legProgress(leg: MeasuredLeg, game: Game | null, stats: PlayerStats | null = null): LegProgress {
   const isStarted = game?.state === 'live' || game?.state === 'final';
-  const margin =
-    game && isStarted && leg.marketKind !== 'playerProp'
-      ? legMargin(leg, {...game, state: 'final', players: null})
-      : null;
+  const margin = game && isStarted ? marginNow(leg, game, stats) : null;
   if (leg.result !== 'open') return {state: leg.result, margin};
   if (!isStarted) return {state: 'scheduled', margin: null};
   if (margin === null) return {state: 'unmeasured', margin};

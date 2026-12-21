@@ -1,8 +1,17 @@
 /* The sample games and their markets, built from the slate. Prices are picked from a book's usual ladder, never
    computed: the odds rules live in src/model/. */
-import type {Game, Market, MarketKind, PropStat, Selection, SelectionSide, Team} from '../../model/types.ts';
+import type {
+  Game,
+  Market,
+  MarketKind,
+  PlayerStats,
+  PropStat,
+  Selection,
+  SelectionSide,
+  Team,
+} from '../../model/types.ts';
 import type {Random} from './random.ts';
-import {PLAYERS, SLATE} from './slate.ts';
+import {PLAYERS, SITUATIONS, SLATE} from './slate.ts';
 import type {GameRow, TeamRow} from './slate.ts';
 
 export const MINUTE = 60_000;
@@ -12,6 +21,8 @@ export const LADDER = [-135, -130, -125, -120, -115, -112, -110, -108, -105, 100
 export interface SampleWorld {
   games: Map<string, Game>;
   markets: Map<string, Market>;
+  /** the numbers so far of the players with props, in the games being played: by game, then by player */
+  players: Record<string, Record<string, PlayerStats>>;
 }
 
 const team = (league: string, [abbreviation, name, color, alternateColor]: TeamRow): Team => ({
@@ -33,6 +44,7 @@ function selection(marketId: string, side: SelectionSide, line: number | null, p
 export function buildWorld(now: number, random: Random): SampleWorld {
   const games = new Map<string, Game>();
   const markets = new Map<string, Market>();
+  const players: SampleWorld['players'] = {};
   const add = (
     gameId: string,
     kind: MarketKind,
@@ -69,6 +81,7 @@ export function buildWorld(now: number, random: Random): SampleWorld {
       awayScore: row.score?.[0] ?? null,
       homeScore: row.score?.[1] ?? null,
       clockLabel: row.clock,
+      ...(SITUATIONS[id] ? {situation: {...SITUATIONS[id]}} : {}),
     });
     for (const live of row.state === 'live' ? [false, true] : [false]) {
       const price = () => random.pick(LADDER);
@@ -87,7 +100,7 @@ export function buildWorld(now: number, random: Random): SampleWorld {
         ['under', total, price()],
       ]);
     }
-    for (const [abbreviation, playerName, stat, line, over] of PLAYERS) {
+    for (const [abbreviation, playerName, stat, line, over, soFar] of PLAYERS) {
       const side = [row.away[0], row.home[0]].indexOf(abbreviation);
       if (side < 0) continue;
       const teamId = `${row.league}-${abbreviation.toLowerCase()}`;
@@ -97,6 +110,8 @@ export function buildWorld(now: number, random: Random): SampleWorld {
         teamId,
         stat: stat as PropStat,
       };
+      if (row.state === 'live')
+        ((players[id] ??= {})[prop.playerId] ??= {})[prop.stat] = soFar ?? 0;
       add(
         id,
         'playerProp',
@@ -111,5 +126,5 @@ export function buildWorld(now: number, random: Random): SampleWorld {
       );
     }
   }
-  return {games, markets};
+  return {games, markets, players};
 }
