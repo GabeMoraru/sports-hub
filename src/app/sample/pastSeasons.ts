@@ -5,6 +5,7 @@ import type {KeptBet, MemberHistory, SeasonEnd, WeekRecord} from '../../model/ho
 import {isCountedWeek} from '../../model/season.ts';
 import type {Bet, Member, Standing} from '../../model/types.ts';
 import {idOf, ME} from './people.ts';
+import {PLATE_HOLDER} from './plate.ts';
 import {myRecap} from './recaps.ts';
 
 const WEEKS = [1, 2, 3, 4, 5];
@@ -55,9 +56,11 @@ export function memberHistories(
 ): Record<string, MemberHistory> {
   const mine = recordsOf(earlier);
   const champions = {s2: idOf('ChalkWitch'), s1: ME};
+  // the one of the season before this one is whose name is on the nameplate now
+  const plateWinnerId = PLATE_HOLDER;
   const end = (index: number, championId: string, memberId: string): SeasonEnd => {
     const rank = memberId === championId ? 1 : 2 + ((index * 5 + 8) % (members.length - 1));
-    return {rank, members: members.length, isInPlayoffs: rank <= 4, championId};
+    return {rank, members: members.length, isInPlayoffs: rank <= 4, championId, plateWinnerId};
   };
   return Object.fromEntries(
     members.map(({id: memberId}, index) => {

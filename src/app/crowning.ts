@@ -16,7 +16,7 @@ import {
 import {championOf} from '../model/season.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {FeedItem} from '../model/types.ts';
-import {hub, memberById, showSeason} from './hub.svelte.ts';
+import {hub, memberById} from './hub.svelte.ts';
 import {hasWatched, markWatched} from './table.svelte.ts';
 import {isMySeasonHeld, shownFeed} from './unseenResults.svelte.ts';
 
@@ -25,13 +25,13 @@ const SAMPLE_SEASON = 3;
 export const seasonNumber = (seasonId: string) => seasonNumberOf(seasonId) ?? SAMPLE_SEASON;
 
 /** a season's table and bracket: this one's, or one gone by that is loaded */
-const seasonData = (seasonId: string) =>
+export const seasonData = (seasonId: string) =>
   seasonId === hub.week?.seasonId && hub.standings && hub.bracket
-    ? {standings: hub.standings, bracket: hub.bracket}
+    ? {standings: hub.standings, bracket: hub.bracket, plate: hub.plate ?? []}
     : (hub.finishedSeasons[seasonId] ?? null);
 
 /** the newest season that may have a champion */
-function decidedSeasonId(): string | null {
+export function decidedSeasonId(): string | null {
   const {week, bracket} = hub;
   if (!week) return null;
   return championOf(bracket ?? []) ? week.seasonId : seasonBefore(week.seasonId);
@@ -41,13 +41,6 @@ export const championId = () => championOf(hub.bracket ?? []);
 const crownId = (seasonId: string) => 'crown ' + seasonId;
 export const markCrownWatched = (seasonId: string) => markWatched(crownId(seasonId));
 export const hasWatchedCrown = (seasonId: string) => hasWatched(crownId(seasonId));
-
-/** Reads last season while its crowning waits to be watched, and only then: run in an $effect by the app's shell. */
-export function followLastSeason() {
-  const seasonId = decidedSeasonId();
-  if (!seasonId || seasonId === hub.week?.seasonId || hasWatchedCrown(seasonId)) return undefined;
-  return showSeason(seasonId);
-}
 
 /** The season whose champion nothing may give away: decided and not watched, or not known yet. */
 export function crownHidden(): string | null {

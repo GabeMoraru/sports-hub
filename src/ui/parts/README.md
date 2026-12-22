@@ -62,6 +62,11 @@ there is no WebGL. `ChampionWords` stands over a decided bracket. `RoundBeat` te
 playoffs, won a round or went out. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
 (`mine/handedOver.ts`, `CupArriving`), which keeps it as the same solid cup (`src/ui/scenes/caseCup.ts`).
 
+**`plate/`: the Plate, for everyone but the two finalists.** `PlateBoard` is Home for someone out of the bracket, `PlateLink`
+stands beside the bracket's card on Standings, and `PlateTable` is the screen `Plate.svelte`. `PlateWaiting` says that it is won,
+never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
+and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
+
 **`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
 `sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.
 

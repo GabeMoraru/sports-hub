@@ -37,6 +37,7 @@ const TITLES: Record<HonourKind, string> = {
   allIn: 'All In',
   playoffs: 'Playoffs',
   champion: 'Champion',
+  plate: 'The Plate',
 };
 const WHAT_IT_TAKES: Record<HonourKind, string> = {
   bestWeek: 'A counted week in profit',
@@ -45,6 +46,7 @@ const WHAT_IT_TAKES: Record<HonourKind, string> = {
   allIn: 'An All In that won',
   playoffs: 'A place in the bracket',
   champion: 'The last one standing',
+  plate: 'The best record outside the final',
 };
 const FINISHES: Record<HonourKind, FoilFinish> = {
   bestWeek: 'gold',
@@ -53,6 +55,7 @@ const FINISHES: Record<HonourKind, FoilFinish> = {
   allIn: 'platinum',
   playoffs: 'silver',
   champion: 'gold',
+  plate: 'silver',
 };
 
 const profitOf = (bet: KeptBet) => signed(profitOfKept(bet));
@@ -67,6 +70,12 @@ function tellOf({kind, bet, week}: Honour): {words: string[]; note: string; stor
     };
   if (kind === 'playoffs')
     return {words: ['PLAYOFFS'], note: 'In the bracket', story: 'You made this season’s playoff bracket.'};
+  if (kind === 'plate')
+    return {
+      words: [],
+      note: 'Best record outside the final',
+      story: 'You had the best record of the playoff weeks among everyone but the two finalists.',
+    };
   if (kind === 'champion') return {words: ['1'], note: 'Won the season', story: 'You won the playoffs.'};
   if (!bet) throw new Error(`The ${kind} trophy needs its bet`);
   const price = formatPrice(bet.price);
@@ -114,6 +123,7 @@ const inShort = ({kind, bet, week}: Honour): string => {
   if (kind === 'longshot') return `a longshot at ${formatPrice(bet?.price ?? 0)}`;
   if (kind === 'parlay') return `a ${bet?.picks.length}-leg parlay`;
   if (kind === 'allIn') return `an All In for ${bet ? profitOf(bet) : ''}`;
+  if (kind === 'plate') return 'the Plate';
   return 'a place in the playoffs';
 };
 const listWords = new Intl.ListFormat('en', {type: 'conjunction'});
@@ -146,7 +156,11 @@ export function pastPlaces(
       id: seasonId,
       shape: honours[0]?.kind ?? 'champion',
       title: `Season ${number}`,
-      note: isChampion ? 'Champion' : `${ordinal(end.rank ?? 0)} of ${end.members}`,
+      note: isChampion
+        ? 'Champion'
+        : honours[0]?.kind === 'plate'
+          ? 'The Plate'
+          : `${ordinal(end.rank ?? 0)} of ${end.members}`,
       story: [finishWords(season, memberId, nameOf), took && `You took ${took}.`].filter(Boolean).join(' '),
       isEarned: honours.length > 0,
       isPast: true,
@@ -175,6 +189,9 @@ export function casePieces(
   /** what is engraved on the cup of a season I won; no id: this one */
   cupOf: (seasonId?: string) => CupWords | undefined = () => undefined,
 ): CasePiece[] {
+  /** the Plate carries its winner's name, like the cup */
+  const wordsOn = (honour: Honour, seasonId?: string) =>
+    honour.kind === 'plate' ? [member.username, cupOf(seasonId)?.season.toUpperCase() ?? ''] : tellOf(honour).words;
   const hasPlayed = !isHeld && !!standing && standing.wins + standing.losses + standing.ties > 0;
   return [
     {
@@ -198,7 +215,7 @@ export function casePieces(
               shape: honour.kind,
               finish: FINISHES[honour.kind],
               place,
-              words: tellOf(honour).words,
+              words: wordsOn(honour),
               ...(honour.kind === 'champion' && {cup: cupOf()}),
             },
           ]
@@ -207,7 +224,7 @@ export function casePieces(
     ...past.slice(0, PAST_SEASONS_SHOWN).flatMap(({seasonId, number, honours: [best]}, index): CasePiece[] => {
       if (!best) return [];
       const {kind} = best;
-      const words = kind === 'champion' ? [`S${number}`] : tellOf(best).words;
+      const words = kind === 'champion' ? [`S${number}`] : wordsOn(best, seasonId);
       const cup = kind === 'champion' ? cupOf(seasonId) : undefined;
       return [{id: seasonId, shape: kind, finish: FINISHES[kind], place: honours.length + index, words, cup}];
     }),

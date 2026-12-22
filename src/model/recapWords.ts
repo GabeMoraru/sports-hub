@@ -7,7 +7,7 @@ import type {RecapBet, RecapMatch, WeekRecap} from './recap.ts';
 import {TIERS} from './season.ts';
 import type {Tier} from './types.ts';
 
-export type BeatKind = 'story' | 'worst' | 'best' | 'swing' | 'finish' | 'winner' | 'season' | 'match';
+export type BeatKind = 'story' | 'worst' | 'best' | 'swing' | 'finish' | 'winner' | 'season' | 'match' | 'plate';
 export interface RecapBeat {
   kind: BeatKind;
   /** said first, while the wall is still turning to the answer */
@@ -27,6 +27,7 @@ const LEADS: Record<BeatKind, string> = {
   winner: 'And at the top',
   season: 'What it did to your season',
   match: 'Your playoff match',
+  plate: 'Where you are for the Plate',
 };
 
 const chips = (amount: number) => amount.toLocaleString('en-US');
@@ -193,6 +194,29 @@ function matchWords(recap: WeekRecap, match: RecapMatch, nameOf: (memberId: stri
   };
 }
 
+function plateWords(recap: WeekRecap): Words | null {
+  if (!recap.plate) return null;
+  const {rank, previousRank, members, isOver} = recap.plate;
+  const place = placeWord(rank);
+  const figure = place.toUpperCase();
+  const of = `${place} of ${members}`;
+  const tier = recap.tier?.isFinal ? tierWords(recap) : '';
+  if (isOver && rank === 1)
+    return {
+      headline: 'You won the Plate',
+      detail: `The best record of the playoff weeks, of ${members} who played for it.${tier}`,
+      figure,
+    };
+  if (isOver)
+    return {headline: `You finished ${place} for the Plate`, detail: `Of ${members} who played for it.${tier}`, figure};
+  const moved = previousRank === null || previousRank === rank ? '' : ` From ${placeWord(previousRank)}.`;
+  return {
+    headline: `You’re ${of} for the Plate`,
+    detail: `It goes to the best record of the playoff weeks.${moved}`,
+    figure,
+  };
+}
+
 /** At most six. The bet that swung it takes the place of telling it twice, as the best bet or the worst beat. */
 export function recapBeats(recap: WeekRecap, nameOf: (memberId: string) => string): RecapBeat[] {
   const {swing, best, worst, match} = recap;
@@ -205,6 +229,7 @@ export function recapBeats(recap: WeekRecap, nameOf: (memberId: string) => strin
     ['winner', winnerWords(recap, nameOf)],
     ['season', seasonWords(recap)],
     ['match', match && matchWords(recap, match, nameOf)],
+    ['plate', plateWords(recap)],
   ];
   const told = beats.flatMap(([kind, words]) => (words ? [{kind, lead: LEADS[kind], ...words}] : []));
   if (told.length <= MOST_BEATS) return told;

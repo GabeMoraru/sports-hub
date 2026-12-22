@@ -22,7 +22,7 @@
 </script>
 
 {#if bracket.length}
-  <button class="link" onclick={() => navigator.push({screen: 'bracket'})}>
+  <button class="linkCard" onclick={() => navigator.push({screen: 'bracket'})}>
     <span class="words">
       <span class="name">
         {champion ? `${champion} won it all` : isDecided ? 'The season has a champion' : 'Playoff bracket'}
@@ -40,41 +40,3 @@
     <Icon name="chevron" />
   </button>
 {/if}
-
-<style>
-  .link {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    width: 100%;
-    min-height: 56px;
-    margin: 0 0 var(--space-6);
-    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-    border: 0;
-    border-radius: var(--radius-medium);
-    background: var(--color-surface-raised);
-    text-align: left;
-    transition: background-color var(--duration-fast) var(--ease-out);
-  }
-  .link:active {
-    background: var(--color-surface-pressed);
-  }
-  @media (hover: hover) {
-    .link:hover {
-      background: var(--color-surface-pressed);
-    }
-  }
-  .words {
-    display: grid;
-    min-width: 0;
-  }
-  .name {
-    font: var(--font-headline);
-  }
-  .note {
-    font: var(--font-callout);
-    color: var(--color-text-muted);
-    text-wrap: pretty;
-  }
-</style>

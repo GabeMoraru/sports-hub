@@ -115,7 +115,7 @@ async function openWeek(server: Server, previous: StoredWeek | null): Promise<vo
   // the chips first: once the week exists, people bet
   await giveBankrolls(server, week.id);
   const batch = firestore.batch().create(firestore.doc('weeks/' + week.id), week);
-  if (isNewSeason) batch.set(firestore.doc('seasons/' + seasonId), newSeason(seasonId, season?.headToHead ?? []));
+  if (isNewSeason) batch.set(firestore.doc('seasons/' + seasonId), newSeason(seasonId, season ?? null));
   await batch.commit();
   // whoever signed up in between
   await giveBankrolls(server, week.id);

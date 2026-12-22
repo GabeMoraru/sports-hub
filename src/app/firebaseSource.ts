@@ -5,6 +5,7 @@ import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
 import type {MemberHistory} from '../model/honours.ts';
+import type {PlateRow} from '../model/plate.ts';
 import type {
   Bet,
   FeedItem,
@@ -271,6 +272,8 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           standings: listOf<Standing>(stored?.standings),
           bracket: listOf<PlayoffMatch>(stored?.bracket),
           headToHead: listOf<HeadToHead>(stored?.headToHead),
+          plate: listOf<PlateRow>(stored?.plate),
+          plateHolderId: typeof stored?.plateHolderId === 'string' ? stored.plateHolderId : null,
         }),
       ),
     // a server that does not keep histories yet refuses: the phone's own bets still say something

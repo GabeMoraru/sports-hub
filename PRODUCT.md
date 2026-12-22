@@ -37,6 +37,8 @@ winning never makes the next win easier.
 - Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
 - Everyone gets the same three profit boosts and the same boosted game,
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
+- Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
+  the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

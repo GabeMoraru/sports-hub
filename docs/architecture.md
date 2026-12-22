@@ -54,7 +54,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `bets/{betId}`                        | `Bet`                                                                                                                         | the bettor                                |
 | `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then)    | members                                   |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                                                                                 | that member                               |
-| `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket                                                                              | members                                   |
+| `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket, the Plate's table and who holds it                                          | members                                   |
 | `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy, the recap) and how each finished season ended | members                                   |
 | `feed/{itemId}`                       | `FeedItem`                                                                                                                    | members; reactions go through the server  |
 
@@ -74,7 +74,14 @@ week being played or a week without a record. `src/model/honours.ts` works both 
 bracket and news, but not the tiers. It is also how a week that was final before histories existed gets its records.
 
 The run that settles a final opens the next season in the same moment, so a phone finds the champion in the season before
-the one being played: `showSeason` reads that one document until the member has watched the crowning (`src/app/crowning.ts`).
+the one being played: `showSeason` reads that one document until the member has watched the crowning (`src/app/crowning.ts`)
+and, if they had a place in it, the end of the Plate (`src/app/plate.ts`).
+
+The Plate (`src/model/plate.ts`) is for everyone but the two finalists: the best average weekly record over the playoff
+weeks wins it. `advanceSeason` (`functions/src/weeks/season.ts`) works its table out in the batch that settles each playoff
+week: `plate` on the season, `plateWinnerId` in every member's `history`, one line in the feed. The next season carries the
+winner as `plateHolderId`, for the nameplate. `correctWeek.ts` works all of it out again. With fewer than four members, or
+no bracket, there is no Plate.
 
 A week's `recap` (`WeekRecap`, `src/model/recap.ts`, about 1.3 KB) is worked out by the server as the week goes final,
 because it draws on bets and games the phone does not hold. It names others only by member id and only with what is public

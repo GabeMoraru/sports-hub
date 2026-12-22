@@ -1,5 +1,6 @@
 /* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
 import type {MemberHistory} from '../model/honours.ts';
+import type {PlateRow} from '../model/plate.ts';
 import type {
   Bet,
   FeedItem,
@@ -41,12 +42,15 @@ export interface HubState {
   standings: Standing[] | null;
   bracket: PlayoffMatch[] | null;
   headToHead: HeadToHead[] | null;
+  /** read through plate.ts */
+  plate: PlateRow[] | null;
+  plateHolderId: string | null;
   feed: FeedItem[] | null;
   /** by member, while `showHistory` asks for it; missing while it loads */
   history: Record<string, MemberHistory | null>;
   /** seasons gone by, by id, while `showSeason` asks for one; missing while it loads. The next season opens within moments
       of a final, so this is where a champion is read (crowning.ts) */
-  finishedSeasons: Record<string, Pick<Season, 'standings' | 'bracket'>>;
+  finishedSeasons: Record<string, Pick<Season, 'standings' | 'bracket' | 'plate'>>;
 }
 
 export const emptyHub = () => ({
@@ -70,6 +74,8 @@ export const emptyHub = () => ({
   standings: null,
   bracket: null,
   headToHead: null,
+  plate: null,
+  plateHolderId: null,
   feed: null,
   history: {},
   finishedSeasons: {},

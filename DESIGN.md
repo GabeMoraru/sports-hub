@@ -8,10 +8,13 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
 - **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
-- **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
+- **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile, with one exception.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
 - **The cup** is a season won: one solid gold cup on black lacquer, engraved with the season and the username, the run to
   it on its back. It is engraved on the crowning screen and then stands in the trophy case. Nothing else is solid metal.
+- **The Plate** is the best playoff record outside the final: a round silver plate, scalloped, with the username struck into
+  a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
+  dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -71,14 +74,16 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - The biggest moment, once a season: the crowning. In the dark an engraver cuts the champion's name into the cup, the lights strike,
   and the cup turns once: about five seconds, skipped by a tap. Paper falls only for the one who won it. Until a member has
   watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
+- The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
+  dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
 ## What Home says first
 
-One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, or what
-the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else where I stand and my
-bets below. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
+won the Plate, or what the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else
+where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
 ## Sheets, errors, waiting

@@ -2,7 +2,7 @@
    the foil shows: red is bare metal (rims, figures), green is foil under ink, blue is how high the metal is pressed.
    Adapted from the foil card study; the shader that reads them is trophyFoil.ts. */
 import {cssColor} from './colors.ts';
-import {OUTLINES, TICKET_STUB_AT, type TrophyShape} from './trophyShapes.ts';
+import {OUTLINES, PLATE_CURVES, TICKET_STUB_AT, type TrophyShape} from './trophyShapes.ts';
 
 export type FoilFinish = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond';
 export interface TrophyPiece {
@@ -44,6 +44,10 @@ const STAMPS: Record<TrophyShape, Stamp[]> = {
     {x: 100, y: 106, width: 100, size: 46},
     {x: 100, y: 146, width: 96, size: 46},
   ],
+  plate: [
+    {x: 100, y: 117, width: 116, size: 34},
+    {x: 100, y: 141, width: 84, size: 15},
+  ],
   playoffs: [{x: 84, y: 122, width: 104, size: 34}],
   champion: [{x: 100, y: 72, width: 84, size: 58}],
 };
@@ -53,6 +57,7 @@ const INKS: Record<TrophyShape, string> = {
   longshot: '--color-flap',
   parlay: '--color-paper',
   allIn: '--color-chip-100',
+  plate: '--color-flap',
   playoffs: '--color-danger',
   champion: '--color-paper-perforation',
 };
@@ -117,6 +122,34 @@ function decorate(shape: TrophyShape, layer: number, ink: CanvasRenderingContext
     }
   }
   ink.globalAlpha = 1;
+}
+/** the Plate: a broad bare border round a dark well, with a groove where every curve of its edge meets the next */
+function pressBorder(ink: CanvasRenderingContext2D, mask: CanvasRenderingContext2D, metal: string) {
+  const ring = (context: CanvasRenderingContext2D, radius: number, width: number, color: string) => {
+    context.strokeStyle = color;
+    context.lineWidth = width;
+    context.beginPath();
+    context.arc(100, 110, radius, 0, Math.PI * 2);
+    context.stroke();
+  };
+  const shade = cssColor('--color-seam');
+  for (const [context, bare, cut] of [
+    [ink, metal, shade],
+    [mask, BARE, NO_FOIL],
+  ] as const) {
+    ring(context, 80, 23, bare);
+    ring(context, 65, 3, bare);
+    context.strokeStyle = cut;
+    context.lineWidth = 1.6;
+    for (let curve = 0; curve < PLATE_CURVES * 3; curve++) {
+      const angle = (curve / (PLATE_CURVES * 3)) * Math.PI * 2;
+      const from = curve % 3 ? 80 : 73;
+      context.beginPath();
+      context.moveTo(100 + Math.sin(angle) * from, 110 - Math.cos(angle) * from);
+      context.lineTo(100 + Math.sin(angle) * 87, 110 - Math.cos(angle) * 87);
+      context.stroke();
+    }
+  }
 }
 /** more bare metal than the rim: the ring inside a rosette or a chip, the nails of a horseshoe */
 function pressMore(shape: TrophyShape, contexts: CanvasRenderingContext2D[]) {
@@ -204,7 +237,10 @@ export function drawTrophy({shape, finish, words}: TrophyPiece, pixelsWide: numb
   });
   ink.strokeStyle = ink.fillStyle = metal;
   mask.strokeStyle = mask.fillStyle = BARE;
-  pressMore(shape, [ink, mask]);
+  if (shape === 'plate') pressBorder(ink, mask, metal);
+  else pressMore(shape, [ink, mask]);
+  ink.strokeStyle = ink.fillStyle = metal;
+  mask.strokeStyle = mask.fillStyle = BARE;
   if (shape === 'seasonTicket') {
     ink.fillStyle = cssColor('--color-text');
     ink.font = '800 expanded 27px Archivo';

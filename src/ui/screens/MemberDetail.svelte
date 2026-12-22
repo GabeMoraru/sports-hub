@@ -4,6 +4,7 @@
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
+  import {plateHolderId} from '../../app/plate.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -17,6 +18,7 @@
 
   let {memberId}: {memberId: string} = $props();
   const member = $derived(memberById(memberId));
+  const hasPlate = $derived(plateHolderId() === memberId);
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
   const meetings = $derived(record.wins + record.losses + record.ties);
@@ -58,6 +60,7 @@
   {:else if member}
     <header>
       <p>
+        {#if hasPlate}<span class="nameplate">Plate winner</span>{/if}
         {TIER_NAMES[member.tier]} tier{hasPlayed && standing
           ? `, ${ordinal(standing.rank)} of ${hub.standings?.length}`
           : ''}{standing?.isInPlayoffPosition ? ', in playoff position' : ''}

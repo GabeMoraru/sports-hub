@@ -1,10 +1,11 @@
-<!-- How the season works, in four short parts. Numbers come from the rules. -->
+<!-- How the season works, in a few short parts. Numbers come from the rules. -->
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../model/limits.ts';
   import {COUNTED_WEEKS_FOR_PLAYOFFS, REGULAR_WEEKS} from '../../model/season.ts';
   import {seasonTable} from '../../model/table.ts';
   import {FORFEIT_WORDS} from '../parts/figures.ts';
+  import {PLATE_RULE} from '../parts/plate/plateWords.ts';
 
   const others = $derived(Math.max(1, (hub.members?.length ?? 12) - 1));
   const beaten = $derived(Math.ceil(others * 0.7));
@@ -37,6 +38,12 @@
     <dt>Playoffs are one against one</dt>
     <dd>The bigger profit that week goes on. A tie goes to the higher seed.</dd>
   </div>
+  {#if (hub.members?.length ?? 0) >= 4}
+    <div>
+      <dt>Everyone else plays for the Plate</dt>
+      <dd>{PLATE_RULE} The two finalists are out of it.</dd>
+    </div>
+  {/if}
 </dl>
 
 <style>

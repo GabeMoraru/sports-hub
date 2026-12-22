@@ -2,11 +2,13 @@
    one of fifty. Shapes for state.ts. */
 import {weekRecord} from '../../model/honours.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
-import {createBracket, playoffSize, playRound} from '../../model/season.ts';
+import {plateStandings, plateWinnerOf} from '../../model/plate.ts';
+import {createBracket, playoffSize} from '../../model/season.ts';
 import type {Bet, BetStatus, Member, PlayoffMatch, SelectionSide, Standing} from '../../model/types.ts';
 import {chipsAfter, sampleBet} from './bets.ts';
 import {newsOf} from './feed.ts';
 import {idOf, ME} from './people.ts';
+import {finishOutside, lastWeek, playoffWeek, playThrough, type MyPlate} from './plate.ts';
 import type {SampleState} from './state.ts';
 import {MINUTE} from './world.ts';
 
@@ -92,31 +94,25 @@ const PROFITS = [
   [310, 510, 0, 275, 0, 0, 0, 0],
 ];
 
-/** the playoffs with `rounds` of them played */
-export function playoffs(state: SampleState, rounds: number, members = 20): PlayoffMatch[] {
+/** the playoffs with `rounds` of them played. `myPlate`: without me in the bracket, and how the Plate goes for me */
+export function playoffs(state: SampleState, rounds: number, members = 20, myPlate?: MyPlate): PlayoffMatch[] {
   resizeTable(state, members, 7);
+  if (myPlate) finishOutside(state);
   const seeds = state.standings.filter((row) => row.isInPlayoffPosition).map((row) => row.memberId);
   state.week = {...state.week, number: 8 + rounds, stage: 'playoffs'};
-  let bracket = createBracket('sample', seeds);
-  for (let round = 1; round <= rounds; round++) {
-    const results = seeds.map((memberId, seed) => ({
-      memberId,
-      weekId: `sample-w${7 + round}`,
-      profit: PROFITS[round - 1][seed],
-      settledBets: 6,
-      isCounted: true,
-      wins: 0,
-      losses: 0,
-      ties: 0,
-    }));
-    bracket = playRound(bracket, seeds, round, results);
-  }
+  const weeks = PROFITS.slice(0, rounds).map((profits, index) =>
+    playoffWeek(state, index + 1, profits.slice(0, seeds.length), myPlate),
+  );
+  const {bracket, plate} = playThrough(state, createBracket('sample', seeds), weeks);
+  state.plate = plate;
   return bracket;
 }
 
 /** the final is over; the week that held it is the last there is */
-export function decideSeason(state: SampleState, championSeed: number) {
-  state.bracket = playoffs(state, 3);
+export function decideSeason(state: SampleState, championSeed: number, myPlate?: MyPlate) {
+  playoffs(state, 2, 20, myPlate);
+  const plateBefore = state.plate;
+  state.bracket = playoffs(state, 3, 20, myPlate);
   const final = state.bracket.at(-1)!;
   const [higher, lower] = [final.higherSeedId!, final.lowerSeedId!];
   final.winnerId = state.standings[championSeed - 1].memberId === lower ? lower : higher;
@@ -137,6 +133,11 @@ export function decideSeason(state: SampleState, championSeed: number) {
   state.myBets = bets.filter((bet) => bet.memberId === ME);
   state.otherBets = bets.filter((bet) => bet.memberId !== ME);
   [final.higherSeedProfit, final.lowerSeedProfit] = [profitOf(higher), profitOf(lower)];
+  // the last week told by its bets, for the Plate as well
+  const ids = state.standings.map(({memberId}) => memberId);
+  const weeks = [1, 2].map((round) => playoffWeek(state, round, PROFITS[round - 1], myPlate));
+  weeks.push(lastWeek(state, profitOf, myPlate));
+  state.plate = plateStandings(ids, state.bracket, weeks.flat(), state.standings, plateBefore);
   state.week = {
     ...state.week,
     number: 10,
@@ -158,7 +159,8 @@ export function keepFinal(state: SampleState, finalBets: readonly Bet[]) {
     if (!(LAST_SEASON in state.finishedSeasons)) continue;
     const rank = state.finishedSeasons[LAST_SEASON].standings.findIndex((row) => row.memberId === memberId) + 1;
     const isInPlayoffs = bracket.some((one) => one.higherSeedId === memberId || one.lowerSeedId === memberId);
-    season.end = {rank, members: state.members.length, isInPlayoffs, championId: final.winnerId};
+    const plateWinnerId = plateWinnerOf(state.finishedSeasons[LAST_SEASON].plate, bracket);
+    season.end = {rank, members: state.members.length, isInPlayoffs, championId: final.winnerId, plateWinnerId};
     history.seasons[LAST_SEASON] = season;
     delete history.seasons.sample;
   }
@@ -167,8 +169,10 @@ export function keepFinal(state: SampleState, finalBets: readonly Bet[]) {
 const LAST_SEASON = 's3';
 /** files the season that has just been decided and opens the first week of the next: nobody has a bet or a result */
 export function openNextSeason(state: SampleState) {
-  const {now, standings, bracket} = state;
-  state.finishedSeasons = {[LAST_SEASON]: {standings, bracket}};
+  const {now, standings, bracket, plate} = state;
+  state.finishedSeasons = {[LAST_SEASON]: {standings, bracket, plate}};
+  state.plateHolderId = plateWinnerOf(plate, bracket);
+  state.plate = [];
   state.week = {
     ...state.week,
     id: 's4-w1',

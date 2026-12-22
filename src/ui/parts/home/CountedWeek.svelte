@@ -8,7 +8,8 @@
   import Icon from '../Icon.svelte';
   import LampCounts from '../LampCounts.svelte';
 
-  let {week, isPlayoffs}: {week: MyWeek; isPlayoffs: boolean} = $props();
+  /** `isForPlate`: out of the bracket, where a week is scored as in the season */
+  let {week, isPlayoffs, isForPlate = false}: {week: MyWeek; isPlayoffs: boolean; isForPlate?: boolean} = $props();
 
   const CHIPS_PER_LAMP = 75;
   const number = (value: number) => value.toLocaleString('en-US');
@@ -29,7 +30,7 @@
     },
   ]);
   const worth = $derived.by(() => {
-    if (isPlayoffs) return 'loses to one that counts, whatever the profit';
+    if (isPlayoffs && !isForPlate) return 'loses to one that counts, whatever the profit';
     const forfeit = `is scored as ${FORFEIT_WORDS}`;
     return week.settledBets ? forfeit + ', or worse if your profit earned less' : forfeit;
   });
@@ -44,7 +45,7 @@
     <p><strong>This week won’t count.</strong> It {worth}.</p>
   {:else}
     <div out:fold>
-      <p>To count in the season, this week needs both:</p>
+      <p>To count {isForPlate ? 'for the Plate' : 'in the season'}, this week needs both:</p>
       <LampCounts rows={conditions} />
       <p class="otherwise">A week that doesn’t count {worth}.</p>
     </div>

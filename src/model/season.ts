@@ -26,7 +26,7 @@ export function winShare(record: Record3): number {
 }
 
 /** what a week adds to the season: its win share, and never more than 40% when it does not count */
-function weekShare(result: WeekResult): number {
+export function weekShare(result: Record3 & Pick<WeekResult, 'isCounted' | 'settledBets'>): number {
   if (result.isCounted) return winShare(result);
   const isMissed = result.settledBets === 0 || gamesIn(result) === 0;
   return isMissed ? FORFEIT_SHARE : Math.min(FORFEIT_SHARE, winShare(result));

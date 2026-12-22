@@ -6,6 +6,7 @@ import type {SeasonEnd} from './honours.ts';
 import {WEEKLY_BANKROLL} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {scoringUnit, statNoun} from './labels.ts';
+import type {PlateRow} from './plate.ts';
 import {betReason} from './reasons.ts';
 import {legMargin, propMargin} from './settlement.ts';
 import type {AmericanPrice, Bet, BetLeg, Game, PlayoffMatch, Standing, Team, Tier, WeekResult} from './types.ts';
@@ -79,6 +80,9 @@ export interface WeekRecap {
   /** null in the playoffs, and with nobody to be ranked against */
   season: {rank: number; previousRank: number | null; members: number; isInPlayoffPosition: boolean} | null;
   match: RecapMatch | null;
+  /** my place for the Plate, for someone who was out of the bracket already; weeks from before there was one have none.
+      `isOver`: it is won */
+  plate?: {rank: number; previousRank: number | null; members: number; isOver: boolean} | null;
   /** what the season is worth as it stands, or was in the end; null when the tier stays. Left out by a late correction, so
       that the one kept with the week stands: tiers stay as they were given */
   tier?: {from: Tier; to: Tier; isFinal: boolean} | null;
@@ -251,10 +255,18 @@ export interface RecapInputs {
   /** after this week; `playoffRound`: null in the regular season */
   standings: readonly Standing[];
   bracket: readonly PlayoffMatch[];
+  plate?: readonly PlateRow[];
   playoffRound: number | null;
   /** each member's tier, and what it becomes should the season end here; left out for a week looked at again later */
   tiers?: readonly {id: string; from: Tier; to: Tier}[];
   isSeasonOver: boolean;
+}
+
+function plateOf(memberId: string, {plate = [], isSeasonOver}: RecapInputs): WeekRecap['plate'] {
+  const row = plate.find((one) => one.memberId === memberId);
+  if (!row?.place) return null;
+  const members = plate.filter(({place}) => place !== null).length;
+  return {rank: row.place, previousRank: row.previousPlace, members, isOver: isSeasonOver};
 }
 
 /** One recap for each result, by member. */
@@ -287,6 +299,7 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
       const ahead = others.filter((one) => one.profit > profit).at(-1);
       const standing = standings.find((one) => one.memberId === memberId);
       const tier = tiers?.find(({id}) => id === memberId);
+      const match = playoffRound === null ? null : matchOf(memberId, bracket, playoffRound);
       const recap: WeekRecap = {
         place: isCounted ? placeAmong(profit, field) : null,
         isTied: isCounted && others.some((one) => one.profit === profit),
@@ -319,7 +332,9 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
                 isInPlayoffPosition: standing.isInPlayoffPosition,
               }
             : null,
-        match: playoffRound === null ? null : matchOf(memberId, bracket, playoffRound),
+        match,
+        // the week that put them out is told as that
+        plate: match || playoffRound === null ? null : plateOf(memberId, inputs),
         winner,
         story: storyFor?.(memberId) ?? null,
       };
