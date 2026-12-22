@@ -2,12 +2,19 @@
 <script lang="ts">
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import appConfig from '../../../app.config.ts';
+  import {me} from '../../app/hub.svelte.ts';
+  import {canAddToHomeScreen} from '../../kit/platform.ts';
   import HomeScreenGuide from '../../kit/ui/HomeScreenGuide.svelte';
   import BrandFlap from '../parts/welcome/BrandFlap.svelte';
   import LetterBoard from '../parts/welcome/LetterBoard.svelte';
   import {pitchOn} from '../parts/welcome/pitch.ts';
 
   let {close}: SheetProps = $props();
+  // signed in here already: the Home Screen app will ask again, which would look like a lost account
+  const why =
+    canAddToHomeScreen() && me()
+      ? 'It opens full screen, like an app. Sign in once more there, with the same Google account.'
+      : undefined;
 </script>
 
 {#snippet preview()}
@@ -19,7 +26,7 @@
     <span class="button primary">Sign in with Google</span>
   </div>
 {/snippet}
-<HomeScreenGuide {preview} ondone={close} />
+<HomeScreenGuide {preview} {why} ondone={close} />
 
 <style>
   .preview {

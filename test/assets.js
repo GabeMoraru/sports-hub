@@ -3,11 +3,11 @@
 // app.config.ts (public/icons/source-hash.txt; else run `npm run assets`); app.config.ts is valid and its colors match
 // src/styles/theme.css; index.html keeps the tags a Home Screen app needs.
 import assert from 'node:assert/strict';
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import appConfig from '../app.config.ts';
-import {IPHONE_SCREENS, splashFileNameOf} from '../scripts/app-shell.js';
+import {IPHONE_SCREENS, LINK_PREVIEW, linkPreviewTags, splashFileNameOf} from '../scripts/app-shell.js';
 import {
   assetSourceHash,
   ICON_OUTPUTS,
@@ -89,6 +89,27 @@ for (const screen of IPHONE_SCREENS) {
 }
 for (const fileName of splashFiles)
   check(expectedSplashes.includes(fileName), `public/splash/${fileName} is for no iPhone in IPHONE_SCREENS`);
+
+// ---- the shared link's card: its picture at its size and light enough for a chat to fetch, every address absolute
+const MOST_PREVIEW_BYTES = 300_000; // WhatsApp drops a heavier one
+try {
+  const path = join(ICONS_DIRECTORY, LINK_PREVIEW.fileName);
+  const {width, height} = jpegSize(path);
+  check(
+    width === LINK_PREVIEW.widthPixels && height === LINK_PREVIEW.heightPixels,
+    `public/icons/${LINK_PREVIEW.fileName} is ${width}×${height}`,
+  );
+  check(statSync(path).size <= MOST_PREVIEW_BYTES, `public/icons/${LINK_PREVIEW.fileName} is over 300 kB`);
+} catch (error) {
+  problems.push(`public/icons/${LINK_PREVIEW.fileName}: ${error.message} (npm run assets)`);
+}
+const cardTags = linkPreviewTags(appConfig).join('\n');
+for (const property of ['og:title', 'og:description', 'og:url', 'og:image'])
+  check(new RegExp(`property="${property}" content="[^"]+"`).test(cardTags), `the link's card has no ${property}`);
+check(
+  cardTags.includes(`property="og:image" content="${appConfig.siteUrl}icons/${LINK_PREVIEW.fileName}"`),
+  'og:image must be a full address under app.config.ts siteUrl: chats ignore a relative one',
+);
 
 // ---- rendered from the current sources
 let savedHash = '';

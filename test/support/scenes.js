@@ -21,6 +21,7 @@ export function showScene(name) {
     firstRun,
     firstRunSaved,
   } = T;
+  const browserNavigator = window.navigator;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
   sheets.open.length = 0;
@@ -39,6 +40,33 @@ export function showScene(name) {
     for (const market of markets.slice(0, count)) toggleSelection(market.id, 'home');
   };
   const home = {screen: 'home'};
+  // the welcome scenes of another browser, and the ones of someone who has just joined
+  delete browserNavigator.userAgent;
+  firstRun.way = T.wayIn();
+  firstRunSaved.value.hasSeenHomeScreenGuide = false;
+  const pretendToBe = (userAgent) => {
+    Object.defineProperty(browserNavigator, 'userAgent', {value: userAgent, configurable: true});
+    firstRun.way = T.wayIn();
+  };
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const joinedNow = (members) => members.map((one) => (one.id === hub.memberId ? {...one, joinedAt: Date.now()} : one));
+  /** me and the next few, before anyone has a result */
+  const fewMembers = (count) => {
+    const members = [
+      ...hub.members.filter((one) => one.id === hub.memberId),
+      ...hub.members.filter((one) => one.id !== hub.memberId),
+    ].slice(0, count);
+    const ids = members.map((one) => one.id);
+    return {
+      members,
+      week: {...loaded.week, number: 1},
+      chips: 1000,
+      myBets: [],
+      standings: loaded.standings
+        .filter((one) => ids.includes(one.memberId))
+        .map((one) => ({...one, wins: 0, losses: 0, ties: 0, previousRank: null})),
+    };
+  };
   loadSample(null);
   /** puts another sample scenario's season (T.buildState) on screen; null: back to the one the page opened with */
   function loadSample(scenario) {
@@ -76,7 +104,7 @@ export function showScene(name) {
   const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
-  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|^results$|Offer|Held/.test(name);
+  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|Late|^home.|^bracket|champion|^results$|Offer|Held/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -230,6 +258,14 @@ export function showScene(name) {
         standings: loaded.standings.map((one) => ({...one, wins: 0, losses: 0, ties: 0, previousRank: null})),
       });
       break;
+    case 'homeAlone':
+    case 'homeThree':
+      showHome(fewMembers(name === 'homeAlone' ? 1 : 3));
+      break;
+    // joined in week 3
+    case 'homeJoinedLate':
+      showHome({...fewMembers(5), week: {...loaded.week, number: 3}, members: joinedNow(hub.members)});
+      break;
     case 'homeResultsWaiting':
       showHome({myBets: [...justSettled(), ...loaded.myBets.filter((bet) => !bet.settledAt)]});
       break;
@@ -310,8 +346,29 @@ export function showScene(name) {
     case 'signedOut':
       hub.status = 'signedOut';
       break;
+    case 'welcomeSafari':
+    case 'welcomeAdded':
+      pretendToBe(IPHONE + ' Version/26.0 Mobile/15E148 Safari/604.1');
+      firstRunSaved.value.hasSeenHomeScreenGuide = name === 'welcomeAdded';
+      hub.status = 'signedOut';
+      break;
+    case 'welcomeInstagram':
+      pretendToBe(IPHONE + ' Mobile/15E148 Instagram 400.0');
+      hub.status = 'signedOut';
+      break;
+    case 'welcomeChrome':
+      pretendToBe(IPHONE + ' CriOS/140.0 Mobile/15E148 Safari/604.1');
+      hub.status = 'signedOut';
+      break;
     case 'chooseUsername':
       hub.status = 'choosingUsername';
+      break;
+    // in week 4, the last with a way into the playoffs: the most there is to say
+    case 'postedLate':
+      Object.assign(hub, {chips: 1000, week: {...loaded.week, number: 4}, members: joinedNow(hub.members)});
+      firstRunSaved.value.hasSeenPractice = false;
+      firstRun.username = 'CouchCommish';
+      firstRun.stage = 'posted';
       break;
     case 'posted':
     case 'practice':
@@ -384,8 +441,13 @@ const ALL_SCENES = [
   'settings',
   'welcome',
   'signedOut',
+  'welcomeSafari',
+  'welcomeAdded',
+  'welcomeInstagram',
+  'welcomeChrome',
   'chooseUsername',
   'posted',
+  'postedLate',
   'practice',
   'standingsSeason',
   'standingsClosed',
@@ -397,6 +459,9 @@ const ALL_SCENES = [
   'bracketClosed',
   'champion',
   'homeFirstWeek',
+  'homeAlone',
+  'homeThree',
+  'homeJoinedLate',
   'homeResultsWaiting',
   'betsResultsWaiting',
   'profileResultsWaiting',

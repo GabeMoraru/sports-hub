@@ -28,6 +28,9 @@ Database, Cloud Functions (`functions/`) and Hosting. What each part stores and 
    `firestore.rules` and `database.rules.json` decide who sees what.
 5. Open <https://sports-hub-club.web.app> on the iPhone, add it to the Home Screen, sign in and pick a username.
 
+6. Send friends that same address, or tap **Invite a friend** in Settings. They add it to the Home Screen first and sign in
+   there: iOS keeps the Home Screen app's sign-in apart from Safari's, so whoever signs in in Safari signs in once more.
+
 The script (`scripts/deploy-server.js`) turns on the Google services, makes both databases and the web app, asks for the
 key, creates a $5 budget wired to the kill switch and Google's spend caps, filters the logs, builds, and deploys rules, indexes, functions and the site. Every step
 looks first, so running it again is safe, and is also how a new version of the server goes out: paste the same line.

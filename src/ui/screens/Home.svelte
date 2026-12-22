@@ -10,7 +10,7 @@
   import appConfig from '../../../app.config.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
-  import {hub} from '../../app/hub.svelte.ts';
+  import {hub, me} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {shownFeed, unseenResults} from '../../app/unseenResults.svelte.ts';
@@ -20,12 +20,15 @@
   import EmptyState from '../parts/EmptyState.svelte';
   import CountedWeek from '../parts/home/CountedWeek.svelte';
   import Feed from '../parts/home/Feed.svelte';
+  import {joiningWords} from '../parts/home/joiningWords.ts';
   import MatchBoard from '../parts/home/MatchBoard.svelte';
   import MyTickets from '../parts/home/MyTickets.svelte';
   import PostClock from '../parts/home/PostClock.svelte';
   import ResultsWaiting from '../parts/home/ResultsWaiting.svelte';
   import StandingBoard from '../parts/home/StandingBoard.svelte';
   import {dayAndTime} from '../parts/home/times.ts';
+  import InviteFriends from '../parts/invite/InviteFriends.svelte';
+  import {isFewMembers} from '../parts/invite/inviteWords.ts';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
 
@@ -52,6 +55,7 @@
   const weekBets = $derived((hub.myBets ?? []).filter((bet) => bet.weekId === week?.id));
   // someone with nothing to bet is offered nothing, seen or not
   const canBet = $derived(isOpen && !isOutOfChips());
+  const joined = $derived(week ? joiningWords(week, me()?.joinedAt) : null);
   const boosted = $derived(canBet ? boostedGame() : null);
 
   const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
@@ -78,6 +82,7 @@
           </li>
         {/each}
       </ul>
+      {#if isFewMembers(hub.members)}<InviteFriends />{/if}
     {/if}
   {:else}
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
@@ -94,6 +99,8 @@
       </EmptyState>
     {:else}
       <StandingBoard {rows} isBettingOpen={isOpen || !week} {isPosting} />
+      {#if joined}<p class="note">{joined}</p>{/if}
+      {#if isFewMembers(hub.members)}<InviteFriends />{/if}
     {/if}
 
     {#if week && mine?.isOut}
@@ -157,6 +164,7 @@
     margin-top: var(--space-4);
     font: var(--font-callout);
     color: var(--color-text-muted);
+    text-wrap: pretty;
   }
   .strong {
     margin-bottom: 2px;

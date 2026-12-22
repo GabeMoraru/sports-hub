@@ -1,6 +1,8 @@
 // The Home Screen app's shell, made from app.config.ts at build time so a new app changes one file:
 // - index.html: <title>, description, theme color, the first-paint background, Home Screen title, and one
 //   apple-touch-startup-image per iPhone screen (without one iOS launches to white)
+// - the card a chat shows for the shared link: the only absolute URLs in the build, from app.config.ts siteUrl (chats
+//   ignore relative ones). The same build on another address still points its card at siteUrl.
 // - manifest.webmanifest
 // - the service worker's cache name (public/sw.js reads `self.CACHE_NAME` from sw-config.js)
 // IPHONE_SCREENS is shared with scripts/assets.js, which renders the launch screens these tags name.
@@ -26,6 +28,9 @@ export const splashFileNameOf = ({widthPoints, heightPoints, pixelRatio}) =>
 const splashMediaQueryOf = ({widthPoints, heightPoints, pixelRatio}) =>
   `(device-width: ${widthPoints}px) and (device-height: ${heightPoints}px) and (-webkit-device-pixel-ratio: ${pixelRatio}) and (orientation: portrait)`;
 
+/** the shared link's picture, in public/icons/: scripts/assets.js renders it. 1.91:1 is what chats show uncropped. */
+export const LINK_PREVIEW = {fileName: 'link-preview.jpg', widthPixels: 1200, heightPixels: 630};
+
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"]/g, (character) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[character]);
 
@@ -47,6 +52,29 @@ export function manifestOf(appConfig) {
       {src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable'},
     ],
   };
+}
+
+/** Open Graph tags: iMessage, WhatsApp, Messenger, Discord and Slack all read them; X wants its own card type */
+export function linkPreviewTags(appConfig) {
+  const {siteUrl, linkPreview} = appConfig;
+  if (!/^https:\/\/[^/]+\/(.*\/)?$/.test(siteUrl))
+    throw new Error('app.config.ts siteUrl: a full https:// address that ends in a slash');
+  const properties = {
+    'og:type': 'website',
+    'og:site_name': appConfig.name,
+    'og:title': linkPreview.title,
+    'og:description': linkPreview.description,
+    'og:url': siteUrl,
+    'og:image': new URL('icons/' + LINK_PREVIEW.fileName, siteUrl).href,
+    'og:image:type': 'image/jpeg',
+    'og:image:width': LINK_PREVIEW.widthPixels,
+    'og:image:height': LINK_PREVIEW.heightPixels,
+    'og:image:alt': linkPreview.imageAlt,
+  };
+  return [
+    ...Object.entries(properties).map(([name, value]) => `<meta property="${name}" content="${escapeHtml(value)}" />`),
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  ];
 }
 
 /** Vite plugin, builds only: index.html preloads every font file the build emits, so the first paint already has the
@@ -123,6 +151,7 @@ export function appShellPlugin(appConfig) {
   const headTags = [
     `<title>${escapeHtml(appConfig.name)}</title>`,
     `<meta name="description" content="${escapeHtml(appConfig.description)}" />`,
+    ...linkPreviewTags(appConfig),
     `<meta name="theme-color" content="${appConfig.backgroundColor}" />`,
     `<meta name="apple-mobile-web-app-title" content="${escapeHtml(appConfig.shortName)}" />`,
     // the app's own color from the first paint: a Home Screen launch shows no white frame before the stylesheet

@@ -14,7 +14,11 @@
   import MiniHomeScreen from './home-screen-guide/MiniHomeScreen.svelte';
   import MiniShareSheet from './home-screen-guide/MiniShareSheet.svelte';
 
-  let {preview, ondone}: {preview?: Snippet; ondone: () => void} = $props();
+  let {
+    preview,
+    why = 'Full screen, like an app, and it opens offline.',
+    ondone,
+  }: {preview?: Snippet; why?: string; ondone: () => void} = $props();
 
   const SCENES = [
     {say: 'Tap the menu in the address bar', ms: 2200},
@@ -151,7 +155,7 @@
   {/if}
 {/snippet}
 
-<p class="why">Full screen, like an app, and it opens offline.</p>
+<p class="why">{why}</p>
 <ol class="srOnly">
   {#each SCENES.slice(0, TAPS) as scene (scene.say)}<li>{scene.say}</li>{/each}
 </ol>

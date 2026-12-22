@@ -37,6 +37,8 @@ materials mean is in DESIGN.md.
 
 **Everything else**
 
+- `invite/`: `InviteFriends`, Home's board with flaps held for the next friend; `InviteResult`, what came of a tap;
+  `inviteWords.ts`, what a season of one, two or three is like.
 - `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
@@ -56,5 +58,5 @@ materials mean is in DESIGN.md.
 
 **One screen's own**
 
-- `home/`: the week's clock, the three-row board, my tickets with live scores, the feed.
+- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up.

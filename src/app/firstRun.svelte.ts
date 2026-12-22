@@ -1,7 +1,7 @@
 /* The way in: from a shared link to a first bet. Welcome.svelte shows whatever `welcomeStep()` says; null means the app
    itself is on screen (src/App.svelte).
      waiting   we don't know yet who this is
-     opening   what this is, Add to Home Screen, sign in
+     opening   what this is, the way into a browser that can sign in, Add to Home Screen, sign in
      choosing  pick a username
      posted    the name is on the board
      practice  one practice ticket, offered once and never again
@@ -11,10 +11,14 @@ import {untrack} from 'svelte';
 import {persisted} from '../kit/persisted.svelte.ts';
 import {addReloadGuard} from '../kit/update.ts';
 import {account, signOut} from './account.ts';
+import {wayIn} from './browser.ts';
 import {callMessage, createProfile, hub, signIn} from './hub.svelte.ts';
 import {CallError} from './hubSource.ts';
 import {navigator} from './navigation.ts';
 
+/* iOS gives the Home Screen app its own storage, and Firebase keeps a session there: nothing from Safari reaches it, not
+   the session and not what is saved here. So the order is Home Screen, then sign in (Opening.svelte), and whoever signed
+   in in Safari first signs in once more, with the same account, and lands in the app as a member. */
 export type WelcomeStep = 'waiting' | 'opening' | 'choosing' | 'posted' | 'practice';
 
 const flag = (saved: unknown, name: string) => (saved as Record<string, unknown> | null)?.[name] === true;
@@ -27,6 +31,8 @@ export const firstRunSaved = persisted('firstRun', 1, (saved) => ({
 }));
 
 export const firstRun = $state({
+  /** what this browser allows */
+  way: wayIn(),
   /** where a new member is, once the session alone no longer says so */
   stage: null as null | 'claiming' | 'posted' | 'practice',
   /** the name just claimed, as typed */

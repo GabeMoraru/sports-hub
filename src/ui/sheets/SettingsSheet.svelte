@@ -1,12 +1,16 @@
-<!-- Settings: the account (when the backend is on), my username, Add to Home Screen (its demo, again), and how it all works. -->
+<!-- Settings: the account (when the backend is on), my username, an invitation, Add to Home Screen (its demo, again), and how it all works. -->
 <script lang="ts">
   import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
   import {me} from '../../app/hub.svelte.ts';
-  import {canAddToHomeScreen} from '../../kit/platform.ts';
+  import {inviteAFriend, type InviteOutcome} from '../../app/invite.ts';
+  import {addThisApp, installPrompt} from '../../kit/installPrompt.svelte.ts';
+  import {canAddToHomeScreen, isAndroid, isHomeScreenApp} from '../../kit/platform.ts';
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
+  import InviteResult from '../parts/invite/InviteResult.svelte';
   import {openHomeScreenGuide, openScoring, openTerms, openUsername} from './index.ts';
 
+  let invited = $state<InviteOutcome | null>(null);
   const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
 
@@ -53,12 +57,28 @@
       </button>
     </li>
   {/if}
-  <!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
   <li>
-    <button class="groupRow" id="openHomeScreenGuide" onclick={openHomeScreenGuide}>
-      <Icon name="share" />{homeScreenGuideLabel}<span class="detail"><Icon name="chevron" /></span>
+    <button class="groupRow" id="inviteFromSettings" onclick={async () => (invited = await inviteAFriend())}>
+      <Icon name="invite" />Invite a friend
     </button>
+    <div class="invited"><InviteResult outcome={invited} /></div>
   </li>
+  <!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
+  {#if !isAndroid()}
+    <li>
+      <button class="groupRow" id="openHomeScreenGuide" onclick={openHomeScreenGuide}>
+        <Icon name="share" />{homeScreenGuideLabel}<span class="detail"><Icon name="chevron" /></span>
+      </button>
+    </li>
+  {:else if !isHomeScreenApp()}
+    <li>
+      {#if installPrompt.isReady}
+        <button class="groupRow" id="addThisApp" onclick={addThisApp}><Icon name="share" />Add to Home Screen</button>
+      {:else}
+        <p class="groupRow">To add this to your Home Screen, open your browser’s menu.</p>
+      {/if}
+    </li>
+  {/if}
 </ul>
 
 <p class="groupLabel">How it works</p>
@@ -85,6 +105,12 @@
   }
   .danger {
     color: var(--color-danger);
+  }
+  .invited :global(p) {
+    padding-bottom: var(--space-3);
+  }
+  .invited {
+    padding-inline: var(--page-gutter);
   }
   .message {
     margin: calc(var(--space-4) * -1) 0 var(--space-5);
