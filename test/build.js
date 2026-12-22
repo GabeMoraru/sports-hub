@@ -302,6 +302,8 @@ try {
   await page.click('#closeSheet');
   await page.waitForSelector('[role=dialog]', {state: 'detached'});
   await reloadsOnto(false, '[data-screen=profile]');
+  // its trophy case is still loading: left now, that would count as a failed request
+  await page.waitForSelector('[data-screen=profile] canvas.stage[data-ready]', {timeout: 15000});
   console.log('Passed no reload under a tap or an open sheet; the next return reloads');
 
   // a relaunch while the HTTP cache still holds the old page (max-age=600) opens the new deploy
