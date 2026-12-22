@@ -189,6 +189,24 @@ the season's table, the bracket, their record and their head to heads wait too (
 `src/app/unseenResults.svelte.ts`). A game's score is never hidden. The bet slip always works with, and says, the true
 amount. Nobody out of chips is offered a bet meanwhile.
 
+## Notifications on the phone
+
+`src/model/push.ts` is the agreement with the server. The phone's half:
+
+- **Who gets them.** The device keeps its id, whose notifications it gets, the choices and whether it was offered them, on
+  the device only, never synced (`src/app/push/device.svelte.ts`). The address is made with the key in `config/push`, and
+  renewed and saved again at each launch: iPhones do not say when one lapses. Signing out, another account, or nobody
+  signed in ends the address on the phone itself, so it holds even when the server cannot be told.
+- **Without a key** nothing offers them: no row in Settings, no line on the slip.
+- **Two ways in.** iPhones from iOS 18.4 show the push themselves (Declarative Web Push): `public/sw.js` does not run, and a
+  tap loads `siteUrl?open=<place>`, also over an open app. Elsewhere `sw.js` shows it, and a tap messages the open app or
+  opens that address. A place is one of `notificationPlaces` in `app.config.ts`; anything else opens the app as always.
+- **Arriving.** The place leaves the address at once and is kept up to an hour, through a sign-in or a reload onto a new
+  build (`src/app/notifications.svelte.ts`). `src/app/push/leftOff.svelte.ts` keeps the slip, bets still being sent and the
+  screens as the page goes, so an open app loaded anew for a tap goes on where it was, with the place on top.
+  `src/app/push/arrive.svelte.ts` goes there once its news is in, or says on the tab that it has passed.
+- **The number on the icon** is set by the page to the results not seen yet, since iOS may have set it with no worker running.
+
 ## Season rules
 
 - A week with no bets is a 40% record. One with some but too few settled (under five, or under 750 chips) gets 40% or what

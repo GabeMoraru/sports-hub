@@ -255,6 +255,14 @@ try {
   await page.waitForTimeout(400);
   assert.equal(await page.locator('#offerNotifications').count(), 0, 'never again after a no');
   await done(page, 'dismissed for good');
+  page = await newPhonePage(browser);
+  await openSample('?scenario=bigWinWaiting');
+  await placeBet();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#offerNotifications').count(), 0, 'not over results that wait');
+  await page.evaluate(() => T.markAllSeen());
+  await page.locator('#offerNotifications').waitFor();
+  await done(page, 'never over results that wait');
 
   // ---- where a tap leads. Cold, then again after a reload: the address is spent
   const arrive = async (query) => {

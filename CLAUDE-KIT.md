@@ -87,6 +87,10 @@ the column like a phone.
   `addThisApp` opens Chrome's own question. `platform.ts` tells a page inside another app (`isInAppBrowser`: Google
   signs nobody in there) from a real browser. Give it a
   `preview` of the app's first screen.
+- Notifications: `push.ts` says whether this device can have them and why not (`devicePush.support`), asks (only inside a
+  tap), makes, renews and ends its address, and clears shown ones and the icon's number. `public/sw.js` shows whatever
+  arrives, readable or not (Safari ends a subscription that shows nothing), and leads only to `notificationPlaces` in
+  `app.config.ts`. What must happen before a sign-out goes in `onBeforeSignOut`.
 - Icon and launch screens: `brand/icon.svg` is the art (full bleed, square; iOS rounds it). `npm run assets` renders
   `public/icons/` and a launch screen per iPhone into `public/splash/`; `test/assets.js` fails when they are stale or
   missing, or when the config breaks a rule (short name over 12 characters, a light background under white status text).

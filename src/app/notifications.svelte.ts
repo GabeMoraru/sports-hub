@@ -12,6 +12,7 @@ import {ALL_PUSH_KINDS, pathFromAddress} from '../model/push.ts';
 import type {PushPath} from '../model/push.ts';
 import {hub} from './hub.svelte.ts';
 import type {Tab} from './navigation.ts';
+import {isNewsWaiting} from './news.ts';
 
 export type NotificationsState =
   'unknown' | 'notYet' | 'off' | 'asking' | 'on' | 'blocked' | 'offline' | Exclude<PushSupport, 'ready'>;
@@ -50,10 +51,10 @@ export function notificationsState(): NotificationsState {
   return publicKey === undefined ? 'unknown' : 'off';
 }
 
-/** the line after a bet: while they are off, and until it is left once they were turned on from it */
+/** the line after a bet: while they are off and nothing waits to be watched (a later bet will do as well), and until it is left once they were turned on from it */
 export function isOfferingNotifications(): boolean {
   const state = notificationsState();
-  if (notifications.offer === 'waiting') return state === 'off';
+  if (notifications.offer === 'waiting') return state === 'off' && isNewsWaiting() === false;
   return notifications.offer === 'showing' && ['off', 'asking', 'on', 'offline'].includes(state);
 }
 
