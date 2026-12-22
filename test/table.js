@@ -167,7 +167,7 @@ try {
   same(await hiddenCount(), 0);
 
   await show('championship', {screen: 'standings'}, {screen: 'bracket'});
-  await page.locator('h1', {hasText: 'You won the season'}).waitFor();
+  await page.locator('h2', {hasText: 'You won the season'}).waitFor();
   await page.locator('.plain').waitFor();
   same(await page.evaluate(() => T.isCrownWaiting()), false, 'no WebGL: plain flaps, and still watched');
   same(page.errors, []);

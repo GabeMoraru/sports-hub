@@ -1,7 +1,7 @@
 <!-- My bets: the week on one board, then every open ticket as it stands right now (an answer wanted first, then holds,
      live ones, and the ones still to come), and the settled ones by week. -->
 <script lang="ts">
-  import {hub} from '../../app/hub.svelte.ts';
+  import {gameById, hub, showLive} from '../../app/hub.svelte.ts';
   import {myOpenBets, mySettledWeeks, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
@@ -14,7 +14,7 @@
   import WeekPanel from '../parts/mine/WeekPanel.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {openTicket} from '../sheets/index.ts';
@@ -35,6 +35,24 @@
       {title: 'Still to come', bets: open.upcoming},
     ].filter((section) => section.bets.length),
   );
+  /** a player's numbers are read only while someone looks on: here they do */
+  const propGameIds = $derived(
+    [
+      ...new Set(
+        open.live.flatMap(({legs}) =>
+          legs
+            .filter(({prop, result, gameId}) => prop && result === 'open' && gameById(gameId)?.state === 'live')
+            .map(({gameId}) => gameId),
+        ),
+      ),
+    ]
+      .sort()
+      .join(' '),
+  );
+  $effect(() => {
+    const releases = propGameIds ? propGameIds.split(' ').map(showLive) : [];
+    return () => releases.forEach((release) => release());
+  });
   const rowPrint = (bet: Bet) => {
     const print = printOfBet(bet);
     return bet.isPractice ? {...print, detail: 'practice, ' + print.detail} : print;
@@ -45,6 +63,7 @@
   <WeekPanel />
   <TabStrip
     label="My bets"
+    panel="tickets"
     options={[
       ['open', openCount ? `Open, ${openCount}` : 'Open'],
       ['settled', 'Settled'],
@@ -59,9 +78,11 @@
   {/if}
 
   {#if hub.myBets === null}
-    <div class="blanks" aria-busy="true" aria-label="Loading your bets"><i></i><i></i><i></i></div>
+    <div class="blanks" {...tabPanel('tickets', tab)} aria-busy="true" aria-label="Loading your bets">
+      <i></i><i></i><i></i>
+    </div>
   {:else if tab === 'open'}
-    <div class="panel" in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
       {#each sections as { title, bets } (title)}
         <section transition:fold>
           <SectionHeading {title} />
@@ -84,7 +105,7 @@
       {/each}
     </div>
   {:else}
-    <div class="panel" in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
       {#each settled as { weekId, title, profit, bets } (weekId)}
         <section>
           <SectionHeading {title}>{#snippet aside()}{profit === null ? '' : signed(profit)}{/snippet}</SectionHeading>

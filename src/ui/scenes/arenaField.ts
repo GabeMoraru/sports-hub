@@ -2,7 +2,8 @@
    and lying in front of the flap wall. One unit is one flap. The camera stands square to the wall and looks down on the
    floor through a shifted lens, so the flaps stay square however low it stands. */
 import type {League} from '../../model/types.ts';
-import {BOARD_COLUMNS, CONTENT_ROWS, mixed} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, CONTENT_ROWS} from './arenaBoard.ts';
 import type {ArenaView} from './arenaBoard.ts';
 import {cssColor} from './colors.ts';
 
@@ -41,11 +42,15 @@ export const sportOf = (league: League): Sport =>
   league === 'mlb' ? 'baseball' : league === 'nba' || league === 'ncaab' ? 'basketball' : 'football';
 
 /** the playing surface, in units: half its length, and how far from the wall it starts and ends */
-const SURFACES = {
+export const SURFACES = {
   football: {half: 30, from: 5, to: 31.7},
   basketball: {half: 27.5, from: 4.5, to: 33.7},
   baseball: {half: 34, from: 0, to: 34},
 } as const;
+/** each end zone, along the field */
+export const END_ZONE_DEPTH = 5;
+/** how far first and third stand from the plate, across and up the field */
+export const BASE_CORNER = 14 / Math.SQRT2;
 /** where each team's end of the floor is, for its light */
 export const endOf = (sport: Sport) => (sport === 'baseball' ? {x: 13, z: 20} : {x: 23, z: 18.5});
 
@@ -144,8 +149,8 @@ function baseball(pen: Pen, colors: Paints) {
   // warning track along the wall: the away side, then the home side
   box(pen, colors.away, -FLOOR_WIDTH / 2, 0, FLOOR_WIDTH / 2, 2.4);
   box(pen, colors.home, 0, 0, FLOOR_WIDTH / 2, 2.4);
-  const base = 14;
-  const corner = base / Math.SQRT2;
+  const corner = BASE_CORNER;
+  const base = corner * Math.SQRT2;
   pen.fillStyle = colors.clay;
   pen.beginPath();
   pen.moveTo(0, to);

@@ -4,7 +4,7 @@ import {getDatabase} from 'firebase-admin/database';
 import {getFirestore} from 'firebase-admin/firestore';
 import {after, beforeEach} from 'node:test';
 import type {PlayerLine} from '../../../src/model/settlement.ts';
-import type {Bet, Game, Market, SelectionSide} from '../../../src/model/types.ts';
+import type {Bet, Game, Market, PlayerStats, SelectionSide} from '../../../src/model/types.ts';
 import type {Play} from '../../src/feeds/index.ts';
 import type {FeedSource, PropsRequest} from '../../src/feedSource.ts';
 import type {Refusal} from '../../src/refusal.ts';
@@ -32,11 +32,13 @@ export const feeds = {
   props: new Map<string, Market[]>(),
   plays: new Map<string, Play[]>(),
   boxScores: new Map<string, Record<string, PlayerLine>>(),
+  /** the numbers so far, by game and player */
+  playerStats: new Map<string, Record<string, PlayerStats>>(),
   /** games whose play-by-play cannot be read */
   brokenPlays: new Set<string>(),
   /** SportsGameOdds events used */
   events: 0,
-  reads: {scoreboard: 0, gameOdds: 0, props: 0},
+  reads: {scoreboard: 0, gameOdds: 0, props: 0, playerStats: 0},
   requests: [] as PropsRequest[],
   /** set to make every read fail */
   isDown: false,
@@ -73,6 +75,11 @@ const source: FeedSource = {
     if (feeds.brokenPlays.has(gameId)) throw new Error('no plays');
     return feeds.plays.get(gameId) ?? [];
   },
+  async playerStats({id}) {
+    feeds.reads.playerStats++;
+    if (feeds.isDown) throw new Error('the feed is down');
+    return feeds.playerStats.get(id) ?? {};
+  },
   boxScore: async ({id}) => (feeds.boxScores.has(id) ? {players: feeds.boxScores.get(id) ?? null} : null),
 };
 export const server: Server = {
@@ -89,10 +96,18 @@ beforeEach(async () => {
     method: 'DELETE',
   });
   await realtime.ref().remove();
-  for (const map of [feeds.games, feeds.markets, feeds.props, feeds.plays, feeds.boxScores, feeds.brokenPlays])
+  for (const map of [
+    feeds.games,
+    feeds.markets,
+    feeds.props,
+    feeds.plays,
+    feeds.playerStats,
+    feeds.boxScores,
+    feeds.brokenPlays,
+  ])
     map.clear();
   Object.assign(feeds, {events: 0, requests: [], isDown: false, duringOdds: null});
-  feeds.reads = {scoreboard: 0, gameOdds: 0, props: 0};
+  feeds.reads = {scoreboard: 0, gameOdds: 0, props: 0, playerStats: 0};
   clock.now = THURSDAY;
 });
 after(() => deleteApp(app));

@@ -11,8 +11,10 @@ import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {svelte} from '@sveltejs/vite-plugin-svelte';
 import {build} from 'vite';
 import appConfig from '../app.config.ts';
+import {appShellPlugin, preloadBackendPlugin} from '../scripts/app-shell.js';
 import {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 
@@ -44,6 +46,45 @@ assert.ok(
   `the lazy 3D scene is precached: ${precacheFiles}`,
 );
 for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), `precached ${file} exists`);
+
+// with Firebase set up (a made-up key; only the files are looked at, nothing is contacted): the page names Firebase's code so
+// it loads beside the entry, the Realtime Database is apart from it, and the worker keeps both. Off, it keeps neither
+{
+  const withFirebase = {...appConfig, firebase: {...appConfig.firebase, apiKey: 'made-up'}};
+  const dir = mkdtempSync(join(tmpdir(), 'app-dist-firebase-'));
+  await build({
+    root,
+    configFile: false,
+    base: './',
+    logLevel: 'error',
+    plugins: [
+      svelte(),
+      appShellPlugin(withFirebase),
+      preloadBackendPlugin(withFirebase, ['/src/app/firebaseSource.ts']),
+    ],
+    build: {outDir: dir, emptyOutDir: true},
+  });
+  const page = readFileSync(join(dir, 'index.html'), 'utf8');
+  const preloaded = [...page.matchAll(/<link rel="modulepreload"[^>]*href="\.\/([^"]+)"/g)].map(([, file]) => file);
+  const code = Object.fromEntries(preloaded.map((file) => [file, readFileSync(join(dir, file), 'utf8')]));
+  const has = (words) => Object.values(code).some((text) => text.includes(words));
+  assert.ok(has('identitytoolkit.googleapis.com') && has('firestore.googleapis.com'), `preloaded: ${preloaded}`);
+  assert.ok(has('boards/'), 'the app’s own source loads with it');
+  assert.ok(!has('serverTimeOffset'), 'the Realtime Database waits until something live is watched');
+  const kept = precacheFilesOf(dir);
+  const live = kept.filter(
+    (file) => file.endsWith('.js') && readFileSync(join(dir, file), 'utf8').includes('serverTimeOffset'),
+  );
+  assert.equal(live.length, 1, 'its code is one file, kept for offline');
+  for (const file of preloaded) assert.ok(kept.includes(file), `${file} is precached`);
+  assert.ok(
+    !precacheFiles.some((file) => /^assets\/firebase/.test(file) && !/firebaseSource/.test(file)),
+    'off: not kept',
+  );
+  assert.doesNotMatch(readFileSync(join(currentDir, 'index.html'), 'utf8'), /modulepreload[^>]*firebase/);
+  rmSync(dir, {recursive: true, force: true});
+  console.log('Passed Firebase’s code loads beside the entry');
+}
 
 // a static host like GitHub Pages, under the app's sub-path: a missing file is a 404, a deploy swaps every file at once
 const BASE = `/${appConfig.slug}/`;

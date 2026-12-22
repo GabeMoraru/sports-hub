@@ -45,6 +45,8 @@ interface Standing {
   /** 0 on its shelf, 1 held up */
   held: Spring;
   dim: Spring;
+  /** its art is drawn for being held up; on its shelf it takes a fifth of that */
+  isDrawnLarge: boolean;
   /** seconds of being pressed; the whole of it is PRESS_SECONDS */
   pressed: number;
   /** no two pieces stand quite the same, so the light never crosses them all at once */
@@ -78,12 +80,17 @@ async function createCase(
   let heldId: string | null = null;
   let layout = layoutCase(context.width, counts);
   let isDisposed = false;
+  // the full ratio: the stage lowers its own while frames run slow
+  const {pixelRatio} = context;
+  const placeOf = (piece: CasePiece): Place => (piece.place === null ? layout.ticket : layout.places[piece.place]);
+  const artOf = (piece: CasePiece, isLarge: boolean) =>
+    drawTrophy(piece, Math.round(Math.max(placeOf(piece).width, isLarge ? HELD.width : 0) * pixelRatio));
 
   await loadTrophyFonts();
   const shards = shardTexture(drawShards());
 
   function stand(piece: CasePiece, index: number) {
-    const foil = createFoil(drawTrophy(piece), piece.finish, light, shards);
+    const foil = createFoil(artOf(piece, false), OUTLINES[piece.shape].width, piece.finish, light, shards);
     const card = new Group();
     for (const depth of EDGE_CUTS.toReversed()) {
       const cut = new Mesh(square, foil.edge);
@@ -100,6 +107,7 @@ async function createCase(
       shadow,
       held: spring(),
       dim: spring(),
+      isDrawnLarge: false,
       pressed: context.reducedMotion ? PRESS_SECONDS : -index * PRESS_EVERY_SECONDS,
       restTurn: piece.place === null ? 0 : (((piece.place * 5) % 7) - 3) * 0.022,
     });
@@ -132,7 +140,7 @@ async function createCase(
 
   const smooth = (share: number) => share * share * (3 - 2 * share);
   function pose(one: Standing) {
-    const place: Place = one.piece.place === null ? layout.ticket : layout.places[one.piece.place];
+    const place = placeOf(one.piece);
     const {width: outlineWidth, height: outlineHeight} = OUTLINES[one.piece.shape];
     const lift = one.held.value;
     const heldScale = HELD.width / place.width;
@@ -173,11 +181,17 @@ async function createCase(
     }
   })();
 
+  function drawFor(one: Standing, isLarge: boolean) {
+    if (one.isDrawnLarge === isLarge || placeOf(one.piece).width >= HELD.width) return;
+    one.isDrawnLarge = isLarge;
+    one.foil.setArt(artOf(one.piece, isLarge));
+  }
   function hold(id: string | null) {
     heldId = id;
     for (const one of standings) {
       one.held.goal = one.piece.id === id ? 1 : 0;
       one.dim.goal = id !== null && one.piece.id !== id ? 1 : 0;
+      if (one.held.goal) drawFor(one, true);
     }
     context.invalidate();
   }
@@ -213,6 +227,7 @@ async function createCase(
           isMoving = true;
         }
         if (settle(one.held, seconds)) isMoving = true;
+        else if (!one.held.goal) drawFor(one, false);
         if (settle(one.dim, seconds)) isMoving = true;
         pose(one);
       }

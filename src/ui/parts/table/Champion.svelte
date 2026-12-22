@@ -61,7 +61,7 @@
     {/key}
   </div>
   <div class={['words', !hasLanded && 'waiting']}>
-    <h1>{isMine ? 'You won the season' : `${champion.username} won the season`}</h1>
+    <h2>{isMine ? 'You won the season' : `${champion.username} won the season`}</h2>
     <p>
       The {seed} seed beat {beaten} in the final{score[0] !== null && score[1] !== null
         ? `, ${signed(score[0])} to ${signed(score[1])}`
@@ -99,7 +99,7 @@
   .waiting {
     opacity: 0;
   }
-  h1 {
+  h2 {
     font: var(--font-large-title);
     font-stretch: var(--width-condensed);
     overflow-wrap: anywhere;

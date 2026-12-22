@@ -24,6 +24,8 @@ export interface Ticket {
   phase: TicketPhase;
   betId: string | null;
   code: CallCode | null;
+  /** of the bet as the server answered it: an older copy still on its way here says nothing new */
+  placedAt?: number;
 }
 
 export interface Slip {

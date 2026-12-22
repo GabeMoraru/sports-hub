@@ -1,7 +1,9 @@
 /* How a leg is doing, in a bettor's words, and where it stands on the gauge. The state itself comes from
    src/model/progress.ts. */
+import {serverNow} from '../../../app/clock.svelte.ts';
 import {formatSpread} from '../../../model/odds.ts';
 import {pointsNeeded, pointsToSpare, type LegProgress} from '../../../model/progress.ts';
+import {propWords, type PropProgress} from '../../../model/propProgress.ts';
 import type {BetLeg, Game} from '../../../model/types.ts';
 
 export type Tone = 'good' | 'bad' | 'plain';
@@ -16,11 +18,21 @@ const bad = (words: string): ProgressWords => ({words, tone: 'bad'});
 
 const RESULTS = {won: good('Won'), lost: bad('Lost'), push: plain('Push'), void: plain('Void, off the ticket')};
 
-export function progressWords(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line'>, progress: LegProgress): ProgressWords {
+/** `prop`: a player prop's own progress, when the player's number is known */
+export function progressWords(
+  leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>,
+  progress: LegProgress,
+  prop: PropProgress | null = null,
+): ProgressWords {
   const {state, margin} = progress;
   if (state === 'won' || state === 'lost' || state === 'push' || state === 'void') return RESULTS[state];
   if (state === 'scheduled') return plain('');
   if (state === 'unmeasured' || margin === null) return plain('Player stats settle at the final');
+  if (prop) {
+    // short of an over's number is not losing yet
+    const tone = margin > 0 ? 'good' : margin < 0 && leg.side === 'under' ? 'bad' : 'plain';
+    return {words: propWords(leg, prop), tone};
+  }
   if (leg.marketKind === 'total') {
     if (margin === 0) return plain('Right on the number');
     if (leg.side === 'under')
@@ -34,7 +46,7 @@ export function progressWords(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line'>,
   return margin > 0 ? good(`Covering by ${margin}`) : bad(`${-margin} short of covering`);
 }
 
-/** the line's place on a total's gauge: most of the way along, so there is room to go past it */
+/** the line's place on the gauge of a total or a player's number: most of the way along, so there is room to go past it */
 const TOTAL_MARK = 78;
 const SIDE_MARK = 50;
 /** a lead this far past the number is most of the way to safe */
@@ -43,15 +55,18 @@ const WIDE_MARGIN = 12;
 /** where the marker and the number stand on the gauge, 0 to 100; null when there is nothing to measure */
 export function gaugeOf(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line'>, {margin}: LegProgress) {
   if (margin === null) return null;
-  if (leg.marketKind !== 'total') return {at: 50 + 46 * Math.tanh(margin / WIDE_MARGIN), mark: SIDE_MARK};
+  // a touchdown is scored or not: nothing to be part of the way to
+  if (leg.marketKind === 'playerProp' && leg.line === null) return null;
+  const isCount = leg.marketKind === 'total' || leg.marketKind === 'playerProp';
+  if (!isCount) return {at: 50 + 46 * Math.tanh(margin / WIDE_MARGIN), mark: SIDE_MARK};
   const line = leg.line || 1;
   const total = leg.side === 'under' ? line - margin : line + margin;
-  return {at: Math.min(97, (total / line) * TOTAL_MARK), mark: TOTAL_MARK};
+  return {at: Math.max(2, Math.min(97, (total / line) * TOTAL_MARK)), mark: TOTAL_MARK};
 }
 
 const clockTime = (at: number) => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 /** "Today 8:15 PM", "Sun 1:00 PM" */
-export function startWords(at: number, now = Date.now()): string {
+export function startWords(at: number, now = serverNow()): string {
   const isToday = new Date(at).toDateString() === new Date(now).toDateString();
   return `${isToday ? 'Today' : new Date(at).toLocaleDateString([], {weekday: 'short'})} ${clockTime(at)}`;
 }

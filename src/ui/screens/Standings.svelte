@@ -23,7 +23,7 @@
   import WeekPlace from '../parts/table/WeekPlace.svelte';
   import WeekTable from '../parts/table/WeekTable.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {openScoring} from '../sheets/index.ts';
 
   /** a breath with the blank flaps, the flaps turning, and a beat to read them before the places follow */
@@ -76,6 +76,7 @@
   {:else}
     <TabStrip
       label="Standings"
+      panel="table"
       options={[
         ['week', 'This week'],
         ['season', 'Season'],
@@ -84,10 +85,10 @@
       onchange={(tab) => (standingsView.tab = tab)}
     />
     {#if isLoading}
-      <TableSkeleton />
+      <div {...tabPanel('table', standingsView.tab)}><TableSkeleton /></div>
     {:else}
       {#key standingsView.tab}
-        <div {@attach enter}>
+        <div {...tabPanel('table', standingsView.tab)} {@attach enter}>
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
             {#if hub.week?.stage === 'playoffs'}<BracketLink />{/if}

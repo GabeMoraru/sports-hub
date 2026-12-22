@@ -17,12 +17,13 @@
   import HeldBet from '../parts/game/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
+  import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
   import {heldStateOf, type HeldState} from '../parts/game/heldBets.ts';
   import {offeredProps} from '../parts/game/propsView.ts';
   import {createTicker} from '../parts/game/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
   let {gameId}: {gameId: string} = $props();
 
@@ -71,6 +72,8 @@
     return state === 'live' && score.length < 15 ? `${score}, ${clockLabel.slice(0, 9)}` : score;
   }
   const news = $derived(game && gameNews(game, hub, ticker.now));
+  /** who has the ball, or who is at bat; the arena's own label says it to a screen reader */
+  const situation = $derived(game?.state === 'live' ? situationWords(game) : null);
 </script>
 
 <!-- another game is another screen: from its top -->
@@ -82,6 +85,7 @@
       {#if hasOwnBoost(gameId)}
         <p class="news" transition:fold>Boosted game: an extra {BOOST_PERCENT}% boost, only here.</p>
       {/if}
+      {#if situation}<p class="news" aria-hidden="true" transition:fold>{situation}</p>{/if}
       <div class="offline"><OfflineLine /></div>
       {#if game.state === 'final'}
         <FinalLines {game} />
@@ -92,10 +96,16 @@
       {#each held as { bet, state } (bet.id)}<HeldBet {bet} {state} now={ticker.now} />{/each}
 
       <div class="tabs">
-        <TabStrip label="Bets on this game" options={tabs} value={tab} onchange={(next) => (chosenTab = next)} />
+        <TabStrip
+          label="Bets on this game"
+          panel="gameBets"
+          options={tabs}
+          value={tab}
+          onchange={(next) => (chosenTab = next)}
+        />
       </div>
       {#key tab}
-        <div class="panel" {@attach reveal}>
+        <div class="panel" {...tabPanel('gameBets', tab)} {@attach reveal}>
           {#if tab === 'props'}
             <PropsBrowser {game} props={offered} />
           {:else if tab === 'mine'}

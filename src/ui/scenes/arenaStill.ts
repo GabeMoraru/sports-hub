@@ -1,9 +1,11 @@
 /* The arena drawn flat, in the same place and the same colors: what shows until the 3D one is ready, and all there is
    without WebGL. Nothing in it moves. */
-import {BOARD_COLUMNS, BOARD_ROWS, boardCells, boardColors, cellAt, loadBoardFont, mixed} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, BOARD_ROWS, boardCells, boardColors, cellAt, loadBoardFont} from './arenaBoard.ts';
 import type {ArenaView} from './arenaBoard.ts';
 import {CAMERA_DISTANCE, fixturesOf, FLOOR_WIDTH, frameArena, paintFloor, sportOf} from './arenaField.ts';
 import type {Point} from './arenaField.ts';
+import {drawStanding, paintSituation} from './arenaSituation.ts';
 import {cssColor} from './colors.ts';
 
 const SLICE = 1;
@@ -47,6 +49,9 @@ export async function drawArenaStill(canvas: HTMLCanvasElement, view: ArenaView,
   // the floor, a slice at a time: each is as wide as it is near
   const floor = paintFloor(view);
   const pixelsPerUnit = floor.width / FLOOR_WIDTH;
+  // paintFloor leaves its pen in the floor's own units
+  const floorPen = floor.getContext('2d');
+  if (floorPen) paintSituation(floorPen, view);
   const depthAt = (y: number) => CAMERA_DISTANCE * (1 - cameraHeight / (cameraHeight + y / scale));
   for (let y = 0; y < below * scale; y += SLICE) {
     const [z, next] = [depthAt(y), depthAt(y + SLICE)];
@@ -86,4 +91,5 @@ export async function drawArenaStill(canvas: HTMLCanvasElement, view: ArenaView,
     pen.lineTo(...project(to));
   }
   pen.stroke();
+  drawStanding(pen, view, project, scale);
 }

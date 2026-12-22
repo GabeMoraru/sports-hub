@@ -4,6 +4,7 @@ import type {PlayerLine} from '../../model/settlement.ts';
 import type {Game, League, Market} from '../../model/types.ts';
 import {labelOf, readClock, stepClock} from './clock.ts';
 import type {Clock} from './clock.ts';
+import {addToStats, afterScore, newInning, playOn, threat} from './play.ts';
 import type {Random} from './random.ts';
 import {LADDER} from './world.ts';
 import type {SampleWorld} from './world.ts';
@@ -73,12 +74,19 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
     const markets = liveMarketsOf(world, game.id);
     if (!clock) {
       Object.assign(game, {state: 'final', clockLabel: 'Final'});
+      delete game.situation;
       for (const market of world.markets.values()) if (market.gameId === game.id) market.status = 'closed';
       ended.push(game);
       continue;
     }
     running.clocks.set(game.id, clock);
     game.clockLabel = labelOf(game.league, clock);
+    if (clock.break) delete game.situation;
+    else {
+      if (game.league === 'mlb' && clock.period !== before.period) game.situation = newInning(random);
+      else playOn(game, random);
+      addToStats(world, game.id, random);
+    }
     for (const market of markets) market.checkedAt = now;
 
     const locked = running.locked.get(game.id);
@@ -93,8 +101,10 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
     const {chance, points} = SCORES[game.league];
     if (!clock.break && random.chance(chance)) {
       const scored = random.pick(points);
-      if (random.chance(0.5)) game.homeScore = (game.homeScore ?? 0) + scored;
+      const scorer = threat(game) ?? (random.chance(0.5) ? 'home' : 'away');
+      if (scorer === 'home') game.homeScore = (game.homeScore ?? 0) + scored;
       else game.awayScore = (game.awayScore ?? 0) + scored;
+      afterScore(game, scorer, random);
       running.locked.set(game.id, SUSPENDED_TICKS);
       for (const market of markets) {
         reprice(market, game, scored, random, now);
@@ -112,14 +122,8 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
   return ended;
 }
 
-/** a made-up box score for a finished game: every listed player played, around their prop's number */
-export function boxScore(world: SampleWorld, gameId: string, random: Random): Record<string, PlayerLine> {
-  const players: Record<string, PlayerLine> = {};
-  for (const market of world.markets.values()) {
-    if (market.gameId !== gameId || !market.prop) continue;
-    const line = market.selections[0]?.line ?? 0.5;
-    const player = (players[market.prop.playerId] ??= {played: true, stats: {}});
-    player.stats[market.prop.stat] = Math.max(0, Math.round(line * (0.6 + random() * 0.8)));
-  }
-  return players;
+/** the box score of a game that has just ended: every listed player played, and has the numbers they had */
+export function boxScore(world: SampleWorld, gameId: string): Record<string, PlayerLine> {
+  const soFar = Object.entries(world.players[gameId] ?? {});
+  return Object.fromEntries(soFar.map(([playerId, stats]) => [playerId, {played: true, stats: {...stats}}]));
 }

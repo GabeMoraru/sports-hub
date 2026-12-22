@@ -67,6 +67,8 @@ export interface DataBackend {
   call(name: string, input: unknown): Promise<unknown>;
   /** a Realtime Database value, null when absent */
   watchValue(path: string, next: (value: unknown) => void, fail: (error: unknown) => void): () => void;
+  /** the server's clock less this device's, in ms, now and whenever it is measured again */
+  watchClock(next: (offsetMilliseconds: number) => void, fail: (error: unknown) => void): () => void;
   /** holds the server's time at a Realtime Database path while this device is connected; the release removes it */
   setWhileConnected(path: string): () => void;
 }

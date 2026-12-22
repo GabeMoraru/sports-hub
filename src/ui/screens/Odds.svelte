@@ -16,7 +16,7 @@
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
   const ROW_DELAY_MS = 70;
   const LOADING_ROWS = 4;
@@ -37,6 +37,7 @@
   <div class="stickyHead">
     <TabStrip
       label="League"
+      panel="board"
       options={LEAGUES.map((one) => [one, LEAGUE_NAMES[one]] as const)}
       value={league}
       onchange={chooseLeague}
@@ -51,7 +52,7 @@
   {/if}
 
   {#key league}
-    <div class="board" id="board" {@attach reveal}>
+    <div class="board" {...tabPanel('board', league)} {@attach reveal}>
       {#if sections === null && hub.isOffline}
         <ErrorState title="No prices saved" text="Connect once and this board stays readable offline." />
       {:else if sections === null}

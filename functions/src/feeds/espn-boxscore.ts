@@ -1,10 +1,10 @@
 /* ESPN's event summary (and, for football, the event roster) to what props are settled on. */
-import type {League, PropStat} from '../../../src/model/types.ts';
+import type {League, PlayerStats, PropStat} from '../../../src/model/types.ts';
 
 export interface PlayerBoxScore {
   /** false: listed but did not play, so his props are void */
   played: boolean;
-  stats: Partial<Record<PropStat, number>>;
+  stats: PlayerStats;
 }
 export interface BoxScore {
   isFinal: boolean;
@@ -129,6 +129,24 @@ export function parseBoxScore(league: League, json: unknown): BoxScore {
   }
   const isFinal = summary.header?.competitions?.[0]?.status?.type?.completed === true;
   return {isFinal, players};
+}
+
+const NO_FOOTBALL_STATS: PlayerStats = Object.fromEntries(
+  [...FOOTBALL_STATS, 'anytimeTouchdown' as const].map((stat) => [stat, 0]),
+);
+/** these players' numbers while the game is on. Football lists a player with his first statistic: until then he has none. */
+export function statsSoFar(
+  league: League,
+  {players}: BoxScore,
+  playerIds: readonly string[],
+): Record<string, PlayerStats> {
+  const isFootball = league === 'nfl' || league === 'ncaaf';
+  const found: Record<string, PlayerStats> = {};
+  for (const id of playerIds) {
+    if (players[id]?.played) found[id] = players[id].stats;
+    else if (isFootball && Object.keys(players).length) found[id] = NO_FOOTBALL_STATS;
+  }
+  return found;
 }
 
 /** the core API's event roster for one team: athlete ids who did not play */

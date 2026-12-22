@@ -93,7 +93,8 @@ prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameN
 Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
 `{marketId, side, line, price}` of each leg, and places nothing; a better price at the same line is simply taken.
 
-`requestId` makes a retry safe: the same id never places two bets.
+`requestId` makes a retry safe: the same id never places two bets. The phone keeps one per set of picks until it sees the bet,
+and takes a call that has no answer after 15 seconds, or only the SDK's `internal`, for a lost connection: the bet may be placed.
 
 ## How old a price may be
 

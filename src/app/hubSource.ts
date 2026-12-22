@@ -1,6 +1,6 @@
 /* What the store (hub.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real hub) and
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
-   value once it is known and on each change, and returns its stop. */
+   value once it is known and on each change, and returns its stop. One that breaks off starts again by itself. */
 import type {MemberHistory} from '../model/honours.ts';
 import type {
   Bet,
@@ -10,6 +10,7 @@ import type {
   League,
   Market,
   Member,
+  PlayerStats,
   PlayoffMatch,
   Reaction,
   SelectionSide,
@@ -47,13 +48,19 @@ export interface Board {
   league: League;
   games: Game[];
   markets: Market[];
+  /** when the server last read this league, when it says */
+  checkedAt?: number;
 }
 
-/** a game as it is being played: the newest score and clock, and its live markets */
+/** a game as it is being played: the newest score, clock and situation, its live markets and the players bet on */
 export interface LiveGame {
   gameId: string;
   game: Game;
   markets: Market[];
+  players: Record<string, PlayerStats>;
+  /** when the server last read this game's prices. A market's own `checkedAt` stands still while its price does. Missing:
+      not known, so never judged old. */
+  checkedAt?: number;
 }
 
 export interface Season {
@@ -106,7 +113,8 @@ export const CALL_CODES = [
   'usernameChangedRecently',
   'tooManyRequests',
 ] as const;
-/** offline: the request never got an answer (retry with the same requestId); unknown: anything else */
+/** offline: the request never got an answer, so what it asked may have been done all the same (retry with the same
+    requestId); unknown: the server failed without a reason, which says no more than that */
 export type CallCode = (typeof CALL_CODES)[number] | 'offline' | 'unknown';
 
 /** a leg's numbers as the server just read them, sent with a refused pregame price */
@@ -143,7 +151,8 @@ export interface HubSource {
   /** the newest week, null before the first one opens */
   watchWeek: Watch<Week | null>;
   watchBankrolls(weekId: string, everyone: boolean, next: (bankrolls: Bankroll[]) => void): Stop;
-  watchBoard(league: League, next: (board: Board) => void): Stop;
+  /** `isSaved`: this device's own copy, not the server's word */
+  watchBoard(league: League, next: (board: Board, isSaved?: boolean) => void): Stop;
   /** games by id, for bets and live boards whose game has left today's boards */
   watchGames(gameIds: string[], next: (games: Game[]) => void): Stop;
   watchProps(gameId: string, next: (markets: Market[]) => void): Stop;
@@ -157,6 +166,9 @@ export interface HubSource {
   watchHistory(memberId: string, next: (history: MemberHistory | null) => void): Stop;
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
+
+  /** the server's clock less this phone's, in ms */
+  watchClock: Watch<number>;
 
   /** says a live board is on screen (the server then reads that game's prices); returns the release */
   watching(gameId: string): Stop;

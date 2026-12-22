@@ -66,6 +66,7 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   Never a toast, never a stamp: stamps are results.
 - **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words.
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
+  Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
 - **Loading** is blank flaps in place (`Flap.svelte` with no price), never a spinner over the board.
 - **Empty** says why in one sentence and offers the next step only when there is one (`EmptyState.svelte`).

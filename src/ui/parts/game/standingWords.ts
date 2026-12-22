@@ -1,7 +1,8 @@
-/* How a leg is doing right now, as a bettor says it. The margin comes from model/standing.ts; a player prop has none
-   until the final box score, and says so. */
+/* How a leg is doing right now, as a bettor says it. The margin comes from model/standing.ts, a player prop's from
+   the player's number so far; without one it settles on the box score, and says so. */
 import {legMarginNow, pointsToGoOver} from '../../../model/standing.ts';
-import type {BetLeg, Game} from '../../../model/types.ts';
+import {propProgress, propWords} from '../../../model/propProgress.ts';
+import type {BetLeg, Game, PlayerStats} from '../../../model/types.ts';
 import {startTime} from './arenaView.ts';
 
 export interface Standing {
@@ -20,7 +21,8 @@ function liveWords(leg: BetLeg, game: Game, margin: number): string {
   return margin > 0 ? `Over by ${by}` : `Needs ${pointsToGoOver(leg.line ?? 0, game)} more`;
 }
 
-export function standingOf(leg: BetLeg, game: Game | null): Standing {
+/** `stats`: a prop's player so far, when known */
+export function standingOf(leg: BetLeg, game: Game | null, stats: PlayerStats | null = null): Standing {
   if (leg.result !== 'open')
     return {
       words: RESULTS[leg.result],
@@ -30,7 +32,13 @@ export function standingOf(leg: BetLeg, game: Game | null): Standing {
   if (game.state === 'scheduled') return {words: `Starts ${startTime(game.startsAt)}`, tone: 'none'};
   if (game.state === 'postponed') return {words: 'Game postponed', tone: 'none'};
   if (game.state === 'canceled') return {words: 'Game canceled', tone: 'none'};
-  if (leg.marketKind === 'playerProp') return {words: 'Settles on the box score', tone: 'none'};
+  if (leg.marketKind === 'playerProp') {
+    const progress = propProgress(leg, stats);
+    if (!progress) return {words: 'Settles on the box score', tone: 'none'};
+    // short of an over's number is not losing yet
+    const tone = leg.side === 'under' || progress.margin > 0 ? toneOf(progress.margin) : 'level';
+    return {words: propWords(leg, progress), tone};
+  }
   const margin = legMarginNow(leg, game);
   if (margin === null) return {words: 'Waiting on the score', tone: 'none'};
   return {words: liveWords(leg, game, margin), tone: toneOf(margin)};

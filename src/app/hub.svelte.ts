@@ -3,7 +3,7 @@
 
    READING. `hub.status`: 'loading' | 'signedOut' (offer `signIn()`) | 'choosingUsername' (ask for one, then
    `createProfile`) | 'ready'. `hub.isOffline`: the server is out of reach; `hub.isStale`: what you see is the copy
-   saved last time (`hub.updatedAt` says when). `hub.isSample`: made-up data (no Firebase configured).
+   saved last time (`hub.updatedAt`: when the server last read the prices shown). `hub.isSample`: made-up data (no Firebase configured).
    A list that is `null` is still loading (show a skeleton); `[]` is loaded and empty. `hub.week` is `undefined` while
    loading and `null` before the season starts. A board or props entry is missing while loading.
      hub.members, hub.week, hub.chips (my bankroll left), hub.bankrolls (everyone's, once betting closes)
@@ -13,8 +13,9 @@
      me(), memberById(id), memberByUsername(name), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
      liveGames()
    Show usernames as typed; compare them ignoring case (`sameUsername`).
-   Game state, score and clock are on `gameById(id)`; live markets are the ones with `phase === 'live'`, and
-   `status === 'suspended'` means show a lock.
+   Game state, score, clock and situation (down and spot, or count and bases) are on `gameById(id)`; `statsOf(leg)` is
+   how a prop's player is doing; live markets are the ones with `phase === 'live'`, and
+   `status === 'suspended'` means show a lock (`hub.quietLive[gameId]`: because its prices have stopped coming).
 
    SHOWING A GAME. `const release = showGame(id)` when a game's screen opens (props, live prices, tells the server);
    `showLive(id)` for a live game shown in a list. Call the release when it leaves the screen:
@@ -37,7 +38,7 @@
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
    championshipLost | fourMembers | fiftyMembers. `&seed=7` changes the dice. Hold it still with pace.scale. */
-import type {Game, HeadToHead, Market, Reaction} from '../model/types.ts';
+import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
 import {usernameKey} from '../model/username.ts';
 import type {HubSource} from './hubSource.ts';
 import {emptyHub} from './hubState.ts';
@@ -73,15 +74,21 @@ export function recordAgainst(opponentId: string): HeadToHead {
 }
 export const me = () => (hub.memberId ? memberById(hub.memberId) : null);
 export const gameById = (id: string): Game | null => hub.games[id] ?? null;
+/** the numbers so far of a prop's player, while his game is followed; null when they are not known */
+export const statsOf = ({gameId, prop}: Pick<BetLeg, 'gameId' | 'prop'>): PlayerStats | null =>
+  (prop && hub.livePlayers[gameId]?.[prop.playerId]) ?? null;
 
 /** a game's markets: live ones first, then the pregame lines and props */
 export function marketsOfGame(gameId: string): Market[] {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch for one lookup, never state
   const found = new Map<string, Market>();
   const board = Object.values(hub.boards).flatMap((one) => one.markets.filter((market) => market.gameId === gameId));
+  const live = hub.liveMarkets[gameId] ?? [];
+  const onOffer = hub.quietLive[gameId]
+    ? live.map((market): Market => (market.status === 'open' ? {...market, status: 'suspended'} : market))
+    : live;
   // the later copy of the same market wins
-  for (const market of [...board, ...(hub.props[gameId] ?? []), ...(hub.liveMarkets[gameId] ?? [])])
-    found.set(market.id, market);
+  for (const market of [...board, ...(hub.props[gameId] ?? []), ...onOffer]) found.set(market.id, market);
   return [...found.values()].sort((a, b) => Number(b.phase === 'live') - Number(a.phase === 'live'));
 }
 /** market ids start with their game's id */

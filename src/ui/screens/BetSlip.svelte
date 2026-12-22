@@ -75,7 +75,7 @@
   const isProblem = $derived(!!heldTicket || (!!view.message && view.phase !== 'accepted'));
 
   const action = $derived.by((): {label: string; run?: () => void} => {
-    if (view.phase === 'placing') return {label: 'Placing your bet'};
+    if (view.phase === 'placing') return {label: 'Sending your bet…'};
     if (view.phase === 'accepted') return {label: 'Done', run: finish};
     if (view.phase === 'pending') return {label: 'See my bets', run: leaveForBets};
     if (heldTicket) return {label: 'Take the new price', run: () => void answerOffer(true)};
@@ -178,7 +178,14 @@
           {#if heldTicket}
             <button class="button" id="declineOffer" onclick={() => void answerOffer(false)}>No thanks</button>
           {/if}
-          <button class="button primary" id="placeBet" disabled={!action.run} onclick={() => action.run?.()}>
+          <!-- only said to be disabled while the bet is sent: a disabled button would lose the focus -->
+          <button
+            class="button primary"
+            id="placeBet"
+            disabled={!action.run && view.phase !== 'placing'}
+            aria-disabled={view.phase === 'placing' || undefined}
+            onclick={() => action.run?.()}
+          >
             <span {@attach reprint(`${action.label} ${hasBoost}`)}>{action.label}</span>
           </button>
         </div>

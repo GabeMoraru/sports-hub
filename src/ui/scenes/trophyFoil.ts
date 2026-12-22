@@ -73,6 +73,9 @@ export function shardTexture(canvas: HTMLCanvasElement): CanvasTexture {
   return texture;
 }
 
+/** how soft a shadow is: the ink's copy it reads, for ink this many pixels to an outline unit */
+const shadowBlur = (art: TrophyArt, outlineWidth: number) => 4.5 + Math.log2(art.ink.width / outlineWidth / 2.8);
+
 /** a token's color as 0 to 1, as written (no color space) */
 function rgbOf(token: string): Vector3 {
   const hex = cssColor(token);
@@ -80,9 +83,16 @@ function rgbOf(token: string): Vector3 {
   return new Vector3(...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255));
 }
 
-export function createFoil(art: TrophyArt, finish: FoilFinish, light: {value: Vector2}, shards: Texture) {
-  const ink = textureOf(art.ink);
-  const mask = textureOf(art.mask);
+export function createFoil(
+  art: TrophyArt,
+  outlineWidth: number,
+  finish: FoilFinish,
+  light: {value: Vector2},
+  shards: Texture,
+) {
+  // shared by the face, the cut edge and the shadow, so new art reaches all three
+  const ink = {value: textureOf(art.ink)};
+  const mask = {value: textureOf(art.mask)};
   const blending = {
     transparent: true,
     premultipliedAlpha: true,
@@ -95,7 +105,7 @@ export function createFoil(art: TrophyArt, finish: FoilFinish, light: {value: Ve
       ...blending,
       fragmentShader: OUTLINE_ONLY,
       uniforms: {
-        uInk: {value: ink},
+        uInk: ink,
         uBlur: {value: blur},
         uStrength: {value: strength},
         uSpread: {value: spread},
@@ -107,8 +117,8 @@ export function createFoil(art: TrophyArt, finish: FoilFinish, light: {value: Ve
     fragmentShader: FOIL,
     uniforms: {
       uLight: light,
-      uInk: {value: ink},
-      uMask: {value: mask},
+      uInk: ink,
+      uMask: mask,
       uShards: {value: shards},
       uSize: {value: new Vector2(1, 1)},
       uSweep: {value: 0},
@@ -118,13 +128,21 @@ export function createFoil(art: TrophyArt, finish: FoilFinish, light: {value: Ve
     },
   });
   const edge = outline(0, 1, 1, rgbOf(`--color-foil-${finish}`).multiplyScalar(0.42));
-  const shadow = outline(4.5, 0.75, SHADOW_SPREAD, new Vector3(0.02, 0.02, 0.05));
+  const shadow = outline(shadowBlur(art, outlineWidth), 0.75, SHADOW_SPREAD, new Vector3(0.02, 0.02, 0.05));
   return {
     face,
     edge,
     shadow,
+    /** the same piece drawn at another size */
+    setArt(next: TrophyArt) {
+      ink.value.dispose();
+      mask.value.dispose();
+      ink.value = textureOf(next.ink);
+      mask.value = textureOf(next.mask);
+      shadow.uniforms.uBlur.value = shadowBlur(next, outlineWidth);
+    },
     dispose() {
-      for (const one of [ink, mask, face, edge, shadow]) one.dispose();
+      for (const one of [ink.value, mask.value, face, edge, shadow]) one.dispose();
     },
   };
 }

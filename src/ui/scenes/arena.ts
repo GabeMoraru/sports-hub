@@ -1,7 +1,8 @@
 /* The live game in 3D: the flap wall as the scoreboard over a field, a court or a diamond in the teams' colors. It
    sleeps between changes. A score is the big moment: the wall goes over to the scoring team's color from their end, says
    how many, and turns back to the new score, while the lights go to their end of the floor. A basket only turns the
-   score and lights the hoop, unless it takes the lead. `arenaScene(link)` makes the scene; `link.show()` feeds it.
+   score and lights the hoop, unless it takes the lead. Between scores the floor carries the play (arenaPlay.ts), and the
+   lights lean to where the next score would come from. `arenaScene(link)` makes the scene; `link.show()` feeds it.
    Slow frames cost it the crowd first, then the falls between two faces (the stage already draws fewer pixels). */
 import {
   BoxGeometry,
@@ -26,10 +27,12 @@ import {
 } from 'three';
 import type {SceneContext, SceneFactory} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
-import {BOARD_COLUMNS, boardCells, boardColors, litTeamColor, loadBoardFont, mixed, momentCells} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, boardCells, boardColors, litTeamColor, loadBoardFont, momentCells} from './arenaBoard.ts';
 import type {ArenaView, ScoreMoment, Side} from './arenaBoard.ts';
 import {CAMERA_DISTANCE, endOf, fixturesOf, FLOOR_WIDTH, frameArena, paintFloor, sportOf} from './arenaField.ts';
 import type {Point} from './arenaField.ts';
+import {createPlay, isThreat, threatSide} from './arenaPlay.ts';
 import {createFlapWall} from './arenaWall.ts';
 import {cssColor} from './colors.ts';
 
@@ -162,6 +165,9 @@ export const arenaScene =
     });
     scene.add(new Mesh(floorGeometry, floorMaterial));
 
+    const play = createPlay(view);
+    scene.add(play.group);
+
     const {bars, thickness} = fixturesOf(sport);
     const fixtures = barMesh(bars, thickness, cssColor('--color-text'));
     scene.add(fixtures);
@@ -219,7 +225,11 @@ export const arenaScene =
         return {level: 0.72, away: lead < 0 ? 0.55 : 0, home: lead > 0 ? 0.55 : 0};
       }
       if (isResting) return {level: 0.62, away: 0, home: 0};
-      const isUp = (side: Side) => (batting === side ? 0.4 : batting ? 0 : 0.16);
+      if (view.situation?.kind === 'football') {
+        const near = isThreat(view) ? 0.7 : 0.16;
+        return {level: 1, away: 0.1, home: 0.1, [threatSide(view) ?? 'home']: near};
+      }
+      const isUp = (side: Side) => (batting === side ? (isThreat(view) ? 0.65 : 0.4) : batting ? 0 : 0.16);
       return {level: 1, away: isUp('away'), home: isUp('home')};
     }
 
@@ -248,7 +258,9 @@ export const arenaScene =
     }
     function show({view: next, moment: scored}: ArenaUpdate) {
       const isRecolored = next.away.color !== view.away.color || next.home.color !== view.home.color;
+      const threat = isThreat(next) && !(view.situation && isThreat(view)) ? threatSide(next) : null;
       view = next;
+      play.set(view, context.reducedMotion);
       if (isRecolored) {
         wall.recolor(boardColors(view));
         floorTexture.image = paintFloor(view);
@@ -269,7 +281,11 @@ export const arenaScene =
             falls: quality ? 5 : 1,
           });
         else restBoard(from);
-      } else if (!moment || moment.hasTurnedBack) restBoard([0, 26]);
+      } else {
+        // the crowd gets up when a score comes within reach
+        if (threat && !moment) moment = {side: threat, isBig: false, hasTurnedBack: true, seconds: 0};
+        if (!moment || moment.hasTurnedBack) restBoard([0, 26]);
+      }
       context.invalidate();
     }
     link.onUpdate = show;
@@ -303,20 +319,18 @@ export const arenaScene =
       return {surge, zoom: isBig ? surge : surge * 0.3, side: sign};
     }
 
-    // iOS takes a hidden app's GPU memory back; three.js uploads everything again, but nothing would draw it
-    const onRestored = () => context.invalidate();
-    context.canvas.addEventListener('webglcontextrestored', onRestored);
-
     return {
       resize(latest) {
         three.fit(latest);
         framing = frameArena(latest.width, latest.height, link.topInset);
+        play.resize(framing.scale * latest.pixelRatio);
       },
       frame(_time, deltaMilliseconds) {
         const isStill = context.reducedMotion;
         const delta = Math.min(0.05, deltaMilliseconds / 1000);
         if (!isStill) stepDown(deltaMilliseconds);
-        const isTurning = wall.advance(delta);
+        // both, always: `||` would hold one still
+        const [isTurning, isPlaying] = [wall.advance(delta), play.advance(delta)];
         const {surge, zoom, side} = playMoment(delta);
         const rest = restingLights();
         const near = (from: number, to: number, rate: number) =>
@@ -346,7 +360,7 @@ export const arenaScene =
           lean !== leanTo ||
           lights.level !== rest.level * dim ||
           (!moment && (lights.away !== rest.away || lights.home !== rest.home));
-        return isTurning || moment !== null || isSettling || dragFrom !== null;
+        return isTurning || isPlaying || moment !== null || isSettling || dragFrom !== null;
       },
       pointer({type, normalizedX}) {
         if (type === 'down') dragFrom = normalizedX;
@@ -357,11 +371,11 @@ export const arenaScene =
       },
       dispose() {
         link.onUpdate = null;
-        context.canvas.removeEventListener('webglcontextrestored', onRestored);
         wall.dispose();
         floorTexture.dispose();
         floorGeometry.dispose();
         floorMaterial.dispose();
+        play.dispose();
         fixtures.geometry.dispose();
         fixtures.material.dispose();
         fixtures.dispose();

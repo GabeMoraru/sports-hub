@@ -1,7 +1,8 @@
 /* What the arena's flap wall says, as one palette number per flap. No three.js here: the 3D wall (arenaWall.ts) and the
    flat drawing (arenaStill.ts) both turn the same flaps. */
-import type {GameState, League} from '../../model/types.ts';
+import type {GameSituation, GameState, League} from '../../model/types.ts';
 import {LETTER_ROWS, textColumns} from './arenaFont.ts';
+import {luminance, mixed, rgbOf} from '../../kit/contrast.ts';
 import {cssColor} from './colors.ts';
 
 export type Side = 'away' | 'home';
@@ -26,6 +27,9 @@ export interface ArenaView {
   isResting: boolean;
   /** baseball's label says who is at bat */
   batting: Side | null;
+  situation: GameSituation | null;
+  /** the situation in the room between the scores, two lines: the longest way to write each that fits */
+  middle: [upper: string[], lower: string[]] | null;
 }
 export interface ScoreMoment {
   side: Side;
@@ -39,6 +43,9 @@ export const CONTENT_ROWS = 35;
 const MARGIN = 4;
 const SCORE_ROWS = 17;
 const SCORE_FOOT = 4;
+/** the two lines of `middle`, as tall together as a score */
+const MIDDLE_FEET = [SCORE_FOOT + SCORE_ROWS - LETTER_ROWS, SCORE_FOOT];
+const TIMEOUT_COLUMNS = 4;
 const LETTERS_FOOT = SCORE_FOOT + SCORE_ROWS + 3;
 const MOST_SCORE_COLUMNS = 38;
 
@@ -49,31 +56,10 @@ const newCells = () => new Uint8Array(BOARD_COLUMNS * BOARD_ROWS);
 /** a flap's place in the list, `row` counted up from the wall's foot */
 export const cellAt = (column: number, row: number) => (BOARD_ROWS - 1 - row) * BOARD_COLUMNS + column;
 
-type Rgb = [red: number, green: number, blue: number];
-const rgbOf = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as Rgb;
-const hexOf = (rgb: Rgb) =>
-  '#' +
-  rgb
-    .map((part) =>
-      Math.round(part * 255)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('');
-function luminance(hex: string) {
-  const [red, green, blue] = rgbOf(hex).map((part) =>
-    part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
-  );
-  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
-}
-export function mixed(from: string, to: string, share: number): string {
-  const [a, b] = [rgbOf(from), rgbOf(to)];
-  return hexOf(a.map((part, index) => part + (b[index] - part) * share) as Rgb);
-}
 const saturation = (hex: string) => Math.max(...rgbOf(hex)) - Math.min(...rgbOf(hex));
 
 /** enough light to read on a black flap */
-const READABLE_LUMINANCE = 0.17;
+const READABLE_LUMINANCE = 0.24;
 /** a team's color as it reads on black: its own, its second one if that is a color too, else its own made lighter */
 export function litTeamColor({color, alternateColor}: ArenaTeam): string {
   if (luminance(color) >= READABLE_LUMINANCE) return color;
@@ -95,14 +81,20 @@ export function boardColors(view: ArenaView): string[] {
 }
 const inkOver = (hex: string) => (luminance(hex) > 0.3 ? INK.ink : INK.bone);
 
-function writeLetters(cells: Cells, text: string, foot: number, color: number, place: 'left' | 'center' | 'right') {
+function writeLetters(
+  cells: Cells,
+  text: string,
+  foot: number,
+  color: number,
+  place: 'left' | 'center' | 'right' | {middle: number},
+) {
   const columns = textColumns(text);
   const left =
     place === 'left'
       ? MARGIN
       : place === 'right'
         ? BOARD_COLUMNS - MARGIN - columns.length
-        : Math.round((BOARD_COLUMNS - columns.length) / 2);
+        : Math.round((place === 'center' ? BOARD_COLUMNS / 2 : place.middle) - columns.length / 2);
   columns.forEach((column, across) =>
     column.forEach((isLit, down) => {
       if (isLit) cells[cellAt(left + across, foot + LETTER_ROWS - 1 - down)] = color;
@@ -115,7 +107,7 @@ const SAMPLES = 8;
 const BIG_FONT = '850 200px Archivo';
 export const loadBoardFont = () => document.fonts.load(BIG_FONT);
 let scratch: CanvasRenderingContext2D | null = null;
-/** in the middle, unless it keeps to a `left` or `right` edge */
+/** in the middle, unless it keeps to a `left` or `right` edge; returns how many columns it took */
 function writeBig(
   cells: Cells,
   text: string,
@@ -127,7 +119,7 @@ function writeBig(
     left,
     right,
   }: {foot: number; rows: number; color: number; mostColumns: number; left?: number; right?: number},
-) {
+): number {
   scratch ??= document.createElement('canvas').getContext('2d', {willReadFrequently: true});
   if (!scratch) throw new Error('No 2D canvas for the scoreboard');
   const {canvas} = scratch;
@@ -152,6 +144,36 @@ function writeBig(
           covered += pixels[((row * SAMPLES + y) * canvas.width + column * SAMPLES + x) * 4 + 3];
       if (covered / 16 > 120) cells[cellAt(first + column, foot + rows - 1 - row)] = color;
     }
+  return columns;
+}
+
+/** the down and the spot, or the count and the outs, between two scores that take `taken` columns of their sides */
+function writeMiddle(cells: Cells, {middle, situation}: ArenaView, taken: Record<Side, number>) {
+  if (!middle || !situation) return;
+  const [from, to] = [MARGIN + taken.away + 3, BOARD_COLUMNS - MARGIN - taken.home - 3];
+  // the down is the offense's
+  const upper = situation.kind === 'football' ? INK[situation.possession] : INK.bone;
+  const fitting = middle.map((ways) => ways.find((way) => textColumns(way).length <= to - from));
+  fitting.forEach((text, line) => {
+    if (!text) return;
+    // one line alone stands halfway up
+    const foot = fitting[1 - line] ? MIDDLE_FEET[line] : (MIDDLE_FEET[0] + MIDDLE_FEET[1]) / 2;
+    writeLetters(cells, text, foot, line ? INK.muted : upper, {middle: (from + to) / 2});
+  });
+}
+/** a dash under the score for every timeout left */
+function writeTimeouts(cells: Cells, {situation}: ArenaView) {
+  if (situation?.kind !== 'football') return;
+  const {awayTimeouts = 0, homeTimeouts = 0} = situation;
+  for (const [left, side] of [
+    [awayTimeouts, 'away'],
+    [homeTimeouts, 'home'],
+  ] as const)
+    for (let timeout = 0; timeout < left; timeout++)
+      for (let column = 0; column < TIMEOUT_COLUMNS; column++) {
+        const inward = MARGIN + timeout * (TIMEOUT_COLUMNS + 2) + column;
+        cells[cellAt(side === 'away' ? inward : BOARD_COLUMNS - 1 - inward, 2)] = INK[side];
+      }
 }
 
 /** the scoreboard at rest */
@@ -174,13 +196,14 @@ export function boardCells(view: ArenaView): Cells {
     });
     return cells;
   }
+  const taken = {away: 0, home: 0};
   for (const [score, other, side] of [
     [awayScore, homeScore, 'away'],
     [homeScore, awayScore, 'home'],
   ] as const) {
     if (score === null) continue;
     const isBeaten = state === 'final' && other !== null && score < other;
-    writeBig(cells, String(score), {
+    taken[side] = writeBig(cells, String(score), {
       foot: SCORE_FOOT,
       rows: SCORE_ROWS,
       color: isBeaten ? INK.muted : INK.bone,
@@ -188,6 +211,8 @@ export function boardCells(view: ArenaView): Cells {
       ...(side === 'away' ? {left: MARGIN} : {right: BOARD_COLUMNS - MARGIN}),
     });
   }
+  writeMiddle(cells, view, taken);
+  writeTimeouts(cells, view);
   return cells;
 }
 

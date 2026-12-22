@@ -5,6 +5,7 @@ export * from './espn-odds.ts';
 export * from './espn-plays.ts';
 export * from './espn-props.ts';
 export * from './espn-scoreboard.ts';
+export * from './espn-situation.ts';
 export * from './http.ts';
 export * from './match.ts';
 export * from './sanity.ts';

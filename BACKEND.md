@@ -146,6 +146,6 @@ the app could use (the number of names is not limited); SportsGameOdds is never 
   (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both.
 - `npm run check` includes the server's types. `firebase emulators:start` plus the dev server over Wi-Fi
   (`http://<mac>.local:5173`) runs the app against the emulators.
-- Only `src/kit/backend/firebase.ts` imports Firebase on the phone (`eslint.config.js` enforces it). Sign-in goes by
+- Only `src/kit/backend/firebase.ts` and `src/kit/backend/firebaseLive.ts` import Firebase on the phone (`eslint.config.js` enforces it). Sign-in goes by
   redirect through the site's own address, which Hosting serves at `/__/auth/`; that is why the app must be opened from
   `sports-hub-club.web.app` and not from GitHub Pages.

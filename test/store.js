@@ -246,8 +246,8 @@ try {
   moved = await page.evaluate(() => T.slipView());
   assert.ok(moved.canPlace && !moved.picks[0].change, JSON.stringify(moved));
 
-  // a lost connection keeps the request id, so the retry cannot place twice
-  await page.evaluate(() => (standIn.answers.placeBet = () => ({throw: {code: 'functions/unavailable'}})));
+  // a lost connection (the SDK calls a dropped fetch `internal`) keeps the request id, so the retry cannot place twice
+  await page.evaluate(() => (standIn.answers.placeBet = () => ({throw: {code: 'functions/internal'}})));
   await page.evaluate(() => T.placeSlip());
   await page.evaluate(() => T.placeSlip());
   const ids = await page.evaluate(() =>

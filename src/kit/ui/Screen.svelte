@@ -2,7 +2,8 @@
      bar and the home indicator. With `largeTitle`, the title sits big at the top of the content and moves into the bar
      as it scrolls away, iOS style. `onback` shows the back button and lets a swipe from the left edge (or Escape, on a
      keyboard, with no sheet open) go back.
-     `leading`: what stands at the bar's left when there is no back button (a tab's title), in place of the centered one.
+     `leading`: what stands at the bar's left when there is no back button (a tab's title), in place of the centered one:
+     that screen writes its own h1. Every other one has `title` as its h1, seen with `largeTitle` and only spoken without.
      `immersive`: no bar and no padding (a full-bleed 3D or game screen); a scrim keeps the status bar readable.
      Both edges: nothing readable or tappable under the status bar's blur (--top-clear) or the home indicator
      (--bottom-clear), nor under a bar the app docks at the foot (--app-foot: its height, set by the app around the
@@ -84,6 +85,7 @@
   aria-label={title}
   {@attach edgeSwipeBack}
 >
+  {#if !largeTitle && !leading}<h1 class="srOnly">{title}</h1>{/if}
   {#if immersive}
     <div class="statusScrim" aria-hidden="true"></div>
     <div class="immersiveContent">{@render children()}</div>
