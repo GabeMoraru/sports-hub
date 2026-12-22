@@ -65,12 +65,13 @@ try {
       self.done.focused++;
       return this;
     };
-    // a headless Chromium that is busy loses notifications it has just said are shown: the browser is still asked to show
-    // each one (and refuses what is not valid), but the list is kept here, by tag as a phone does
+    // The list is kept here, by tag as a phone does: Playwright's headless shell (CI's browser) refuses every notification,
+    // and a busy headless Chromium loses some it has just said are shown. One that may show them is still asked to, so it
+    // refuses what is not valid.
     const list = new Map();
     const show = ServiceWorkerRegistration.prototype.showNotification;
     self.registration.showNotification = async (title, options) => {
-      await show.call(self.registration, title, options);
+      if (Notification.permission === 'granted') await show.call(self.registration, title, options);
       const key = options.tag || Symbol('no tag');
       list.set(key, {...options, title, close: () => list.delete(key)});
     };
