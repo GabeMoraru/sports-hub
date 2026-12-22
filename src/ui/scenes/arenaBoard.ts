@@ -61,10 +61,17 @@ const saturation = (hex: string) => Math.max(...rgbOf(hex)) - Math.min(...rgbOf(
 
 /** enough light to read on a black flap */
 const READABLE_LUMINANCE = 0.24;
+/** red and green both strong, blue far behind */
+function isGold(hex: string): boolean {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return red > 180 && green > red * 0.6 && blue < green * 0.55;
+}
 /** a team's color as it reads on black: its own, its second one if that is a color too, else its own made lighter */
 export function litTeamColor({color, alternateColor}: ArenaTeam): string {
   if (luminance(color) >= READABLE_LUMINANCE) return color;
-  if (luminance(alternateColor) >= READABLE_LUMINANCE && saturation(alternateColor) > 0.35) return alternateColor;
+  const isAlternateAColor = saturation(alternateColor) > 0.35 && luminance(alternateColor) >= READABLE_LUMINANCE;
+  // gold is close to the canary that means "yours": only for a team with no other color
+  if (isAlternateAColor && !(isGold(alternateColor) && saturation(color) > 0.35)) return alternateColor;
   let lit = color;
   for (let share = 0.1; share < 1 && luminance(lit) < READABLE_LUMINANCE; share += 0.06)
     lit = mixed(color, cssColor('--color-text'), share);
