@@ -209,6 +209,12 @@ export function showScene(name) {
   const showBetsTab = (index) =>
     requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
   /** a trophy, as soon as the case is there: my history comes a moment after the screen */
+  const showTrophy = (index) => (showFreshProfile(), requestAnimationFrame(() => pickUp(index)));
+  /** by way of Home: a Profile left open by the scene before keeps what it was holding */
+  const showFreshProfile = () => {
+    navigator.resetTo(home);
+    requestAnimationFrame(() => navigator.resetTo(home, {screen: 'profile'}));
+  };
   const pickUp = (index, triesLeft = 60) =>
     requestAnimationFrame(() => {
       const trophy = [...document.querySelectorAll('#screen-profile .place.earned')].at(index);
@@ -392,7 +398,7 @@ export function showScene(name) {
       const seasonId = loadSeasonOver(name === 'crowningTheirs' ? 'seasonOverLost' : 'seasonOver');
       if (name !== 'homeCrown' && name !== 'crowning') T.markCrownWatched(seasonId);
       if (name === 'homeCrown') navigator.resetTo(home);
-      else if (name === 'trophyCrown') navigator.resetTo(home, {screen: 'profile'});
+      else if (name === 'trophyCrown') showFreshProfile();
       else navigator.resetTo(home, {screen: 'crowning', seasonId});
       break;
     }
@@ -583,12 +589,10 @@ export function showScene(name) {
       void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && !bet.isShared).id);
       break;
     case 'trophyHeld':
-      navigator.resetTo(home, {screen: 'profile'});
-      pickUp(0);
+      showTrophy(0);
       break;
     case 'pastSeasonHeld':
-      navigator.resetTo(home, {screen: 'profile'});
-      pickUp(-1);
+      showTrophy(-1);
       break;
     case 'username':
       navigator.resetTo(home, {screen: 'profile'});

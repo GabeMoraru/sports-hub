@@ -104,6 +104,10 @@
     else pickedFrom?.focus({preventScroll: true});
   }
 
+  $effect(() => {
+    if (heldId && !held) heldId = null;
+  });
+
   let box: HTMLElement;
   function followScroll() {
     if (!box) return;
