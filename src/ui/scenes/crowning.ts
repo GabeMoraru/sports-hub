@@ -6,9 +6,10 @@ import type {SceneContext, SceneModule} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
 import {createPaper, createRoom, createSparks, createTable, createTool, PAPER_SECONDS} from './crownParts.ts';
 import {BEFORE_THE_NAME, createCupMaterial, cutUpTo} from './cupMetal.ts';
-import {CUP_HEIGHT, createCupGeometry, FOOT_Y, FULL_DETAIL} from './cupShape.ts';
+import {createCupGeometry, FOOT_Y, FULL_DETAIL} from './cupShape.ts';
 import {drawEngraving, loadEngravingFonts, onCup, type CupWords} from './cupEngraving.ts';
 import {createFrameBudget} from './frameBudget.ts';
+import {CUP_HEIGHT} from './trophyShapes.ts';
 
 /** where the cup stands on the screen when all is done, in CSS px */
 export interface CupPlace {

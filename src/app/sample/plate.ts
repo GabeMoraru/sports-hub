@@ -34,7 +34,12 @@ export function playoffWeek(state: SampleState, round: number, profits: readonly
     // one of them has stopped playing
     state.standings.map(({memberId}, index) => {
       const settledBets = index === 18 ? 0 : 6;
-      return {memberId, profit: settledBets && profitAt(memberId, index), settledBets, countingChips: settledBets * 150};
+      return {
+        memberId,
+        profit: settledBets && profitAt(memberId, index),
+        settledBets,
+        countingChips: settledBets * 150,
+      };
     }),
   );
 }
