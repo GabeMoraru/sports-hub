@@ -259,12 +259,14 @@ try {
   // a live node as the Realtime Database gives it back: keyed lists, no nulls
   const {docs} = smallHub();
   await page.evaluate((board) => {
+    const situation = {kind: 'football', possession: 'home', down: 1, distance: 10, yardLine: 25};
     window.release = T.showLive('401');
     standIn.setValue('live/401', {
-      game: {...board.games[0], state: 'live', clockLabel: 'Q1 10:00'},
+      game: {...board.games[0], state: 'live', clockLabel: 'Q1 10:00', situation},
       markets: {
         m: {...board.markets[0], id: '401:moneyline:live', phase: 'live', selections: {0: {side: 'home', price: -150}}},
       },
+      players: {7: {points: 18}},
     });
   }, docs['boards/nfl']);
   await until(page, () => T.hub.liveMarkets['401']?.length === 1);
@@ -272,6 +274,16 @@ try {
     await page.evaluate(() => [T.gameById('401').state, T.marketById('401:moneyline:live').selections[0].line]),
     ['live', null],
   );
+  const propLeg = {gameId: '401', prop: {playerId: '7', playerName: 'Sam Carter', teamId: '1', stat: 'points'}};
+  const live = () =>
+    page.evaluate((leg) => [T.gameById('401').situation?.yardLine ?? null, T.statsOf(leg)?.points ?? null], propLeg);
+  assert.deepEqual(await live(), [25, 18]);
+  // the next look has neither
+  await page.evaluate((game) => {
+    standIn.setValue('live/401', {game: {...game, state: 'live', clockLabel: 'Halftime'}, markets: {}});
+  }, docs['boards/nfl'].games[0]);
+  await until(page, () => T.gameById('401').clockLabel === 'Halftime');
+  assert.deepEqual(await live(), [null, null]);
   await page.evaluate(() => window.release());
 
   // the copy kept for next time: a relaunch with nothing from the server still shows it

@@ -49,6 +49,10 @@ export const SURFACES = {
 } as const;
 /** each end zone, along the field */
 export const END_ZONE_DEPTH = 5;
+/** the lane under each hoop: from the baseline, and how far to either side of its middle */
+const {half: COURT_HALF, from: COURT_FROM, to: COURT_TO} = SURFACES.basketball;
+const FOOT = COURT_HALF / 47;
+export const LANE = {half: COURT_HALF, length: 19 * FOOT, width: 16 * FOOT, middle: (COURT_FROM + COURT_TO) / 2};
 /** how far first and third stand from the plate, across and up the field */
 export const BASE_CORNER = 14 / Math.SQRT2;
 /** where each team's end of the floor is, for its light */

@@ -1,10 +1,10 @@
 /* Where a play stands on the arena's floor, in its units (arenaField.ts): the ball and the line to gain, or the runners
    on their bases. Shared by the 3D scene (arenaPlay.ts) and the flat drawing, which paints it here. */
 import {lineToGain, yardsToGoal} from '../../model/situation.ts';
-import type {BaseballSituation, FootballSituation} from '../../model/types.ts';
+import type {BaseballSituation, BasketballSituation, FootballSituation} from '../../model/types.ts';
 import {litTeamColor} from './arenaBoard.ts';
 import type {ArenaView, Side} from './arenaBoard.ts';
-import {BASE_CORNER, SURFACES} from './arenaField.ts';
+import {BASE_CORNER, LANE, SURFACES} from './arenaField.ts';
 import type {Point} from './arenaField.ts';
 import {cssColor} from './colors.ts';
 
@@ -58,6 +58,13 @@ export function wayHome(situation: BaseballSituation): number | null {
   return situation.onSecond ? 2 : situation.onThird ? 3 : null;
 }
 
+/** the sides that shoot at every foul, and where their lane is */
+export const bonusSides = ({isAwayInBonus, isHomeInBonus}: BasketballSituation): Side[] => [
+  ...(isAwayInBonus ? (['away'] as const) : []),
+  ...(isHomeInBonus ? (['home'] as const) : []),
+];
+export const laneX = (side: Side) => (side === 'home' ? 1 : -1) * (LANE.half - LANE.length / 2);
+
 /** the color of the side with the ball, or at bat */
 export function actingColor(view: ArenaView): string {
   const {situation, batting} = view;
@@ -82,6 +89,11 @@ export function paintSituation(pen: Pen, view: ArenaView) {
     pen.fillRect(gainX - 0.35, FIELD.from, 0.7, FIELD.depth);
     pen.fillStyle = line;
     pen.fillRect(ballX - 0.2, FIELD.from, 0.4, FIELD.depth);
+  } else if (situation.kind === 'basketball') {
+    for (const side of bonusSides(situation)) {
+      pen.fillStyle = litTeamColor(view[side]);
+      pen.fillRect(laneX(side) - LANE.length / 2, LANE.middle - LANE.width / 2, LANE.length, LANE.width);
+    }
   } else {
     pen.strokeStyle = pen.fillStyle = color;
     pen.lineWidth = 1;
@@ -116,7 +128,7 @@ export function drawStanding(pen: Pen, view: ArenaView, project: (point: Point) 
     pen.beginPath();
     pen.ellipse(x, y, (BALL.length / 2) * scale * 1.2, (BALL.width / 2) * scale * 1.2, 0, 0, Math.PI * 2);
     pen.fill();
-  } else {
+  } else if (situation.kind === 'baseball') {
     const spots = [...basesOf(situation).map(basePath), BATTER_AT];
     pen.fillStyle = pen.strokeStyle = actingColor(view);
     pen.lineCap = 'round';

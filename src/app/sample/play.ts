@@ -1,6 +1,6 @@
 /* What happens between two scores of a sample game: the ball moves down the field, runners get on, and the players with
    props add to their numbers. */
-import type {BaseballSituation, FootballSituation, Game, PropStat} from '../../model/types.ts';
+import type {BaseballSituation, BasketballSituation, FootballSituation, Game, PropStat} from '../../model/types.ts';
 import {isInScoringPosition, yardsToGoal} from '../../model/situation.ts';
 import type {Random} from './random.ts';
 import type {SampleWorld} from './world.ts';
@@ -43,11 +43,21 @@ function nextPitch(situation: BaseballSituation, random: Random): BaseballSituat
   return {...situation, ...newCount(random), onFirst: true, onSecond: onFirst, onThird: onSecond || situation.onThird};
 }
 
+const FOULS_TO_GIVE = 4;
+function maybeFoul(situation: BasketballSituation, random: Random): BasketballSituation {
+  if (!random.chance(0.3)) return situation;
+  const next = {...situation};
+  if (random.chance(0.5)) next.homeFouls++;
+  else next.awayFouls++;
+  return {...next, isHomeInBonus: next.awayFouls >= FOULS_TO_GIVE, isAwayInBonus: next.homeFouls >= FOULS_TO_GIVE};
+}
+
 /** one play, unless there is nothing being played */
 export function playOn(game: Game, random: Random) {
   const {situation} = game;
   if (situation?.kind === 'football') game.situation = nextDown(situation, random);
   if (situation?.kind === 'baseball') game.situation = nextPitch(situation, random);
+  if (situation?.kind === 'basketball') game.situation = maybeFoul(situation, random);
 }
 /** after a score: the other team has the ball, or the bases are empty */
 export function afterScore(game: Game, scorer: 'home' | 'away', random: Random) {
@@ -61,7 +71,21 @@ export function threat({situation, clockLabel}: Game): 'home' | 'away' | null {
   if (situation?.kind !== 'baseball' || !isInScoringPosition(situation)) return null;
   return clockLabel.startsWith('Top') ? 'away' : 'home';
 }
-export const newInning = (random: Random): BaseballSituation => ({
+/** what a new inning or a new quarter starts with; undefined for a sport that goes on where it was */
+export function newPeriod({league}: Game, random: Random): Game['situation'] {
+  if (league === 'mlb') return newInning(random);
+  if (league !== 'nba') return undefined;
+  return {
+    kind: 'basketball',
+    homeFouls: 0,
+    awayFouls: 0,
+    isHomeInBonus: false,
+    isAwayInBonus: false,
+    homeTimeouts: 4,
+    awayTimeouts: 5,
+  };
+}
+const newInning = (random: Random): BaseballSituation => ({
   kind: 'baseball',
   ...emptyBases,
   ...newCount(random),

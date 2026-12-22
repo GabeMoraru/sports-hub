@@ -2,6 +2,7 @@
    range or contradicting itself means no situation: a wrong ball on the field is worse than none. */
 import type {
   BaseballSituation,
+  BasketballSituation,
   FootballSituation,
   Game,
   GameSituation,
@@ -72,6 +73,37 @@ function baseball(raw: Raw): BaseballSituation | null {
     outs,
     ...(batter ? {batter} : {}),
     ...(pitcher ? {pitcher} : {}),
+  };
+}
+
+/** The core API's own answer for a game (the scoreboard has none of this). A side is in the bonus once the other has no
+    `foulsToGive` left in the quarter, or its own `bonusState` says so ("DOUBLE"). In live games
+    the two agreed; four fouls are not always all of them, so the count alone would not do. */
+export function parseBasketballSituation(json: unknown): BasketballSituation | null {
+  if (!isRecord(json)) return null;
+  const foulsOf = (value: unknown) => {
+    if (!isRecord(value)) return null;
+    const fouls = wholeIn(value.teamFoulsCurrent, 0, 30);
+    const toGive = wholeIn(value.foulsToGive, 0, 10);
+    const state = value.bonusState;
+    return fouls === null || toGive === null ? null : {fouls, isUsedUp: toGive === 0, state};
+  };
+  const timeoutsOf = (value: unknown) => (isRecord(value) ? wholeIn(value.timeoutsRemainingCurrent, 0, 7) : null);
+  const [home, away] = [foulsOf(json.homeFouls), foulsOf(json.awayFouls)];
+  const [homeTimeouts, awayTimeouts] = [timeoutsOf(json.homeTimeouts), timeoutsOf(json.awayTimeouts)];
+  if (!home || !away) return null;
+  // what an untouched record looks like: nothing to give, though nobody has fouled
+  if ([home, away].some(({fouls, isUsedUp}) => isUsedUp && !fouls)) return null;
+  const isIn = (side: typeof home, other: typeof home) =>
+    other.isUsedUp || (typeof side.state === 'string' && side.state !== '' && side.state !== 'NONE');
+  return {
+    kind: 'basketball',
+    homeFouls: home.fouls,
+    awayFouls: away.fouls,
+    isHomeInBonus: isIn(home, away),
+    isAwayInBonus: isIn(away, home),
+    ...(homeTimeouts === null ? {} : {homeTimeouts}),
+    ...(awayTimeouts === null ? {} : {awayTimeouts}),
   };
 }
 

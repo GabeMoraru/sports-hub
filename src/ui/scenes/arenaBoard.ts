@@ -45,7 +45,8 @@ const SCORE_ROWS = 17;
 const SCORE_FOOT = 4;
 /** the two lines of `middle`, as tall together as a score */
 const MIDDLE_FEET = [SCORE_FOOT + SCORE_ROWS - LETTER_ROWS, SCORE_FOOT];
-const TIMEOUT_COLUMNS = 4;
+/** a timeout's dash: football has three, the NBA seven */
+const TIMEOUT_COLUMNS = {football: 4, basketball: 2};
 const LETTERS_FOOT = SCORE_FOOT + SCORE_ROWS + 3;
 const MOST_SCORE_COLUMNS = 38;
 
@@ -163,15 +164,16 @@ function writeMiddle(cells: Cells, {middle, situation}: ArenaView, taken: Record
 }
 /** a dash under the score for every timeout left */
 function writeTimeouts(cells: Cells, {situation}: ArenaView) {
-  if (situation?.kind !== 'football') return;
+  if (!situation || situation.kind === 'baseball') return;
+  const [width, gap] = situation.kind === 'football' ? [TIMEOUT_COLUMNS.football, 2] : [TIMEOUT_COLUMNS.basketball, 1];
   const {awayTimeouts = 0, homeTimeouts = 0} = situation;
   for (const [left, side] of [
     [awayTimeouts, 'away'],
     [homeTimeouts, 'home'],
   ] as const)
     for (let timeout = 0; timeout < left; timeout++)
-      for (let column = 0; column < TIMEOUT_COLUMNS; column++) {
-        const inward = MARGIN + timeout * (TIMEOUT_COLUMNS + 2) + column;
+      for (let column = 0; column < width; column++) {
+        const inward = MARGIN + timeout * (width + gap) + column;
         cells[cellAt(side === 'away' ? inward : BOARD_COLUMNS - 1 - inward, 2)] = INK[side];
       }
 }

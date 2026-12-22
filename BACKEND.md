@@ -103,8 +103,12 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - Firestore: about 41,000 of 50,000 reads and 4,000 of 20,000 writes on an ordinary day. The server's own checks are 9,000
   of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.03
   for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
-  Tuesday.
-- Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each.
+  Tuesday. Following players for prop bets reads a watched game's bets two or three times as it starts: a few hundred reads
+  a day at most.
+- Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each. The
+  situation and the players' numbers fit in that: a poll sends only what changed.
+- Box scores and the NBA's fouls add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends
+  waiting.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
   Cloud Run › Metrics.
 
