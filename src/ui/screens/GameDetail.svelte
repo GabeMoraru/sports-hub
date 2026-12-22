@@ -31,6 +31,7 @@
 
   type Tab = 'props' | 'mine' | 'others';
   const ticker = createTicker(1000);
+  const openedAt = ticker.now;
   const game = $derived(gameById(gameId));
   $effect(() => showGame(gameId));
 
@@ -75,7 +76,7 @@
     const score = `${away.abbreviation} ${awayScore}, ${home.abbreviation} ${homeScore}`;
     return state === 'live' && score.length < 15 ? `${score}, ${clockLabel.slice(0, 9)}` : score;
   }
-  const news = $derived(game && gameNews(game, hub, ticker.now));
+  const news = $derived(game && gameNews(game, hub, ticker.now, openedAt));
   /** who has the ball, or who is at bat; the arena's own label says it to a screen reader */
   const situation = $derived(game?.state === 'live' ? situationWords(game) : null);
 </script>
