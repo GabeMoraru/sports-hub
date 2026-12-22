@@ -50,6 +50,8 @@ export interface PickView {
   /** "Chiefs -3.5" and "BUF @ KC" */
   label: string;
   gameLabel: string;
+  /** what it needs, in a sentence; null once its line is gone */
+  words: string | null;
   isLive: boolean;
   /** what it takes right now */
   line: number | null;
@@ -84,6 +86,10 @@ export interface SlipView {
   /** of the three that go on any game */
   boostsLeft: number;
   canAllIn: boolean;
+  /** what the ticket needs to win, in words; null when it can't be said, or for several singles */
+  words: string | null;
+  /** chips the slip's games still take, for a single or a parlay: the tightest game decides */
+  room: {chips: number; isLive: boolean} | null;
   /** one sentence to show by the button, null when there is nothing to say */
   message: string | null;
   /** the Place button works */

@@ -236,7 +236,7 @@ try {
     ),
   );
   assert.match(match.plate[match.home[0] >= match.home[1] ? 0 : 1], /leads/);
-  assert.match(match.heading, match.isMineAhead ? /You lead/ : /leads you/);
+  assert.match(match.heading, match.isMineAhead ? /You lead/ : /You trail/);
 
   await show('championship', {screen: 'standings'}, {screen: 'bracket'});
   await page.locator('h1', {hasText: 'You won the season'}).waitFor();

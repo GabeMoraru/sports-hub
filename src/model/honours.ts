@@ -185,9 +185,6 @@ export function seasonWeeks({memberId, week, bets, isWhole, stored = {}, unseenI
   });
 }
 
-export const bestWin = (weeks: readonly SeasonWeek[]): KeptBet | null =>
-  trophyBets(weeks.flatMap(({kept}) => kept)).best;
-
 export function betRecord(weeks: readonly SeasonWeek[]): {wins: number; losses: number; pushes: number} {
   const total = (key: 'wins' | 'losses' | 'pushes') => weeks.reduce((sum, week) => sum + week[key], 0);
   return {wins: total('wins'), losses: total('losses'), pushes: total('pushes')};

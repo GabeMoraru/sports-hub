@@ -1,6 +1,5 @@
 /* How a leg is doing, in a bettor's words, and where it stands on the gauge. The state itself comes from
    src/model/progress.ts. */
-import {formatSpread} from '../../../model/odds.ts';
 import {pointsNeeded, pointsToSpare, type LegProgress} from '../../../model/progress.ts';
 import {propWords, type PropProgress} from '../../../model/propProgress.ts';
 import type {BetLeg, Game} from '../../../model/types.ts';
@@ -77,7 +76,3 @@ export function gameWords(leg: Pick<BetLeg, 'gameLabel' | 'gameStartsAt'>, game:
   const {away, home, awayScore, homeScore} = game;
   return `${away.abbreviation} ${awayScore ?? 0}, ${home.abbreviation} ${homeScore ?? 0}, ${game.clockLabel}`;
 }
-
-/** "Chiefs -2.5" before, "Chiefs -3.5" now: a line's own number, for "was …" */
-export const lineWords = (leg: Pick<BetLeg, 'marketKind'>, line: number | null) =>
-  line === null ? '' : leg.marketKind === 'spread' ? formatSpread(line) : String(line);

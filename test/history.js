@@ -108,7 +108,6 @@ try {
     assert.match(before, /Past seasons\s+Season 2\s+3rd of 12\s+Season 1\s+Champion/);
     await page.evaluate(() => (T.hub.myBets = T.hub.myBets.filter((bet) => bet.weekId === T.hub.week.id)));
     assert.equal(await caseSays(), before, 'the trophies stay when their bets have gone');
-    assert.equal(await page.locator('.ticketRow').evaluate((row) => row.tagName), 'DIV', 'its ticket has gone');
     await page.locator('.place.earned', {hasText: 'Season 1'}).click();
     await page.getByText('Champion, 1st of 12 in the regular season.').waitFor();
     // someone else's season, from what is final

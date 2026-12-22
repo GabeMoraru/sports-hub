@@ -42,7 +42,7 @@
     if (match) {
       const leader = leaderOf(match);
       if (!leader) return `You play ${opponent}`;
-      return leader === hub.memberId ? `You lead ${opponent}` : `${opponent} leads you`;
+      return leader === hub.memberId ? `You lead ${opponent}` : `You trail ${opponent}`;
     }
     if (lastLoss) return `${nameOf(lastLoss.winnerId)} knocked you out`;
     return roundName === 'Final' ? 'The final is on' : `The ${roundName.toLowerCase()} are on`;

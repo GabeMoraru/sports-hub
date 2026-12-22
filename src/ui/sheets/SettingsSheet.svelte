@@ -6,7 +6,7 @@
   import {canAddToHomeScreen} from '../../kit/platform.ts';
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
-  import {openHomeScreenGuide, openUsername} from './index.ts';
+  import {openHomeScreenGuide, openScoring, openTerms, openUsername} from './index.ts';
 
   const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
@@ -67,8 +67,18 @@
 
 <p class="groupLabel">About</p>
 <ul class="group">
-  <li class="groupRow">{appConfig.name}<span class="detail">{appConfig.description}</span></li>
+  <li>
+    <button class="groupRow" id="openSeasonRules" onclick={openScoring}>
+      <Icon name="standings" />How the season works<span class="detail"><Icon name="chevron" /></span>
+    </button>
+  </li>
+  <li>
+    <button class="groupRow" id="openTermsFromSettings" onclick={openTerms}>
+      <Icon name="help" />Betting terms<span class="detail"><Icon name="chevron" /></span>
+    </button>
+  </li>
 </ul>
+<p class="about"><strong>{appConfig.name}</strong> {appConfig.description}</p>
 
 <style>
   .email {
@@ -85,6 +95,15 @@
     margin: calc(var(--space-4) * -1) var(--space-4) var(--space-5);
     font: var(--font-callout);
     color: var(--color-text-muted);
+  }
+  .about {
+    margin: calc(var(--space-3) * -1) var(--space-4) var(--space-5);
+    font: var(--font-callout);
+    color: var(--color-text-muted);
+  }
+  .about strong {
+    display: block;
+    color: var(--color-text);
   }
   .detail {
     font: var(--font-callout);

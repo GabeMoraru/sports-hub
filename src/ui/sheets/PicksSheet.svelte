@@ -8,10 +8,16 @@
   import {MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
   import Icon from '../parts/Icon.svelte';
+  import Switch from '../parts/Switch.svelte';
   import TabStrip from '../parts/TabStrip.svelte';
   import {numbersOf} from '../parts/ticketPrint.ts';
 
-  let {close}: SheetProps = $props();
+  let {close, isForStake = false}: SheetProps & {/** opened to type the stake */ isForStake?: boolean} = $props();
+  const takeFocus = (field: HTMLInputElement) => {
+    if (!isForStake) return;
+    field.focus({preventScroll: true});
+    field.select();
+  };
 
   const view = $derived(slipView());
   const hasSeveralStakes = $derived(view.mode === 'singles' && view.picks.length > 1);
@@ -43,6 +49,7 @@
       <div class="words">
         <p class="pick">{pick.label} <span class="price">{formatPrice(pick.price)}</span></p>
         <p class="detail">{pick.gameLabel}{pick.isLive ? ', live' : ''}</p>
+        {#if pick.words}<p class="detail">{pick.words}</p>{/if}
         {#if pick.problem}
           <p class="problem">{pick.problem}</p>
         {:else if pick.change}
@@ -62,7 +69,7 @@
               class="field"
               inputmode="numeric"
               autocomplete="off"
-              placeholder={String(MIN_STAKE)}
+              placeholder="{MIN_STAKE} or more"
               value={pick.stake ?? ''}
               onchange={(event) => setStake(chipsIn(event), pick.key)}
             />
@@ -90,22 +97,23 @@
       id="exactStake"
       inputmode="numeric"
       autocomplete="off"
-      placeholder={String(MIN_STAKE)}
+      placeholder="{MIN_STAKE} or more"
       value={slip.stake ?? ''}
       onchange={(event) => setStake(chipsIn(event))}
+      {@attach takeFocus}
     />
   </label>
 {/if}
 
-<button
-  class={['button toggle wide', slip.isShared && 'on']}
-  id="shareBet"
-  aria-pressed={slip.isShared}
-  onclick={() => setShared(!slip.isShared)}
->
-  {slip.isShared ? 'Everyone will see this bet now' : 'Show this bet to everyone now'}
-</button>
-<p class="detail note">Otherwise it shows once the game starts.</p>
+<div class="share">
+  <Switch
+    id="shareBet"
+    label="Share to the feed"
+    note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
+    isOn={slip.isShared}
+    onchange={setShared}
+  />
+</div>
 <button class="button wide" id="picksDone" onclick={close}>Done</button>
 
 <style>
@@ -167,7 +175,7 @@
   .wide {
     width: 100%;
   }
-  .note {
-    margin: var(--space-2) 0 var(--space-4);
+  .share {
+    margin-bottom: var(--space-5);
   }
 </style>

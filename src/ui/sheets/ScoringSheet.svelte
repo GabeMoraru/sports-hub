@@ -1,4 +1,4 @@
-<!-- How the table works, in four short parts. Numbers come from the rules. -->
+<!-- How the season works, in four short parts. Numbers come from the rules. -->
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../model/limits.ts';

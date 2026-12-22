@@ -2,7 +2,6 @@
    what it is told (`CounterValues`) and moves each chip on a spring; the finger is the screen's (StakeLane.svelte).
    The ground is clear, so the screen's own enamel shows through and only shadows are drawn on it. */
 import {
-  CanvasTexture,
   DirectionalLight,
   Euler,
   HemisphereLight,
@@ -15,7 +14,6 @@ import {
   Quaternion,
   Scene as ThreeScene,
   ShadowMaterial,
-  SRGBColorSpace,
   Vector3,
 } from 'three';
 import type {SceneFactory} from '../../kit/stage/scene.ts';
@@ -45,9 +43,6 @@ const STACK_GAP = CHIP_RADIUS * 2 + 0.18;
 const RACK_Z = 1.75;
 const BET_Z = -1.55;
 const LINE_Z = 0.1;
-/** the printed words: width on the counter, and width over height */
-const WORDS_WIDTH = 2.4;
-const WORDS_SHAPE = 4.8;
 const HALF_DEPTH = 2.75;
 const CAMERA_TILT = 0.92;
 const FIELD_OF_VIEW = 24;
@@ -67,8 +62,9 @@ interface CounterChip extends ChipBody {
   nudge: number;
 }
 
+/** `onLineMoved`: how far down the canvas the line is drawn, 0 to 1, for words the screen sets beside it */
 export const counterScene =
-  (link: SceneLink<CounterValues>): SceneFactory =>
+  (link: SceneLink<CounterValues>, onLineMoved?: (shareFromTop: number) => void): SceneFactory =>
   async (context) => {
     const three = createThreeRenderer(context, {transparent: true});
     const {renderer} = three;
@@ -96,14 +92,7 @@ export const counterScene =
     const line = new Mesh(new PlaneGeometry(40, 0.07), new MeshBasicMaterial({color: cssColor('--color-text-muted')}));
     line.rotation.x = -Math.PI / 2;
     line.position.set(0, 0.004, LINE_Z);
-    // at the left end of the line, clear of the stacks
-    const wordsTexture = printWords('Push to bet');
-    const words = new Mesh(
-      new PlaneGeometry(WORDS_WIDTH, WORDS_WIDTH / WORDS_SHAPE),
-      new MeshBasicMaterial({map: wordsTexture, transparent: true}),
-    );
-    words.rotation.x = -Math.PI / 2;
-    scene.add(line, words);
+    scene.add(line);
 
     const budget = createFrameBudget((quality) => {
       if (quality === 'lighter') {
@@ -191,6 +180,7 @@ export const counterScene =
       context.invalidate();
     }
 
+    const lineOnScreen = new Vector3();
     function aim() {
       camera.aspect = context.width / context.height;
       // both rows in view whatever the lane's shape: as far back as the wider need asks
@@ -201,8 +191,8 @@ export const counterScene =
       camera.position.set(0, 0.7 + Math.sin(CAMERA_TILT) * distance, Math.cos(CAMERA_TILT) * distance);
       camera.lookAt(0, 0.7, 0);
       camera.updateProjectionMatrix();
-      const visibleHalfWidth = tangent * camera.aspect * distance;
-      words.position.set(-visibleHalfWidth + WORDS_WIDTH / 2 + 0.35, 0.005, LINE_Z - 0.36);
+      camera.updateMatrixWorld();
+      onLineMoved?.((1 - lineOnScreen.copy(line.position).project(camera).y) / 2);
     }
 
     link.listen((values) => {
@@ -234,8 +224,7 @@ export const counterScene =
       dispose() {
         link.listen(null);
         chipMeshes.dispose();
-        wordsTexture.dispose();
-        for (const mesh of [ground, line, words]) {
+        for (const mesh of [ground, line]) {
           mesh.geometry.dispose();
           mesh.material.dispose();
         }
@@ -244,22 +233,6 @@ export const counterScene =
       },
     };
   };
-
-/** words printed on the counter, left to right from the texture's left edge */
-function printWords(text: string) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = canvas.width / WORDS_SHAPE;
-  const context = canvas.getContext('2d')!;
-  context.fillStyle = cssColor('--color-text-muted');
-  context.font = `650 62px ${cssColor('--font-family-display')}`;
-  context.textBaseline = 'middle';
-  context.fillText(text, 4, canvas.height / 2 + 3, canvas.width - 8);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
 /** a counter of its own, for a look without the app around it */
 export default counterScene(createSceneLink({bankroll: 1000, stake: 100}));

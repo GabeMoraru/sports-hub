@@ -1,5 +1,5 @@
 <!-- Profile: my season, worth being proud of, and the ones before it. The trophy case with my season ticket, profit by week,
-     the best win, and my record against everyone. What waits in the results says nothing here. Settings opens from the bar. -->
+     and my record against everyone. What waits in the results says nothing here. Settings opens from the bar. -->
 <script lang="ts">
   import {hub, me, memberById, showHistory} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
@@ -11,9 +11,7 @@
   import WeekBars from '../parts/mine/WeekBars.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import {printOfKept} from '../parts/ticketPrint.ts';
-  import TicketRow from '../parts/TicketRow.svelte';
-  import {openSettings, openTicket, openUsername} from '../sheets/index.ts';
+  import {openSettings, openUsername} from '../sheets/index.ts';
   import {ordinal, recordWords, signed} from '../parts/figures.ts';
 
   $effect(() => (hub.memberId ? showHistory(hub.memberId) : undefined));
@@ -27,6 +25,10 @@
   const isTotalHeld = $derived(!!season?.weeks.some((week) => week.isHeld && week.when === 'past'));
   const isOnPhone = (betId: string) => !!hub.myBets?.some((bet) => bet.id === betId);
   const nameOf = (memberId: string) => memberById(memberId)?.username ?? null;
+  const betsSettled = $derived.by(() => {
+    const {wins = 0, losses = 0, pushes = 0} = season?.bets ?? {};
+    return `Bets this season: ${wins} won, ${losses} lost${pushes ? `, ${pushes} pushed` : ''}.`;
+  });
   const ticketLabel = $derived(
     member
       ? `${TIER_NAMES[member.tier]} season ticket for ${member.username}` +
@@ -58,23 +60,12 @@
     </SectionHeading>
     {#if playedWeeks}
       <WeekBars weeks={season.weeks} />
+      <p class="note">{betsSettled}</p>
       {#if !season.isWhole}
         <p class="note">Weeks from before Sports Hub kept them aren’t shown.</p>
       {/if}
     {:else}
       <p class="note">Your first settled bet starts this chart.</p>
-    {/if}
-
-    <SectionHeading title="Best win">
-      {#snippet aside()}
-        {season.bets.wins} won, {season.bets.losses} lost{season.bets.pushes ? `, ${season.bets.pushes} pushed` : ''}
-      {/snippet}
-    </SectionHeading>
-    {#if season.bestWin}
-      {const best = $derived(season.bestWin)}
-      <TicketRow print={printOfKept(best)} onclick={isOnPhone(best.id) ? () => openTicket(best.id) : undefined} />
-    {:else}
-      <p class="note">Your biggest winner of the season is kept here.</p>
     {/if}
 
     <SectionHeading title="Head to head" />

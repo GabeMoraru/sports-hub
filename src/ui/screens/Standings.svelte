@@ -69,7 +69,7 @@
 
 <TabScreen tab="standings" title="Standings">
   {#snippet actions()}
-    <button class="barButton" aria-label="How the table works" onclick={openScoring}><Icon name="help" /></button>
+    <button class="barButton" aria-label="How the season works" onclick={openScoring}><Icon name="help" /></button>
   {/snippet}
   {#if hub.week === null}
     <EmptyState title="The season hasn’t started" text="The table opens with the first week." />

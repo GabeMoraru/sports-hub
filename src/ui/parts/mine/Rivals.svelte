@@ -24,7 +24,7 @@
         <button onclick={() => navigator.push({screen: 'member', memberId: member.id})}>
           <span class="name">{member.username}</span>
           <span class={['lead', lead > 0 && 'ahead']}>
-            {lead > 0 ? 'You lead' : lead < 0 ? 'They lead' : 'Even'}
+            {lead > 0 ? 'You lead' : lead < 0 ? 'You trail' : 'Even'}
           </span>
           <strong>{recordWords(record)}</strong>
           <Icon name="chevron" />

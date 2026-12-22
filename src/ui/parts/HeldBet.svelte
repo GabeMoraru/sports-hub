@@ -1,16 +1,21 @@
 <!-- A live bet the book is still holding. It is not a ticket yet, so it gets no paper: an open frame, the seconds left in
-     lamps, and "not placed yet" in words. Then the answer: accepted (its ticket is in My bets), a new price to take or
-     pass on, or refused with the chips back. -->
+     lamps, and "not placed yet" in words. Then the answer: accepted (its ticket is in My bets), new odds to accept or
+     decline, or refused with the chips back. The same wherever a held bet shows. `onanswer`: sends the answer. -->
 <script lang="ts">
-  import {answerOddsChange, callMessage} from '../../../app/hub.svelte.ts';
-  import {arrive} from '../../../kit/motion.ts';
-  import {fold} from '../../../kit/transitions.ts';
-  import type {Bet} from '../../../model/types.ts';
-  import LampDigits from '../LampDigits.svelte';
-  import {printOfBet} from '../ticketPrint.ts';
+  import {answerOddsChange, callMessage} from '../../app/hub.svelte.ts';
+  import {arrive} from '../../kit/motion.ts';
+  import {fold} from '../../kit/transitions.ts';
+  import type {Bet} from '../../model/types.ts';
+  import LampDigits from './LampDigits.svelte';
+  import {HELD_WORDS, moneyOf, printOfBet} from './ticketPrint.ts';
   import {holdSeconds, offeredTerms, secondsLeft, type HeldState} from './heldBets.ts';
 
-  let {bet, state: held, now}: {bet: Bet; state: HeldState; now: number} = $props();
+  let {
+    bet,
+    state: held,
+    now,
+    onanswer = (accept) => answerOddsChange(bet.id, accept),
+  }: {bet: Bet; state: HeldState; now: number; onanswer?: (accept: boolean) => Promise<unknown>} = $props();
 
   const print = $derived(printOfBet(bet));
   const left = $derived(held === 'held' || held === 'offered' ? secondsLeft(bet, now) : null);
@@ -23,7 +28,7 @@
     answering = true;
     problem = '';
     try {
-      await answerOddsChange(bet.id, accept);
+      await onanswer(accept);
     } catch (error) {
       problem = callMessage(error);
     } finally {
@@ -31,9 +36,9 @@
     }
   }
   const TITLES: Record<HeldState, string> = {
-    held: 'Held, not placed yet',
-    checking: 'Checking the price, not placed yet',
-    offered: 'Odds changed, not placed',
+    held: HELD_WORDS,
+    checking: HELD_WORDS,
+    offered: 'Odds changed, not placed yet',
     accepted: 'Bet accepted',
     refused: 'Not placed',
   };
@@ -44,16 +49,21 @@
     ]);
 </script>
 
-<article class={['held', held]} transition:fold>
+<article class={['held', held]}>
   {#key held === 'checking' ? 'held' : held}
     <div class="body" {@attach land}>
       <div class="top">
         <div class="words" role="status">
           <h3>{TITLES[held]}</h3>
-          {#if held !== 'offered'}<p class="pick">{print.pick} <span>{print.price}</span></p>{/if}
-          {#if held !== 'offered' && held !== 'refused'}
-            <p class="soft">{chips(print.stake)} to win {chips(print.figure)}</p>
+          {#if held === 'offered' && terms}
+            {#each terms.changes as change (change.was)}
+              <p class="change"><s>{change.was}</s> <strong>{change.now}</strong></p>
+            {/each}
+            <p class="money">{moneyOf({state: 'pending', stake: bet.stake, figure: terms.toWin})}</p>
           {/if}
+          {#if held !== 'offered'}<p class="pick">{print.pick} <span>{print.price}</span></p>{/if}
+          {#if held !== 'offered' && bet.legs.length > 1}<p class="soft">{print.detail}</p>{/if}
+          {#if held !== 'offered' && held !== 'refused'}<p class="money">{moneyOf(print)}</p>{/if}
         </div>
         {#if held === 'held' || held === 'offered' || held === 'checking'}
           <div class="clock">
@@ -78,14 +88,9 @@
           {chips(bet.stake)} chips are back in your bankroll.
         </p>
       {:else if held === 'offered' && terms}
-        {#each terms.changes as change (change.was)}
-          <p class="change"><s>{change.was}</s> <strong>{change.now}</strong></p>
-        {/each}
-        <p class="soft">
-          {chips(bet.stake)} now wins {chips(terms.toWin)}. No answer means no bet, and your chips come back.
-        </p>
+        <p class="soft">No answer means no bet, and your chips come back.</p>
         <div class="answers">
-          <button class="button" disabled={answering} onclick={() => answer(false)}>Pass</button>
+          <button class="button" disabled={answering} onclick={() => answer(false)}>Decline</button>
           <button class="button primary" disabled={answering} onclick={() => answer(true)}>Accept {terms.price}</button>
         </div>
         {#if problem}<p class="problem" role="alert" transition:fold>{problem}</p>{/if}
@@ -97,7 +102,6 @@
 <style>
   .held {
     position: relative;
-    margin-top: var(--space-3);
     border: 1.5px dashed var(--color-text-faint);
     border-radius: var(--radius-flap);
   }
@@ -142,6 +146,10 @@
     font-stretch: var(--width-figure);
     overflow-wrap: anywhere;
   }
+  .money {
+    font: var(--font-team);
+    font-stretch: var(--width-figure);
+  }
   .soft {
     font: var(--font-callout);
     color: var(--color-text-muted);
@@ -165,7 +173,7 @@
   }
   .answers {
     display: grid;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 1fr 1.6fr;
     gap: var(--space-2);
     padding-top: var(--space-1);
   }

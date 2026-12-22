@@ -1,52 +1,34 @@
-<!-- A bet in a list: canary while it can still win, enamel once it is settled. A tap opens it; without `onclick` it only says
-     how it went. -->
+<!-- A bet in a list: canary while it can still win, enamel once it is settled, an open frame while the book holds it (not
+     a ticket yet). A tap opens it. -->
 <script lang="ts">
   import Paper from './Paper.svelte';
-  import type {TicketPrint, TicketState} from './ticketPrint.ts';
+  import TicketLine from './TicketLine.svelte';
+  import {HELD_WORDS, type TicketPrint, type TicketState} from './ticketPrint.ts';
 
-  let {print, onclick}: {print: TicketPrint; onclick?: () => void} = $props();
+  let {print, onclick}: {print: TicketPrint; onclick: () => void} = $props();
 
-  const isLive = $derived(print.state === 'open' || print.state === 'pending' || print.state === 'draft');
-  const OUTCOMES: Partial<Record<TicketState, string>> = {
-    pending: 'Waiting on the book',
-    won: 'Won',
-    lost: 'Lost',
-    push: 'Push',
-    void: 'Void',
-  };
-  const outcome = $derived(OUTCOMES[print.state]);
+  const isHeld = $derived(print.state === 'pending');
+  const isOnPaper = $derived(print.state === 'open' || print.state === 'draft');
+  const NOTES: Partial<Record<TicketState, string>> = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'};
 </script>
 
-<svelte:element
-  this={onclick ? 'button' : 'div'}
-  class={['ticketRow', !isLive && 'settled']}
-  role={onclick ? 'button' : 'group'}
-  {onclick}
->
-  {#if isLive}<Paper edges="left" />{/if}
-  <span class="words">
-    <span class="pick">{print.pick}</span>
-    <span class="small">{print.price}, {print.detail}</span>
-  </span>
-  <span class="numbers">
-    <span class={['pick', print.state]}>{print.stake.toLocaleString('en-US')}</span>
-    <span class={['small', print.state]}>
-      {outcome ? outcome : `to win ${print.figure.toLocaleString('en-US')}`}{print.state === 'won'
-        ? `, paid ${print.figure.toLocaleString('en-US')}`
-        : ''}
-    </span>
-  </span>
-</svelte:element>
+<button class={['ticketRow', !isOnPaper && 'offPaper', isHeld && 'held']} {onclick}>
+  {#if isOnPaper}<Paper edges="left" />{/if}
+  <TicketLine
+    {print}
+    detail={isHeld ? HELD_WORDS : print.detail}
+    note={NOTES[print.state] ?? ''}
+    tone={print.state === 'won' ? 'won' : ''}
+  />
+</button>
 
 <style>
   .ticketRow {
     position: relative;
-    display: flex;
+    display: grid;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
     width: 100%;
-    min-height: 66px;
+    min-height: 62px;
     padding: var(--space-2) var(--space-4) var(--space-2) 22px;
     border: 0;
     background: none;
@@ -54,39 +36,17 @@
     text-align: left;
     transition: transform var(--duration-fast) var(--ease-out);
   }
-  button.ticketRow:active {
+  .ticketRow:active {
     transform: scale(0.98);
   }
-  .settled {
+  .offPaper {
+    --ticket-soft: var(--color-text-muted);
     background: var(--color-surface);
     color: var(--color-text);
   }
-  .words,
-  .numbers {
-    position: relative;
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .numbers {
-    flex: none;
-    text-align: right;
-  }
-  .pick {
-    font: var(--font-ticket-row);
-    font-stretch: var(--width-figure);
-  }
-  .small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: var(--font-caption);
-    color: var(--color-paper-ink-soft);
-  }
-  .settled .small {
-    color: var(--color-text-muted);
-  }
-  .settled .small.won {
-    color: var(--color-success);
+  .held {
+    border: 1.5px dashed var(--color-text-faint);
+    border-radius: var(--radius-flap);
+    background: none;
   }
 </style>

@@ -42,7 +42,7 @@
       : record.wins > record.losses
         ? `You lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
         : record.wins < record.losses
-          ? `They lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
+          ? `You trail after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
           : `Even after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`,
   );
   const figure = (lower: string) => ({upper: null, lower});

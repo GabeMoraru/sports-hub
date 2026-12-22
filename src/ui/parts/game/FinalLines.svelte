@@ -34,7 +34,7 @@
 
 {#if rows.length}
   <section class="closing" aria-label="How the closing lines finished">
-    <h2>Closing lines</h2>
+    <h2>How it finished</h2>
     <dl>
       {#each rows as { kind, name, outcome } (kind)}
         <div>

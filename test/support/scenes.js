@@ -76,6 +76,21 @@ export function showScene(name) {
     loaded.myBets
       .filter((bet) => bet.settledAt)
       .map((bet) => ({...bet, id: `${bet.id}-${Math.random()}`, settledAt: Date.now()}));
+  /** my live bet, just placed (the sample's own hold may be over by now) */
+  const heldBet = () => {
+    const held = hub.myBets.find((bet) => bet.legs[0].phase === 'live' && bet.status !== 'rejected');
+    return Object.assign(held, {status: 'pending', placedAt: Date.now(), offeredPrice: null, offer: null});
+  };
+  /** the same, come back from its hold at another number */
+  const offeredBet = () => {
+    const held = heldBet();
+    const [leg] = held.legs;
+    return Object.assign(held, {
+      status: 'oddsChanged',
+      offeredPrice: -118,
+      offer: {legs: [{line: leg.line + 1, price: -118}], expiresAt: Date.now() + 24000},
+    });
+  };
   /** open or settled: the screen keeps the tab the scene before left it on */
   const showBetsTab = (index) =>
     requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
@@ -115,6 +130,44 @@ export function showScene(name) {
       pick(1);
       T.setStake(50);
       T.slip.tickets = [{key: T.slip.picks[0].key, phase: 'accepted', betId: null, code: null}];
+      break;
+    // the slip at its fullest, and each thing that can stand in its way
+    case 'slipBoost':
+    case 'slipOddsChanged':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setStake(50);
+      if (name === 'slipBoost') T.setBoost(true);
+      else T.slip.picks[0].seenPrice = 150;
+      break;
+    case 'slipLineClosed': {
+      navigator.resetTo(home, {screen: 'slip'});
+      const marketId = 'nfl-gb-det:spread';
+      const [{side, line, price}] = T.marketById(marketId).selections;
+      T.slip.picks = [
+        {key: `${marketId}:${side}`, marketId, side, seenLine: line, seenPrice: price, stake: null, offered: null},
+      ];
+      T.setStake(50);
+      break;
+    }
+    case 'slipHeld':
+    case 'slipOffer': {
+      const bet = name === 'slipHeld' ? heldBet() : offeredBet();
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setStake(bet.stake);
+      const phase = name === 'slipHeld' ? 'pending' : 'oddsChanged';
+      T.slip.tickets = [{key: T.slip.picks[0].key, phase, betId: bet.id, code: null}];
+      break;
+    }
+    // a live line: its own smaller limit shows before it is hit
+    case 'slipLive':
+      navigator.resetTo(home, {screen: 'slip'});
+      toggleSelection('nba-bos-ny:moneyline:live', 'home');
+      break;
+    case 'terms':
+      navigator.resetTo(home, {screen: 'odds'});
+      void T.openTerms();
       break;
     case 'slipEmpty':
       navigator.resetTo(home, {screen: 'slip'});
@@ -236,19 +289,11 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'bets'});
       showBetsTab(1);
       break;
-    case 'betsOffer': {
-      // a live bet come back from its hold at another number (the sample's own hold may be over by now)
-      const held = hub.myBets.find((bet) => bet.legs[0].phase === 'live' && bet.status !== 'rejected');
-      const [leg] = held.legs;
-      Object.assign(held, {
-        status: 'oddsChanged',
-        offeredPrice: -118,
-        offer: {legs: [{line: leg.line + 1, price: -118}], expiresAt: Date.now() + 24000},
-      });
+    case 'betsOffer':
+      offeredBet();
       navigator.resetTo(home, {screen: 'bets'});
       showBetsTab(0);
       break;
-    }
     case 'ticket':
       navigator.resetTo(home, {screen: 'bets'});
       showBetsTab(0);
@@ -291,6 +336,13 @@ export const SCENES = [
   'gameBaseball',
   'slip',
   'slipAccepted',
+  'slipBoost',
+  'slipOddsChanged',
+  'slipLineClosed',
+  'slipHeld',
+  'slipOffer',
+  'slipLive',
+  'terms',
   'slipEmpty',
   'picks',
   'allIn',

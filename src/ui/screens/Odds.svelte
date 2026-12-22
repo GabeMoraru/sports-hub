@@ -15,8 +15,10 @@
   import BoardGame from '../parts/BoardGame.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
+  import Icon from '../parts/Icon.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
   import TabStrip from '../parts/TabStrip.svelte';
+  import {openTerms} from '../sheets/index.ts';
 
   const ROW_DELAY_MS = 70;
   const LOADING_ROWS = 4;
@@ -34,6 +36,11 @@
 </script>
 
 <TabScreen tab="odds" title="Odds">
+  {#snippet actions()}
+    <button class="barButton" id="openTerms" aria-label="Betting terms" onclick={openTerms}>
+      <Icon name="help" />
+    </button>
+  {/snippet}
   <div class="stickyHead">
     <TabStrip
       label="League"
