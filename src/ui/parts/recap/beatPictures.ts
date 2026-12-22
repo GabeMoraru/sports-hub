@@ -295,9 +295,11 @@ function winnerFrames(beat: RecapBeat, space: WallSpace): WallFrame[] {
 }
 
 const STEP = {width: 7, height: 5, shown: 7};
-/** the season's table as a staircase: I walk from last week's step to this week's */
-function seasonFrames(recap: WeekRecap, space: WallSpace): WallFrame[] {
-  const {rank, previousRank, members} = recap.season!;
+/** the season's table, or the Plate's, as a staircase: I walk from last week's step to this week's */
+function seasonFrames(
+  {rank, previousRank, members}: {rank: number; previousRank: number | null; members: number},
+  space: WallSpace,
+): WallFrame[] {
   const head = heading(space);
   const before = previousRank ?? rank;
   const shown = Math.min(STEP.shown, members);
@@ -372,7 +374,9 @@ export function framesFor(beat: RecapBeat, recap: WeekRecap, space: WallSpace): 
     case 'winner':
       return winnerFrames(beat, space);
     case 'season':
-      return seasonFrames(recap, space);
+      return seasonFrames(recap.season!, space);
+    case 'plate':
+      return seasonFrames(recap.plate!, space);
     case 'match':
       return matchFrames(recap, space);
   }

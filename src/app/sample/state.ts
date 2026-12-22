@@ -1,5 +1,6 @@
 /* The whole sample as one plain object, and the named scenarios that reshape it for tests and design. */
 import type {MemberHistory} from '../../model/honours.ts';
+import type {PlateRow} from '../../model/plate.ts';
 import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} from '../../model/types.ts';
 import type {Session} from '../hubSource.ts';
 import {chipsAfter, myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
@@ -9,6 +10,7 @@ import {earlierBets} from './history.ts';
 import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {mondayNight} from './mondayNight.ts';
+import {PLATE_HOLDER} from './plate.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
 import {closeBetting, decideSeason, keepFinal, openNextSeason, playoffs, resizeTable} from './table.ts';
@@ -36,6 +38,13 @@ export const SCENARIOS = [
   'seasonOverLost',
   'fourMembers',
   'fiftyMembers',
+  'plateStart',
+  'plateLeading',
+  'plateBehind',
+  'plateClosed',
+  'plateWon',
+  'plateLost',
+  'threePlayoffs',
   'mondayNight',
   'mondayNightTwo',
   'mondayNightFifty',
@@ -57,11 +66,13 @@ export interface SampleState {
   standings: Standing[];
   bracket: PlayoffMatch[];
   headToHead: HeadToHead[];
+  plate: PlateRow[];
+  plateHolderId: string | null;
   feed: FeedItem[];
   /** by member */
   histories: Record<string, MemberHistory>;
   /** seasons gone by, by id */
-  finishedSeasons: Record<string, {standings: Standing[]; bracket: PlayoffMatch[]}>;
+  finishedSeasons: Record<string, {standings: Standing[]; bracket: PlayoffMatch[]; plate: PlateRow[]}>;
 }
 
 const DAY = 24 * 60 * MINUTE;
@@ -92,6 +103,8 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     standings: standings(),
     bracket: [],
     headToHead: headToHead(),
+    plate: [],
+    plateHolderId: PLATE_HOLDER,
     feed: [],
     histories: {},
     finishedSeasons: {},
@@ -121,6 +134,8 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
 const SEASON_ENDS: Partial<Record<Scenario, (state: SampleState) => void>> = {
   seasonOver: (state) => decideSeason(state, 4),
   seasonOverLost: (state) => decideSeason(state, 2),
+  plateWon: (state) => decideSeason(state, 2, 'leading'),
+  plateLost: (state) => decideSeason(state, 2, 'behind'),
 };
 const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   firstWeek(state) {
@@ -186,6 +201,22 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   },
   playoffs: (state) => void (state.bracket = playoffs(state, 1)),
   bettingClosed: closeBetting,
+  // the bracket goes on without me
+  plateStart: (state) => void (state.bracket = playoffs(state, 0, 20, 'leading')),
+  plateLeading: (state) => void (state.bracket = playoffs(state, 2, 20, 'leading')),
+  plateBehind: (state) => void (state.bracket = playoffs(state, 1, 20, 'behind')),
+  plateClosed(state) {
+    state.bracket = playoffs(state, 2, 20, 'leading');
+    closeBetting(state);
+  },
+  /** two for the final and nobody left over but one: no Plate */
+  threePlayoffs(state) {
+    const me = state.members.find(({id}) => id === ME)!;
+    const others = state.members.filter((one) => one !== me);
+    state.members = [...others.slice(0, 2), me];
+    state.bracket = playoffs(state, 0, 3);
+    state.feed = state.feed.filter(({memberId}) => state.members.some(({id}) => id === memberId));
+  },
   playoffsClosed(state) {
     state.bracket = playoffs(state, 1);
     closeBetting(state);

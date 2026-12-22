@@ -195,8 +195,9 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     watchSeason: (seasonId, next) =>
       watch(
         () => {
-          const {standings, bracket} = state.finishedSeasons[seasonId] ?? state;
-          return {seasonId, standings, bracket, headToHead: state.headToHead};
+          const {standings, bracket, plate} = state.finishedSeasons[seasonId] ?? state;
+          const {headToHead, plateHolderId} = state;
+          return {seasonId, standings, bracket, plate, headToHead, plateHolderId};
         },
         next,
         true,

@@ -8,6 +8,7 @@ import {crownHidden} from './crowning.ts';
 import {gameById, hub} from './hub.svelte.ts';
 import {MY_BETS_LIMIT} from './hubSource.ts';
 import {KEPT_BETS} from './lastSeen.svelte.ts';
+import {plateHidden} from './plate.ts';
 import {isMyWeekHeld, unseenResults} from './unseenResults.svelte.ts';
 
 /** the store holds the newest bets only: false when older ones of this season may be missing */
@@ -90,7 +91,7 @@ export function mySettledWeeks() {
 
 /** a member's season and the ones before it; hold `showHistory(memberId)` while it shows. Null while loading. */
 export function seasonOf(memberId: string | null) {
-  const {week, myBets, bracket} = hub;
+  const {week, myBets, bracket, plate} = hub;
   if (!week || !myBets || !memberId) return null;
   const history = hub.history[memberId] ?? null;
   const isMe = memberId === hub.memberId;
@@ -102,16 +103,22 @@ export function seasonOf(memberId: string | null) {
     stored: history?.seasons[week.seasonId]?.weeks,
     unseenIds: isMe ? unseenResults().map((bet) => bet.id) : [],
   });
-  // a cup nobody has seen engraved yet is not on anyone's shelf
-  const waiting = crownHidden();
-  const playoffs = playoffHonours(memberId, bracket ?? []);
+  // a cup or a Plate I have not seen won yet is not on anyone's shelf
+  const crown = crownHidden();
+  const waiting = plateHidden();
+  const known = playoffHonours(memberId, bracket ?? [], plate ?? []);
+  const playoffs = {
+    ...known,
+    isChampion: known.isChampion && crown !== week.seasonId,
+    plate: known.plate && waiting === week.seasonId ? ('contends' as const) : known.plate,
+  };
   return {
     /** false: a week behind us is not known */
     isWhole: weeks.every(({when, profit, isHeld}) => when !== 'past' || profit !== null || isHeld),
     isHeld: weeks.some((one) => one.isHeld),
     weeks,
     bets: betRecord(weeks),
-    honours: seasonHonours(weeks, waiting === week.seasonId ? {...playoffs, isChampion: false} : playoffs),
+    honours: seasonHonours(weeks, playoffs),
     past: pastSeasons(history, week.seasonId).filter((one) => one.seasonId !== waiting),
   };
 }

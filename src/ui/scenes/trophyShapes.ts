@@ -1,6 +1,8 @@
 /* The trophies' outlines and where each stands in the case. Plain numbers and SVG path data, so the 3D scene
    (trophyCase.ts), its printed art (trophyArt.ts) and the page around it (TrophyCase.svelte) all agree. */
-export type TrophyShape = 'seasonTicket' | 'bestWeek' | 'longshot' | 'parlay' | 'allIn' | 'playoffs' | 'champion';
+import type {HonourKind} from '../../model/honours.ts';
+
+export type TrophyShape = 'seasonTicket' | HonourKind;
 
 export interface TrophyOutline {
   width: number;
@@ -11,6 +13,15 @@ export interface TrophyOutline {
 
 const at = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
+/** a salver's edge: shallow curves that meet in points */
+function scalloped(centerX: number, centerY: number, radius: number, curves: number): string {
+  const points = Array.from({length: curves * 12}, (_, step) => {
+    const angle = (step / (curves * 12)) * Math.PI * 2;
+    const reach = radius - 5 + 5 * Math.abs(Math.sin((angle * curves) / 2));
+    return at(centerX + Math.sin(angle) * reach, centerY - Math.cos(angle) * reach);
+  });
+  return `M${points.join('L')}Z`;
+}
 /** a race rosette's pleated edge */
 function pleatedCircle(centerX: number, centerY: number, radius: number, pleats: number): string {
   const points = Array.from({length: pleats * 8}, (_, step) => {
@@ -45,6 +56,7 @@ function fannedTicket(degrees: number): string {
 }
 
 export const TICKET_STUB_AT = 484;
+export const PLATE_CURVES = 12;
 export const OUTLINES: Record<TrophyShape, TrophyOutline> = {
   seasonTicket: {
     width: 660,
@@ -74,6 +86,7 @@ export const OUTLINES: Record<TrophyShape, TrophyOutline> = {
   },
   parlay: {width: 200, height: 220, layers: [fannedTicket(-17), fannedTicket(17), fannedTicket(0)]},
   allIn: {width: 200, height: 220, layers: [circle(100, 110, 94)]},
+  plate: {width: 200, height: 220, layers: [scalloped(100, 110, 97, PLATE_CURVES)]},
   playoffs: {width: 200, height: 220, layers: ['M20 48L196 110L20 172Z', 'M4 34H22V186H4Z']},
   // the cup of cupShape.ts, flat: its empty place on the shelf, and its print where there is no WebGL
   champion: {

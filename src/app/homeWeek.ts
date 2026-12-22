@@ -5,6 +5,7 @@ import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
 import {isOutOfChips} from './mySeason.ts';
+import {isInPlate, plateTable} from './plate.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
 import {profitIn, weekRows} from './table.svelte.ts';
 
@@ -21,7 +22,8 @@ export interface StandingRow {
   profit: number | null;
 }
 
-const recordOf = ({wins, losses, ties}: Standing) => [wins, losses, ...(ties ? [ties] : [])].join('-');
+const recordOf = ({wins, losses, ties}: Pick<Standing, 'wins' | 'losses' | 'ties'>) =>
+  [wins, losses, ...(ties ? [ties] : [])].join('-');
 const NEIGHBOURS = 1;
 /** me with the one ahead and the one behind; at either end, the two nearest */
 function around<Row extends {isMe: boolean}>(rows: Row[]): Row[] {
@@ -71,6 +73,24 @@ export function standingRows(): StandingRow[] | null {
   return around(ranked.map((one) => ({...rowOf(one.memberId, one.rank, one), previousPlace: one.previousRank})));
 }
 
+/** Three rows of the Plate's table, for someone out of the bracket; null for anyone else, and while it says nothing yet. */
+export function plateBoard(): StandingRow[] | null {
+  const table = plateTable();
+  if (!table || !isInPlate(hub.memberId)) return null;
+  const week = weekRows();
+  const rows = table.rows.map((row): StandingRow => ({
+    memberId: row.memberId,
+    username: memberById(row.memberId)?.username ?? 'Someone',
+    isMe: row.memberId === hub.memberId,
+    place: row.place,
+    previousPlace: row.previousPlace,
+    record: row.wins + row.losses + row.ties ? recordOf(row) : null,
+    profit: profitIn(week, row.memberId),
+  }));
+  // nobody has a playoff week behind them yet: there is no one ahead
+  return rows.some(({place}) => place !== null) ? around(rows) : rows.filter(({isMe}) => isMe);
+}
+
 // ---- playoffs
 
 export interface MyMatch {
@@ -85,7 +105,9 @@ export interface MyMatch {
     profit: number | null;
   }[];
 }
-export type MyPlayoffs = {match: MyMatch} | {match: null; headline: string; text: string};
+export type MyPlayoffs =
+  | {match: MyMatch}
+  | {match: null; headline: string; text: string; /** 'Out in the semifinals'; '' for anyone else */ lostIn: string};
 
 const ROUND_NAMES = ['Final', 'Semifinal', 'Quarterfinal'];
 const isMine = (match: PlayoffMatch) => match.higherSeedId === hub.memberId || match.lowerSeedId === hub.memberId;
@@ -96,7 +118,12 @@ export function myPlayoffs(): MyPlayoffs | null {
   if (week?.stage !== 'playoffs' || !bracket?.length || !standings) return null;
   // who I play next, or that I am out, tells how last week went
   if (isMySeasonHeld())
-    return {match: null, headline: 'Your results come first', text: 'Your match shows once you’ve seen them.'};
+    return {
+      match: null,
+      headline: 'Your results come first',
+      text: 'Your match shows once you’ve seen them.',
+      lostIn: '',
+    };
   const lastRound = Math.max(...bracket.map((match) => match.round));
   const roundName = (match: PlayoffMatch) => ROUND_NAMES[lastRound - match.round] ?? `Round ${match.round}`;
   const seeds = [...standings].filter((one) => one.isInPlayoffPosition).sort((a, b) => a.rank - b.rank);
@@ -115,15 +142,15 @@ export function myPlayoffs(): MyPlayoffs | null {
     };
   }
   if (championOf(bracket) === memberId)
-    return {match: null, headline: 'You won the season', text: 'Nobody left to beat until the next one.'};
+    return {match: null, headline: 'You won the season', text: 'Nobody left to beat until the next one.', lostIn: ''};
   // not the first match I played: the one I did not come through
   const lostIn = bracket.find((match) => isMine(match) && match.winnerId !== null && match.winnerId !== memberId);
   const mine = standings.find((one) => one.memberId === memberId);
+  const words = lostIn ? `Out in the ${roundName(lostIn).toLowerCase()}${lostIn.round === lastRound ? '' : 's'}` : '';
   return {
     match: null,
-    headline: lostIn
-      ? `Out in the ${roundName(lostIn).toLowerCase()}${lostIn.round === lastRound ? '' : 's'}`
-      : 'Out of the playoffs',
+    lostIn: words,
+    headline: words || 'Out of the playoffs',
     text: `${mine ? `You finished the regular season at number ${mine.rank}. ` : ''}The bracket is still on.`,
   };
 }

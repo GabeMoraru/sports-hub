@@ -30,7 +30,7 @@ export function showScene(name) {
   // nothing has been watched yet: what is told once is there on every copy of a scene
   T.watchedReveals.value.ids = [];
   // the sample's own past seasons, whose brackets nobody kept
-  const unknown = {standings: [], bracket: []};
+  const unknown = {standings: [], bracket: [], plate: []};
   hub.finishedSeasons = {s1: unknown, s2: unknown};
   // the sample season is already someone's: the welcome scenes step back from it
   hub.status = 'ready';
@@ -95,12 +95,13 @@ export function showScene(name) {
     if (scenario) {
       const state = T.buildState(scenario, 1, Date.now());
       const isClosed = state.week.status !== 'open';
-      const {members, week, chips, myBets, standings, bracket, headToHead} = state;
+      const {members, week, chips, myBets, standings, bracket, headToHead, plate, plateHolderId} = state;
       const games = [...state.world.games.values()];
       const otherBets = state.otherBets.flatMap((bet) => T.publicCopy(bet, week, games, Date.now()) ?? []);
       const mine = chips[hub.memberId];
       const bankrolls = isClosed ? chips : {[hub.memberId]: mine};
       shown = {members, week, chips: mine, bankrolls, myBets, otherBets, standings, bracket, headToHead};
+      Object.assign(shown, {plate, plateHolderId});
       // these nights are decided by games on a score of their own
       if (scenario.startsWith('monday')) shown.games = Object.fromEntries(games.map((game) => [game.id, game]));
     }
@@ -115,18 +116,25 @@ export function showScene(name) {
       'standings',
       'bracket',
       'headToHead',
+      'plate',
+      'plateHolderId',
     ])
       hub[key] = shown[key];
+    hub.feed = window.openedWith.feed;
     T.standingsView.tab = 'week';
   }
+  const SEASON_OVER = [
+    ...['homeCrown', 'crowning', 'crowningMine', 'crowningTheirs', 'trophyCrown'],
+    ...['homePlateWaiting', 'plateWon', 'plateWonMine', 'plateWonTheirs', 'trophyPlate'],
+  ];
   /** the season is over and the next has opened, and nobody has watched its crowning */
   function loadSeasonOver(scenario) {
     loadSample(scenario);
-    // another season each time: two scenes in a row are two screens
-    globalThis.crownsShown = (globalThis.crownsShown ?? 2) + 1;
-    const seasonId = 's' + globalThis.crownsShown;
+    // a season for each scene, so two in a row are two screens; always the same one, since buttons say its number
+    const season = 3 + SEASON_OVER.indexOf(name);
+    const seasonId = 's' + season;
     const {finishedSeasons, histories} = T.buildState(scenario, 1, Date.now());
-    hub.week = {...hub.week, id: 'next-w1', seasonId: `s${globalThis.crownsShown + 1}`};
+    hub.week = {...hub.week, id: 'next-w1', seasonId: `s${season + 1}`};
     hub.finishedSeasons = {s1: unknown, s2: unknown, [seasonId]: finishedSeasons.s3};
     for (const {seasons} of Object.values(histories)) {
       const {s3} = seasons;
@@ -156,10 +164,10 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|^result|^recap|Offer|Held/.test(
+    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held/.test(
       name,
     );
-  T.sampleHold.isHistoryHeld = /[cC]rown/.test(name);
+  T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -415,6 +423,45 @@ export function showScene(name) {
       if (name === 'homeCrown') navigator.resetTo(home);
       else if (name === 'trophyCrown') showFreshProfile();
       else navigator.resetTo(home, {screen: 'crowning', seasonId});
+      break;
+    }
+    // out of the bracket, playing for the Plate: before a week of it is final, ahead, behind, as it stands, and with too
+    // few members for one
+    case 'homePlateStart':
+    case 'homePlateLeading':
+    case 'homePlateBehind':
+    case 'homePlateClosed':
+    case 'homePlateNone':
+    case 'plate':
+    case 'plateClosed':
+    case 'standingsPlate': {
+      const by = {
+        ...{homePlateStart: 'plateStart', homePlateBehind: 'plateBehind', homePlateNone: 'threePlayoffs'},
+        ...{homePlateClosed: 'plateClosed', plateClosed: 'plateClosed'},
+      };
+      loadSample(by[name] ?? 'plateLeading');
+      T.markBankrollsWatched();
+      T.recapOffered.value = {weekId: hub.week.id};
+      // no game of mine is on: then the places lead
+      hub.myBets = hub.myBets.filter((bet) => bet.settledAt);
+      if (name === 'homePlateNone') hub.feed = [];
+      if (name.startsWith('home')) navigator.resetTo(home);
+      else if (name === 'standingsPlate') navigator.resetTo(home, {screen: 'standings'});
+      else navigator.resetTo(home, {screen: 'standings'}, {screen: 'plate'});
+      break;
+    }
+    // it is won: waiting on Home, the plate still ringing on the counter (pace holds it), and both ways it ends
+    case 'homePlateWaiting':
+    case 'plateWon':
+    case 'plateWonMine':
+    case 'plateWonTheirs':
+    case 'trophyPlate': {
+      const seasonId = loadSeasonOver(name === 'plateWonTheirs' ? 'plateLost' : 'plateWon');
+      T.markCrownWatched(seasonId);
+      if (/Mine|Theirs|trophy/.test(name)) T.markPlateWatched(seasonId);
+      if (name === 'homePlateWaiting') navigator.resetTo(home);
+      else if (name === 'trophyPlate') showFreshProfile();
+      else navigator.resetTo(home, {screen: 'plateWon', seasonId});
       break;
     }
     case 'bracketCrown':
@@ -724,6 +771,7 @@ export function showScene(name) {
     case 'recapLast':
     case 'recapUncounted':
     case 'recapBusted':
+    case 'recapPlate':
     case 'recapPlayoffs': {
       const history = structuredClone(T.buildState('newWeek', 1, Date.now()).histories[hub.memberId]);
       const {weeks} = history.seasons.sample;
@@ -735,6 +783,10 @@ export function showScene(name) {
         told.beat = [];
         delete told.tier;
         told.season = {...told.season, rank: 9, previousRank: 4, isInPlayoffPosition: false};
+      }
+      if (name === 'recapPlate') {
+        told.season = null;
+        told.plate = {rank: 2, previousRank: 5, members: 14, isOver: false};
       }
       if (name === 'recapPlayoffs') {
         const opponentId = told.winner.memberId;
@@ -752,7 +804,7 @@ export function showScene(name) {
         requestAnimationFrame(() =>
           navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: name === 'recapUncounted' ? 4 : 5}),
         );
-      if (name === 'recapLast' || name === 'recapPlayoffs') {
+      if (name === 'recapLast' || name === 'recapPlate' || name === 'recapPlayoffs') {
         const goOn = () => {
           const button = document.querySelector('#advanceRecap');
           if (button?.textContent.trim() === 'Done') return;
@@ -847,6 +899,19 @@ const ALL_SCENES = [
   'crowningMine',
   'crowningTheirs',
   'trophyCrown',
+  'homePlateStart',
+  'homePlateLeading',
+  'homePlateBehind',
+  'homePlateClosed',
+  'homePlateNone',
+  'plate',
+  'plateClosed',
+  'standingsPlate',
+  'homePlateWaiting',
+  'plateWon',
+  'plateWonMine',
+  'plateWonTheirs',
+  'trophyPlate',
   'homeQualified',
   'homeWentThrough',
   'homeWentOut',
@@ -893,6 +958,7 @@ const ALL_SCENES = [
   'recapUncounted',
   'recapBusted',
   'recapPlayoffs',
+  'recapPlate',
 ];
 
 /** `CRAWL_SCENES=game,slip` runs a suite over those alone, while working on them */

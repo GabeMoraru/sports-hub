@@ -60,11 +60,14 @@ function replay(weeks: readonly StoredWeek[], firstSeasonId: string, weekId: str
   const news: FeedItem[] = [];
   const newsWeeks: string[] = [];
   let asItEnded: StoredSeason | undefined;
-  let headToHead: StoredSeason['headToHead'] = [];
-  const start = inOrder.findIndex(({seasonId}) => seasonId === firstSeasonId);
+  let last: StoredSeason | null = null;
+  // from the season before it, whose Plate winner it names
+  const firstWeek = inOrder.findIndex(({seasonId}) => seasonId === firstSeasonId);
+  const seasonBeforeId = inOrder[firstWeek - 1]?.seasonId ?? firstSeasonId;
+  const start = inOrder.findIndex(({seasonId}) => seasonId === seasonBeforeId);
   for (let index = start; index < inOrder.length; index++) {
     const week = inOrder[index];
-    const before = seasons.get(week.seasonId) ?? newSeason(week.seasonId, headToHead);
+    const before = seasons.get(week.seasonId) ?? newSeason(week.seasonId, last);
     seasons.set(week.seasonId, before);
     if (week.status !== 'final') continue;
     const played = inOrder.slice(0, index + 1).filter(({status}) => status === 'final');
@@ -73,16 +76,17 @@ function replay(weeks: readonly StoredWeek[], firstSeasonId: string, weekId: str
     const seasonResults = regularResultsOf(week.seasonId, played);
     const season = advanceSeason(before, week, memberIds, seasonResults, resultsOf(played), results);
     seasons.set(week.seasonId, season);
-    ({headToHead} = season);
+    last = season;
     if (week.id === weekId) asItEnded = season;
     if (!newsWeeks.length && week.id !== weekId) continue;
     newsWeeks.push(week.id);
     news.push(...weekNews(week, season, before, results, at));
   }
+  if (seasonBeforeId !== firstSeasonId) seasons.delete(seasonBeforeId);
   return {seasons, news, newsWeeks, asItEnded};
 }
 
-const NEWS_KINDS = ['weeklyWinner', 'rankChange', 'champion'];
+const NEWS_KINDS = ['weeklyWinner', 'rankChange', 'champion', 'plate'];
 
 export async function correctWeek(server: Server, weekId: string): Promise<Correction> {
   const {firestore} = server;

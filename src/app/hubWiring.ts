@@ -101,7 +101,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     source.watchHistory(memberId, (history) => (hub.history[memberId] = history)),
   );
   const seasonWatches = refCounted((seasonId) =>
-    source.watchSeason(seasonId, ({standings, bracket}) => (hub.finishedSeasons[seasonId] = {standings, bracket})),
+    source.watchSeason(seasonId, ({standings, bracket, plate}) => {
+      hub.finishedSeasons[seasonId] = {standings, bracket, plate};
+    }),
   );
   /** tells the server a live board is on screen, only while the app is in front */
   const presence = refCounted((gameId) => {
@@ -130,6 +132,8 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         hub.standings = season.standings;
         hub.bracket = season.bracket;
         hub.headToHead = season.headToHead;
+        hub.plate = season.plate;
+        hub.plateHolderId = season.plateHolderId;
       }),
     ];
   }
@@ -166,7 +170,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       source.watchWeek((week) => {
         hub.week = week;
         if (!week) {
-          hub.standings = hub.bracket = hub.headToHead = hub.otherBets = [];
+          hub.standings = hub.bracket = hub.plate = hub.headToHead = hub.otherBets = [];
           return;
         }
         const everyone = week.status !== 'open';

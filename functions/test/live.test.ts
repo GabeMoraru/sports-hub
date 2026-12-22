@@ -1,6 +1,7 @@
 // The live poller, the hold on live bets and the past-posting audit.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {LIVE_HOLD_MS} from '../../src/model/liveHold.ts';
 import type {Game, Market} from '../../src/model/types.ts';
 import {answerOddsChange, placeBet} from '../src/bets/placeBet.ts';
 import {auditLiveBets} from '../src/bets/settle.ts';
@@ -109,7 +110,7 @@ test('a live bet is pending for its hold, then stands at the fresh price', async
   const stored = (await storedBet(bet.id)) as StoredBet;
   assert.equal(stored.status, 'open');
   assert.equal(stored.legs[0].price, 100);
-  assert.ok((stored.acceptedAt ?? 0) >= START + 30 * SECOND);
+  assert.ok((stored.acceptedAt ?? 0) >= START + LIVE_HOLD_MS.nba);
   assert.ok(await read('publicBets/' + bet.id));
 });
 
