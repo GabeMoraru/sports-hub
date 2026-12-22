@@ -1,12 +1,24 @@
 // The standings and the bracket: how the model reads them (plain Node), then the two reveals in the page (Playwright):
 // everyone's profit when betting closes, and the season's champion, each watched once by each member.
 import assert from 'node:assert/strict';
+import {earlierBets} from '../src/app/sample/history.ts';
 import {buildState} from '../src/app/sample/state.ts';
 import * as bracketModel from '../src/model/bracket.ts';
 import {createBracket, playRound} from '../src/model/season.ts';
 import {profitAsItStands, reachOfOneWeek, seasonTable, weekTable} from '../src/model/table.ts';
 import {wallLines} from '../src/ui/scenes/nameLines.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
+
+// the sample's games start on the half hour, whenever the app is opened
+const oddMinute = buildState('longNames', 1, Date.parse('2026-12-22T20:52:17Z'));
+const sampleStarts = [
+  ...oddMinute.world.games.values().map(({startsAt}) => startsAt),
+  ...earlierBets(oddMinute.now, 6).flatMap(({legs}) => legs.map(({gameStartsAt}) => gameStartsAt)),
+];
+assert.ok(
+  sampleStarts.length > 0 && sampleStarts.every((at) => at % 1_800_000 === 0),
+  'a sample game at an odd minute',
+);
 
 const same = (actual, expected, what) => assert.deepEqual(actual, expected, what);
 
