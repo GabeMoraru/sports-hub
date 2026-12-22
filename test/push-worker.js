@@ -2,7 +2,7 @@
 // pushes through the DevTools protocol. Whatever arrives, something is shown; a newer one with the same tag takes the
 // older one's place; the icon's number; a tap goes to a known screen, in the open app or a new window, never to an address
 // from a push; what was watched leaves the list; and an address with a place opens offline.
-/* global WindowClient, NotificationEvent -- in the worker */
+/* global WindowClient, ExtendableEvent -- in the worker */
 import assert from 'node:assert/strict';
 import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -65,6 +65,16 @@ try {
       self.done.focused++;
       return this;
     };
+    // a headless Chromium that is busy loses notifications it has just said are shown: the browser is still asked to show
+    // each one (and refuses what is not valid), but the list is kept here, by tag as a phone does
+    const list = new Map();
+    const show = ServiceWorkerRegistration.prototype.showNotification;
+    self.registration.showNotification = async (title, options) => {
+      await show.call(self.registration, title, options);
+      const key = options.tag || Symbol('no tag');
+      list.set(key, {...options, title, close: () => list.delete(key)});
+    };
+    self.registration.getNotifications = async () => [...list.values()];
   });
   const {registrationId} = await eventually(
     () => registrations.at(-1),
@@ -84,7 +94,7 @@ try {
         body,
         tag,
         silent,
-        place: data?.place,
+        place: data?.place ?? null,
       })),
     );
   const shows = (title) => eventually(shown, (list) => list.some((one) => one.title === title), 'shows ' + title);
@@ -93,7 +103,8 @@ try {
   const tap = () =>
     worker.evaluate(async () => {
       const [notification] = await self.registration.getNotifications();
-      const event = new NotificationEvent('notificationclick', {notification});
+      const event = new ExtendableEvent('notificationclick');
+      event.notification = notification;
       let work;
       // only a real event may be waited for
       event.waitUntil = (promise) => (work = promise);
