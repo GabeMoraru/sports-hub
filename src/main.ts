@@ -4,7 +4,8 @@ import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
-import {navigator} from './app/navigation.ts';
+// under another name: `navigator` here is the browser's, which the service worker needs
+import {navigator as appNavigator} from './app/navigation.ts';
 import {isNewsWaiting} from './app/news.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import './kit/installPrompt.svelte.ts';
@@ -37,7 +38,7 @@ function offerHomeScreenGuide() {
   if (welcomeStep() === 'waiting') return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
   if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
-  if (navigator.current.screen !== 'home') return;
+  if (appNavigator.current.screen !== 'home') return;
   const isWaiting = isNewsWaiting();
   if (isWaiting === null) return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (isWaiting) return;
