@@ -8,8 +8,10 @@ import {Firestore, getFirestore, Query, Transaction, WriteBatch} from 'firebase-
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const databaseHost = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 if (!firestoreHost || !databaseHost) throw new Error('The emulators are not running: use npm run rehearse:season');
-const projectId = process.env.GCLOUD_PROJECT ?? 'demo-sports-hub';
-if (!projectId.startsWith('demo-')) throw new Error('A rehearsal only ever runs in a demo- project');
+const emulatorProject = process.env.GCLOUD_PROJECT ?? 'demo-sports-hub';
+if (!emulatorProject.startsWith('demo-')) throw new Error('A rehearsal only ever runs in a demo- project');
+// a project of its own, with rules on its own clock: the server's and the rules' tests may run beside it
+const projectId = `${emulatorProject}-rehearsal`;
 
 const options = {projectId, databaseURL: `http://${databaseHost}?ns=${projectId}-default-rtdb`};
 const app = initializeApp(options);
@@ -98,22 +100,6 @@ wrap(
       const answer = await original.apply(this, input);
       meter.writes += writes;
       if (isDoomed) commitsLeft!--;
-      return answer;
-    },
-);
-
-/** The emulator takes seconds over two transactions that touch the same collection, which Google's does not: here they
-    wait for each other's end, unless the rehearsal asks for the real crowding. */
-export const crowding = {isReal: false};
-let lastTransaction: Promise<unknown> = Promise.resolve();
-wrap(
-  Firestore.prototype,
-  'runTransaction',
-  (original) =>
-    function (this: unknown, ...input) {
-      const run = () => original.apply(this, input);
-      const answer = crowding.isReal ? run() : lastTransaction.then(run, run);
-      lastTransaction = answer.catch(() => {});
       return answer;
     },
 );

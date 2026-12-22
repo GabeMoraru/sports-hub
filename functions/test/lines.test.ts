@@ -24,6 +24,7 @@ import {
   slip,
   THURSDAY,
 } from './support/hub.ts';
+import {atOnce} from './support/crowding.ts';
 
 const updatedAt = async (path: string) => (await server.firestore.doc(path).get()).updateTime?.toMillis();
 const board = () => read<StoredBoard>('boards/nba');
@@ -112,7 +113,7 @@ test('opening a game reads its props at most every ten minutes, one reader at a 
   await addGame('601', {league: 'nfl'});
   feeds.props.set('601', [prop('601')]);
   const open = () => openGame(server, 'ann', {gameId: '601'});
-  await Promise.all([open(), open(), open()]);
+  await atOnce(() => Promise.all([open(), open(), open()]));
   await open();
   assert.equal(feeds.reads.props, 1);
   assert.equal(feeds.requests[0].sgoEventId, null, 'the first read searches for the game');
