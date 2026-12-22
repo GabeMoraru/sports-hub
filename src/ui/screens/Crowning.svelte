@@ -225,6 +225,7 @@
   }
   .scroller {
     overflow-y: auto;
+    touch-action: var(--screen-touch-action);
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
   }
