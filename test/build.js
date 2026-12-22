@@ -314,6 +314,20 @@ try {
   assert.match(await entryScript(page), /-next-/, 'a relaunch gets past the HTTP cache onto the new deploy');
   console.log('Passed a relaunch after a deploy opens it');
 
+  // the deploy's worker saves its files and waits: taking over at once would stop the old one while it opens a page, which
+  // then never comes. It takes over when the app goes to the background
+  const isWorkerWaiting = () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+  await eventually(isWorkerWaiting, 'the new worker waits');
+  await page.waitForTimeout(500);
+  assert.equal(await isWorkerWaiting(), true, 'it does not take over by itself');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+  });
+  await eventually(async () => !(await isWorkerWaiting()), 'in the background, it takes over');
+  console.log('Passed a new worker takes over in the background only');
+
   // the page takes longer than the worker waits (NAVIGATION_TIMEOUT_MS): the launch shows the saved page, then the
   // launch check reloads onto the deploy
   pageDelayMs = 3500;
@@ -347,11 +361,12 @@ try {
     const context = await browser.newContext({viewport: {width: 402, height: 874}, serviceWorkers: 'block'});
     await context.addInitScript(fakeFirebase);
     const early = await context.newPage();
-    let arrive;
+    let arrive,
+      isBack = false;
     const arrival = new Promise((resolve) => (arrive = resolve));
     await early.route(/\/later-[^/]+\.js/, async (route) => {
       await arrival;
-      if (isLost && (await early.evaluate(() => !window.isBack))) return route.abort();
+      if (isLost && !isBack) return route.abort();
       return route.continue();
     });
     await early.goto(appUrl);
@@ -361,7 +376,8 @@ try {
     arrive();
     if (isLost) {
       await early.getByRole('alert').waitFor();
-      await early.evaluate(() => ((window.isBack = true), dispatchEvent(new Event('online'))));
+      isBack = true;
+      await early.evaluate(() => void dispatchEvent(new Event('online')));
     }
     await early.waitForSelector('[data-screen=standings]', {timeout: 15000});
     assert.equal(await early.locator('[data-screen=coming]').count(), 0);

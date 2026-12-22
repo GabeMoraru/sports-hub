@@ -21,10 +21,12 @@ const UNUSED_ASSET_KEEP_MS = 30 * 864e5,
 // on a weak signal a launch shows the last copy instead of a blank screen
 const NAVIGATION_TIMEOUT_MS = 2500;
 
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-  event.waitUntil(cacheLoaded(PRECACHE_FILES.map((file) => new URL(file, self.registration.scope).href)));
-});
+// A new build's worker saves its files, then waits. Taking over stops the old worker at once, and a page being opened
+// through that one is then never answered: a blank screen (seen in Chromium). The page says when nothing is on its way
+// (src/kit/update.ts), and once the app is closed the browser puts it in charge by itself.
+self.addEventListener('install', (event) =>
+  event.waitUntil(cacheLoaded(PRECACHE_FILES.map((file) => new URL(file, self.registration.scope).href))),
+);
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 /** inside this app: same origin and under this worker's scope (the folder sw.js is served from) */
@@ -45,6 +47,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   const urls = event.data?.cache;
   if (Array.isArray(urls)) event.waitUntil(cacheLoaded(urls));
+  if (event.data?.takeOver) event.waitUntil(self.skipWaiting());
   const places = event.data?.closeNotifications;
   if (Array.isArray(places)) event.waitUntil(closeNotifications(places));
 });

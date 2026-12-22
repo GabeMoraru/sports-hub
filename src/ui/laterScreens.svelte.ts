@@ -3,6 +3,7 @@
    parts/ComingScreen.svelte, which the real screen then replaces. */
 import {viewTransitionRunning} from '../kit/motion.ts';
 import {swapScreen} from '../kit/navigation.svelte.ts';
+import {reloadAfterMissingChunk} from '../kit/update.ts';
 
 type LaterScreens = typeof import('./screens/later.ts');
 
@@ -35,7 +36,8 @@ export function loadLaterScreens(): Promise<LaterScreens> {
     (error: unknown) => {
       loading = null;
       hasFailed = true;
-      addEventListener('online', () => void loadLaterScreens().catch(() => {}), {once: true});
+      // some browsers (Safari) never fetch a module again once it has failed: only a new page can
+      addEventListener('online', () => void loadLaterScreens().catch(reloadAfterMissingChunk), {once: true});
       throw error;
     },
   );
