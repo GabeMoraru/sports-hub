@@ -144,6 +144,8 @@ export async function addWeek(change: Partial<StoredWeek> = {}): Promise<StoredW
     headToHead: [],
     bracket: [],
     seeds: [],
+    plate: [],
+    plateHolderId: null,
     isFinished: false,
   });
   return week;

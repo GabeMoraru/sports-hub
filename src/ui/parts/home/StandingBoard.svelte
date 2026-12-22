@@ -10,8 +10,18 @@
   import {BLANK_FACE} from '../flapFaces.ts';
   import {ordinal, signed} from '../figures.ts';
 
-  let {rows, isBettingOpen, isPosting}: {rows: StandingRow[] | null; isBettingOpen: boolean; isPosting: boolean} =
-    $props();
+  let {
+    rows,
+    isBettingOpen,
+    isPosting,
+    placeOf,
+  }: {
+    rows: StandingRow[] | null;
+    isBettingOpen: boolean;
+    isPosting: boolean;
+    /** what the places are in, when it is not the season or the week: 'the Plate' */
+    placeOf?: string;
+  } = $props();
 
   const ROW_DELAY_MS = 90;
   /** as many as fit my flap at its large size */
@@ -27,7 +37,9 @@
     const {profit} = row;
     return [
       row.isMe ? `You, ${row.username}` : row.username,
-      row.place === null ? 'no place yet' : `${ordinal(row.place)} ${isBettingOpen ? 'in the season' : 'this week'}`,
+      row.place === null
+        ? 'no place yet'
+        : `${ordinal(row.place)} ${placeOf ? `for ${placeOf}` : isBettingOpen ? 'in the season' : 'this week'}`,
       row.record && `record ${row.record}`,
       profit === null ? 'this week hidden' : `${signed(profit)} chips this week`,
     ]
@@ -38,7 +50,7 @@
 
 <div class="board">
   <div class="columns" aria-hidden="true">
-    <span>{isBettingOpen ? 'Season' : 'Place'}</span><span>This week</span>
+    <span>{isBettingOpen && !placeOf ? 'Season' : 'Place'}</span><span>This week</span>
   </div>
   {#if rows}
     {#each rows as row, index (row.memberId)}

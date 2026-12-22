@@ -311,24 +311,54 @@ test('a season runs to its champion, moves the tiers and starts the next', async
   assert.equal((await read<Member>('members/dan'))?.tier, 'bronze');
   assert.equal((await week('s2-w1'))?.status, 'open');
   assert.equal((await read<{text: string}>('feed/s1-w9:champion'))?.text, 'won the season');
+  assert.deepEqual(
+    done?.plate?.map(({memberId, place, previousPlace}) => [memberId, place, previousPlace]),
+    [
+      ['cat', 1, 1],
+      ['dan', 2, 2],
+    ],
+    'the two who lost the semifinals play for the Plate',
+  );
+  assert.equal((await read<{text: string}>('feed/s1-w9:plate'))?.text, 'won the Plate');
+  assert.equal((await season('s2'))?.plateHolderId, 'cat');
   const kept = async (id: string) => (await history(id))?.seasons.s1;
-  assert.deepEqual((await kept('ann'))?.end, {rank: 1, members: 4, isInPlayoffs: true, championId: 'ann'});
-  assert.deepEqual((await kept('dan'))?.end, {rank: 4, members: 4, isInPlayoffs: true, championId: 'ann'});
+  assert.deepEqual((await kept('ann'))?.end, {
+    rank: 1,
+    members: 4,
+    isInPlayoffs: true,
+    championId: 'ann',
+    plateWinnerId: 'cat',
+  });
+  assert.deepEqual((await kept('dan'))?.end, {
+    rank: 4,
+    members: 4,
+    isInPlayoffs: true,
+    championId: 'ann',
+    plateWinnerId: 'cat',
+  });
   assert.equal(Object.keys((await kept('ann'))?.weeks ?? {}).length, 9);
   const finalRecap = async (id: string) => (await kept(id))?.weeks[9].recap;
   assert.deepEqual((await finalRecap('ann'))?.tier, {from: 'bronze', to: 'silver', isFinal: true});
   assert.equal((await finalRecap('ann'))?.match?.isWon, true);
+  assert.deepEqual((await finalRecap('dan'))?.plate, {rank: 2, previousRank: 2, members: 2, isOver: true});
+  assert.equal((await kept('dan'))?.weeks[8].recap?.plate, null, 'the week that put dan out is told as that');
 
-  // the final was scored wrong: the cup changes hands, the regular season stays, the new season goes on
+  // the final was scored wrong: the cup and the Plate change hands, the regular season stays, the new season goes on
   const nextSeason = await season('s2');
   const {firestore} = server;
   await firestore.doc('ledger/s1-w9-ann:payout').update({chips: 50});
+  await firestore.doc('ledger/s1-w9-dan:payout').update({chips: 900});
   await correctWeek(server, 's1-w9');
   const corrected = await season();
   assert.equal(corrected?.bracket.at(-1)?.winnerId, 'ben');
   assert.deepEqual(corrected?.standings, done?.standings);
   assert.equal((await finalRecap('ann'))?.match?.isWon, false, 'and so does its recap');
-  for (const id of ['ann', 'dan']) assert.equal((await kept(id))?.end?.championId, 'ben');
+  for (const id of ['ann', 'dan']) {
+    assert.equal((await kept(id))?.end?.championId, 'ben');
+    assert.equal((await kept(id))?.end?.plateWinnerId, 'dan');
+  }
+  assert.equal((await read<{memberId: string}>('feed/s1-w9:plate'))?.memberId, 'dan');
+  assert.equal((await season('s2'))?.plateHolderId, 'dan', 'and the next season names the right one');
   assert.equal((await read<{memberId: string}>('feed/s1-w9:champion'))?.memberId, 'ben');
   assert.deepEqual((await season('s2'))?.standings, nextSeason?.standings);
   assert.deepEqual((await season('s2'))?.headToHead, corrected?.headToHead);

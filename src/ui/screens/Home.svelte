@@ -1,7 +1,7 @@
 <!-- Home: the week at a glance, one thing first. Results waiting come before anything and nothing else asks for a tap
-     meanwhile. Then a season's crowning; or what the playoffs have just done to me and, under it, the recap of the week that
+     meanwhile. Then a season's crowning, and the Plate after it; or what the playoffs have just done to me and, under it, the recap of the week that
      did it (never before the crowning, which it would give away). Then the week: my open bets while one of them is live,
-     else where I stand (my match, in the playoffs) with my bets under it, what the week still needs to count, the boosted
+     else where I stand (my match in the playoffs, or my place for the Plate) with my bets under it, what the week still needs to count, the boosted
      game, an invite while few are in, and what everyone else is up to. -->
 <script lang="ts" module>
   /** the board as it was last posted: it turns over again only when it says something new */
@@ -11,13 +11,14 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import appConfig from '../../../app.config.ts';
-  import {beatWaiting, crownWaiting, feedBeforeCrowning, markBeatWatched} from '../../app/crowning.ts';
+  import {beatWaiting, crownWaiting, markBeatWatched} from '../../app/crowning.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
-  import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
+  import {isBettingOpen, myPlayoffs, plateBoard, standingRows} from '../../app/homeWeek.ts';
   import {gameById, hub, me} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {isNewsWaiting} from '../../app/news.ts';
+  import {feedUntold, plateWaiting} from '../../app/plate.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
@@ -40,6 +41,8 @@
   import {dayAndTime} from '../parts/home/times.ts';
   import InviteFriends from '../parts/invite/InviteFriends.svelte';
   import {isFewMembers} from '../parts/invite/inviteWords.ts';
+  import PlateBoard from '../parts/plate/PlateBoard.svelte';
+  import PlateWaiting from '../parts/plate/PlateWaiting.svelte';
   import StretchLink from '../parts/stretch/StretchLink.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
@@ -90,6 +93,7 @@
   });
 
   const crownId = $derived(crownWaiting());
+  const plateId = $derived(plateWaiting());
   /** told once: it stays up until Home is left, or its week is over (a Home Screen app can stay on Home for days) */
   let told = $state.raw<{beat: PlayoffBeat; weekId: string} | null>(null);
   const beat = $derived(week?.stage === 'playoffs' && told?.weekId === week.id ? told.beat : null);
@@ -100,12 +104,14 @@
     untrack(() => markBeatWatched(next));
   });
 
-  /** out of the playoffs: bets are for fun from here, and Home does not ask for one */
+  /** out of the bracket: Home does not ask for a bet from here on */
+  /** and in it for the Plate: what my week does still counts for something */
+  const plate = $derived(plateBoard());
   const isKnockedOut = $derived(!!playoffs && !playoffs.match);
   /** no news, and still in it: only then does Home put a bet forward */
   const isQuiet = $derived(isNewsWaiting() === false && !beat && !isKnockedOut);
 
-  const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
+  const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs, plate]) : '');
   const isPosting = $derived(!!boardSays && untrack(() => postedBoard) !== boardSays);
   $effect(() => {
     if (boardSays) postedBoard = boardSays;
@@ -115,7 +121,9 @@
 <TabScreen tab="home" title={appConfig.name}>
   {#if waiting}<ResultsWaiting count={waiting} />{/if}
   {#if beat}<RoundBeat {beat} />{/if}
-  {#if crownId}<CrownWaiting seasonId={crownId} />{:else if recap}<RecapWaiting kept={recap} />{/if}
+  {#if crownId}<CrownWaiting seasonId={crownId} />{:else if plateId}<PlateWaiting
+      seasonId={plateId}
+    />{:else if recap}<RecapWaiting kept={recap} />{/if}
 
   {#if week === null}
     <EmptyState
@@ -142,6 +150,8 @@
       <MatchBoard match={playoffs.match} {isPosting} />
     {:else if playoffs && (crownId || beat?.kind === 'wentOut')}
       <!-- told above -->
+    {:else if playoffs && plate}
+      <PlateBoard rows={plate} out={playoffs.lostIn} isBettingOpen={isOpen} {isPosting} />
     {:else if playoffs}
       <EmptyState title={playoffs.headline} text={playoffs.text}>
         {#snippet action()}
@@ -193,7 +203,9 @@
       </EmptyState>
     {/if}
 
-    {#if mine && !isKnockedOut}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
+    {#if mine && (!isKnockedOut || (plate && beat?.kind !== 'wentOut'))}
+      <CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} isForPlate={!!plate} />
+    {/if}
 
     {#if boosted}
       {#snippet boostNote()}{mine?.isGameBoostLeft
@@ -209,7 +221,7 @@
     {/if}
 
     {#if !playoffs && !isAlone && isFewMembers(hub.members)}<InviteFriends />{/if}
-    <Feed items={feedBeforeCrowning()} {now} />
+    <Feed items={feedUntold()} {now} />
   {/if}
 </TabScreen>
 

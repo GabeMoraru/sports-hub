@@ -3,6 +3,7 @@
    same functions, so a trophy never depends on which of the two it came from. */
 import {isUnsettled} from './limits.ts';
 import {parlayPrice} from './odds.ts';
+import {plateWinnerOf, type PlateRow} from './plate.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
 import type {WeekRecap} from './recap.ts';
@@ -96,6 +97,8 @@ export interface SeasonEnd {
   members: number;
   isInPlayoffs: boolean;
   championId: string | null;
+  /** who won the Plate (plate.ts); null: nobody. Seasons from before it have none */
+  plateWinnerId?: string | null;
 }
 export interface SeasonRecord {
   /** by week number */
@@ -132,12 +135,18 @@ const isInBracket = (memberId: string, bracket: readonly PlayoffMatch[]) =>
   bracket.some((match) => match.higherSeedId === memberId || match.lowerSeedId === memberId);
 
 /** `ranked`: the members who played, best first */
-export function seasonEnd(memberId: string, ranked: readonly string[], bracket: readonly PlayoffMatch[]): SeasonEnd {
+export function seasonEnd(
+  memberId: string,
+  ranked: readonly string[],
+  bracket: readonly PlayoffMatch[],
+  plate: readonly PlateRow[] = [],
+): SeasonEnd {
   return {
     rank: ranked.indexOf(memberId) + 1 || null,
     members: ranked.length,
     isInPlayoffs: isInBracket(memberId, bracket),
     championId: championOf(bracket),
+    plateWinnerId: plateWinnerOf(plate, bracket),
   };
 }
 
@@ -193,7 +202,7 @@ export function betRecord(weeks: readonly SeasonWeek[]): {wins: number; losses: 
   return {wins: total('wins'), losses: total('losses'), pushes: total('pushes')};
 }
 
-export type HonourKind = 'champion' | 'playoffs' | 'bestWeek' | 'longshot' | 'parlay' | 'allIn';
+export type HonourKind = 'champion' | 'plate' | 'playoffs' | 'bestWeek' | 'longshot' | 'parlay' | 'allIn';
 export interface Honour {
   kind: HonourKind;
   isEarned: boolean;
@@ -203,16 +212,33 @@ export interface Honour {
   week: Pick<WeekRecord, 'number' | 'profit' | 'settledBets'> | null;
 }
 
+export interface PlayoffHonours {
+  isInPlayoffs: boolean;
+  isChampion: boolean;
+  /** 'won', or playing for it; null: the cup is still what there is to win */
+  plate: 'won' | 'contends' | null;
+}
 /** what the playoffs came to for a member, from the live bracket */
-export const playoffHonours = (memberId: string, bracket: readonly PlayoffMatch[]) => ({
+export const playoffHonours = (
+  memberId: string,
+  bracket: readonly PlayoffMatch[],
+  plate: readonly PlateRow[] = [],
+): PlayoffHonours => ({
   isInPlayoffs: isInBracket(memberId, bracket),
   isChampion: championOf(bracket) === memberId,
+  plate:
+    plateWinnerOf(plate, bracket) === memberId
+      ? 'won'
+      : !championOf(bracket) && plate.some((row) => row.memberId === memberId)
+        ? 'contends'
+        : null,
 });
 
-/** a season's trophies, in the order they stand in the case, earned or not */
+/** A season's trophies, in the order they stand in the case, earned or not. The last place is the cup's or the Plate's:
+    nobody can win both. */
 export function seasonHonours(
   weeks: readonly (Omit<WeekRecord, 'profit'> & {profit: number | null; when?: SeasonWeek['when']})[],
-  {isInPlayoffs, isChampion}: {isInPlayoffs: boolean; isChampion: boolean},
+  {isInPlayoffs, isChampion, plate}: PlayoffHonours,
 ): Honour[] {
   const {longshot, parlay, allIn} = trophyBets(weeks.flatMap(({kept}) => kept));
   const [best] = weeks
@@ -233,14 +259,22 @@ export function seasonHonours(
     honour('parlay', !!parlay, {bet: parlay}),
     honour('allIn', !!allIn, {bet: allIn}),
     honour('playoffs', isInPlayoffs),
-    honour('champion', isChampion),
+    plate ? honour('plate', plate === 'won') : honour('champion', isChampion),
   ];
 }
 
 // ---- seasons gone by
 
 /** the hardest to come by first: a past season stands in the case as the first of these it earned */
-const RAREST_FIRST: readonly HonourKind[] = ['champion', 'playoffs', 'allIn', 'longshot', 'parlay', 'bestWeek'];
+const RAREST_FIRST: readonly HonourKind[] = [
+  'champion',
+  'plate',
+  'playoffs',
+  'allIn',
+  'longshot',
+  'parlay',
+  'bestWeek',
+];
 
 export interface PastSeason {
   seasonId: string;
@@ -255,9 +289,10 @@ export function pastSeasons(history: MemberHistory | null, currentSeasonId: stri
   return Object.entries(history?.seasons ?? {})
     .flatMap(([seasonId, {weeks, end}]): PastSeason[] => {
       if (!end || end.rank === null || seasonId === currentSeasonId) return [];
-      const {isInPlayoffs, championId} = end;
+      const {isInPlayoffs, championId, plateWinnerId} = end;
       const isChampion = championId === history!.memberId;
-      const honours = seasonHonours(Object.values(weeks), {isInPlayoffs, isChampion})
+      const plate = plateWinnerId === history!.memberId ? 'won' : null;
+      const honours = seasonHonours(Object.values(weeks), {isInPlayoffs, isChampion, plate})
         .filter(({isEarned}) => isEarned)
         .sort((a, b) => RAREST_FIRST.indexOf(a.kind) - RAREST_FIRST.indexOf(b.kind));
       return [{seasonId, number: Number(seasonId.replace(/\D/g, '')), end, honours}];

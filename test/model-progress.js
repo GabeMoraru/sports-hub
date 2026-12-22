@@ -104,7 +104,7 @@ assert.deepEqual(
 );
 assert.equal(weeks[6].profit, null, 'a week ahead has no profit yet, not a profit of 0');
 const best = Math.max(...weeks.filter((one) => one.isCounted).map((one) => one.profit));
-const NOTHING = {isInPlayoffs: false, isChampion: false};
+const NOTHING = {isInPlayoffs: false, isChampion: false, plate: null};
 const earned = (honours) => honours.filter((honour) => honour.isEarned).map((honour) => honour.kind);
 const honours = seasonHonours(weeks, NOTHING);
 assert.deepEqual(earned(honours), ['bestWeek', 'longshot', 'parlay', 'allIn']);
@@ -158,7 +158,7 @@ assert.deepEqual(earned(seasonHonours(view({bets: []}), NOTHING)), []);
 // seasons gone by, newest first, each led by the hardest thing won
 const final = [{id: 'f', round: 1, higherSeedId: memberId, lowerSeedId: 'ben', winnerId: 'ben'}];
 const lostFinal = seasonEnd(memberId, ['ben', memberId, 'cat'], final);
-assert.deepEqual(lostFinal, {rank: 2, members: 3, isInPlayoffs: true, championId: 'ben'});
+assert.deepEqual(lostFinal, {rank: 2, members: 3, isInPlayoffs: true, championId: 'ben', plateWinnerId: null});
 const wonFinal = seasonEnd(memberId, [memberId], [{...final[0], winnerId: memberId}]);
 const satOut = seasonEnd(memberId, ['ben'], []);
 assert.equal(satOut.rank, null);

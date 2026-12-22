@@ -1,6 +1,7 @@
 /* What the store (hub.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real hub) and
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
    value once it is known and on each change, and returns its stop. One that breaks off starts again by itself. */
+import type {PlateRow} from '../model/plate.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {
   Bet,
@@ -69,6 +70,10 @@ export interface Season {
   standings: Standing[];
   bracket: PlayoffMatch[];
   headToHead: HeadToHead[];
+  /** from the playoffs on: everyone out of the bracket, best first; empty without a Plate */
+  plate: PlateRow[];
+  /** who won last season's Plate */
+  plateHolderId: string | null;
 }
 
 export interface PlaceBetLeg {
