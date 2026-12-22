@@ -25,7 +25,7 @@
   }
   .place,
   .chips {
-    height: 36px;
+    height: calc(36 * var(--pt));
   }
   .place {
     width: 40px;

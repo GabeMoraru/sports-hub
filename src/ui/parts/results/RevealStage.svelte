@@ -63,7 +63,8 @@
     if (!size || untrack(() => isPaid)) return;
     wall.ring(
       papers.offsetWidth / 2 / LAMP_PITCH_PX + 2,
-      (papers.offsetTop + (papers.querySelector<HTMLElement>('.slot')?.offsetHeight ?? 0) * STAMP_FROM_TOP) / LAMP_PITCH_PX,
+      (papers.offsetTop + (papers.querySelector<HTMLElement>('.slot')?.offsetHeight ?? 0) * STAMP_FROM_TOP) /
+        LAMP_PITCH_PX,
       size,
       performance.now() + 130,
     );
@@ -128,6 +129,8 @@
 
 <style>
   .stage {
+    /* the ticket and the flaps are printed shorter when it is not tall enough for them and the winnings */
+    container: tight / size;
     position: absolute;
     inset: 0;
     display: flex;
@@ -176,6 +179,12 @@
   .notes {
     font: var(--font-callout);
     color: var(--color-text-muted);
+  }
+  @container tight (max-height: 27em) {
+    .words {
+      min-height: 0;
+      padding-top: var(--space-2);
+    }
   }
   .room {
     flex: 1;

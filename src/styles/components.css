@@ -70,14 +70,11 @@ p {
   height: 20px;
 }
 
-/* a grouped list, iOS settings style: rows inside one rounded card */
+/* a list of rows in a sheet, edge to edge: what is in them lines up with the headings */
 .group {
-  margin: 0 0 var(--space-6);
+  margin: 0 calc(var(--page-gutter) * -1) var(--space-6);
   padding: 0;
   list-style: none;
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
-  overflow: hidden;
 }
 .groupLabel {
   margin: 0 0 var(--space-2);
@@ -90,7 +87,7 @@ p {
   gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--page-gutter);
   border: 0;
   background: transparent;
   text-align: left;

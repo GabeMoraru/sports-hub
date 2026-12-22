@@ -1,6 +1,7 @@
 <!-- One of my bets in full: the ticket itself, every leg, what was special about it, and sharing it to the feed. -->
 <script lang="ts">
   import {callMessage, hub, shareBet} from '../../app/hub.svelte.ts';
+  import {isUnseen} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {rise} from '../../kit/transitions.ts';
@@ -11,14 +12,17 @@
   import {heldStateOf} from '../parts/heldBets.ts';
   import Icon from '../parts/Icon.svelte';
   import LegLine from '../parts/mine/LegLine.svelte';
+  import ResultsLink from '../parts/ResultsLink.svelte';
   import Ticket from '../parts/Ticket.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {printOfBet} from '../parts/ticketPrint.ts';
 
-  let {betId}: SheetProps & {betId: string} = $props();
+  let {betId, close}: SheetProps & {betId: string} = $props();
   const bet = $derived(hub.myBets?.find((one) => one.id === betId) ?? null);
   const isParlay = $derived((bet?.legs.length ?? 0) > 1);
   const canShare = $derived(!!bet && bet.status === 'open' && !bet.isPractice && !bet.isShared);
+  /** it settled and I have not watched it: the ticket stays as it was, and says where the result is */
+  const isWaiting = $derived(!!bet && isUnseen(bet.id));
   const ticker = createTicker(1000);
   const isHeld = $derived(bet?.status === 'pending' || bet?.status === 'oddsChanged');
   const heldState = $derived(bet && isHeld ? heldStateOf(bet, false, ticker.now) : null);
@@ -35,14 +39,15 @@
     bet
       ? [
           ['Placed', moment(bet.placedAt)],
-          bet.settledAt && ['Settled', moment(bet.settledAt)],
+          !isWaiting && bet.settledAt && ['Settled', moment(bet.settledAt)],
           bet.isAllIn && ['All In', 'Every chip you had'],
           bet.boostPercent > 0 && [
             'Boost',
             `${bet.boostPercent}% added to winnings on the first ${BOOST_STAKE_LIMIT} chips`,
           ],
           bet.isPractice && ['Practice', 'Tracked, never counted'],
-          bet.status === 'rejected' && ['Not placed', 'The line closed while you waited. Your stake came back.'],
+          !isWaiting &&
+            bet.status === 'rejected' && ['Not placed', 'The line closed while you waited. Your stake came back.'],
         ].filter((fact): fact is string[] => Array.isArray(fact))
       : [],
   );
@@ -67,12 +72,16 @@
     {#if heldState}
       <HeldBet {bet} state={heldState} now={ticker.now} />
     {:else}
-      <Ticket print={printOfBet(bet)} />
+      <Ticket print={printOfBet(isWaiting ? {...bet, status: 'open'} : bet)} />
       {#if bet.status === 'open'}<p class="needs">{betInWords(bet.legs)}</p>{/if}
     {/if}
-    <div class="legs">
-      {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} withPrice={isParlay} />{/each}
-    </div>
+    {#if isWaiting}
+      <ResultsLink count={1} {betId} onopen={close} />
+    {:else}
+      <div class="legs">
+        {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} withPrice={isParlay} />{/each}
+      </div>
+    {/if}
     <dl>
       {#each facts as [name, value] (name)}<dt>{name}</dt>
         <dd>{value}</dd>{/each}

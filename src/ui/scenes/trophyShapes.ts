@@ -88,8 +88,9 @@ export interface Place {
   width: number;
   height: number;
 }
-/** how many places this season has, and how many past seasons stand under it */
+/** how many places this season has, how many past seasons stand under it, and how large their words are set (1: usual) */
 export interface CaseCounts {
+  textScale: number;
   season: number;
   past: number;
 }
@@ -114,14 +115,14 @@ const SHELF_GAP = 18;
 const LABEL_HEIGHT = 72;
 const PAST_HEADING_HEIGHT = 40;
 
-export function layoutCase(width: number, {season, past}: CaseCounts): CaseLayout {
+export function layoutCase(width: number, {season, past, textScale}: CaseCounts): CaseLayout {
   const inner = Math.max(1, width - PADDING * 2);
   const ticketShape = OUTLINES.seasonTicket;
   const ticketHeight = (inner * ticketShape.height) / ticketShape.width;
   const column = inner / 3;
   const pieceWidth = Math.min(column - 18, 96);
   const pieceHeight = pieceWidth * 1.1;
-  const rowHeight = SHELF_GAP + pieceHeight + LABEL_HEIGHT;
+  const rowHeight = SHELF_GAP + pieceHeight + LABEL_HEIGHT * textScale ** 1.6;
   const firstRow = PADDING + ticketHeight;
   const seasonRows = Math.ceil(season / 3);
   const rows = seasonRows + Math.ceil(past / 3);

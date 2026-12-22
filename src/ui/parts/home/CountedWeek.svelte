@@ -10,7 +10,7 @@
 
   let {week, isPlayoffs}: {week: MyWeek; isPlayoffs: boolean} = $props();
 
-  const CHIPS_PER_LAMP = 50;
+  const CHIPS_PER_LAMP = 75;
   const number = (value: number) => value.toLocaleString('en-US');
   const conditions = $derived([
     {

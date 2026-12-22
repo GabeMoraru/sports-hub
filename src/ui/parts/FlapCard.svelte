@@ -65,7 +65,10 @@
 </script>
 
 {#snippet printed(value: FlapFace)}
-  <span class={['face', value.isPicked && 'picked', value.upper === null && 'single', fitOf(value)]}>
+  <span
+    class={['face', value.isPicked && 'picked', value.upper === null && 'single', fitOf(value)]}
+    style:--letters={Math.max(2, value.lower.length)}
+  >
     {#if value.upper !== null}
       <span class="upper">
         {#if value.prefix}<span class="prefix">{value.prefix}</span>{/if}{value.upper}
@@ -97,13 +100,15 @@
     position: relative;
     display: block;
     width: 100%;
-    height: 46px;
+    height: calc(46 * var(--pt));
+    /* figures are sized by the flap's width (cqi) once that is what limits them */
+    container-type: inline-size;
     border-radius: var(--radius-flap);
     background: var(--color-seam);
     perspective: 260px;
   }
   .final {
-    height: 54px;
+    height: calc(54 * var(--pt));
   }
   .row {
     height: 100%;
@@ -196,19 +201,22 @@
     inset-inline: 0;
   }
   .upper {
-    top: 5px;
+    top: calc(5 * var(--pt));
     font: var(--font-flap-line);
+    font-size: min(1.0625em, 27cqi);
     font-stretch: var(--width-figure);
   }
   .prefix {
     margin-right: 3px;
     font: var(--font-flap-price);
+    font-size: 0.82em;
     font-stretch: var(--width-figure);
     color: var(--color-text-muted);
   }
   .lower {
-    bottom: 6px;
+    bottom: calc(6 * var(--pt));
     font: var(--font-flap-price);
+    font-size: min(0.875em, 24cqi);
     font-stretch: var(--width-figure);
     color: var(--color-text-muted);
   }
@@ -217,27 +225,33 @@
     display: grid;
     place-items: center;
     font: var(--font-flap-line);
+    font-size: min(1.0625em, 130cqi / var(--letters));
     font-stretch: var(--width-figure);
     color: inherit;
   }
   .final .single .lower {
     font: var(--font-flap-final);
+    font-size: min(2.125em, 150cqi / var(--letters));
     font-stretch: var(--width-figure);
   }
   .long.single .lower {
     font: var(--font-flap-price);
+    font-size: min(0.875em, 21cqi);
     font-stretch: var(--width-figure);
   }
   .longest.single .lower {
     font: var(--font-flap-price);
+    font-size: min(0.875em, 21cqi);
     font-stretch: var(--width-tight);
   }
   .final .long.single .lower {
     font: var(--font-title);
+    font-size: min(1.375em, 25cqi);
     font-stretch: var(--width-condensed);
   }
   .final .longest.single .lower {
     font: var(--font-flap-line);
+    font-size: min(1.0625em, 21cqi);
     font-stretch: var(--width-tight);
   }
   .picked {

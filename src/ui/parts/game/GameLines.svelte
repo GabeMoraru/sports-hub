@@ -32,6 +32,7 @@
         <div class="team">
           <TeamShield team={game[side]} size={28} />
           <span class="name">{game[side].name}</span>
+          <span class="abbreviation" aria-hidden="true">{game[side].abbreviation}</span>
         </div>
       {/each}
     </div>
@@ -45,6 +46,7 @@
   .lines {
     --flap-column: clamp(66px, 18.5vw, 76px);
     margin-inline: calc(var(--space-1) * -1);
+    container-type: inline-size;
   }
   .heads,
   .grid {
@@ -55,6 +57,7 @@
   .heads {
     padding: var(--space-3) 0 var(--space-2);
     font: var(--font-caption);
+    font-size: min(0.8125em, 3.9vw);
     text-align: center;
     color: var(--color-text-muted);
   }
@@ -65,7 +68,7 @@
   }
   .teams {
     display: grid;
-    grid-template-rows: 46px 46px;
+    grid-template-rows: repeat(2, calc(46 * var(--pt)));
     gap: var(--space-1);
     min-width: 0;
   }
@@ -84,7 +87,22 @@
     min-width: 0;
     overflow: hidden;
     overflow-wrap: anywhere;
+  }
+  .name,
+  .abbreviation {
     font: var(--font-team);
     font-stretch: var(--width-condensed);
+  }
+  .abbreviation {
+    display: none;
+  }
+  /* the narrowest phones, or large text: a name would break in the middle of a word */
+  @container (max-width: 19.5em) {
+    .name {
+      display: none;
+    }
+    .abbreviation {
+      display: block;
+    }
   }
 </style>

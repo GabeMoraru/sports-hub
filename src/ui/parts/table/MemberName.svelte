@@ -3,10 +3,11 @@
   import {memberById} from '../../../app/hub.svelte.ts';
 
   let {memberId, note = ''}: {memberId: string; note?: string} = $props();
+  const username = $derived(memberById(memberId)?.username ?? 'Member');
 </script>
 
-<span class="member">
-  <span class="name">{memberById(memberId)?.username ?? 'Member'}</span>
+<span class="member" style:--letters={username.length}>
+  <span class="name">{username}</span>
   {#if note}<span class="note">{note}</span>{/if}
 </span>
 
@@ -14,6 +15,8 @@
   .member {
     display: grid;
     min-width: 0;
+    /* a long name is set smaller before it is cut */
+    container-type: inline-size;
   }
   .name,
   .note {
@@ -23,6 +26,7 @@
   }
   .name {
     font: var(--font-headline);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 1.0625em);
     font-stretch: var(--width-condensed);
   }
   .note {

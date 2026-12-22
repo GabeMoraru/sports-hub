@@ -1,6 +1,5 @@
-<!-- Settings: the account (when the backend is on), my username, Add to Home Screen (its demo, again), and about. -->
+<!-- Settings: the account (when the backend is on), my username, Add to Home Screen (its demo, again), and how it all works. -->
 <script lang="ts">
-  import appConfig from '../../../app.config.ts';
   import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
   import {me} from '../../app/hub.svelte.ts';
   import {canAddToHomeScreen} from '../../kit/platform.ts';
@@ -46,18 +45,15 @@
   {/if}
 {/if}
 
-{#if me()}
-  <ul class="group">
+<ul class="group">
+  {#if me()}
     <li>
       <button class="groupRow" id="openUsername" onclick={openUsername}>
         <Icon name="pencil" />Username<span class="detail name">{me()?.username}</span>
       </button>
     </li>
-  </ul>
-{/if}
-
-<!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
-<ul class="group">
+  {/if}
+  <!-- always: in Safari it is the way to add the app; anywhere else (the Home Screen app, a desktop) the demo watched again -->
   <li>
     <button class="groupRow" id="openHomeScreenGuide" onclick={openHomeScreenGuide}>
       <Icon name="share" />{homeScreenGuideLabel}<span class="detail"><Icon name="chevron" /></span>
@@ -65,7 +61,7 @@
   </li>
 </ul>
 
-<p class="groupLabel">About</p>
+<p class="groupLabel">How it works</p>
 <ul class="group">
   <li>
     <button class="groupRow" id="openSeasonRules" onclick={openScoring}>
@@ -78,7 +74,6 @@
     </button>
   </li>
 </ul>
-<p class="about"><strong>{appConfig.name}</strong> {appConfig.description}</p>
 
 <style>
   .email {
@@ -92,18 +87,9 @@
     color: var(--color-danger);
   }
   .message {
-    margin: calc(var(--space-4) * -1) var(--space-4) var(--space-5);
+    margin: calc(var(--space-4) * -1) 0 var(--space-5);
     font: var(--font-callout);
     color: var(--color-text-muted);
-  }
-  .about {
-    margin: calc(var(--space-3) * -1) var(--space-4) var(--space-5);
-    font: var(--font-callout);
-    color: var(--color-text-muted);
-  }
-  .about strong {
-    display: block;
-    color: var(--color-text);
   }
   .detail {
     font: var(--font-callout);

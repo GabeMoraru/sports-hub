@@ -10,12 +10,14 @@
     standingsView,
     weekRows,
   } from '../../app/table.svelte.ts';
+  import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {arrive, DURATION} from '../../kit/motion.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import {seasonTable} from '../../model/table.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
+  import ResultsFirst from '../parts/ResultsFirst.svelte';
   import BracketLink from '../parts/table/BracketLink.svelte';
   import SeasonBoard from '../parts/table/SeasonBoard.svelte';
   import SeasonPlace from '../parts/table/SeasonPlace.svelte';
@@ -91,8 +93,10 @@
         <div {...tabPanel('table', standingsView.tab)} {@attach enter}>
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
-            {#if hub.week?.stage === 'playoffs'}<BracketLink />{/if}
+            {#if hub.week?.stage === 'playoffs' && !isMySeasonHeld()}<BracketLink />{/if}
             <WeekTable {rows} {profitOf} {isClosed} />
+          {:else if isMySeasonHeld()}
+            <ResultsFirst what="The season’s table" />
           {:else}
             <SeasonPlace {table} />
             <BracketLink />

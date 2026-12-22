@@ -169,8 +169,10 @@ export function casePieces(
   standing: Standing | null,
   members: number,
   past: readonly PastSeason[],
+  /** my place and record wait for results I have not seen */
+  isHeld = false,
 ): CasePiece[] {
-  const hasPlayed = !!standing && standing.wins + standing.losses + standing.ties > 0;
+  const hasPlayed = !isHeld && !!standing && standing.wins + standing.losses + standing.ties > 0;
   return [
     {
       id: 'seasonTicket',
@@ -182,7 +184,7 @@ export function casePieces(
         hasPlayed ? recordWords(standing) : '',
         TIER_NAMES[member.tier].toUpperCase(),
         hasPlayed ? ordinal(standing.rank) : '',
-        hasPlayed ? `of ${members}` : 'New',
+        hasPlayed ? `of ${members}` : isHeld ? '' : 'New',
       ],
     },
     ...honours.flatMap((honour, place): CasePiece[] =>

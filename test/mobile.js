@@ -1,9 +1,10 @@
-// Run with Playwright. The app fits every common iPhone (test/support/app.js IPHONES: SE, base, Pro, Pro Max) in every
+// Run with Playwright. The app fits every common iPhone (test/support/app.js IPHONES) in every
 // scene (test/support/scenes.js): the screen is exactly one screen tall and never scrolls sideways; the root stays free
 // to grow (the Home Screen's fix for WebKit bug 301108, kit/styles/kit.css); every control is on screen, unclipped and
 // at least 44 px to tap; every field's text is 16px or more; and nothing tappable that stays put sits under the status
 // bar's blur (--top-clear) or the home indicator (--bottom-clear). Content that scrolls may pass under both edges: that
 // is what the frost and fade are for.
+// The same at the largest text size the app follows (kit.css --pt), and no text runs off the side of the screen.
 // In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
 import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
@@ -11,14 +12,22 @@ import {HOLD_STILL, SCENES, showScene} from './support/scenes.js';
 
 const STATUS_BAR_CLEARANCE_PX = 20;
 const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
+/** the iPhone's own text setting, as Safari hands it to the root: 135%, where the app stops growing */
+const LARGE_TEXT_PX = 21.6;
+const {seZoomed, se, pro} = IPHONES;
+const largeText = Object.entries({seZoomed, se, pro}).map(([name, phone]) => [
+  name + ' large text',
+  {...phone, rootFontPx: LARGE_TEXT_PX},
+]);
 
 const browser = await launch();
 try {
   const problems = [];
-  await oneAtATime(Object.entries({...IPHONES, desktop: DESKTOP}), async ([phoneName, phone]) => {
+  await oneAtATime([...Object.entries({...IPHONES, desktop: DESKTOP}), ...largeText], async ([phoneName, phone]) => {
     const page = await newPhonePage(browser, {phone});
     await page.addInitScript(HOLD_STILL);
     await open(page);
+    if (phone.rootFontPx) await page.addStyleTag({content: `html:root {font-size: ${phone.rootFontPx}px}`});
     for (const scene of SCENES) {
       await page.evaluate(showScene, scene);
       // until every entrance has landed (a software-rendered 3D scene can make frames slow)
@@ -78,6 +87,26 @@ try {
             if (!scrolling && r.bottom > height - bottomClear + 0.5)
               out.push(`${name} is on the home indicator (bottom ${Math.round(r.bottom)} of ${height})`);
           }
+          const texts = document.createTreeWalker(sheetOpen ?? document.body, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            const text = texts.currentNode;
+            if (
+              !text.data.trim() ||
+              !text.parentElement.checkVisibility({visibilityProperty: true, opacityProperty: true})
+            )
+              continue;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const r = range.getBoundingClientRect();
+            // something of its own that clips or scrolls sideways may hold more than fits; the screen's scroller may not
+            const isCut = (node) => {
+              if (!node || node.matches('[data-screen], [role=dialog], body')) return false;
+              const {overflowX, overflowY} = getComputedStyle(node);
+              return (overflowX !== 'visible' && !/(auto|scroll)/.test(overflowY)) || isCut(node.parentElement);
+            };
+            if (r.width > 1 && (r.left < -0.5 || r.right > width + 0.5) && !isCut(text.parentElement))
+              out.push(`"${text.data.trim().slice(0, 24)}" runs off the side`);
+          }
           // iOS zooms into a field under 16px and a Home Screen app stays zoomed: a component's own `font:` can undo
           // kit.css's floor (an invisible select over a custom control still takes focus, so opacity doesn't excuse it)
           for (const field of document.querySelectorAll('input, textarea, select')) {
@@ -119,7 +148,9 @@ try {
     await page.context().close();
   });
   assert.deepEqual(problems, [], problems.length + ' layout problems');
-  console.log(`Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')} and a desktop window`);
+  console.log(
+    `Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')}, a desktop window and large text`,
+  );
 } finally {
   await browser.close();
 }

@@ -4,6 +4,7 @@
   import {gameById, hub, showGame} from '../../app/hub.svelte.ts';
   import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
+  import {isUnseen} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {fold, reveal} from '../../kit/transitions.ts';
   import {gameLabel} from '../../model/labels.ts';
@@ -23,6 +24,7 @@
   import {offeredProps} from '../parts/game/propsView.ts';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
+  import ResultsLink from '../parts/ResultsLink.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
   let {gameId}: {gameId: string} = $props();
@@ -39,6 +41,8 @@
   const standing = $derived(
     mine.filter((bet) => bet.status !== 'pending' && bet.status !== 'oddsChanged' && bet.status !== 'rejected'),
   );
+  /** settled, and not watched yet: how many, and nothing more */
+  const unseen = $derived(standing.filter((bet) => isUnseen(bet.id)));
   /** the bets seen waiting on this screen: their answer is shown here too */
   const seenHeld: Record<string, true> = $state({});
   $effect(() => {
@@ -111,16 +115,20 @@
           {#if tab === 'props'}
             <PropsBrowser {game} props={offered} />
           {:else if tab === 'mine'}
-            {#each standing as bet (bet.id)}
+            {#if unseen.length}
+              <ResultsLink count={unseen.length} betId={unseen.length === 1 ? unseen[0].id : undefined} />
+            {/if}
+            {#each standing.filter((bet) => !unseen.includes(bet)) as bet (bet.id)}
               <GameTicket {bet} />
-            {:else}
+            {/each}
+            {#if !standing.length}
               <EmptyState
                 title="No bets on this one"
                 text={game.state === 'scheduled' || game.state === 'live'
                   ? 'Pick a line and it shows here, with how it’s doing while they play.'
                   : 'You had nothing on this game.'}
               />
-            {/each}
+            {/if}
           {:else if others.length}
             <OtherBets bets={others} {gameId} />
           {:else}

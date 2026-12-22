@@ -171,7 +171,7 @@
   }
   .say p {
     /* two lines' room: the game below stays put as the words change */
-    min-height: calc(2 * 1.35 * 15px);
+    min-height: 2.7em;
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;
@@ -196,12 +196,12 @@
     justify-items: end;
     align-items: center;
     width: 96px;
-    height: 46px;
+    height: calc(46 * var(--pt));
   }
   .slot {
     position: relative;
     flex: 1;
-    min-height: 238px;
+    min-height: calc(238 * var(--pt));
   }
   .mouth {
     height: 8px;

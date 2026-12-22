@@ -2,7 +2,9 @@
    (quick and honest), then the wins from the smallest to the biggest, which comes last. `markSeen(betId)` as each one
    is shown; `markAllSeen()` to skip. Seen marks follow the account.
    Until then nothing gives them away: the bankroll and the week's profit show nothing at all, whether the results are good
-   or bad (`isMyWeekHeld`, `shownChips`, `shownFeed`). Only the bet slip works with the true amount. */
+   or bad (`isMyWeekHeld`, `shownChips`, `shownFeed`), a bet's own ticket stays as it was before its games ended
+   (`isUnseen`), and a finished week's results hold back the season's table, my record and the bracket (`isMySeasonHeld`).
+   Only the bet slip works with the true amount. */
 import {untrack} from 'svelte';
 import {persisted} from '../kit/persisted.svelte.ts';
 import {loadSaved, storageKey} from '../kit/storage.ts';
@@ -48,13 +50,26 @@ export function unseenResults(): Bet[] {
 export const isMyWeekHeld = () =>
   unseenResults().some((bet) => bet.weekId === hub.week?.id && bet.status !== 'rejected' && !bet.isPractice);
 
+/** is this settled bet still waiting to be watched? */
+export const isUnseen = (betId: string) => unseenResults().some((bet) => bet.id === betId);
+
+/** results of a week that is final are waiting: my place, my record and who I play next would give them away */
+export const isMySeasonHeld = () =>
+  unseenResults().some(
+    (bet) =>
+      bet.status !== 'rejected' && !bet.isPractice && (bet.weekId !== hub.week?.id || hub.week.status === 'final'),
+  );
+
 /** my bankroll as every screen but the bet slip shows it; null: loading, or held back */
 export const shownChips = (): number | null => (isMyWeekHeld() ? null : hub.chips);
 
 /** the feed without news of my own bets I have not seen the end of */
 export function shownFeed(): FeedItem[] | null {
   const waiting = unseenResults().map((bet) => bet.id);
-  const isSpoiler = ({kind, betId}: FeedItem) => kind !== 'sharedBet' && !!betId && waiting.includes(betId);
+  const isHeld = isMySeasonHeld();
+  // a place taken or a week won tells what its bets did
+  const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
+    kind !== 'sharedBet' && (betId ? waiting.includes(betId) : isHeld && memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 

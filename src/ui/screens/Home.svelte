@@ -195,6 +195,7 @@
     grid-template-columns: 1fr repeat(3, var(--flap-column));
     gap: var(--space-1);
     font: var(--font-caption);
+    font-size: min(0.8125em, 3.9vw);
     text-align: center;
     color: var(--color-text-muted);
   }

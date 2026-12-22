@@ -103,6 +103,7 @@
     gap: var(--space-1);
     padding: var(--space-2) 0;
     font: var(--font-caption);
+    font-size: min(0.8125em, 3.9vw);
     text-align: center;
     color: var(--color-text-muted);
   }

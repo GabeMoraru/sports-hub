@@ -76,9 +76,7 @@
     } else setStake(next || null);
   }
 
-  const boostWords = $derived(
-    view.picks[0]?.hasGameBoost ? 'This game’s own boost.' : `${view.boostsLeft} left.`,
-  );
+  const boostWords = $derived(view.picks[0]?.hasGameBoost ? 'This game’s own boost.' : `${view.boostsLeft} left.`);
   const isBoosted = $derived(view.picks.length === 1 && !!view.picks[0].isBoosted);
   const limitWords = ({chips: most, isLive}: {chips: number; isLive: boolean}) =>
     most < MIN_STAKE
@@ -250,15 +248,16 @@
     padding: calc(var(--top-clear) + 54px) var(--page-gutter) var(--bottom-clear);
   }
   .slip {
-    /* Ticket.svelte asks how tall the slip is: a small phone's ticket gives its height to the chips */
-    container: slip / size;
+    /* Ticket.svelte asks how tall this is: a small phone's ticket gives its height to the chips */
+    container: tight / size;
     overflow: hidden auto;
   }
   .counter {
     display: flex;
     flex-direction: column;
     /* never too small to push: past this the slip scrolls */
-    flex: 1 0 140px;
+    flex: 1 1 0;
+    min-height: 140px;
     margin-inline: calc(var(--page-gutter) * -1);
   }
   .controls {

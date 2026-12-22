@@ -4,7 +4,7 @@
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
-  import {shownChips} from '../../app/unseenResults.svelte.ts';
+  import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
@@ -20,7 +20,8 @@
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
   const meetings = $derived(record.wins + record.losses + record.ties);
-  const standing = $derived(standingOf(memberId));
+  const isHeld = $derived(isMySeasonHeld());
+  const standing = $derived(isMe && isHeld ? null : standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
   const chips = $derived(isMe ? (shownChips() ?? undefined) : hub.bankrolls[memberId]);
   $effect(() => showHistory(memberId));
@@ -37,13 +38,15 @@
       : '',
   );
   const verdict = $derived(
-    !meetings
-      ? 'You haven’t both counted the same week yet.'
-      : record.wins > record.losses
-        ? `You lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
-        : record.wins < record.losses
-          ? `You trail after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
-          : `Even after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`,
+    isHeld
+      ? 'Shows after your results.'
+      : !meetings
+        ? 'You haven’t both counted the same week yet.'
+        : record.wins > record.losses
+          ? `You lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
+          : record.wins < record.losses
+            ? `You trail after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
+            : `Even after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`,
   );
   const figure = (lower: string) => ({upper: null, lower});
 </script>
@@ -64,17 +67,20 @@
     {#if isMe}
       <button class="button" onclick={() => openTab('profile')}>This is you. Open your profile</button>
     {:else}
-      <section class="duel" aria-label="Head to head: you {record.wins}, {member.username} {record.losses}">
+      <section
+        class="duel"
+        aria-label={isHeld ? 'Head to head' : `Head to head: you ${record.wins}, ${member.username} ${record.losses}`}
+      >
         <div class="side">
-          <span class="flap"><FlapCard face={figure(String(record.wins))} size="final" /></span>
+          <span class="flap"><FlapCard face={figure(isHeld ? '' : String(record.wins))} size="final" /></span>
           <span class="who">You</span>
         </div>
         <p>
           <strong>Head to head</strong>
-          {verdict}{record.ties ? ` ${record.ties} tied.` : ''}
+          {verdict}{record.ties && !isHeld ? ` ${record.ties} tied.` : ''}
         </p>
         <div class="side">
-          <span class="flap"><FlapCard face={figure(String(record.losses))} size="final" /></span>
+          <span class="flap"><FlapCard face={figure(isHeld ? '' : String(record.losses))} size="final" /></span>
           <span class="who">Them</span>
         </div>
       </section>
@@ -191,7 +197,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     min-height: 48px;
-    padding: 1px var(--space-1) 0;
+    padding-top: 1px;
     box-shadow: var(--shadow-groove);
   }
   dt {
@@ -219,7 +225,7 @@
     color: var(--color-text);
   }
   .bankroll {
-    width: 78px;
+    width: calc(78 * var(--pt));
     padding-block: var(--space-2);
   }
   ul {

@@ -10,6 +10,7 @@
   import {popIn, popOut, rise} from '../../../kit/transitions.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
+  import {textScale} from '../textScale.ts';
   import {HELD_FOOT, layoutCase, OUTLINES, type CaseCounts} from '../../scenes/trophyShapes.ts';
   import {openTicket} from '../../sheets/index.ts';
   import {askForTilt, followTilt, mustAskForTilt} from './tilt.ts';
@@ -31,7 +32,8 @@
 
   let width = $state(0);
   const pastCount = $derived(places.filter((place) => place.isPast).length);
-  const counts = $derived({season: places.length - pastCount, past: pastCount});
+  const scale = textScale();
+  const counts = $derived({season: places.length - pastCount, past: pastCount, textScale: scale});
   const layout = $derived(layoutCase(width || 1, counts));
   let heldId = $state<string | null>(null);
   const held = $derived(places.find((place) => place.id === heldId) ?? null);

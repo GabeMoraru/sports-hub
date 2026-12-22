@@ -55,6 +55,13 @@
     font: var(--font-caption);
     color: var(--ticket-soft, var(--color-paper-ink-soft));
   }
+  .small:not(.note) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
   .note {
     text-align: right;
   }

@@ -13,7 +13,7 @@
 
 <style>
   .emptyState {
-    padding: var(--space-6) var(--space-1);
+    padding-block: var(--space-6);
   }
   h2 {
     font: var(--font-title);

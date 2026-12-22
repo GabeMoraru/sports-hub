@@ -38,7 +38,7 @@
 
 <TableRows
   rows={table.rows}
-  columns="40px 22px minmax(0, 1fr) auto 44px"
+  columns="40px 22px minmax(0, 1fr) auto calc(44 * var(--pt))"
   lineAfter={table.lineAfter}
   lineLabel="Top {table.seats} go through"
   {labelOf}
@@ -68,7 +68,7 @@
 <style>
   .flap {
     display: block;
-    height: 36px;
+    height: calc(36 * var(--pt));
   }
   .record,
   .line {

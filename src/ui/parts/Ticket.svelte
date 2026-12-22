@@ -2,13 +2,13 @@
      the paper itself: won is stamped and has its corner torn off (paid), lost is punched, torn through and gray, push
      and void are stamped. Moving to a state plays it; `isRevealed` plays the state it first shows with. It is as wide as
      its parent and as tall as its words. `onstake`: the stake is a button that asks for an exact one. `words`: what the pick
-     needs, printed under it, on a shorter ticket without the machine's line (the bet slip's). Stamps stay below the
-     perforation: ink may cross a figure, never the pick. -->
+     needs, printed under it, on a shorter ticket without the machine's line (the bet slip's). -->
 <script lang="ts">
   import {arrive, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
   import Icon from './Icon.svelte';
   import Paper from './Paper.svelte';
   import {reprint} from './reprint.ts';
+  import TicketStamp from './TicketStamp.svelte';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
   let {
@@ -31,8 +31,9 @@
   // a short pick is set as large as it goes; a long one steps down and may take two lines
   const pickSize = $derived(print.pick.length <= 13 ? 'large' : print.pick.length <= 19 ? 'medium' : 'small');
   /** a figure is set as large as both leave room for */
-  const figuresLength = $derived(`${print.stake.toLocaleString('en-US')}${print.figure.toLocaleString('en-US')}`.length);
-  const inkId = $props.id();
+  const figuresLength = $derived(
+    `${print.stake.toLocaleString('en-US')}${print.figure.toLocaleString('en-US')}`.length,
+  );
 
   /** where the paper gives way: a ragged line from top to bottom, the same for every ticket */
   const tear = (() => {
@@ -70,7 +71,11 @@
     {#if words === undefined}
       <span class="serial" {@attach reprint(print.serial)}><span>SPORTS HUB</span><span>{print.serial}</span></span>
     {/if}
-    <span class={['pick', pickSize]} style:--letters={(print.pick + print.price).length} {@attach reprint(print.pick + print.price)}>
+    <span
+      class={['pick', pickSize]}
+      style:--letters={(print.pick + print.price).length}
+      {@attach reprint(print.pick + print.price)}
+    >
       <span class="name">{print.pick}</span><span class="price">{print.price}</span>
     </span>
     <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
@@ -112,16 +117,7 @@
   {:else}
     <div class="whole">{@render printed()}</div>
     {#if stamp}
-      <svg class="inkFilter" width="0" height="0" aria-hidden="true">
-        <!-- dry spots and rough edges, as a rubber stamp leaves -->
-        <filter id={inkId} x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="4" result="grain" />
-          <feColorMatrix in="grain" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 3.3" result="dry" />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.2" result="rough" />
-          <feComposite in="rough" in2="dry" operator="in" />
-        </filter>
-      </svg>
-      <span class="stamp" style:filter="url(#{inkId})" {@attach press}>{stamp}</span>
+      <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
     {/if}
   {/if}
 </div>
@@ -164,7 +160,7 @@
     );
   }
   .won .serial {
-    right: 15%;
+    padding-right: 15%;
   }
   .stub,
   .money {
@@ -323,8 +319,35 @@
   .long strong {
     font-size: min(2.2em, 11cqi);
   }
+  /* the results on a small screen: their figures in lamps need the room */
+  @container tight (max-height: 38em) {
+    .ticket:not(.short) {
+      --money-height: calc(92 * var(--pt));
+      .stub {
+        min-height: calc(106 * var(--pt));
+        padding-block: 10px 8px;
+      }
+      .serial {
+        margin-bottom: 4px;
+      }
+      .detail {
+        margin-top: 2px;
+      }
+    }
+  }
+  @container tight (max-height: 27em) {
+    .ticket:not(.short) {
+      --money-height: calc(76 * var(--pt));
+      .stub {
+        min-height: 0;
+      }
+      .serial {
+        display: none;
+      }
+    }
+  }
   /* a small screen: the names stand beside their figures, and the height goes to the chips */
-  @container slip (max-height: 38rem) {
+  @container tight (max-height: 38em) {
     .short {
       --money-height: calc(52 * var(--pt));
     }
@@ -349,56 +372,13 @@
     .short .long strong {
       font-size: min(1.8em, 7.6cqi);
     }
-    .short .stamp {
-      border-width: 3px;
-      font-size: 1.3em;
-    }
   }
   /* smaller still, or large text on a small phone */
-  @container slip (max-height: 25rem) {
+  @container tight (max-height: 25em) {
     .short .detail:not(:has(.previous)) {
       display: none;
     }
   }
-  .inkFilter {
-    position: absolute;
-  }
-  .stamp {
-    position: absolute;
-    left: 50%;
-    bottom: calc(var(--money-height) / 2);
-    padding: 5px 13px 4px;
-    border: 5px solid;
-    border-radius: var(--radius-small);
-    translate: -50% 50%;
-    rotate: -9deg;
-    font: var(--font-stamp);
-    font-stretch: var(--width-condensed);
-    white-space: nowrap;
-    color: var(--color-stamp);
-  }
-  .push .stamp,
-  .void .stamp,
-  .draft .stamp {
-    font-size: 2.2em;
-  }
-  /* the animation runs once, when the ending happens: the class is added by press() */
-  .stamp:global(.pressing) {
-    animation: press 210ms var(--ease-flap) both;
-  }
-  @keyframes press {
-    from {
-      opacity: 0;
-      scale: 2.1;
-      rotate: -15deg;
-    }
-    62% {
-      opacity: 1;
-      scale: 0.95;
-      rotate: -9deg;
-    }
-  }
-
   /* lost: one bite of the punch, then torn through; the halves settle a little apart */
   .torn {
     --punch: radial-gradient(circle at 71% calc(100% - 44px), transparent 10.5px, black 11px);
