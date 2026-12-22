@@ -262,6 +262,7 @@
   }
   .place strong {
     font: var(--font-team);
+    font-size: min(1.15em, 5.4vw);
     color: var(--color-text);
   }
   .putBack {

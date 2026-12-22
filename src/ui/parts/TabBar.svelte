@@ -52,6 +52,7 @@
     border: 0;
     background: none;
     font: var(--font-tab);
+    font-size: min(0.6875em, 4vw);
     color: var(--color-text-muted);
     transition: color var(--duration-fast) var(--ease-out);
   }

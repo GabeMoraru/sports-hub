@@ -130,6 +130,7 @@
   .photo input {
     appearance: none;
     display: grid;
+    flex: none;
     place-items: center;
     width: var(--tap-min);
     height: var(--tap-min);

@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte';
   import Paper from './Paper.svelte';
   import {reprint} from './reprint.ts';
+  import {TEAR} from './tear.ts';
   import TicketStamp from './TicketStamp.svelte';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
@@ -34,17 +35,6 @@
   const figuresLength = $derived(
     `${print.stake.toLocaleString('en-US')}${print.figure.toLocaleString('en-US')}`.length,
   );
-
-  /** where the paper gives way: a ragged line from top to bottom, the same for every ticket */
-  const tear = (() => {
-    const points: string[] = [];
-    let across = 58;
-    for (let down = 0; down <= 100; down += 2) {
-      across += Math.sin(down * 12.9898) * 1.1 - 0.12;
-      points.push(`${across.toFixed(2)}% ${down}%`);
-    }
-    return points.join(', ');
-  })();
 
   let lastState: string | undefined;
   /** plays an ending when it happens (or is revealed), not when an old ticket is drawn again */
@@ -110,7 +100,7 @@
   </span>
 {/snippet}
 
-<div class={['ticket', print.state, words !== undefined && 'short']} style:--tear={tear}>
+<div class={['ticket', print.state, words !== undefined && 'short']} style:--tear={TEAR}>
   {#if isLost}
     <div class="torn left" {@attach ripApart}>{@render printed()}</div>
     <div class="torn right" aria-hidden="true" {@attach ripApart}>{@render printed()}</div>
@@ -343,6 +333,18 @@
       }
       .serial {
         display: none;
+      }
+    }
+  }
+  /* the smallest phone with the largest text */
+  @container tight (max-height: 20em) {
+    .ticket:not(.short) {
+      --money-height: calc(58 * var(--pt));
+      .detail {
+        display: none;
+      }
+      strong {
+        font-size: 2em;
       }
     }
   }

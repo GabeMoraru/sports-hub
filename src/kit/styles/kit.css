@@ -223,6 +223,7 @@ html[data-navigation='fade']::view-transition-new(root) {
 /* a round glass button for bars and sheet heads (back, close, a screen's actions): a 44 px target */
 .barButton {
   appearance: none;
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--tap-min);

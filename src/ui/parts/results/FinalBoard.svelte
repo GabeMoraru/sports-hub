@@ -131,6 +131,14 @@
       height: 100%;
     }
   }
+  @container tight (max-height: 20em) {
+    .heading {
+      display: none;
+    }
+    .score {
+      height: calc(30 * var(--pt));
+    }
+  }
   .who {
     display: flex;
     align-items: center;

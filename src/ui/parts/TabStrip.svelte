@@ -60,7 +60,7 @@
 </script>
 
 <div
-  class={['tabStrip', options.length > 3 && 'many']}
+  class={['tabStrip', options.length > 2 && 'many']}
   role="tablist"
   tabindex="-1"
   aria-label={label}
