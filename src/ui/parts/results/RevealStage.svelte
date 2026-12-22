@@ -105,8 +105,8 @@
     onpay({
       chips: bet.payout,
       size: winSize,
-      // cut short of its wall: only the chips
-      words: winSize === 'event' && !wasCut() ? eventWords(bet) : null,
+      // cut short of its wall, or without one: only the chips
+      words: winSize === 'event' && !wasCut() && !untrack(() => reveal.isWithoutWall) ? eventWords(bet) : null,
       isStill: isStill(),
       clearTop: parseFloat(getComputedStyle(stage).paddingTop),
       ledge: papers.offsetTop - board.offsetHeight,

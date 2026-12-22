@@ -87,7 +87,8 @@ export function showScene(name) {
     const sample = Object.values(hub.games).filter((game) => !game.id.startsWith('final-'));
     const status = legs.some((leg) => leg[6] === 'lost') ? 'lost' : 'won';
     const made = legs.map(([marketKind, side, line, price, awayScore, homeScore, result = 'won'], index) => {
-      const game = {...sample[index], id: `final-${index}`, state: 'final', clockLabel: 'Final', awayScore, homeScore};
+      const finals = Object.keys(hub.games).length - sample.length;
+      const game = {...sample[index], id: `final-${finals}`, state: 'final', clockLabel: 'Final', awayScore, homeScore};
       hub.games[game.id] = game;
       const label = T.selectionLabel({kind: marketKind, side, line, prop: null}, game);
       const {id: gameId, league, startsAt: gameStartsAt} = game;

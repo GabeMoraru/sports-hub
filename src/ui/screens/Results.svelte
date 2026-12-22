@@ -45,7 +45,7 @@
   function show(bet: Bet, isStill = !unseenResults().some((one) => one.id === bet.id)) {
     markSeen(bet.id);
     reveal?.stop();
-    reveal = createReveal(bet, {isStill});
+    reveal = createReveal(bet, {isStill, hasWall: () => isCounterReady});
     reveal.play();
   }
   let openedFor: string | undefined;
@@ -122,6 +122,7 @@
 
   // ---- what is paid, and what that makes the bankroll
   let payout = $state.raw<Payout | null>(null);
+  let isCounterReady = false;
   let showHeight = $state(0);
   let buttonHeight = $state(0);
   let footerTop = $state(0);
@@ -154,7 +155,12 @@
           <ResultsRun {run} showsLeft={shows.length} />
         {/if}
         {#if shows.some((bet) => winSizeOf(bet)) && footerTop}
-          <PayoutCounter payout={isTallied ? null : payout} isHurried={!!reveal?.wasCutShort} {coveredBottom} />
+          <PayoutCounter
+            payout={isTallied ? null : payout}
+            isHurried={!!reveal?.wasCutShort}
+            {coveredBottom}
+            onready={() => (isCounterReady = true)}
+          />
         {/if}
         <header class={[isTallied && 'overList']}>
           {#if place}
@@ -240,13 +246,18 @@
   footer .button {
     width: 100%;
   }
+  /* the total's list goes under both ends of the screen */
   .overList::before {
     content: '';
     position: absolute;
     inset: calc(var(--space-6) * -1) calc(var(--page-gutter) * -1) calc(var(--bottom-clear) * -1);
     background: linear-gradient(transparent, var(--color-background) var(--space-6));
   }
-  .overList .button {
+  header.overList::before {
+    inset: calc(var(--top-clear) * -1) calc(var(--page-gutter) * -1) calc(var(--space-3) * -1);
+    background: linear-gradient(var(--color-background) calc(100% - var(--space-3)), transparent);
+  }
+  .overList > * {
     position: relative;
   }
 </style>

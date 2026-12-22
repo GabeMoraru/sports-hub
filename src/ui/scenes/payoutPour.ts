@@ -28,7 +28,7 @@ export function changeFor(chips: number, fewest: number): ChipWorth[] {
     count[worth] = Math.floor(left / worth);
     left -= count[worth] * worth;
   }
-  const keptHundreds = Math.ceil(count[100] * KEPT.hundreds);
+  const keptHundreds = Math.floor(count[100] * KEPT.hundreds);
   const total = () => count[100] + count[25] + count[5];
   for (let turn = 0; total() < fewest; turn++) {
     if (count[100] > keptHundreds && (turn % 3 < 2 || count[25] <= KEPT.quarters)) {
@@ -122,7 +122,7 @@ export function createPour(chips: number, size: WinSize, place: PourPlace, rando
     const isEvent = size === 'event';
     // shuffled, so no worth comes all at once
     const order = worths.map((worth) => ({worth, at: random()})).sort((a, b) => a.at - b.at);
-    const pourSeconds = isEvent ? 0.95 : 0.75;
+    const pourSeconds = isEvent ? 0.95 : 0.55;
     return order.map(({worth}, index) => {
       const {rest, restTurn} = heap.layLowest(Array.from({length: PLACES}, () => placeInHeap(isEvent ? 5.5 : 3.9)));
       const along = index / order.length;
@@ -138,9 +138,9 @@ export function createPour(chips: number, size: WinSize, place: PourPlace, rando
         const from = new Vector3(between(-0.75, 0.75) * place.halfWidth, place.top + between(1, 3), 0.8);
         if (index % 3 === 0) {
           const knock = new Vector3(from.x + between(-0.6, 0.6), place.ledge + CHIP_RADIUS * 0.4, 0.9);
-          const falling = flight(from, knock, -6, startsAt);
+          const falling = flight(from, knock, -14, startsAt);
           flights = [falling, flight(knock, rest, between(5, 11), falling.endsAt)];
-        } else flights = [flight(from, rest, -6, startsAt, between(0, 2))];
+        } else flights = [flight(from, rest, -14, startsAt, between(0, 2))];
       }
       return {
         body: {worth, position: flights[0].from.clone(), rotation: new Quaternion()},

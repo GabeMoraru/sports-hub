@@ -56,4 +56,6 @@ materials mean is in DESIGN.md.
 **One screen's own**
 
 - `home/`: the week's clock, the three-row board, my tickets with live scores, the feed.
-- `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up.
+- `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,
+  `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
+  (`scenes/payout.ts`), `run.svelte.ts` a long queue dealt as one pile.

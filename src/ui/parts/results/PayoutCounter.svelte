@@ -2,6 +2,7 @@
      WebGL, the chips stand at its foot as flat stacks. -->
 <script lang="ts">
   import {reducedMotion} from '../../../kit/motion.ts';
+  import type {SceneContext} from '../../../kit/stage/scene.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import {popOut, rise} from '../../../kit/transitions.ts';
   import type {Payout, PayoutValues} from '../../scenes/payout.ts';
@@ -12,18 +13,36 @@
     payout,
     isHurried,
     coveredBottom,
-  }: {payout: Payout | null; isHurried: boolean; /** px at the foot the button takes */ coveredBottom: number} =
-    $props();
+    onready,
+  }: {
+    payout: Payout | null;
+    isHurried: boolean;
+    /** px at the foot the button takes */
+    coveredBottom: number;
+    /** the scene is built: it never is without WebGL */
+    onready: () => void;
+  } = $props();
 
   // the scene reads later values through the effect below
   // svelte-ignore state_referenced_locally
   const link = createSceneLink<PayoutValues>({payout, isHurried, coveredBottom});
+  const loadScene = async () => {
+    const {payoutScene} = await import('../../scenes/payout.ts');
+    const build = payoutScene(link);
+    return {
+      default: async (context: SceneContext) => {
+        const built = await build(context);
+        onready();
+        return built;
+      },
+    };
+  };
   $effect(() => link.update({payout, isHurried, coveredBottom}));
 </script>
 
 <div class="payoutCounter">
   <Stage
-    scene={() => import('../../scenes/payout.ts').then((module) => ({default: module.payoutScene(link)}))}
+    scene={loadScene}
     label={payout ? `${payout.chips.toLocaleString('en-US')} chips on the counter` : 'The counter'}
   >
     {#snippet fallback()}
