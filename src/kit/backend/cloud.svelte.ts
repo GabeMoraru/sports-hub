@@ -4,8 +4,9 @@
    (last writer wins per document; firestore.rules refuse a write older than the stored copy). Offline, Firestore keeps
    writes and sends them later. A failed connection is quiet and retried; a refused write keeps the change on the device.
    Screens reach this only through src/app/account.ts. */
-import appConfig from '../../../app.config.ts';
+import appConfig, {type AppConfig} from '../../../app.config.ts';
 import {errorCode, reportUnlessConnectionError} from '../errors.ts';
+import {afterPaced} from '../pace.svelte.ts';
 import {onPersistedChange, persistedDocuments} from '../persisted.svelte.ts';
 import {isHomeScreenApp} from '../platform.ts';
 import {forgetEverythingSaved, loadSaved, save, storageKey} from '../storage.ts';
@@ -20,6 +21,8 @@ addReloadGuard(() => account.busy);
 export const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
 /** how long sign-out waits for unsent changes before asking */
 const SIGN_OUT_SEND_WAIT_MS = 3000;
+/** how long a watch that failed waits before it starts again: twice as long each time, up to the most */
+const RETRY = {first: 2000, most: 60_000};
 /** which account the device's saves belong to: another account's sign-in starts from nothing */
 const DEVICE_ACCOUNT_KEY = storageKey('deviceAccount', 1);
 
@@ -36,9 +39,14 @@ export const account = $state({
   signOutWouldLoseChanges: false,
 });
 
-/** the Firebase project to talk to: the app's, or its demo- twin on the emulators */
-export const backendConfig = () =>
-  EMULATOR_HOST ? {...appConfig.firebase, projectId: 'demo-' + appConfig.slug} : appConfig.firebase;
+/** The Firebase project to talk to: the app's, or its demo- twin on the emulators. Those take any key and address, but the
+    SDK refuses empty ones, and the functions emulator names the database after the project. */
+export function backendConfig(): AppConfig['firebase'] {
+  if (!EMULATOR_HOST) return appConfig.firebase;
+  const projectId = 'demo-' + appConfig.slug;
+  const databaseURL = `https://${projectId}.firebaseio.com`;
+  return {...appConfig.firebase, apiKey: 'demo', authDomain: projectId, projectId, databaseURL};
+}
 
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- callbacks, never rendered
 const beforeSignOut = new Set<() => Promise<unknown>>();
@@ -120,25 +128,34 @@ function connect(sync: SyncBackend, user: AuthUser) {
     );
   }
 
-  const stopWatching = sync.watchDocuments(
-    collectionPath,
-    (snapshot) => {
-      for (const synced of snapshot.docs) {
-        // this device's own write echoed back before the server answered: not yet the account's copy
-        if (synced.metadata.hasPendingWrites) continue;
-        const data = synced.data() as {updatedAt?: unknown; j?: unknown};
-        if (typeof data.updatedAt !== 'number' || typeof data.j !== 'string') continue;
-        accountUpdatedAt.set(synced.id, Math.max(data.updatedAt, accountUpdatedAt.get(synced.id) ?? 0));
-        persistedDocuments.get(synced.id)?.applyIfNewer(data.updatedAt, JSON.parse(data.j));
-      }
-      // once the server's copy is known (not just this device's cache), send what is newer here
-      if (!heardFromServer && !snapshot.metadata.fromCache) {
-        heardFromServer = true;
-        for (const key of persistedDocuments.keys()) send(key);
-      }
-    },
-    (error) => reportUnlessConnectionError('Watching the account failed', error),
-  );
+  // Firestore ends a watch for good on an error. A new account is refused until it has picked its username (only
+  // members sync), so the watch starts again, later each time.
+  let stopWatching = () => {};
+  let failures = 0;
+  const watch = () => {
+    stopWatching = sync.watchDocuments(collectionPath, hear, (error) => {
+      if (!failures) reportUnlessConnectionError('Watching the account failed', error);
+      const cancelRetry = afterPaced(Math.min(RETRY.most, RETRY.first * 2 ** failures++), watch);
+      stopWatching = cancelRetry;
+    });
+  };
+  const hear: Parameters<SyncBackend['watchDocuments']>[1] = (snapshot) => {
+    for (const synced of snapshot.docs) {
+      // this device's own write echoed back before the server answered: not yet the account's copy
+      if (synced.metadata.hasPendingWrites) continue;
+      const data = synced.data() as {updatedAt?: unknown; j?: unknown};
+      if (typeof data.updatedAt !== 'number' || typeof data.j !== 'string') continue;
+      accountUpdatedAt.set(synced.id, Math.max(data.updatedAt, accountUpdatedAt.get(synced.id) ?? 0));
+      persistedDocuments.get(synced.id)?.applyIfNewer(data.updatedAt, JSON.parse(data.j));
+    }
+    // once the server's copy is known (not just this device's cache), send what is newer here
+    if (!snapshot.metadata.fromCache) failures = 0;
+    if (!heardFromServer && !snapshot.metadata.fromCache) {
+      heardFromServer = true;
+      for (const key of persistedDocuments.keys()) send(key);
+    }
+  };
+  watch();
   const stopListening = onPersistedChange((key) => heardFromServer && send(key));
   stopSync = () => {
     stopWatching();

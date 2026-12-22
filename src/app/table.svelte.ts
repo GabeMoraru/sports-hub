@@ -23,8 +23,13 @@ export const isBettingClosed = () => !!hub.week && hub.week.status !== 'open';
 
 /** every bet of everyone's I may see; null while loading. `isWatching`: my unseen results count as in, not as running */
 export function visibleBets(isWatching = false): PublicBet[] | null {
-  const waiting = isWatching ? [] : unseenResults().map((bet) => bet.id);
-  // a result I have not seen yet is still running, as far as a table tells
+  // A result I have not seen yet is still running, as far as a table tells. A bet turned away is not held back: its chips are
+  // in the bankroll again, and counting them as running too would show them twice.
+  const waiting = isWatching
+    ? []
+    : unseenResults()
+        .filter((bet) => bet.status !== 'rejected')
+        .map((bet) => bet.id);
   const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
   return hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
 }

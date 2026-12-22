@@ -1,8 +1,10 @@
 // Run with Playwright. What the phone does when the connection, the feed or its own clock lets it down: over the Firebase
 // source against a stand-in (test/support/store.js). A lost answer is thrown as the Functions SDK throws it.
-/* global standIn -- the stand-in in the page (test/support/store.js) */
+/* global standIn, firebaseStandIn -- the stand-ins in the page (test/support/store.js, firebase.js) */
 import assert from 'node:assert/strict';
+import {printOfSlip} from '../src/ui/parts/ticketPrint.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
+import fakeFirebase from './support/firebase.js';
 import fakeData, {smallHub} from './support/store.js';
 
 const HOUR = 3_600_000;
@@ -178,6 +180,80 @@ try {
     saved,
   );
 
+  // ---- a live bet, from the board to the slip
+  const liveMoneyline = () => {
+    const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));
+    window.sayLive = (prices) =>
+      standIn.setValue('live/401', {
+        checkedAt: Date.now(),
+        game: {...board.games[0], state: 'live', clockLabel: 'Q1 10:00'},
+        markets: prices && [
+          {
+            ...board.markets[0],
+            id: '401:moneyline:live',
+            phase: 'live',
+            selections: board.markets[0].selections.map((one, index) => ({...one, price: prices[index]})),
+          },
+        ],
+      });
+    window.leaveBoard = T.showLive('401');
+    window.sayLive([120, -140]);
+  };
+  const isLiveOn = () => T.marketById('401:moneyline:live')?.status === 'open';
+  await check('the slip keeps following its live game once the board is left', async (page) => {
+    await page.evaluate(liveMoneyline);
+    await until(page, isLiveOn);
+    await page.evaluate(() => {
+      T.toggleSelection('401:moneyline:live', 'home');
+      T.setStake(50);
+    });
+    await page.evaluate(() => window.leaveBoard());
+    assert.deepEqual(
+      await page.evaluate(() => [...standIn.present]),
+      ['watching/401/u1'],
+      'the server keeps reading it',
+    );
+    const view = await page.evaluate(() => T.slipView());
+    assert.equal(view.message, null);
+    assert.ok(view.canPlace);
+    await page.evaluate(() => T.clearSlip());
+    await until(page, () => standIn.present.size === 0);
+  });
+  await check('a placed bet keeps its own numbers, whatever the line does next', async (page) => {
+    await page.evaluate(liveMoneyline);
+    await until(page, isLiveOn);
+    await placeWith(page, 'lost');
+    await page.evaluate(() => {
+      T.clearSlip();
+      T.toggleSelection('401:moneyline:live', 'home');
+      T.setStake(50);
+      standIn.answers.placeBet = (input) => {
+        const {path, bet} = window.storeBet(input);
+        const [leg] = bet.legs;
+        const label = 'Chiefs to win';
+        const placed = {
+          ...bet,
+          legs: [{...leg, label, league: 'nfl', marketKind: 'moneyline', phase: 'live', prop: null}],
+        };
+        standIn.set(path, placed);
+        return placed;
+      };
+      return T.placeSlip();
+    });
+    await page.evaluate(() => window.sayLive([110, -120]));
+    await until(page, () => T.marketById('401:moneyline:live')?.selections[1].price === -120);
+    const read = () => page.evaluate(() => [T.slipView().phase, T.slipView().picks[0].price, T.slipView().toWin]);
+    assert.deepEqual(await read(), ['accepted', -140, 35]);
+    await page.evaluate(() => window.sayLive(null));
+    await until(page, () => !T.marketById('401:moneyline:live'));
+    assert.deepEqual(await read(), ['accepted', -140, 35], 'nor when the line is gone');
+    const view = await page.evaluate(() => T.slipView());
+    assert.equal(view.picks[0].label, 'Chiefs to win');
+    assert.match(printOfSlip(view).detail, /^Moneyline, /, 'nor what kind of bet it was');
+    const unknown = {...view, picks: [{...view.picks[0], marketKind: null}]};
+    assert.equal(printOfSlip(unknown).detail, view.picks[0].gameLabel, 'a kind nobody knows is not made up');
+  });
+
   // ---- a live feed that stops
   await check('live prices nobody reads are suspended', async (page) => {
     await page.evaluate(() => {
@@ -205,6 +281,30 @@ try {
     assert.match(await page.evaluate(() => T.slipView().message), /Waiting for live prices/);
     await page.evaluate(() => window.sayLive(Date.now()));
     await until(page, () => T.marketById('401:moneyline:live')?.status === 'open');
+  });
+
+  await check('an old live copy does not hide what the board has read since', async (page) => {
+    await page.evaluate(() => {
+      const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));
+      const asOf = (clockLabel) => ({...board.games[0], state: 'live', clockLabel});
+      standIn.set('boards/nfl', {...board, checkedAt: Date.now() - 60_000, games: [asOf('Q3 8:42')]});
+      window.sayLive = (checkedAt, clockLabel) =>
+        standIn.setValue('live/401', {checkedAt, game: asOf(clockLabel), markets: []});
+      window.sayBoard = (clockLabel) =>
+        standIn.set('boards/nfl', {...board, checkedAt: Date.now(), games: [asOf(clockLabel)]});
+      window.sayLive(Date.now() - 3_600_000, 'Q1 6:40');
+      T.showLive('401');
+    });
+    const clock = () => T.hub.games['401'].clockLabel;
+    await until(page, () => T.hub.quietLive['401']);
+    assert.equal(await page.evaluate(clock), 'Q3 8:42');
+    await page.evaluate(() => window.sayBoard('Q3 8:00'));
+    await until(page, () => T.hub.games['401'].clockLabel === 'Q3 8:00');
+    await page.evaluate(() => window.sayLive(Date.now(), 'Q3 7:55'));
+    await until(page, () => T.hub.games['401'].clockLabel === 'Q3 7:55');
+    await page.evaluate(() => window.sayBoard('Q3 7:59'));
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(clock), 'Q3 7:55', 'while it comes, the live copy is the newer one');
   });
 
   // ---- a phone whose clock is a day ahead
@@ -248,6 +348,26 @@ try {
     smallHub(),
     () => (console.error = () => {}),
   );
+
+  // ---- a new account: refused until it has its username, then synced without another launch
+  {
+    const page = await newPhonePage(browser);
+    await page.addInitScript(() => {
+      window.refuseWatches = true;
+      window.paceScaleAtLoad = 0.02;
+    });
+    await page.addInitScript(fakeFirebase, {uid: 'u1'});
+    await page.addInitScript(fakeData, smallHub());
+    await page.goto(url);
+    await until(page, () => window.T?.account?.signedIn);
+    await page.evaluate(() => {
+      window.refuseWatches = false;
+      T.firstRunSaved.value.hasSeenPractice = true;
+    });
+    const isSynced = () => Object.keys(firebaseStandIn.documents()).some((path) => path.includes('firstRun'));
+    await until(page, isSynced).catch(() => failures.push('a new member’s settings never reached the account'));
+    await page.context().close();
+  }
 
   assert.deepEqual(failures, []);
   console.log('Passed connection: lost answers, offline, saved prices, a silent feed, a wrong clock, broken watches');

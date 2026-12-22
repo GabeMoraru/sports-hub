@@ -185,6 +185,16 @@ try {
     await p.reload();
     await until(p, () => window.T?.hub?.myBets);
     assert.equal(await read(p, () => T.unseenResults().length), 2, 'seen marks survive a relaunch');
+    // a bet turned away gave its chips back at once: waiting to be watched, it is not in play as well
+    const [before, after] = await read(p, () => {
+      T.markAllSeen();
+      const myProfit = () => T.weekRows().find((row) => row.memberId === T.hub.memberId).profit;
+      const before = myProfit();
+      const id = 'sample.turned-away';
+      T.hub.myBets = [{...T.hub.myBets[0], id, status: 'rejected', stake: 75, settledAt: Date.now()}, ...T.hub.myBets];
+      return [T.unseenResults().length ? before : null, myProfit()];
+    });
+    assert.ok(before !== null && before === after, `a refund counted twice: ${before}, then ${after}`);
   });
   await scenario(
     'signedOut',
