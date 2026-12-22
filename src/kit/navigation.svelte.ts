@@ -1,5 +1,5 @@
-/* Screens as a stack, iOS style: push slides a screen in from the right, pop slides it back out, and a swipe from the
-   left edge pops (kit/ui/Screen.svelte). Each change is a View Transition (kit/motion.ts), and takes the focus along
+/* Screens as a stack, iOS style: push slides a screen in from the right, pop slides it back out, and a swipe to
+   the right pops (kit/ui/Screen.svelte). Each change is a View Transition (kit/motion.ts), and takes the focus along
    (screenFocus.ts): to the new screen's heading, and back to the control that opened the one that closed. The app declares its routes
    and makes one navigator (src/app/navigation.ts); screens never write the stack directly. */
 import {tick} from 'svelte';

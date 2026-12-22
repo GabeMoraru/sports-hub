@@ -56,6 +56,7 @@
     position: absolute;
     inset: 0;
     overflow-y: auto;
+    touch-action: var(--screen-touch-action);
     padding: calc(var(--top-clear) + 56px) var(--page-gutter) calc(var(--bottom-clear) + 50px + var(--space-8));
   }
   .total {

@@ -152,6 +152,8 @@
         const created = await module.default(context);
         if (disposed) return created.dispose();
         instance = created;
+        // a scene that ignores the finger leaves its drags to the screen
+        if (!created.pointer) canvas.style.touchAction = 'auto';
         canvas.dataset.ready = 'true';
         resizeObserver.observe(canvas);
         visibilityObserver.observe(canvas);

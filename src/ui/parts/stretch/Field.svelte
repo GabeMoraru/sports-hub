@@ -61,6 +61,7 @@
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    touch-action: var(--screen-touch-action);
     overscroll-behavior: contain;
     list-style: none;
     scrollbar-width: none;

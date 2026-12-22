@@ -336,6 +336,7 @@
   .scrolls {
     height: calc(118 * var(--pt));
     overflow-y: auto;
+    touch-action: var(--screen-touch-action);
     overscroll-behavior: contain;
   }
   @media (max-height: 640px) {
