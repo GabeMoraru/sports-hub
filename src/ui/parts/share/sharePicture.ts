@@ -54,13 +54,15 @@ function rays(grid: FlapGrid, middleRow: number, inner: number, outer: number) {
     }
 }
 
-function drawPlate(context: CanvasRenderingContext2D, title: string, line: string) {
+/** the foot, whose words go on last: `paper` lies over its edge, and its shadow must not dim them */
+function drawPlate(context: CanvasRenderingContext2D, title: string, line: string, paper?: () => void) {
   context.fillStyle = cssColor('--color-background');
   context.fillRect(0, PLATE_TOP, WIDTH, HEIGHT - PLATE_TOP);
   context.fillStyle = cssColor('--color-seam');
   context.fillRect(0, PLATE_TOP, WIDTH, 5);
   context.fillStyle = cssColor('--color-surface-raised');
   context.fillRect(0, PLATE_TOP + 5, WIDTH, 3);
+  paper?.();
 
   context.textBaseline = 'alphabetic';
   context.textAlign = 'left';
@@ -107,9 +109,9 @@ function drawWonTicket(context: CanvasRenderingContext2D, {print, reason, userna
   grid.words(profit, {middle: GRID_COLUMNS / 2, top: SIGN_ROWS + 1, width: 46, height: 13}, INK.white);
   wallFrom(context, grid.picture());
   sign(context, 'Won');
-  drawPlate(context, username, reason ? `${reason}.` : `${print.pick}, at ${print.price}.`);
-  // the paper lies over the edge of the plate
-  drawTicket(context, print, {x: WIDTH / 2, y: 752, width: 960, degrees: -3.5});
+  drawPlate(context, username, reason ? `${reason}.` : `${print.pick}, at ${print.price}.`, () =>
+    drawTicket(context, print, {x: WIDTH / 2, y: 752, width: 960, degrees: -3.5}),
+  );
 }
 
 function drawWeek(context: CanvasRenderingContext2D, {number, recap, username}: ShareSubject & {kind: 'week'}) {
@@ -117,12 +119,12 @@ function drawWeek(context: CanvasRenderingContext2D, {number, recap, username}: 
   const {best} = recap;
   wallFrom(context, lastPicture(finish, recap, {rows: ROWS, top: SIGN_ROWS, bottom: best ? 44 : ROWS - 3, figure: 13}));
   sign(context, `Week ${number}`);
-  drawPlate(context, username, weekInALine(recap));
-  if (best) {
+  drawPlate(context, username, weekInALine(recap), () => {
+    if (!best) return;
     const print = {name: 'Best bet', pick: pickOf(best), price: formatPrice(best.price)};
     const paid = best.payout.toLocaleString('en-US');
     drawStrip(context, {...print, paid}, {x: WIDTH / 2, y: 968, width: 990, degrees: -2});
-  }
+  });
 }
 
 function drawHeldTrophy(context: CanvasRenderingContext2D, subject: ShareSubject & {kind: 'trophy'}) {
