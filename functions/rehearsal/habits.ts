@@ -41,6 +41,7 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
   const heard: Record<string, number> = {};
   const note = (what: string) => void (heard[what] = (heard[what] ?? 0) + 1);
   let requests = 0;
+  let offers = 0;
 
   async function ask<Answer>(call: () => Promise<Answer>): Promise<Answer | null> {
     try {
@@ -100,7 +101,8 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
       const stored = (await server.firestore.doc('bets/' + placed.id).get()).data() as StoredBet;
       if (!stored.isUnsettled || stored.status === 'open') return note('live ' + stored.status);
       if (stored.status !== 'oddsChanged') continue;
-      const answer = random.pick(['accept', 'accept', 'decline', 'ignore'] as const);
+      // in turn, so that every season has them all
+      const answer = (['accept', 'decline', 'ignore'] as const)[offers++ % 3];
       note('offer ' + answer);
       if (answer !== 'ignore')
         await ask(() => answerOddsChange(server, memberId, {betId: placed.id, accept: answer === 'accept'}));
@@ -125,6 +127,20 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
   /** a week that counts for each of them, whatever the results */
   const plainWeek = (memberIds: readonly string[], games: readonly ScriptedGame[]): Moment[] =>
     memberIds.flatMap((id) => sameWeek([id], games, () => random.pick(['home', 'away'])));
+
+  /** every chip on four losers, which only the script can know, and on for practice */
+  function badWeek(id: string, games: readonly ScriptedGame[]): Moment[] {
+    const leadOf = (game: ScriptedGame) => {
+      const {home, away} = world.scoreOf(game, game.endsAt);
+      return home - away;
+    };
+    const place = (game: ScriptedGame, stake: number): Moment => ({
+      at: game.startsAt - HOUR,
+      act: async () => bet(id, [await look(game.id, 'moneyline', leadOf(game) > 0 ? 'away' : 'home')], stake),
+    });
+    const decided = games.slice(0, 5).filter((game) => leadOf(game) !== 0);
+    return [...decided.slice(0, 4).map((game) => place(game, 250)), ...games.slice(5).map((game) => place(game, 100))];
+  }
 
   /** one member's week */
   function plan({id, habit}: Person, week: StoredWeek, games: readonly ScriptedGame[]): Moment[] {
@@ -226,6 +242,6 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
     },
   });
 
-  return {heard, join, plan, sameWeek, plainWeek, bet, look};
+  return {heard, join, plan, sameWeek, plainWeek, badWeek, bet, look};
 }
 export type Crowd = ReturnType<typeof createCrowd>;

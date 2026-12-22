@@ -73,9 +73,12 @@ function ticksOf(index: number): number[] {
   return at;
 }
 
-/** in the weeks that only have to pass, a few people and nothing else: every bet takes the emulator a while */
+/** these five bet plainly in weeks 4 to 7: four weeks that count, so that any season has a full bracket */
 const REGULARS = ['ana', 'ben', 'cleo', 'eli', 'june'];
-const playPlainWeek = (index: number) => playWeek(index, crowd.plainWeek(REGULARS, slates[index]), () => false);
+const plainly = (index: number) => crowd.plainWeek(REGULARS, slates[index]);
+const isTheirOwnWay = (id: string) => ['dev', 'gus', 'kai', 'lou'].includes(id);
+/** a week that only has to pass, with nobody else: every bet takes the emulator a while */
+const playPlainWeek = (index: number) => playWeek(index, plainly(index), () => false);
 
 let writesSeen = -1;
 let steps = 0;
@@ -177,12 +180,16 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
   });
   await t.test('someone leaves in the fifth, as the clocks change', async () => {
     const auth = {deleteUser: async () => {}};
-    await playWeek(4, [{at: slates[4][4].startsAt, act: () => removeAccount(server, auth, 'lou_plays')}]);
+    await playWeek(
+      4,
+      [...plainly(4), {at: slates[4][4].startsAt, act: () => removeAccount(server, auth, 'lou_plays')}],
+      isTheirOwnWay,
+    );
     assert.equal(bounds[4].finalizesAt - bounds[4].opensAt, 7 * DAY + HOUR, 'a week of 169 hours');
     assert.equal((await members()).length, 11);
   });
   await t.test('a final week is corrected', async () => {
-    await playWeek(5);
+    await playWeek(5, [...plainly(5), ...crowd.badWeek('gus', slates[5])], (id) => isTheirOwnWay(id) && id !== 'gus');
     world.now = bounds[5].finalizesAt + 10 * HOUR;
     const {unreadGames} = await correctWeek(server, 's1-w6');
     // the game still suspended or called off keeps its void
@@ -240,8 +247,7 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
     for (const what of ['accepted', 'live open', 'live rejected', 'offer accept', 'late bets turned away'])
       assert.ok(heard[what], `nobody heard "${what}"`);
     assert.ok(!heard['live left hanging'], 'a live bet was never decided');
-    // up to chance: true of the season that is played without a seed
-    if (!process.env.REHEARSAL_SEED) assert.ok(practiceBets > 0, 'nobody went broke and bet for practice');
+    assert.ok(practiceBets > 0, 'nobody went broke and bet for practice');
     assert.ok(hub.counts().kills > 20, 'the server was killed often enough');
     const surprises = complaints.filter((one) => !expectedComplaints.test(one));
     assert.deepEqual([...new Set(surprises)], []);
