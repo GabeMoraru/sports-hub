@@ -1,0 +1,239 @@
+/* What the slip shows, worked out from the slip and the hub. Every number and refusal comes from src/model/: this only
+   asks. */
+import {decideBet, marketRefusal} from '../model/betting.ts';
+import {parlayInWords, pickInWords} from '../model/betWords.ts';
+import {gameLabel, selectionLabel} from '../model/labels.ts';
+import {
+  allInsLeft,
+  areOpposite,
+  boostsLeft,
+  boostsLeftOn,
+  isBroke,
+  isGameBoostLeft,
+  roomOnGame,
+} from '../model/limits.ts';
+import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} from '../model/odds.ts';
+import type {Bet, Game, Market} from '../model/types.ts';
+import type {PlaceBetInput} from './hubSource.ts';
+import type {HubState} from './hubState.ts';
+import {CALL_MESSAGES, LIVE_PRICES_QUIET, ODDS_MOVED, OFFLINE_SLIP} from './messages.ts';
+import type {PickView, Slip, SlipPhase, SlipPick, SlipView} from './slipTypes.ts';
+
+export interface SlipContext {
+  hub: HubState;
+  marketById: (id: string) => Market | null;
+  now: number;
+}
+
+const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[marketId.split(':')[0]] ?? null;
+
+/** the line and price a pick takes right now */
+export function currentNumbers(pick: SlipPick, market: Market | null) {
+  const selection = market?.selections.find((one) => one.side === pick.side);
+  if (pick.offered && (!market || market.checkedAt <= pick.offered.seenAt)) return pick.offered;
+  return selection ? {line: selection.line, price: selection.price} : {line: pick.seenLine, price: pick.seenPrice};
+}
+
+function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets: readonly Bet[]): PickView {
+  const market = marketById(pick.marketId);
+  const game = gameOf(hub, pick.marketId);
+  const {line, price} = currentNumbers(pick, market);
+  const moved = line !== pick.seenLine || price !== pick.seenPrice;
+  const better = moved && line === pick.seenLine && isSameOrBetterPrice(price, pick.seenPrice);
+  const boostedGameId = hub.week?.boostedGameId ?? null;
+  const gameId = pick.marketId.split(':')[0];
+  const refusal = hub.week ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
+  const isQuiet = refusal === 'marketSuspended' && market?.phase === 'live' && !!hub.quietLive[gameId];
+  const label =
+    market && game
+      ? selectionLabel({kind: market.kind, side: pick.side, line, prop: market.prop}, game)
+      : 'Line closed';
+  return {
+    key: pick.key,
+    marketId: pick.marketId,
+    side: pick.side,
+    label,
+    words:
+      market && game
+        ? pickInWords({
+            marketKind: market.kind,
+            side: pick.side,
+            line,
+            prop: market.prop,
+            league: game.league,
+            label,
+          })
+        : null,
+    gameLabel: game ? gameLabel(game) : '',
+    isLive: market?.phase === 'live',
+    line,
+    price,
+    change: moved ? {line: pick.seenLine, price: pick.seenPrice, better, needsAccept: !better} : null,
+    problem: refusal && (isQuiet ? LIVE_PRICES_QUIET : CALL_MESSAGES[refusal]),
+    stake: null,
+    payout: 0,
+    toWin: 0,
+    canBoost: isBoostable([price]) && boostsLeftOn(gameId, weekBets, boostedGameId) > 0,
+    hasGameBoost: isBoostable([price]) && gameId === boostedGameId && isGameBoostLeft(weekBets, boostedGameId),
+    isBoosted: false,
+  };
+}
+
+/** one bet the slip would place */
+export interface Unit {
+  key: string;
+  picks: SlipPick[];
+  stake: number | null;
+  useBoost: boolean;
+}
+
+export function unitsOf(slip: Slip): Unit[] {
+  if (!slip.picks.length) return [];
+  if (slip.mode === 'parlay' && slip.picks.length > 1)
+    return [{key: 'parlay', picks: slip.picks, stake: slip.stake, useBoost: false}];
+  return slip.picks.map((pick) => ({
+    key: pick.key,
+    picks: [pick],
+    stake: pick.stake ?? slip.stake,
+    useBoost: slip.boostOn === pick.key,
+  }));
+}
+
+/** what placeBet is sent for a unit: the numbers on screen */
+export function inputFor(slip: Slip, unit: Unit, requestId: string, context: SlipContext): PlaceBetInput {
+  return {
+    requestId,
+    legs: unit.picks.map((pick) => {
+      const {line, price} = currentNumbers(pick, context.marketById(pick.marketId));
+      return {marketId: pick.marketId, side: pick.side, seenLine: line, seenPrice: price};
+    }),
+    stake: unit.stake!,
+    useBoost: unit.useBoost,
+    isAllIn: slip.isAllIn,
+    isShared: slip.isShared,
+    ...(slip.tailedBetId ? {tailedBetId: slip.tailedBetId} : {}),
+    ...(slip.fadedBetId ? {fadedBetId: slip.fadedBetId} : {}),
+  };
+}
+
+export const weekBetsOf = (hub: HubState): Bet[] => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
+
+/** the first reason the rules would refuse the slip, in words; singles are judged one after another */
+function refusalOf(slip: Slip, units: Unit[], context: SlipContext): string | null {
+  const {hub, marketById, now} = context;
+  const {week, memberId, chips} = hub;
+  if (!week || !memberId || chips === null) return null;
+  let bankroll = chips;
+  const weekBets = weekBetsOf(hub);
+  for (const [index, unit] of units.entries()) {
+    const markets = unit.picks.flatMap((pick) => marketById(pick.marketId) ?? []);
+    const games = unit.picks.flatMap((pick) => gameOf(hub, pick.marketId) ?? []);
+    const decision = decideBet(inputFor(slip, unit, `preview-${index}`, context), {
+      memberId,
+      week,
+      now,
+      markets,
+      games,
+      weekBets,
+      bankroll,
+    });
+    if (!decision.ok) return CALL_MESSAGES[decision.code];
+    weekBets.push(decision.bet);
+    bankroll -= decision.bet.stake;
+  }
+  return null;
+}
+
+function phaseOf(slip: Slip): SlipPhase {
+  for (const phase of ['placing', 'oddsChanged', 'pending', 'rejected', 'accepted'] as const)
+    if (slip.tickets.some((ticket) => ticket.phase === phase)) return phase;
+  return 'editing';
+}
+
+export function viewOf(slip: Slip, context: SlipContext): SlipView {
+  const {hub} = context;
+  const weekBets = weekBetsOf(hub);
+  const picks = slip.picks.map((pick) => pickView(pick, context, weekBets));
+  const gameIds = slip.picks.map((pick) => pick.marketId.split(':')[0]);
+  const canParlay = slip.picks.length > 1 && new Set(gameIds).size === gameIds.length;
+  const units = unitsOf(slip);
+  const isParlay = units[0]?.key === 'parlay';
+  let totalStake = 0;
+  let payout = 0;
+  for (const unit of units) {
+    if (!unit.stake) continue;
+    const views = picks.filter((view) => unit.picks.some((pick) => pick.key === view.key));
+    const prices = views.map((view) => view.price);
+    const boosted = unit.useBoost && isBoostable(prices);
+    const unitPayout = payoutOf(unit.stake, prices, boosted ? BOOST_PERCENT : 0);
+    totalStake += unit.stake;
+    payout += unitPayout;
+    if (!isParlay)
+      Object.assign(views[0], {
+        stake: unit.stake,
+        payout: unitPayout,
+        toWin: unitPayout - unit.stake,
+        isBoosted: boosted,
+      });
+  }
+  const needsAccept = picks.some((pick) => pick.change?.needsAccept);
+  const hasStakes = units.length > 0 && units.every((unit) => !!unit.stake);
+  const phase = phaseOf(slip);
+  const ticketCode = slip.tickets.find((ticket) => ticket.code)?.code;
+  const legs = picks.map((pick) => context.marketById(pick.marketId));
+  const opposite =
+    isParlay &&
+    legs.some((market, i) =>
+      legs.some(
+        (other, j) =>
+          i < j &&
+          !!market &&
+          !!other &&
+          areOpposite(
+            {gameId: market.gameId, marketKind: market.kind, side: slip.picks[i].side, prop: market.prop},
+            {gameId: other.gameId, marketKind: other.kind, side: slip.picks[j].side, prop: other.prop},
+          ),
+      ),
+    );
+  // what stands in the way of placing, whatever happened last time
+  const blocker = needsAccept
+    ? ODDS_MOVED
+    : (picks.find((pick) => pick.problem)?.problem ??
+      (opposite ? CALL_MESSAGES.bothSides : null) ??
+      (slip.mode === 'parlay' && slip.picks.length > 1 && !canParlay ? CALL_MESSAGES.sameGameParlay : null) ??
+      (hasStakes ? refusalOf(slip, units, context) : null));
+  const isPractice = isBroke(hub.chips ?? 0, weekBets);
+  const sameKindBets = weekBets.filter((bet) => bet.isPractice === isPractice);
+  const rooms = picks.map(({marketId, isLive}) => ({
+    chips: roomOnGame(sameKindBets, marketId.split(':')[0], isLive),
+    isLive,
+  }));
+  const isOpen = phase === 'editing' || phase === 'rejected';
+  const isOut = hub.isOffline && isOpen;
+  const message = isOut ? OFFLINE_SLIP : ticketCode ? CALL_MESSAGES[ticketCode] : isOpen ? blocker : null;
+  return {
+    picks,
+    phase,
+    mode: isParlay ? 'parlay' : 'singles',
+    canParlay,
+    parlayPrice: isParlay ? parlayPrice(picks.map((pick) => pick.price)) : null,
+    totalStake,
+    payout,
+    toWin: payout - totalStake,
+    canBoost: units.length > 0 && !isParlay && picks.some((pick) => pick.canBoost),
+    boostsLeft: boostsLeft(weekBets, hub.week?.boostedGameId ?? null),
+    canAllIn: units.length === 1 && (hub.chips ?? 0) > 0 && allInsLeft(weekBets) > 0,
+    words:
+      units.length > 1
+        ? 'Each pick is a bet of its own.'
+        : !units.length
+          ? null
+          : isParlay
+            ? parlayInWords(picks.length)
+            : picks[0].words,
+    room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
+    message,
+    canPlace: isOpen && hasStakes && blocker === null && !isOut && hub.status === 'ready',
+    needsAccept,
+  };
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The app icon: full bleed, square corners (iOS rounds it). scripts/assets.js renders every size from this file;
+       after changing it run `npm run assets`. One flap of the board, caught as its lower half turns from the posted
+       price's black to canary, the color of your own bet. brand/splash.html and src/ui/parts/welcome/BrandFlap.svelte
+       crop this same file to the flap (the well: 852 wide, 86 in), so the icon, the launch screen and the first frame
+       are one object: keep the well's place in step with them. -->
+  <defs>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3060" />
+      <stop offset="1" stop-color="#1b2040" />
+    </linearGradient>
+    <clipPath id="upper"><rect width="1024" height="502" /></clipPath>
+    <clipPath id="lower"><rect y="522" width="1024" height="502" /></clipPath>
+    <path id="plus" d="M418 226h188v192h192v188H606v192H418V606H226V418h192z" />
+  </defs>
+  <rect width="1024" height="1024" fill="url(#enamel)" />
+  <rect x="86" y="86" width="852" height="852" rx="92" fill="#07080f" />
+  <g clip-path="url(#upper)">
+    <rect x="108" y="108" width="808" height="808" rx="72" fill="#121529" />
+    <use href="#plus" fill="#f3efe4" />
+  </g>
+  <g clip-path="url(#lower)">
+    <rect x="108" y="108" width="808" height="808" rx="72" fill="#ffc928" />
+    <rect x="108" y="522" width="808" height="20" fill="#e9b110" />
+    <use href="#plus" fill="#14162a" />
+  </g>
+  <g fill="#3a4070">
+    <rect x="86" y="464" width="36" height="96" rx="8" />
+    <rect x="902" y="464" width="36" height="96" rx="8" />
+  </g>
+</svg>

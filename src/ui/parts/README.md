@@ -1,0 +1,77 @@
+# Shared parts
+
+One line each; the comment at the top of a file has its props. Screens import these, never copy them. What the three
+materials mean is in DESIGN.md.
+
+**Flaps: what the book posts**
+
+- `Flap`: a price you can bet, with its picked, moved and suspended states.
+- `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
+- `Shutter`: the slats and lock over anything not on offer.
+- `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
+
+**Lamps: what is being counted**
+
+- `LampDigits`: a score or chips; `countFrom` runs it up.
+- `Bankroll`: my chips, for a screen's bar; dark while results wait to be seen, and then the way to them.
+- `LampCounts`: counts as rows of lamps with their numbers: settled bets of five, boosts left.
+- `PropCount`: a prop's player against the bet's number, "18 of 24.5 points"; also as plain type, on paper.
+
+**Paper: your bet**
+
+- `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void (`TicketStamp`). With `words`, the bet slip's short
+  one. Inside a container named `tight` it is printed shorter on a short screen.
+- `TicketRow`: a bet in a list.
+- `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
+- `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
+- `unfold.ts`: an attachment for a ticket whose words change its length: the paper runs out or back in one motion.
+- `Paper`: the bare ticket stock, to print something else on.
+- `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
+- `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
+
+**The way in** (`welcome/`, only for the welcome screen)
+
+- `LetterBoard`: the big board, sixteen letter flaps to a row, on one canvas (`letterBoard.ts`).
+- `BrandFlap`: the icon's flap, as the launch screen shows it.
+
+**Everything else**
+
+- `invite/`: `InviteFriends`, Home's board with flaps held for the next friend; `InviteResult`, what came of a tap;
+  `inviteWords.ts`, what a season of one, two or three is like.
+- `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
+- `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
+- `TeamShield`: a team's logo or abbreviation.
+- `figures.ts`: how a profit, a place, a record and a count are written.
+- `ticker.svelte.ts`: the time, for what counts down.
+- `Switch`: a setting that is on or off, with what on means.
+- `TabStrip`: tabs inside a screen (leagues, open and settled); `tabPanel()` marks what the open one shows.
+- `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
+- `ResultsLink`: the way to results not seen yet; `ResultsFirst`: that, in place of a whole table they would give away.
+- `textScale.ts`: how much larger than usual type is, for a layout worked out in pixels.
+- `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
+- `BoardGame`: one game on the odds board, its two teams and their prices.
+- `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.
+
+**`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);
+`BracketTree` and `MatchPlate` draw the bracket; `bracketWords.ts` names its rounds.
+
+**`crowning/`: the end of a season, and the rounds on the way.** `CrownWaiting` says that there is a champion, never who; it
+leads to the screen `Crowning.svelte`, whose cup is `src/ui/scenes/crowning.ts`, with `CrownStory` under it and `FlatCup` where
+there is no WebGL. `ChampionWords` stands over a decided bracket. `RoundBeat` tells a member once, on Home, that they made the
+playoffs, won a round or went out. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
+(`mine/handedOver.ts`, `CupArriving`), which keeps it as the same solid cup (`src/ui/scenes/caseCup.ts`).
+
+**`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
+`sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.
+
+**One screen's own**
+
+- `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
+  over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
+- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
+- `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each
+  beat's pictures, `StillWall` shows the last of them without WebGL or motion. The wall is `src/ui/scenes/recapWall.ts`.
+- `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,
+  `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
+  (`scenes/payout.ts`), `run.svelte.ts` a long queue dealt as one pile.

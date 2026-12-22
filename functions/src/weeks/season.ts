@@ -1,0 +1,174 @@
+/* The season after a week's results, worked out from those results and nothing else, so it can be worked out again. */
+import {
+  championOf,
+  createBracket,
+  headToHead,
+  playRound,
+  rankStandings,
+  REGULAR_WEEKS,
+} from '../../../src/model/season.ts';
+import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
+import {weekRecaps, type RecapInputs, type WeekRecap} from '../../../src/model/recap.ts';
+import type {
+  FeedItem,
+  FeedKind,
+  HeadToHead,
+  Member,
+  PlayoffMatch,
+  Standing,
+  WeekResult,
+} from '../../../src/model/types.ts';
+import type {WriteBatch} from 'firebase-admin/firestore';
+import {readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {formatChips} from '../words.ts';
+
+/** seasons/{seasonId} */
+export interface StoredSeason {
+  seasonId: string;
+  standings: Standing[];
+  headToHead: HeadToHead[];
+  bracket: PlayoffMatch[];
+  /** who made the playoffs, best first */
+  seeds: string[];
+  isFinished: boolean;
+}
+
+export const newSeason = (seasonId: string, headToHead: HeadToHead[]): StoredSeason => ({
+  seasonId,
+  standings: [],
+  headToHead,
+  bracket: [],
+  seeds: [],
+  isFinished: false,
+});
+
+export const resultsOf = (weeks: readonly StoredWeek[]) => weeks.flatMap((one) => one.results ?? []);
+export const regularResultsOf = (seasonId: string, weeks: readonly StoredWeek[]) =>
+  resultsOf(weeks.filter((one) => one.seasonId === seasonId && one.stage === 'regular'));
+
+/** a document holds 1 MB: records are kept for the best this many, far more than play */
+const HEAD_TO_HEAD_MEMBERS = 70;
+
+/** the season after a week's results: standings and records in the regular season, the bracket in the playoffs */
+export function advanceSeason(
+  season: StoredSeason,
+  week: Pick<StoredWeek, 'number' | 'stage'>,
+  memberIds: readonly string[],
+  seasonResults: readonly WeekResult[],
+  everyResult: readonly WeekResult[],
+  weekResults: readonly WeekResult[],
+): StoredSeason {
+  const isRegular = week.stage === 'regular';
+  const standings = isRegular ? rankStandings(memberIds, seasonResults, season.standings) : season.standings;
+  let {seeds, bracket} = season;
+  if (isRegular && week.number === REGULAR_WEEKS) {
+    seeds = standings.filter(({isInPlayoffPosition}) => isInPlayoffPosition).map(({memberId}) => memberId);
+    bracket = createBracket(season.seasonId, seeds);
+  } else if (!isRegular) bracket = playRound(bracket, seeds, week.number - REGULAR_WEEKS, weekResults);
+  const rounds = Math.max(0, ...bracket.map(({round}) => round));
+
+  const hasPlayed = new Set(everyResult.filter(({isCounted}) => isCounted).map(({memberId}) => memberId));
+  const ranked = standings.map(({memberId}) => memberId).filter((id) => hasPlayed.has(id));
+  const players = ranked.slice(0, HEAD_TO_HEAD_MEMBERS);
+  const records = players.flatMap((memberId) =>
+    players.flatMap((opponentId) => {
+      if (memberId === opponentId) return [];
+      const record = headToHead(memberId, opponentId, everyResult);
+      return record.wins + record.losses + record.ties ? [record] : [];
+    }),
+  );
+  const isFinished = week.number >= REGULAR_WEEKS + rounds;
+  return {...season, standings, headToHead: records, seeds, bracket, isFinished};
+}
+
+export function weekNews(
+  week: StoredWeek,
+  season: StoredSeason,
+  before: StoredSeason,
+  results: readonly WeekResult[],
+  at: number,
+): FeedItem[] {
+  const item = (kind: FeedKind, memberId: string, text: string, suffix: string = kind): FeedItem => ({
+    id: `${week.id}:${suffix}`,
+    kind,
+    memberId,
+    betId: null,
+    text,
+    at,
+    reactions: {},
+  });
+  const items: FeedItem[] = [];
+  const [best] = results.filter(({isCounted}) => isCounted).toSorted((a, b) => b.profit - a.profit);
+  if (best) items.push(item('weeklyWinner', best.memberId, `won the week with ${formatChips(best.profit)}`));
+  const [leader] = season.standings;
+  if (week.stage === 'regular' && leader && before.standings.length && before.standings[0].memberId !== leader.memberId)
+    items.push(item('rankChange', leader.memberId, 'took first place'));
+  const champion = season.isFinished ? championOf(season.bracket) : null;
+  if (champion) items.push(item('weeklyWinner', champion, 'won the season', 'champion'));
+  return items;
+}
+
+// ---- history/{memberId}: what a member's own page shows of the weeks behind them, theirs and everyone's to read
+
+/** how the season went for each member; null while it is being played */
+export function seasonEnds(season: StoredSeason, seasonResults: readonly WeekResult[]) {
+  if (!season.isFinished) return () => null;
+  const hasPlayed = new Set(seasonResults.filter(({settledBets}) => settledBets > 0).map(({memberId}) => memberId));
+  const ranked = season.standings.map(({memberId}) => memberId).filter((id) => hasPlayed.has(id));
+  return (memberId: string): SeasonEnd => seasonEnd(memberId, ranked, season.bracket);
+}
+
+const historyOf = (server: Server, memberId: string) => server.firestore.doc('history/' + memberId);
+
+/** Everyone's week in a few beats. Reads the games that were bet on (a hundred or so, once a week): how each one ended. */
+export async function recapsOf(
+  server: Server,
+  week: Pick<StoredWeek, 'number' | 'stage'>,
+  season: StoredSeason,
+  inputs: Pick<RecapInputs, 'results' | 'tiers'> & {bets: readonly StoredBet[]},
+): Promise<Map<string, WeekRecap>> {
+  const games = await readGames(server, [...new Set(inputs.bets.flatMap(({gameIds}) => gameIds))]);
+  const {standings, bracket, isFinished} = season;
+  const playoffRound = week.stage === 'playoffs' ? week.number - REGULAR_WEEKS : null;
+  return weekRecaps({...inputs, games, standings, bracket, playoffRound, isSeasonOver: isFinished});
+}
+
+/** Written with the results, so it says nothing before they are final. One write a member, no reads. */
+export function writeHistory(
+  server: Server,
+  batch: WriteBatch,
+  {
+    week,
+    bets,
+    results,
+    members,
+    endOf,
+    recaps,
+  }: {
+    week: StoredWeek;
+    bets: readonly StoredBet[];
+    results: readonly WeekResult[];
+    members: readonly Member[];
+    endOf: (memberId: string) => SeasonEnd | null;
+    recaps: ReadonlyMap<string, WeekRecap>;
+  },
+): void {
+  const betsOf = Map.groupBy(bets, ({memberId}) => memberId);
+  const isHere = new Set(members.map(({id}) => id));
+  for (const result of results) {
+    const {memberId} = result;
+    if (!isHere.has(memberId)) continue;
+    const record = weekRecord(week.number, result, betsOf.get(memberId) ?? []);
+    const weeks = {[week.number]: {...record, recap: recaps.get(memberId)}};
+    const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
+    batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
+  }
+}
+
+export function writeSeasonEnd(
+  server: Server,
+  batch: WriteBatch,
+  {seasonId, memberId, end}: {seasonId: string; memberId: string; end: SeasonEnd | null},
+): void {
+  batch.set(historyOf(server, memberId), {memberId, seasons: {[seasonId]: {end}}}, {merge: true});
+}

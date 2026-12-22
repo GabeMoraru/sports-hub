@@ -1,0 +1,145 @@
+# Design: Tote Board
+
+An old race track's tote board, run as a modern sportsbook. The layout stays the one bettors know (rows of games, three
+price columns, a slip at the foot); the board supplies the surfaces, the numerals and the motion.
+
+**One rule decides what anything looks like.**
+
+- **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
+- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
+- **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
+- **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
+  This season stands on top; under it each past season is one piece, the hardest thing it won.
+- **The cup** is a season won: one solid gold cup on black lacquer, engraved with the season and the username, the run to
+  it on its back. It is engraved on the crowning screen and then stands in the trophy case. Nothing else is solid metal.
+- Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
+
+**Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
+screen (a list of your open tickets counts as one). Never canary for a link, a label or decoration. It also sits close
+to several teams' gold, so a team mark never stands on canary.
+
+## Tokens (`src/styles/theme.css`; components never write a raw color, curve, size or radius)
+
+- Ground: `--color-background` (also `backgroundColor` in `app.config.ts`), `--color-surface` (sheets, bars),
+  `--color-surface-raised` (buttons), `--color-surface-pressed` (`:active`), `--color-line`, `--color-scrim`.
+- Text: `--color-text`, `--color-text-muted` (secondary), `--color-text-faint` (placeholders, disabled; 4.5:1 on the
+  background and surface only).
+- Yours: `--color-accent` (also `accentColor`), `--color-accent-strong` (pressed), `--color-on-accent`.
+- Signals: `--color-success`, `--color-warm` (changed, look again), `--color-danger` (stopped). Always with a word, a
+  sign or a shape, never color alone.
+- Flaps: `--color-flap`, `--color-flap-top`, `--color-hinge`, `--color-seam`, `--color-shutter` (suspended).
+- Lamps: `--color-lamp`, `--color-lamp-off`.
+- Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
+  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
+  `--color-chip-100`.
+- Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
+  punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
+- Space: `--space-1` to `--space-8`, `--page-gutter`; tap targets at least `--tap-min`.
+
+## Type
+
+Archivo, one variable file, at four widths: `--width-poster` (tickets), `--width-condensed` (team names),
+`--width-figure` (prices and other figures), `--width-wide` (the logotype). Widths are how the voice changes; there is
+no second display face. The `font` shorthand resets the width, so set `font-stretch` after it. Chivo Mono
+(`--font-serial`) is only for a ticket's machine-printed serial. Figures are tabular everywhere.
+
+Every size is in `--pt`, which grows with the iPhone's text size up to 135%: flaps, rows and bars grow with it, words
+wrap, and a name or a figure with no more width is set smaller before it is cut.
+
+Headings are sentence case at `--font-title` or `--font-headline`. No small uppercase labels above headings.
+
+## Motion
+
+- A flap falls under gravity (`--ease-flap`), riffles through the real prices between, lands with one bounce. A few at
+  a time: when a whole board changes at once, only what is on screen turns.
+- Lamps heat in 28 ms and cool in 95.
+- Paper is printed, stamped, punched, torn. It never fades away.
+- A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
+  event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
+  posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
+- A loss takes about two seconds, with no replay and nothing that invites the next bet.
+- A final is a race to its line: a strip of lamps runs at the number, slows near it and stops where the game did.
+- Behind a result is a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs. For a loss
+  it stays dark. My bankroll's lamps come back on with the first result and climb as each win is paid.
+- More than four results waiting: the ordinary ones land on one pile in about four seconds, and at most three wins get
+  their own show.
+- A finished week is told on a wall of flaps, one picture a beat, and the words land after the picture. Six beats at most;
+  one with nothing to say is left out. A tap never waits for the wall.
+- The home stretch (`Stretch.svelte`): the week's last games as a race of flaps on a track. A score paints the lanes in its
+  team's color, the flaps run, then jump over whoever they pass; between scores nothing moves. It ends with the winner's flap
+  in a ring of lamps.
+- The biggest moment, once a season: the crowning. In the dark an engraver cuts the champion's name into the cup, the lights strike,
+  and the cup turns once: about five seconds, skipped by a tap. Paper falls only for the one who won it. Until a member has
+  watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
+- Reduced motion: the end state, by a fade of `--duration-fast` at most.
+- `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
+
+## What Home says first
+
+One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, or what
+the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else where I stand and my
+bets below. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
+
+## Sheets, errors, waiting
+
+- **Sheets** are for a detail or a short choice, on `--color-surface` with no material of their own: a flap, lamp or
+  ticket inside one still means what it means outside. One main action, at the foot, named by what it does ("Place 100
+  chips"). The bet slip is a screen, not a sheet: it holds a 3D scene, and the stage rests under an open sheet.
+- **Errors** are said where they happened, in the interface's words, with what to do next: `.problem` (warm) when the
+  person can fix it here ("This line is closed", with Remove pick beside it), `.problem.blocking` (danger) when it is stopped.
+  Never a toast, never a stamp: stamps are results.
+- **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words. Once
+  the bet is placed its ticket keeps the numbers it was taken at.
+- **Odds changed** always offers the same two buttons, Decline and "Accept -118", with the new "to win" above them.
+- **A held live bet** is not a ticket yet: an open dashed frame, never paper, and always the words "Held, not placed yet"
+  (`HeldBet.svelte`).
+- **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
+  Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
+- **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
+- **Loading** is blank flaps in place (`Flap.svelte` with no price), never a spinner over the board.
+- **Empty** says why in one sentence and offers the next step only when there is one (`EmptyState.svelte`).
+
+## Honesty
+
+- The chips are the bet slip's largest thing on every phone. A short screen gives them the ticket's height: its names stand
+  beside its figures, and the machine's line goes (`Ticket.svelte`, `@container tight`).
+- Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
+- Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
+  shows in the bar and on a member's page; tables, places and matches go by profit.
+- The home stretch alone also says what the profit would be if the games ended now. It stays apart from what is settled:
+  the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
+  and the number under each profit says "live". A play only asked about is headed "What if".
+- Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers, and what
+  the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
+- A hidden bankroll is a blank flap, never a guess or a blurred number.
+- Results not seen yet leave my own lamps dark, won or lost alike, and the way to them (`ResultsLink.svelte`) stands where
+  they would show: a game's bets, a ticket, the season's table, the bracket. The bet slip still says the true amount.
+- Real team logos sit in a shield holder (`TeamShield.svelte`); without one, the abbreviation in the team's colors.
+
+## Words and numbers
+
+- One name for one thing, a real sportsbook's where there is one. Each term is explained in a line in the Betting terms
+  sheet (`TermsSheet.svelte`), opened from the odds board and Settings; a pick also says what it needs, "Eagles must win by
+  5 or more." (`pickInWords`).
+- A bet's line keeps every number in its place: the odds beside the pick, the money on the right, "150 to win 132"
+  (`TicketLine.svelte`).
+- A limit is said before it is hit, and what is at risk before it is bet.
+
+## Pictures to share
+
+A won ticket, a week or a trophy as a portrait PNG (`src/ui/parts/share/sharePicture.ts`), in the same materials and type.
+It carries the sharer's username and their own results, nobody else's; a lost bet has none. `SharePictureButton` sends it
+to the share sheet, or saves it.
+
+## Limits
+
+- Canary is loud. The two-object ceiling is what keeps it meaningful.
+- Lamp digits read worse than type below 18 px tall: scores and bankroll only, always with a text label.
+- The 3D scenes have been measured only in a software renderer. 60 fps on a phone is unproven, which is why they step
+  down in quality on a measured frame time.
+
+## Shared components
+
+`src/styles/components.css`: `.button` (`.primary`, `.danger`), `.group`, `.groupRow`, `.groupLabel`, `.field`,
+`.problem`; `.barButton` (`src/kit/styles/kit.css`). Parts, one line each, are listed in `src/ui/parts/README.md`.

@@ -1,0 +1,144 @@
+/* Shared component looks, built from theme.css tokens. One-off styles stay in their component. */
+
+/* figures line up in columns and never jitter as they change */
+body {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+/* a full-width action: .button.primary for the one main action of a view, plain for the rest */
+.button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 50px;
+  min-width: 0;
+  padding: var(--space-1) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  /* a label too long for its button (large text on a narrow phone) takes a second line */
+  font: var(--font-headline);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.button:active {
+  transform: scale(0.97);
+  background: var(--color-surface-pressed);
+}
+.button.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.button.primary:active {
+  background: var(--color-accent-strong);
+}
+/* a mouse or trackpad (desktop): hover shows what a click presses; an iPhone has no hover and never sees it */
+@media (hover: hover) {
+  .button:hover,
+  button.groupRow:hover {
+    background: var(--color-surface-pressed);
+  }
+  .button.primary:hover {
+    background: var(--color-accent-strong);
+  }
+}
+.button.danger {
+  color: var(--color-danger);
+}
+.button:disabled,
+.button[aria-disabled='true'] {
+  background: var(--color-surface-raised);
+  color: var(--color-text-faint);
+}
+.button svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* a list of rows in a sheet, edge to edge: what is in them lines up with the headings */
+.group {
+  margin: 0 calc(var(--page-gutter) * -1) var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.groupLabel {
+  margin: 0 0 var(--space-2);
+  font: var(--font-headline);
+  color: var(--color-text);
+}
+.groupRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--page-gutter);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: var(--font-body);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.groupRow + .groupRow,
+.group > li + li {
+  box-shadow: inset 0 0.5px 0 var(--color-line);
+}
+button.groupRow:active {
+  background: var(--color-surface-pressed);
+}
+.groupRow .detail {
+  margin-left: auto;
+  color: var(--color-text-muted);
+}
+
+.field {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: var(--color-flap);
+  box-shadow: var(--shadow-recess);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+.field:focus {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.field::placeholder {
+  color: var(--color-text-faint);
+}
+
+/* what went wrong, said beside what it is about (never a toast): .problem in warm, .problem.blocking in danger */
+.problem {
+  font: var(--font-callout);
+  font-weight: 600;
+  color: var(--color-warm);
+  text-wrap: pretty;
+}
+.problem.blocking {
+  color: var(--color-danger);
+}
+
+/* the foot (App.svelte) keeps its place while the screens above it change; a full screen fades it away */
+::view-transition-group(app-foot) {
+  z-index: 5;
+}
+::view-transition-old(app-foot),
+::view-transition-new(app-foot) {
+  animation-duration: var(--duration-fast);
+}

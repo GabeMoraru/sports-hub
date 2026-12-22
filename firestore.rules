@@ -1,0 +1,86 @@
+rules_version = '2';
+// Who sees what (docs/architecture.md). The server (functions/) writes everything through the Admin SDK, which these
+// rules do not bind; a phone writes its own synced settings and nothing else. A member is whoever has a member
+// document, which createProfile makes with the username.
+// The Realtime Database's rules are database.rules.json. Test both: npm run test:rules (test/support/rules.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSelf(memberId) {
+      return request.auth != null && request.auth.uid == memberId;
+    }
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
+    }
+    // betting has closed for the week: stakes and bankrolls are no longer secret
+    function isClosed(weekId) {
+      return get(/databases/$(database)/documents/weeks/$(weekId)).data.bettingClosesAt <= request.time.toMillis();
+    }
+
+    // one's own even when it is not there yet: that is how the app knows to ask for a username
+    match /members/{memberId} {
+      allow get: if isSelf(memberId) || isMember();
+      allow list: if isMember();
+    }
+    // the public half of the key notifications are signed with. Who gets them (pushDevices) and what waits to be said
+    // (pushQueue) is the server's alone: no rule opens either
+    match /config/push {
+      allow get: if isMember();
+    }
+    match /games/{gameId} {
+      allow read: if isMember();
+    }
+    match /boards/{league} {
+      allow read: if isMember();
+    }
+    match /props/{gameId} {
+      allow read: if isMember();
+    }
+    match /seasons/{seasonId} {
+      allow read: if isMember();
+    }
+    // a member's final weeks and finished seasons: written when a week's results are, so never early
+    match /history/{memberId} {
+      allow get: if isMember();
+    }
+    match /feed/{itemId} {
+      allow read: if isMember();
+    }
+    // the copies made for others: they carry no stake or payout until betting closes
+    match /publicBets/{betId} {
+      allow read: if isMember();
+    }
+
+    match /weeks/{weekId} {
+      allow read: if isMember();
+      match /bankrolls/{memberId} {
+        allow get: if isMember() && (isSelf(memberId) || isClosed(weekId));
+        allow list: if isMember() && isClosed(weekId);
+      }
+    }
+
+    // only the bettor: everyone else reads publicBets
+    match /bets/{betId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+    match /ledger/{entryId} {
+      allow read: if isMember() && resource.data.memberId == request.auth.uid;
+    }
+
+    // synced settings (src/kit/backend/cloud.svelte.ts): users/<uid>/docs/<key> = {updatedAt, j}. A write must be
+    // newer than the stored copy, so a device that was offline can't overwrite a newer change with an older one. The
+    // names are the app's own (persisted() in src/; test:rules compares them), so what one account can store is bounded.
+    match /users/{uid}/docs/{key} {
+      allow read: if isSelf(uid) && isMember();
+      allow create, update: if isSelf(uid)
+        && isMember()
+        && key.matches('sports-hub[.](firstRun|lastSeen|oddsBoard|recapSeen|seenResults|watchedReveals)[.]v[1-9][0-9]?')
+        && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
+        && request.resource.data.updatedAt is number
+        && request.resource.data.j is string
+        && request.resource.data.j.size() <= 50000
+        && (resource == null || request.resource.data.updatedAt > resource.data.updatedAt);
+      allow delete: if isSelf(uid) && isMember();
+    }
+  }
+}

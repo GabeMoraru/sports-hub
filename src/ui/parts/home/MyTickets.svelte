@@ -1,0 +1,78 @@
+<!-- My open bets: the ones with a game on first, each with its live score and how the pick stands; then the rest. A
+     single's ticket opens its game, a parlay's opens My bets. -->
+<script lang="ts">
+  import {gameById, showLive} from '../../../app/hub.svelte.ts';
+  import {navigator, openTab} from '../../../app/navigation.ts';
+  import {fold, reorder} from '../../../kit/transitions.ts';
+  import type {Bet, BetLeg} from '../../../model/types.ts';
+  import SectionHeading from '../SectionHeading.svelte';
+  import {printOfBet} from '../ticketPrint.ts';
+  import TicketRow from '../TicketRow.svelte';
+  import LiveLeg from './LiveLeg.svelte';
+
+  let {bets}: {bets: Bet[]} = $props();
+
+  const MOST_SHOWN = 4;
+  const isLiveLeg = (leg: BetLeg) => leg.result === 'open' && gameById(leg.gameId)?.state === 'live';
+  /** a held bet's game is on, but the bet is not */
+  const isLive = (bet: Bet) => bet.status === 'open' && bet.legs.some(isLiveLeg);
+  const needsAnswer = (bet: Bet) => bet.status === 'oddsChanged';
+  const sorted = $derived(
+    [...bets].sort(
+      (a, b) =>
+        Number(needsAnswer(b)) - Number(needsAnswer(a)) ||
+        Number(isLive(b)) - Number(isLive(a)) ||
+        a.legs[0].gameStartsAt - b.legs[0].gameStartsAt,
+    ),
+  );
+  const shown = $derived(sorted.slice(0, MOST_SHOWN));
+  const liveCount = $derived(bets.filter(isLive).length);
+  const open = (bet: Bet) =>
+    bet.legs.length === 1 && !needsAnswer(bet)
+      ? navigator.push({screen: 'game', gameId: bet.legs[0].gameId})
+      : openTab('bets');
+
+  const liveGameIds = $derived(
+    [...new Set(shown.flatMap((bet) => bet.legs.filter(isLiveLeg).map((leg) => leg.gameId)))].sort().join(' '),
+  );
+  $effect(() => {
+    const releases = liveGameIds ? liveGameIds.split(' ').map(showLive) : [];
+    return () => releases.forEach((release) => release());
+  });
+</script>
+
+{#snippet liveNote()}{liveCount} live now{/snippet}
+<SectionHeading title="Your open bets" aside={liveCount ? liveNote : undefined} />
+<div class="tickets">
+  {#each shown as bet (bet.id)}
+    <div class="ticket" animate:reorder out:fold>
+      <TicketRow print={printOfBet(bet)} onclick={() => open(bet)} />
+      {#if needsAnswer(bet)}
+        <p class="problem">The odds changed. Accept or decline in My bets.</p>
+      {/if}
+      {#each bet.legs.filter(isLiveLeg) as leg (leg.marketId)}
+        <LiveLeg {leg} isNamed={bet.legs.length > 1} />
+      {/each}
+    </div>
+  {/each}
+</div>
+{#if bets.length > shown.length}
+  <button class="button all" onclick={() => openTab('bets')}>All {bets.length} open bets</button>
+{/if}
+
+<style>
+  .tickets {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .ticket {
+    min-width: 0;
+  }
+  .problem {
+    padding: var(--space-2) 0;
+  }
+  .all {
+    width: 100%;
+    margin-top: var(--space-3);
+  }
+</style>

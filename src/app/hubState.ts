@@ -1,0 +1,76 @@
+/* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {MemberHistory} from '../model/honours.ts';
+import type {
+  Bet,
+  FeedItem,
+  Game,
+  HeadToHead,
+  League,
+  Market,
+  Member,
+  PlayerStats,
+  PlayoffMatch,
+  Standing,
+  Week,
+} from '../model/types.ts';
+import type {Board, PublicBet, Season, SessionState} from './hubSource.ts';
+
+export interface HubState {
+  status: SessionState;
+  isOffline: boolean;
+  isStale: boolean;
+  isSample: boolean;
+  /** the newest moment the server read the prices on the boards */
+  updatedAt: number | null;
+  memberId: string | null;
+  members: Member[] | null;
+  week: Week | null | undefined;
+  chips: number | null;
+  bankrolls: Record<string, number>;
+  boards: Partial<Record<League, Board>>;
+  /** every game heard of, by id; read through gameById */
+  games: Record<string, Game>;
+  props: Record<string, Market[]>;
+  liveMarkets: Record<string, Market[]>;
+  /** live games whose prices have stopped coming, by id: nobody can bet them (marketsOfGame) */
+  quietLive: Record<string, boolean>;
+  /** by game, then by player: the numbers so far of those bet on; read through statsOf */
+  livePlayers: Record<string, Record<string, PlayerStats>>;
+  myBets: Bet[] | null;
+  otherBets: PublicBet[] | null;
+  standings: Standing[] | null;
+  bracket: PlayoffMatch[] | null;
+  headToHead: HeadToHead[] | null;
+  feed: FeedItem[] | null;
+  /** by member, while `showHistory` asks for it; missing while it loads */
+  history: Record<string, MemberHistory | null>;
+  /** seasons gone by, by id, while `showSeason` asks for one; missing while it loads. The next season opens within moments
+      of a final, so this is where a champion is read (crowning.ts) */
+  finishedSeasons: Record<string, Pick<Season, 'standings' | 'bracket'>>;
+}
+
+export const emptyHub = () => ({
+  status: 'loading' as SessionState,
+  isOffline: false,
+  isStale: false,
+  updatedAt: null,
+  memberId: null,
+  members: null,
+  week: undefined,
+  chips: null,
+  bankrolls: {},
+  boards: {},
+  games: {},
+  props: {},
+  liveMarkets: {},
+  quietLive: {},
+  livePlayers: {},
+  myBets: null,
+  otherBets: null,
+  standings: null,
+  bracket: null,
+  headToHead: null,
+  feed: null,
+  history: {},
+  finishedSeasons: {},
+});
