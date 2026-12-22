@@ -1,8 +1,16 @@
 <!-- The betting terms the app uses, a line each. The numbers come from the rules. -->
 <script lang="ts">
-  import {GAME_LIMIT, LIVE_GAME_LIMIT, MAX_LEGS} from '../../model/limits.ts';
+  import {
+    BETS_FOR_A_COUNTED_WEEK,
+    CHIPS_FOR_A_COUNTED_WEEK,
+    GAME_LIMIT,
+    LIVE_GAME_LIMIT,
+    MAX_LEGS,
+  } from '../../model/limits.ts';
   import {LIVE_HOLD_MS, OFFER_MS} from '../../model/liveHold.ts';
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT} from '../../model/odds.ts';
+
+  import {COUNTING_WORDS} from '../parts/figures.ts';
 
   const seconds = (milliseconds: number) => Math.round(milliseconds / 1000);
   const longestHold = seconds(Math.max(...Object.values(LIVE_HOLD_MS)));
@@ -49,6 +57,10 @@
         [
           'Game limit',
           `${GAME_LIMIT} chips on any one game, ${LIVE_GAME_LIMIT} of them live. An All In can pass the ${GAME_LIMIT}.`,
+        ],
+        [
+          'Counted week',
+          `${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips that count. ${COUNTING_WORDS}`,
         ],
       ],
     ],

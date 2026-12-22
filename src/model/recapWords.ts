@@ -108,7 +108,7 @@ function peopleBeaten({beat, record}: WeekRecap, nameOf: (memberId: string) => s
 }
 
 function finishWords(recap: WeekRecap, nameOf: (memberId: string) => string): Words {
-  const {place, field, profit, ahead, beat, settledBets, settledChips, isTied} = recap;
+  const {place, field, profit, ahead, beat, settledBets, countingChips, isTied} = recap;
   if (place === null) {
     if (!settledBets)
       return {
@@ -116,8 +116,8 @@ function finishWords(recap: WeekRecap, nameOf: (memberId: string) => string): Wo
         detail: 'No bets settled, so there is nothing to tell. It goes down as a missed week.',
         figure: '0',
       };
-    const needed = `A week counts from ${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips`;
-    const had = `yours had ${settledBets} and ${chips(settledChips)}`;
+    const needed = `A week needs ${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips that count`;
+    const had = `yours had ${settledBets} and ${chips(countingChips)}`;
     return {
       headline: 'This one did not count',
       detail: `You ended on ${signedChips(profit)}. ${needed}, and ${had}.`,

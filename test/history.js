@@ -122,7 +122,7 @@ try {
     await go(page, 'home');
     assert.match(
       await page.locator('.countedWeek').innerText(),
-      /needs both:[\s\S]*Settled bets[\s\S]*Chips on them[\s\S]*scored as beating 4 in 10 people, or worse if your profit earned less/,
+      /needs both:[\s\S]*Settled bets[\s\S]*Chips that count[\s\S]*A bet adds the chips you put on it, or what it would win if that’s less[\s\S]*scored as beating 4 in 10 people, or worse if your profit earned less/,
     );
     await go(page, 'bets');
     assert.match(await page.locator('.week dl').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);

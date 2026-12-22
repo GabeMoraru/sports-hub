@@ -1,16 +1,16 @@
-<!-- What the week still needs to count, and what it is worth if it doesn't: settled bets and the chips on them, both full
+<!-- What the week still needs to count, and what it is worth if it doesn't: settled bets and the chips that count, both full
      or neither helps. One line once it counts, or once it no longer can. Only Home says it. -->
 <script lang="ts">
   import type {MyWeek} from '../../../app/mySeason.ts';
   import {fold} from '../../../kit/transitions.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../../model/limits.ts';
-  import {FORFEIT_WORDS} from '../figures.ts';
+  import {COUNTING_WORDS, FORFEIT_WORDS} from '../figures.ts';
   import Icon from '../Icon.svelte';
   import LampCounts from '../LampCounts.svelte';
 
   let {week, isPlayoffs}: {week: MyWeek; isPlayoffs: boolean} = $props();
 
-  const CHIPS_PER_LAMP = 75;
+  const CHIPS_PER_LAMP = 100;
   const number = (value: number) => value.toLocaleString('en-US');
   const conditions = $derived([
     {
@@ -21,10 +21,10 @@
       rest: `of ${BETS_FOR_A_COUNTED_WEEK}`,
     },
     {
-      name: 'Chips on them',
-      lit: Math.floor(week.settledChips / CHIPS_PER_LAMP),
+      name: 'Chips that count',
+      lit: Math.floor(week.countingChips / CHIPS_PER_LAMP),
       lamps: CHIPS_FOR_A_COUNTED_WEEK / CHIPS_PER_LAMP,
-      done: number(week.settledChips),
+      done: number(week.countingChips),
       rest: `of ${CHIPS_FOR_A_COUNTED_WEEK}`,
     },
   ]);
@@ -38,7 +38,7 @@
 <div class="countedWeek">
   {#if week.isCounted}
     <p class="counted">
-      <Icon name="check" />Your week counts: {week.settledBets} settled bets, {number(week.settledChips)} chips on them.
+      <Icon name="check" />Your week counts: {week.settledBets} settled bets and {number(week.countingChips)} chips that count.
     </p>
   {:else if !week.canCount}
     <p><strong>This week won’t count.</strong> It {worth}.</p>
@@ -46,7 +46,7 @@
     <div out:fold>
       <p>To count in the season, this week needs both:</p>
       <LampCounts rows={conditions} />
-      <p class="otherwise">A week that doesn’t count {worth}.</p>
+      <p class="otherwise">{COUNTING_WORDS} A week that doesn’t count {worth}.</p>
     </div>
   {/if}
 </div>

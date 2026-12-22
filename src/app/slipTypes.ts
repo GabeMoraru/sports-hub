@@ -92,6 +92,8 @@ export interface SlipView {
   words: string | null;
   /** chips the slip's games still take, for a single or a parlay: the tightest game decides */
   room: {chips: number; isLive: boolean} | null;
+  /** what the slip adds to the chips my week needs, when that is under half its stake and the week still needs some */
+  countingChips: number | null;
   /** one sentence to show by the button, null when there is nothing to say */
   message: string | null;
   /** the Place button works */

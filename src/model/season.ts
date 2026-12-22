@@ -32,23 +32,28 @@ function weekShare(result: WeekResult): number {
   return isMissed ? FORFEIT_SHARE : Math.min(FORFEIT_SHARE, winShare(result));
 }
 
-/** enough bets, and enough chips on them, for the week to count */
-export function isCountedWeek({settledBets, settledChips}: Pick<WeekSummary, 'settledBets' | 'settledChips'>): boolean {
-  return settledBets >= BETS_FOR_A_COUNTED_WEEK && settledChips >= CHIPS_FOR_A_COUNTED_WEEK;
+type CountedOn = Pick<WeekSummary, 'settledBets' | 'countingChips'>;
+/** enough bets, and enough chips that count, for the week to count */
+export function isCountedWeek({settledBets, countingChips}: CountedOn): boolean {
+  return settledBets >= BETS_FOR_A_COUNTED_WEEK && countingChips >= CHIPS_FOR_A_COUNTED_WEEK;
 }
 
 /** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
 export const canWeekCount = (
-  {settledBets, settledChips}: Pick<WeekSummary, 'settledBets' | 'settledChips'>,
-  {openBets, openChips, canBetMore}: {openBets: number; openChips: number; canBetMore: boolean},
+  settled: CountedOn,
+  {openBets, openCountingChips, canBetMore}: {openBets: number; openCountingChips: number; canBetMore: boolean},
 ): boolean =>
-  canBetMore || isCountedWeek({settledBets: settledBets + openBets, settledChips: settledChips + openChips});
+  canBetMore ||
+  isCountedWeek({
+    settledBets: settled.settledBets + openBets,
+    countingChips: settled.countingChips + openCountingChips,
+  });
 
 /**
  * Everyone against everyone whose week counts, by the week's profit. One summary per member, zeros for one who did not
  * play. Weeks that do not count are nobody's opponent, so empty accounts cannot pad a record.
- * A missed week is a 40% record. A short one (some bets, but under five or under 750 chips) gets 40% or what its profit really earned,
- * whichever is worse: otherwise losing everything on one bet, or stopping at four when behind, would be a free 40%.
+ * A missed week is a 40% record. A short one (some bets, but under five or under 600 chips that count) gets 40% or what
+ * its profit really earned, whichever is worse: otherwise losing everything on one bet, or stopping at four when behind, would be a free 40%.
  */
 export function playWeek(weekId: string, summaries: readonly WeekSummary[]): WeekResult[] {
   const field = summaries.filter(isCountedWeek);

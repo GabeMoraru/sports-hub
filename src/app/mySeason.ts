@@ -1,6 +1,6 @@
 /* My week and my season as the screens show them, read from the hub and worked out by src/model/. Call inside $derived. */
 import {betRecord, pastSeasons, playoffHonours, seasonHonours, seasonWeeks, settledWeek} from '../model/honours.ts';
-import {allInsLeft, boostsLeft, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
+import {allInsLeft, boostsLeft, countingChipsOf, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
 import {isBetLive, nextStart} from '../model/progress.ts';
 import {canWeekCount, isCountedWeek} from '../model/season.ts';
 import type {Game} from '../model/types.ts';
@@ -28,7 +28,11 @@ export function myWeek() {
   const isHeld = isMyWeekHeld();
   const isOut = !isHeld && isOutOfChips();
   const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
-  const more = {openBets: open.length, openChips: chipsInPlay, canBetMore: week.status === 'open' && !isOut};
+  const more = {
+    openBets: open.length,
+    openCountingChips: countingChipsOf(open),
+    canBetMore: week.status === 'open' && !isOut,
+  };
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,

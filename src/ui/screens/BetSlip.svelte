@@ -109,6 +109,8 @@
     if (isPractice) return 'You’re out of chips this week. This is a practice bet: it won’t count.';
     if (isShort) return 'The smallest bet is 25 chips. Wait for your open bets to settle.';
     if (slip.isAllIn) return 'One a week. If it loses, you’re out.';
+    if (view.countingChips !== null)
+      return `${number(view.countingChips)} of ${number(view.totalStake)} chips count toward your week.`;
     if (isBoosted) return `+${BOOST_PERCENT}% winnings on your first ${BOOST_STAKE_LIMIT} chips.`;
     const limit = room && room.chips < chips ? limitWords(room) : '';
     return view.totalStake ? `${number(chips - view.totalStake)} chips stay in your bankroll.` : limit;

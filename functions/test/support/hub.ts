@@ -8,7 +8,7 @@ import type {Bet, Game, GameSituation, Market, PlayerStats, SelectionSide} from 
 import type {Play} from '../../src/feeds/index.ts';
 import type {FeedSource, PropsRequest} from '../../src/feedSource.ts';
 import type {Refusal} from '../../src/refusal.ts';
-import {HOUR, type Server, type StoredWeek} from '../../src/server.ts';
+import {HOUR, type Server, type StoredBet, type StoredWeek} from '../../src/server.ts';
 
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const databaseHost = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -211,6 +211,50 @@ export function slip(gameId: string, change: Record<string, unknown> = {}, leg: 
     ...change,
   };
 }
+
+/** a won bet written straight into the database: five of them make a week count */
+export const wonBet = (
+  id: string,
+  memberId: string,
+  weekId: string,
+): Bet & Pick<StoredBet, 'gameIds' | 'isStakePublic'> => ({
+  id,
+  memberId,
+  weekId,
+  stake: 150,
+  payout: 286,
+  boostPercent: 0,
+  status: 'won',
+  isAllIn: false,
+  isPractice: false,
+  isShared: false,
+  isStakePublic: true,
+  gameIds: ['401'],
+  offeredPrice: null,
+  offer: null,
+  tailedBetId: null,
+  fadedBetId: null,
+  placedAt: 1,
+  acceptedAt: 1,
+  settledAt: 1,
+  legs: [
+    {
+      gameId: '401',
+      league: 'nba',
+      marketId: '401:spread',
+      marketKind: 'spread',
+      phase: 'pregame',
+      side: 'home',
+      line: -3.5,
+      price: -110,
+      prop: null,
+      label: 'Knicks -3.5',
+      gameLabel: 'BOS @ NY',
+      gameStartsAt: THURSDAY,
+      result: 'won',
+    },
+  ],
+});
 
 // ---- what is stored
 

@@ -1,6 +1,6 @@
 /* Settling: grading legs from final scores and box scores, and the ledger that turns results into chips. Everything
    here is safe to run again: the same facts give the same bet and no new ledger entries. */
-import {WEEKLY_BANKROLL} from './limits.ts';
+import {countingChipsOf, WEEKLY_BANKROLL} from './limits.ts';
 import {payoutOf} from './odds.ts';
 import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PlayerStats, PropSubject} from './types.ts';
 
@@ -187,8 +187,8 @@ export interface WeekSummary {
   profit: number;
   /** won, lost or pushed; voids and practice bets aside */
   settledBets: number;
-  /** the stakes of those bets, added up */
-  settledChips: number;
+  /** what those bets add to the chips a week needs (`countingChips` in limits.ts), never what was staked */
+  countingChips: number;
 }
 /** a member's week in numbers. Chips on unsettled bets count as gone, so close the bets out before the final one. */
 export function summarizeWeek(
@@ -209,6 +209,6 @@ export function summarizeWeek(
     memberId,
     profit: bankrollOf(betEntries, memberId, weekId),
     settledBets: counted.length,
-    settledChips: counted.reduce((sum, bet) => sum + bet.stake, 0),
+    countingChips: countingChipsOf(counted),
   };
 }

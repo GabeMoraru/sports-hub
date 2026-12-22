@@ -244,7 +244,7 @@ export interface WeekResult {
   weekId: string;
   profit: number;
   settledBets: number;
-  /** five settled bets with 750 chips on them, voids aside */
+  /** five settled bets and 600 chips that count (`countingChips` in limits.ts), voids aside */
   isCounted: boolean;
   /** against everyone else that week */
   wins: number;

@@ -4,7 +4,7 @@
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../model/limits.ts';
   import {COUNTED_WEEKS_FOR_PLAYOFFS, REGULAR_WEEKS} from '../../model/season.ts';
   import {seasonTable} from '../../model/table.ts';
-  import {FORFEIT_WORDS} from '../parts/figures.ts';
+  import {COUNTING_WORDS, FORFEIT_WORDS} from '../parts/figures.ts';
 
   const others = $derived(Math.max(1, (hub.members?.length ?? 12) - 1));
   const beaten = $derived(Math.ceil(others * 0.7));
@@ -22,8 +22,8 @@
   <div>
     <dt>Make the week count</dt>
     <dd>
-      It takes {BETS_FOR_A_COUNTED_WEEK} settled bets with {CHIPS_FOR_A_COUNTED_WEEK} chips on them in all. A week that doesn’t
-      count is scored as {FORFEIT_WORDS}, or worse if you were losing.
+      It takes {BETS_FOR_A_COUNTED_WEEK} settled bets and {CHIPS_FOR_A_COUNTED_WEEK} chips that count. {COUNTING_WORDS} Betting
+      100 to win 20 adds 20. A week that doesn’t count is scored as {FORFEIT_WORDS}, or worse if you were losing.
     </dd>
   </div>
   <div>

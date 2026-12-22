@@ -44,7 +44,7 @@
     {#if isHeld}
       <p>Your place shows once you’ve seen them.</p>
     {:else if !mine.canCount}
-      <p>It takes {BETS_FOR_A_COUNTED_WEEK} bets with {CHIPS_FOR_A_COUNTED_WEEK} chips on them.</p>
+      <p>It takes {BETS_FOR_A_COUNTED_WEEK} bets and {CHIPS_FOR_A_COUNTED_WEEK} chips that count.</p>
     {:else if mine.riding}
       <p>{count(mine.riding, 'chip')} still riding. {count(mine.open, 'bet')} can move this.</p>
     {:else if mine.chips !== null && mine.chips < MIN_STAKE}

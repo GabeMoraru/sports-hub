@@ -17,6 +17,7 @@ const bet = (memberId, status, stake = 200, more = {}) => ({
   status,
   stake,
   isPractice: false,
+  legs: [{price: -110}],
   ...more,
 });
 const five = (memberId, status) => Array.from({length: 5}, () => bet(memberId, status));

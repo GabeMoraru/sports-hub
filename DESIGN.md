@@ -110,7 +110,7 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 - The home stretch alone also says what the profit would be if the games ended now. It stays apart from what is settled:
   the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
   and the number under each profit says "live". A play only asked about is headed "What if".
-- Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers, and what
+- Progress to a counted week shows both conditions (settled bets, and chips that count) with their real numbers, and what
   the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.
 - Results not seen yet leave my own lamps dark, won or lost alike, and the way to them (`ResultsLink.svelte`) stands where

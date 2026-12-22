@@ -37,6 +37,8 @@ winning never makes the next win easier.
 - Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
 - Everyone gets the same three profit boosts and the same boosted game,
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
+- A week counts with five settled bets and 600 chips that count: a bet adds the chips put on it, or what it would win if
+  that is less, so safe favorites alone do not make a week.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

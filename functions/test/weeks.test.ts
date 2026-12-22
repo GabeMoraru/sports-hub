@@ -27,6 +27,7 @@ import {
   slip,
   storedBet,
   THURSDAY,
+  wonBet,
 } from './support/hub.ts';
 
 const run = (hub: Server = server) => runWeeks(hub, createWeekMemory());
@@ -282,17 +283,7 @@ test('a season runs to its champion, moves the tiers and starts the next', async
       const {firestore} = server;
       for (let n = 0; n < 5; n++) {
         const id = `${memberId}.${current.id}-${n}`;
-        const bet = {
-          id,
-          memberId,
-          stake: 150,
-          weekId: current.id,
-          status: 'won',
-          isPractice: false,
-          isStakePublic: true,
-          legs: [],
-        };
-        await firestore.doc('bets/' + id).set(bet);
+        await firestore.doc('bets/' + id).set(wonBet(id, memberId, current.id));
       }
       const id = `${current.id}-${memberId}:payout`;
       await firestore
