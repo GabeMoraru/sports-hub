@@ -3,6 +3,7 @@
 <script lang="ts">
   import {gameById, statsOf} from '../../../app/hub.svelte.ts';
   import {formatPrice} from '../../../model/odds.ts';
+  import {pickInWords} from '../../../model/betWords.ts';
   import {legProgress, type LegState} from '../../../model/progress.ts';
   import {propProgress} from '../../../model/propProgress.ts';
   import type {BetLeg} from '../../../model/types.ts';
@@ -38,6 +39,7 @@
         <span>{leg.label}</span>{#if withPrice}<span class="price">{formatPrice(leg.price)}</span>{/if}
       </span>
     {/if}
+    {#if withPrice && leg.result === 'open'}<span class="needs">{pickInWords(leg)}</span>{/if}
     {#if isAlone && isRunning && game && !prop}
       <span class="score">
         {#each ['away', 'home'] as const as side (side)}
@@ -88,6 +90,10 @@
   .price {
     font-stretch: var(--width-figure);
   }
+  .needs {
+    grid-column: 1 / -1;
+  }
+  .needs,
   .game,
   .words,
   .clock {

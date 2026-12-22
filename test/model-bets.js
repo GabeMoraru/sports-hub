@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
 import {canPost, feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
-import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft} from '../src/model/limits.ts';
+import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
 import * as settlement from '../src/model/settlement.ts';
@@ -178,6 +178,18 @@ const lostAll = {...homeBet, stake: 1000, isAllIn: true, status: 'lost'};
 same(codeOf(one(spread, 'home'), {bankroll: 0, weekBets: [{...lostAll, status: 'open'}]}), 'notEnoughChips');
 const practice = mustBet(one(spread, 'away'), {...base, bankroll: 10, weekBets: [lostAll]});
 same([practice.isPractice, ledgerFor(practice, [], NOW)], [true, []]);
+// the room left on a game is what the rules would still take, to the chip
+{
+  const none = [];
+  same([roomOnGame(none, 'g1', false), roomOnGame(none, 'g1', true)], [250, 100]);
+  const first = mustBet(one(spread, 'home', {stake: 150}), base);
+  const more = {...base, weekBets: [first]};
+  const left = roomOnGame([first], first.legs[0].gameId, false);
+  same(left, 100);
+  same(decideBet(one(spread, 'home', {stake: left}), more).ok, true);
+  same(decideBet(one(spread, 'home', {stake: left + 1}), more).code, 'gameLimit');
+}
+
 // the week's boosted game takes one boost more than the three, used first and only there
 {
   const boostedWeek = {...WEEK, boostedGameId: g1.id};

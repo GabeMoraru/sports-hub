@@ -7,6 +7,7 @@
   import type {Bet, BetLeg} from '../../../model/types.ts';
   import Paper from '../Paper.svelte';
   import PropCount from '../PropCount.svelte';
+  import TicketLine from '../TicketLine.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
   import {standingOf} from './standingWords.ts';
@@ -16,18 +17,8 @@
   const print = $derived(printOfBet(bet));
   const isOpen = $derived(bet.status === 'open');
   const isParlay = $derived(bet.legs.length > 1);
-  const chips = (count: number) => count.toLocaleString('en-US');
   const RESULTS = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'} as const;
   const result = $derived(bet.status in RESULTS ? RESULTS[bet.status as keyof typeof RESULTS] : '');
-  const money = $derived(
-    isOpen
-      ? `${chips(print.stake)} to win ${chips(print.figure)}`
-      : bet.status === 'won'
-        ? `Paid ${chips(print.figure)}`
-        : bet.status === 'lost'
-          ? `${chips(print.stake)} bet`
-          : `${chips(print.stake)} returned`,
-  );
 </script>
 
 {#snippet count(leg: BetLeg)}
@@ -38,10 +29,7 @@
 <article class={['ticket', !isOpen && 'settled']}>
   {#if isOpen}<Paper edges="left" />{/if}
   <div class="print">
-    <div class="row">
-      <h3>{print.pick}</h3>
-      <span class="price">{print.price}</span>
-    </div>
+    <TicketLine {print} detail="" />
     {#if isParlay}
       <ul>
         {#each bet.legs as leg (leg.marketId + leg.side)}
@@ -56,7 +44,7 @@
       {@render count(bet.legs[0])}
     {/if}
     <div class="row foot">
-      <span class="soft">{money}{bet.boostPercent ? ', boosted' : ''}</span>
+      <span class="soft">{bet.boostPercent ? `${bet.boostPercent}% boost` : ''}</span>
       {#if !isParlay && isOpen}
         {const [leg] = $derived(bet.legs)}
         <StandingMark standing={standingOf(leg, gameById(leg.gameId), statsOf(leg))} isOnPaper />
@@ -79,6 +67,7 @@
     padding: var(--space-3) var(--space-4) var(--space-3) 22px;
   }
   .settled {
+    --ticket-soft: var(--color-text-muted);
     background: var(--color-surface);
     color: var(--color-text);
   }
@@ -92,15 +81,6 @@
   .foot,
   li {
     flex-wrap: wrap;
-  }
-  h3,
-  .price {
-    font: var(--font-ticket-row);
-    font-stretch: var(--width-figure);
-  }
-  h3 {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   ul {
     display: grid;

@@ -6,8 +6,8 @@ import type {CallCode} from './hubSource.ts';
 
 export const CALL_MESSAGES: Record<CallCode, string> = {
   marketSuspended: 'This line is suspended right now. Try again in a moment.',
-  marketClosed: 'This line is closed. Take it off your slip.',
-  oddsChanged: 'The odds changed. Accept the new price to place the bet.',
+  marketClosed: 'This line is closed. It can’t be bet any more.',
+  oddsChanged: 'The odds changed before your bet was placed.',
   notEnoughChips: 'You don’t have enough chips for that.',
   stakeTooSmall: 'The smallest bet is 25 chips.',
   gameLimit: 'That goes over the limit for one game: 250 chips.',

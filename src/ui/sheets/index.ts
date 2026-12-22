@@ -4,6 +4,7 @@ import {openSheet} from '../../kit/sheets.svelte.ts';
 import PicksSheet from './PicksSheet.svelte';
 import ScoringSheet from './ScoringSheet.svelte';
 import SettingsSheet from './SettingsSheet.svelte';
+import TermsSheet from './TermsSheet.svelte';
 import TicketSheet from './TicketSheet.svelte';
 import UsernameSheet from './UsernameSheet.svelte';
 
@@ -12,9 +13,13 @@ export const openSettings = () => openSheet('Settings', SettingsSheet, {});
 export const openHomeScreenGuide = () =>
   openSheet('Add to Home Screen', () => import('./HomeScreenGuideSheet.svelte'), {});
 /** the bet slip's picks, bet type, exact stake and sharing */
-export const openPicks = () => openSheet('Your picks', PicksSheet, {});
+export const openPicks = () => openSheet('Your picks', PicksSheet, {isForStake: false});
+/** the same, with the exact stake ready to type */
+export const openExactStake = () => openSheet('Your picks', PicksSheet, {isForStake: true});
 /** how the standings are scored */
-export const openScoring = () => openSheet('How the table works', ScoringSheet, {});
+export const openScoring = () => openSheet('How the season works', ScoringSheet, {});
+/** spread, push, live hold: a line for each */
+export const openTerms = () => openSheet('Betting terms', TermsSheet, {});
 /** one of my bets in full */
 export const openTicket = (betId: string) => openSheet('Ticket', TicketSheet, {betId});
 export const openUsername = () => openSheet('Change username', UsernameSheet, {});

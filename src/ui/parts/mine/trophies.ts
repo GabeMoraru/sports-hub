@@ -13,7 +13,7 @@ import {formatPrice} from '../../../model/odds.ts';
 import type {Member, Standing} from '../../../model/types.ts';
 import type {FoilFinish} from '../../scenes/trophyArt.ts';
 import type {CasePiece} from '../../scenes/trophyCase.ts';
-import {ordinal, recordWords, signed} from './progressWords.ts';
+import {ordinal, recordWords, signed} from '../figures.ts';
 
 export interface TrophyPlace {
   id: string;

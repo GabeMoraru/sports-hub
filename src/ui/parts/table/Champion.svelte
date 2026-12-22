@@ -8,8 +8,8 @@
   import {roundsOf, seedsOf} from '../../../model/bracket.ts';
   import type {Member, PlayoffMatch} from '../../../model/types.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {signed} from './tableFaces.ts';
   import {WALL_LETTERS, wallLines} from './wallLines.ts';
+  import {signed} from '../figures.ts';
 
   let {champion, bracket}: {champion: Member; bracket: PlayoffMatch[]} = $props();
 

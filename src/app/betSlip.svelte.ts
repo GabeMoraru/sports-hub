@@ -3,7 +3,7 @@
    when it moved, `problem` when suspended or closed, to-win amounts, `message` (one sentence, or null) and `canPlace`.
      setStake(chips, key?)   the slip's stake; with a pick's key, that single's own
      setMode('singles' | 'parlay'), setBoost(on, key?), setAllIn(on), setShared(on), removePick(key), clearSlip()
-     acceptChanges()         agrees to the new numbers (then Place again)
+     acceptChanges()         agrees to the new numbers (then Place again); declineChanges() takes those picks off
      placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
                              'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
      answerOffer(accept)     a live bet held on a worse price (phase 'oddsChanged', ticket has a betId)
@@ -159,6 +159,11 @@ export function acceptChanges() {
     pick.seenLine = line;
     pick.seenPrice = price;
   }
+}
+
+/** no to the new numbers: the picks they are on leave the slip */
+export function declineChanges() {
+  for (const {key, change} of slipView().picks) if (change?.needsAccept) removePick(key);
 }
 
 /** the same pick today: a pregame line that has gone live is found under its live market */

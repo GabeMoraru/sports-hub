@@ -117,7 +117,7 @@ try {
   // ---- the sample plays on: a live game ends and its bets settle
   await setPace(page, 0.01);
   await until(page, () =>
-    T.hub.myBets.some((bet) => bet.id.endsWith('.live-chiefs') && ['won', 'lost', 'push'].includes(bet.status)),
+    T.hub.myBets.some((bet) => bet.id.includes('.live-chiefs.') && ['won', 'lost', 'push'].includes(bet.status)),
   );
   noErrors(page, 'mid season');
   const prices = () =>

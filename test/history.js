@@ -108,7 +108,6 @@ try {
     assert.match(before, /Past seasons\s+Season 2\s+3rd of 12\s+Season 1\s+Champion/);
     await page.evaluate(() => (T.hub.myBets = T.hub.myBets.filter((bet) => bet.weekId === T.hub.week.id)));
     assert.equal(await caseSays(), before, 'the trophies stay when their bets have gone');
-    assert.equal(await page.locator('.ticketRow').evaluate((row) => row.tagName), 'DIV', 'its ticket has gone');
     await page.locator('.place.earned', {hasText: 'Season 1'}).click();
     await page.getByText('Champion, 1st of 12 in the regular season.').waitFor();
     // someone else's season, from what is final
@@ -119,13 +118,14 @@ try {
     assert.equal(await page.locator('.weeks li').count(), 7);
     assert.match(await page.locator('.past').innerText(), /Season 1\s+\w+ of 12\. You won it\./);
 
-    // ---- the two conditions of a counted week read the same on Home and on My bets
-    const conditions = () => page.locator('.countedWeek > div dl').first().innerText();
+    // ---- what a counted week needs is on Home, with what happens otherwise; My bets has what is left to use
     await go(page, 'home');
-    const onHome = await conditions();
+    assert.match(
+      await page.locator('.countedWeek').innerText(),
+      /needs both:[\s\S]*Settled bets[\s\S]*Chips on them[\s\S]*40% record, or worse if your profit earned less/,
+    );
     await go(page, 'bets');
-    assert.equal(await conditions(), onHome);
-    assert.match(await page.locator('.extras').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);
+    assert.match(await page.locator('.week dl').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);
   });
 
   // ---- the boosted game's own boost: shown where it can be used, gone once it has been

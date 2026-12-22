@@ -7,7 +7,7 @@
   import {reorder} from '../../../kit/transitions.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {ordinal, signed} from './times.ts';
+  import {ordinal, signed} from '../figures.ts';
 
   let {rows, isBettingOpen, isPosting}: {rows: StandingRow[] | null; isBettingOpen: boolean; isPosting: boolean} =
     $props();

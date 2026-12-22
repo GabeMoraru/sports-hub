@@ -2,6 +2,8 @@
      there is no WebGL. Push up for more, pull back for less; pushed to the end it is every chip. `onstake` gets the new
      stake; the exact number is written on the ticket. It fills its parent. -->
 <script lang="ts">
+  import {fade} from 'svelte/transition';
+  import {REDUCED_FADE_MS} from '../../kit/motion.ts';
   import Stage from '../../kit/stage/Stage.svelte';
   import {MIN_STAKE} from '../../model/limits.ts';
   import type {CounterValues} from '../scenes/counter.ts';
@@ -14,6 +16,9 @@
     isLocked = false,
     onstake,
   }: {bankroll: number; stake: number; isLocked?: boolean; onstake: (chips: number) => void} = $props();
+
+  /** where the scene draws the line, from the top; null: no scene yet */
+  let lineAt = $state<number | null>(null);
 
   const STEP = 5;
   /** the share of the lane's height a finger travels from nothing to everything */
@@ -83,7 +88,10 @@
   onkeydown={key}
 >
   <Stage
-    scene={() => import('../scenes/counter.ts').then((module) => ({default: module.counterScene(link)}))}
+    scene={() =>
+      import('../scenes/counter.ts').then((module) => ({
+        default: module.counterScene(link, (share) => (lineAt = share)),
+      }))}
     label="Your chips on the counter"
   >
     {#snippet fallback()}
@@ -94,6 +102,9 @@
       </div>
     {/snippet}
   </Stage>
+  {#if lineAt !== null && !stake && !isLocked}
+    <span class="hint" style:top="{lineAt * 100}%" transition:fade={{duration: REDUCED_FADE_MS}}>Push to bet</span>
+  {/if}
 </div>
 
 <style>
@@ -111,6 +122,14 @@
   }
   .locked {
     cursor: default;
+  }
+  .hint {
+    position: absolute;
+    left: var(--page-gutter);
+    translate: 0 calc(-100% - 5px);
+    font: var(--font-caption);
+    color: var(--color-text-muted);
+    pointer-events: none;
   }
   .stageFallback {
     display: flex;

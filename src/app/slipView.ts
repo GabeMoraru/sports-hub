@@ -1,8 +1,17 @@
 /* What the slip shows, worked out from the slip and the hub. Every number and refusal comes from src/model/: this only
    asks. */
 import {decideBet, marketRefusal} from '../model/betting.ts';
+import {parlayInWords, pickInWords} from '../model/betWords.ts';
 import {gameLabel, selectionLabel} from '../model/labels.ts';
-import {allInsLeft, areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft} from '../model/limits.ts';
+import {
+  allInsLeft,
+  areOpposite,
+  boostsLeft,
+  boostsLeftOn,
+  isBroke,
+  isGameBoostLeft,
+  roomOnGame,
+} from '../model/limits.ts';
 import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} from '../model/odds.ts';
 import type {Bet, Game, Market} from '../model/types.ts';
 import type {PlaceBetInput} from './hubSource.ts';
@@ -35,14 +44,26 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets:
   const gameId = pick.marketId.split(':')[0];
   const refusal = hub.week ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
   const isQuiet = refusal === 'marketSuspended' && market?.phase === 'live' && !!hub.quietLive[gameId];
+  const label =
+    market && game
+      ? selectionLabel({kind: market.kind, side: pick.side, line, prop: market.prop}, game)
+      : 'Line closed';
   return {
     key: pick.key,
     marketId: pick.marketId,
     side: pick.side,
-    label:
+    label,
+    words:
       market && game
-        ? selectionLabel({kind: market.kind, side: pick.side, line, prop: market.prop}, game)
-        : 'Line closed',
+        ? pickInWords({
+            marketKind: market.kind,
+            side: pick.side,
+            line,
+            prop: market.prop,
+            league: game.league,
+            label,
+          })
+        : null,
     gameLabel: game ? gameLabel(game) : '',
     isLive: market?.phase === 'live',
     line,
@@ -181,6 +202,12 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
       (opposite ? CALL_MESSAGES.bothSides : null) ??
       (slip.mode === 'parlay' && slip.picks.length > 1 && !canParlay ? CALL_MESSAGES.sameGameParlay : null) ??
       (hasStakes ? refusalOf(slip, units, context) : null));
+  const isPractice = isBroke(hub.chips ?? 0, weekBets);
+  const sameKindBets = weekBets.filter((bet) => bet.isPractice === isPractice);
+  const rooms = picks.map(({marketId, isLive}) => ({
+    chips: roomOnGame(sameKindBets, marketId.split(':')[0], isLive),
+    isLive,
+  }));
   const isOpen = phase === 'editing' || phase === 'rejected';
   const isOut = hub.isOffline && isOpen;
   const message = isOut ? OFFLINE_SLIP : ticketCode ? CALL_MESSAGES[ticketCode] : isOpen ? blocker : null;
@@ -196,6 +223,15 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     canBoost: units.length > 0 && !isParlay && picks.some((pick) => pick.canBoost),
     boostsLeft: boostsLeft(weekBets, hub.week?.boostedGameId ?? null),
     canAllIn: units.length === 1 && (hub.chips ?? 0) > 0 && allInsLeft(weekBets) > 0,
+    words:
+      units.length > 1
+        ? 'Each pick is a bet of its own.'
+        : !units.length
+          ? null
+          : isParlay
+            ? parlayInWords(picks.length)
+            : picks[0].words,
+    room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
     message,
     canPlace: isOpen && hasStakes && blocker === null && !isOut && hub.status === 'ready',
     needsAccept,

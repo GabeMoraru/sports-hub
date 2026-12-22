@@ -4,10 +4,10 @@
   import {reveal} from '../../../kit/transitions.ts';
   import {betReason} from '../../../model/reasons.ts';
   import type {Bet} from '../../../model/types.ts';
-  import {signed} from '../home/times.ts';
   import LampDigits from '../LampDigits.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import {profitOf} from './revealMoments.ts';
+  import {signed} from '../figures.ts';
 
   let {bets}: {bets: Bet[]} = $props();
 

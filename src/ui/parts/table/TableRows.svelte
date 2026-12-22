@@ -1,6 +1,6 @@
 <!-- The board both tables are posted on: a head of column names, then a row per member that opens them. Rows travel
      when places change. My row stays in sight: it holds at the top or the foot of the screen when the list scrolls past
-     it. `lineAfter`: draws the playoff line under that many rows. `columns`: the grid the head and every row share. -->
+     it. `lineAfter`: draws the playoff cutoff under that many rows. `columns`: the grid the head and every row share. -->
 <script lang="ts" generics="Row extends {memberId: string}">
   import type {Snippet} from 'svelte';
   import {hub} from '../../../app/hub.svelte.ts';
@@ -29,7 +29,7 @@
   type Entry = {key: string; row: Row | null; index: number};
   const entries = $derived.by(() => {
     const all: Entry[] = rows.map((row, index) => ({key: row.memberId, row, index}));
-    if (lineAfter !== null) all.splice(lineAfter, 0, {key: 'playoff line', row: null, index: -1});
+    if (lineAfter !== null) all.splice(lineAfter, 0, {key: 'playoff cutoff', row: null, index: -1});
     return all;
   });
   const open = (memberId: string) =>
@@ -47,7 +47,7 @@
         {#if row}
           <button onclick={() => open(row.memberId)} aria-label={labelOf(row)}>{@render rowContent(row, index)}</button>
         {:else}
-          <span>Playoff line</span><span class="lineLabel">{lineLabel}</span>
+          <span>Playoff cutoff</span><span class="lineLabel">{lineLabel}</span>
         {/if}
       </li>
     {/each}

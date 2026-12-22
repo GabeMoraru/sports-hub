@@ -1,7 +1,6 @@
 /* What a ticket says, in the words and numbers it prints: from a placed bet, or from a slip still being filled. */
 import {formatPrice, formatSpread, parlayPrice} from '../../model/odds.ts';
 import type {SlipView} from '../../app/betSlip.svelte.ts';
-import type {KeptBet} from '../../model/honours.ts';
 import type {Bet, BetLeg, MarketKind, SelectionSide} from '../../model/types.ts';
 
 export type TicketState = 'draft' | 'pending' | 'open' | 'won' | 'lost' | 'push' | 'void';
@@ -43,6 +42,18 @@ export const stateOfBet = (bet: Pick<Bet, 'status'>): TicketState => {
   return bet.status === 'rejected' ? 'void' : bet.status;
 };
 
+/** the one name of a live bet the book has not placed yet, wherever it shows */
+export const HELD_WORDS = 'Held, not placed yet';
+
+/** what a ticket's money says on one line: "150 to win 132" while it can win, then what became of it */
+export function moneyOf({state, stake, figure}: Pick<TicketPrint, 'state' | 'stake' | 'figure'>): string {
+  const chips = (count: number) => count.toLocaleString('en-US');
+  if (state === 'won') return `Paid ${chips(figure)}`;
+  if (state === 'lost') return `${chips(stake)} bet`;
+  if (state === 'push' || state === 'void') return `${chips(stake)} returned`;
+  return `${chips(stake)} to win ${chips(figure)}`;
+}
+
 const FIGURE_LABELS: Record<TicketState, string> = {
   draft: 'To win',
   pending: 'To win',
@@ -83,22 +94,6 @@ export function printOfBet(bet: Pick<Bet, 'id' | 'legs' | 'stake' | 'payout' | '
   };
 }
 
-/** a winner from the season's history, which may have left the phone */
-export function printOfKept({id, picks, gameLabel, price, stake, payout}: KeptBet): TicketPrint {
-  const isParlay = picks.length > 1;
-  return {
-    pick: isParlay ? `${picks.length}-leg parlay` : picks[0],
-    price: formatPrice(price),
-    detail: isParlay ? picks.join(', ') : gameLabel,
-    serial: serialOf({id}),
-    code: '',
-    stake,
-    figure: payout,
-    figureLabel: FIGURE_LABELS.won,
-    state: 'won',
-  };
-}
-
 /** "-3.5 -110": a pick's numbers as one line, for "was …" */
 export const numbersOf = (kind: MarketKind, line: number | null, price: number) =>
   [line === null ? '' : kind === 'spread' ? formatSpread(line) : String(line), formatPrice(price)]
@@ -118,12 +113,12 @@ export function printOfSlip(view: SlipView, kindOf: (marketId: string) => Market
     price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
     detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),
     previousPrice: isMoved ? numbersOf(kind, first.change!.line, first.change!.price) : undefined,
-    serial: view.phase === 'accepted' ? 'Placed' : view.phase === 'pending' ? 'On hold' : 'Not placed',
+    serial: view.phase === 'accepted' ? 'Placed' : 'Not placed',
     code: isSingle ? codeOf(kind, first.side) : String(view.picks.length),
     stake: view.totalStake,
     figure: view.toWin,
     figureLabel: 'To win',
-    state: view.phase === 'pending' ? 'pending' : 'draft',
+    state: 'draft',
     stamp: view.phase === 'accepted' ? 'PLACED' : undefined,
   };
 }

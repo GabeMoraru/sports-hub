@@ -1,4 +1,5 @@
-<!-- One thing a member did: who, what, when; how people reacted; and Tail, which puts the same pick on my slip. My
+<!-- One thing a member did, with Tail beside it, which puts the same pick on my slip. Under it, when, the reactions
+     people gave, and React for the rest of them. My
      reaction shows at once and goes back if the server refuses it. -->
 <script lang="ts">
   import {slip, tail} from '../../../app/betSlip.svelte.ts';
@@ -6,7 +7,7 @@
   import {callMessage, hub, memberById, react} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
-  import {fold, pulse} from '../../../kit/transitions.ts';
+  import {fold, popIn, popOut, pulse, reorder} from '../../../kit/transitions.ts';
   import type {FeedItem, Reaction} from '../../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {timeAgo} from './times.ts';
@@ -36,11 +37,15 @@
   const countOf = (reaction: Reaction) =>
     (item.reactions[reaction]?.length ?? 0) - Number(has(reaction)) + Number(mine === reaction);
 
+  /** all four to choose from; otherwise only the ones someone gave */
+  let isChoosing = $state(false);
+  const shown = $derived(REACTIONS.filter(([reaction]) => isChoosing || countOf(reaction) > 0));
   let problem = $state('');
   async function choose(reaction: Reaction) {
     haptic();
     const next = mine === reaction ? null : reaction;
     asked = next;
+    isChoosing = false;
     problem = '';
     try {
       await react(item.id, next);
@@ -60,35 +65,43 @@
 </script>
 
 <article class="item">
-  <button
-    class="who"
-    aria-label="{name}: see their page"
-    onclick={() => navigator.push({screen: 'member', memberId: item.memberId})}
-  >
-    <span class="text"><strong>{name}</strong> {text}</span>
+  <div class="line">
+    <button
+      class="who"
+      aria-label="{name} {text}: see their page"
+      onclick={() => navigator.push({screen: 'member', memberId: item.memberId})}
+    >
+      <span class="text"><strong>{name}</strong> {text}</span>
+      {#if legs}<span class="legs">{legs}</span>{/if}
+    </button>
+    {#if isTailable}
+      <button class="tail" onclick={tailIt} {@attach pulse(isTailed)}>
+        {#if isTailed}<Icon name="check" />On your slip{:else}<Icon name="plus" />Tail{/if}
+      </button>
+    {/if}
+  </div>
+  <div class="line">
     <span class="when">{timeAgo(item.at, now)}</span>
-    {#if legs}<span class="legs">{legs}</span>{/if}
-  </button>
-  <div class="actions">
     <div class="reactions" role="group" aria-label="Reactions">
-      {#each REACTIONS as [reaction, label] (reaction)}
+      {#each shown as [reaction, label] (reaction)}
         {const count = $derived(countOf(reaction))}
         <button
           class={['reaction', mine === reaction && 'mine']}
           aria-label="{label}, {count}"
           aria-pressed={mine === reaction}
           onclick={() => choose(reaction)}
+          in:popIn
+          out:popOut
+          animate:reorder
           {@attach pulse(mine === reaction)}
         >
           <Icon name={reaction} /><span class="count">{count || ''}</span>
         </button>
       {/each}
-    </div>
-    {#if isTailable}
-      <button class="tail" onclick={tailIt} {@attach pulse(isTailed)}>
-        {#if isTailed}<Icon name="check" />On your slip{:else}<Icon name="plus" />Tail{/if}
+      <button class="reaction" aria-expanded={isChoosing} onclick={() => (isChoosing = !isChoosing)}>
+        <span {@attach pulse(isChoosing)}>{isChoosing ? 'Close' : 'React'}</span>
       </button>
-    {/if}
+    </div>
   </div>
   {#if problem}<p class="problem" role="alert" transition:fold>{problem}</p>{/if}
 </article>
@@ -98,11 +111,17 @@
     padding: 6px 0 2px;
     box-shadow: var(--shadow-groove);
   }
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
   .who {
+    flex: 1;
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 2px var(--space-3);
-    width: 100%;
+    gap: 2px;
+    min-width: 0;
     min-height: var(--tap-min);
     align-content: center;
     padding: 0;
@@ -128,20 +147,9 @@
     font: var(--font-caption);
     color: var(--color-text-muted);
   }
-  .when {
-    padding-top: 3px;
-  }
-  .legs {
-    grid-column: 1 / -1;
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-left: calc(var(--space-2) * -1);
-  }
   .reactions {
     display: flex;
+    margin-right: calc(var(--space-2) * -1);
   }
   .reaction,
   .tail {
@@ -160,8 +168,7 @@
       background-color var(--duration-fast) var(--ease-out);
   }
   .reaction {
-    justify-content: flex-start;
-    min-width: 50px;
+    min-width: var(--tap-min);
     padding: 0 var(--space-2);
   }
   .reaction:active,
@@ -181,6 +188,7 @@
     display: none;
   }
   .tail {
+    flex: none;
     padding: 0 var(--space-3);
     background: var(--color-surface-raised);
     font: var(--font-callout);

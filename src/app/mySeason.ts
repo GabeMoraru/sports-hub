@@ -1,19 +1,9 @@
 /* My week and my season as the screens show them, read from the hub and worked out by src/model/. Call inside $derived. */
-import {
-  bestWin,
-  betRecord,
-  pastSeasons,
-  playoffHonours,
-  seasonHonours,
-  seasonWeeks,
-  settledWeek,
-} from '../model/honours.ts';
+import {betRecord, pastSeasons, playoffHonours, seasonHonours, seasonWeeks, settledWeek} from '../model/honours.ts';
 import {allInsLeft, boostsLeft, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
-import {relabel} from '../model/labels.ts';
-import {payoutOf} from '../model/odds.ts';
 import {isBetLive, nextStart} from '../model/progress.ts';
-import {isCountedWeek} from '../model/season.ts';
-import type {Bet, Game} from '../model/types.ts';
+import {canWeekCount, isCountedWeek} from '../model/season.ts';
+import type {Game} from '../model/types.ts';
 import {gameById, hub} from './hub.svelte.ts';
 import {MY_BETS_LIMIT} from './hubSource.ts';
 import {KEPT_BETS} from './lastSeen.svelte.ts';
@@ -35,6 +25,9 @@ export function myWeek() {
   const open = weekBets.filter((bet) => isUnsettled(bet) && !bet.isPractice);
   const summary = settledWeek(memberId, week.id, weekBets);
   const isHeld = isMyWeekHeld();
+  const isOut = !isHeld && isOutOfChips();
+  const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
+  const more = {openBets: open.length, openChips: chipsInPlay, canBetMore: week.status === 'open' && !isOut};
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,
@@ -42,12 +35,13 @@ export function myWeek() {
     profit: isHeld ? null : summary.profit,
     isHeld,
     isCounted: isCountedWeek(summary),
+    canCount: canWeekCount(summary, more),
     openBets: open.length,
-    chipsInPlay: open.reduce((sum, bet) => sum + bet.stake, 0),
+    chipsInPlay,
     boostsLeft: boostsLeft(weekBets, boostedGameId),
     isGameBoostLeft: isGameBoostLeft(weekBets, boostedGameId),
     allInsLeft: allInsLeft(weekBets),
-    isOut: !isHeld && isOutOfChips(),
+    isOut,
   };
 }
 
@@ -113,7 +107,6 @@ export function seasonOf(memberId: string | null) {
     isHeld: weeks.some((one) => one.isHeld),
     weeks,
     bets: betRecord(weeks),
-    bestWin: bestWin(weeks),
     honours: seasonHonours(weeks, playoffHonours(memberId, bracket ?? [])),
     past: pastSeasons(history, week.seasonId),
   };
@@ -122,23 +115,3 @@ export const mySeason = () => seasonOf(hub.memberId);
 
 export const standingOf = (memberId: string | null) =>
   hub.standings?.find((standing) => standing.memberId === memberId) ?? null;
-
-/** what a live bet held on changed odds would become */
-export function offeredTerms(bet: Bet) {
-  if (!bet.offer) return null;
-  const {legs} = bet.offer;
-  const payout = payoutOf(
-    bet.stake,
-    legs.map((leg) => leg.price),
-    bet.boostPercent,
-  );
-  return {
-    legs: legs.map((leg, index) => ({
-      ...leg,
-      label: relabel(bet.legs[index], leg.line),
-      before: bet.legs[index],
-    })),
-    toWin: payout - bet.stake,
-    expiresAt: bet.offer.expiresAt,
-  };
-}

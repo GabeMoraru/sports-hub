@@ -4,7 +4,8 @@ import type {WeekSummary} from './settlement.ts';
 import type {HeadToHead, PlayoffMatch, Standing, Tier, WeekResult} from './types.ts';
 
 export const REGULAR_WEEKS = 7;
-const FORFEIT_SHARE = 0.4;
+/** what a missed week is worth, and the most a short one can be */
+export const FORFEIT_SHARE = 0.4;
 
 type Record3 = Pick<WeekResult, 'wins' | 'losses' | 'ties'>;
 
@@ -35,6 +36,13 @@ function weekShare(result: WeekResult): number {
 export function isCountedWeek({settledBets, settledChips}: Pick<WeekSummary, 'settledBets' | 'settledChips'>): boolean {
   return settledBets >= BETS_FOR_A_COUNTED_WEEK && settledChips >= CHIPS_FOR_A_COUNTED_WEEK;
 }
+
+/** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
+export const canWeekCount = (
+  {settledBets, settledChips}: Pick<WeekSummary, 'settledBets' | 'settledChips'>,
+  {openBets, openChips, canBetMore}: {openBets: number; openChips: number; canBetMore: boolean},
+): boolean =>
+  canBetMore || isCountedWeek({settledBets: settledBets + openBets, settledChips: settledChips + openChips});
 
 /**
  * Everyone against everyone whose week counts, by the week's profit. One summary per member, zeros for one who did not

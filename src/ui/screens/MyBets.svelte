@@ -9,15 +9,18 @@
   import type {Bet} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
+  import HeldBet from '../parts/HeldBet.svelte';
+  import {heldStateOf} from '../parts/heldBets.ts';
   import OpenTicket from '../parts/mine/OpenTicket.svelte';
-  import {signed} from '../parts/mine/progressWords.ts';
   import WeekPanel from '../parts/mine/WeekPanel.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
+  import {createTicker} from '../parts/ticker.svelte.ts';
   import {openTicket} from '../sheets/index.ts';
+  import {signed} from '../parts/figures.ts';
 
   let tab = $state<'open' | 'settled'>('open');
   const open = $derived(myOpenBets());
@@ -26,11 +29,17 @@
   const isOut = $derived(!!myWeek()?.isOut);
   const isHeld = $derived(!!myWeek()?.isHeld);
   const waiting = $derived(unseenResults().length);
+  const ticker = createTicker(1000);
+  /** an answer wanted first, then the ones the book still holds */
+  const held = $derived(
+    [...open.offers, ...open.held].flatMap((bet) => {
+      const state = heldStateOf(bet, false, ticker.now);
+      return state ? [{bet, state}] : [];
+    }),
+  );
   const openCount = $derived(open.offers.length + open.held.length + open.live.length + open.upcoming.length);
   const sections = $derived(
     [
-      {title: 'Needs your answer', bets: open.offers},
-      {title: 'Being placed', bets: open.held},
       {title: 'Live now', bets: open.live},
       {title: 'Still to come', bets: open.upcoming},
     ].filter((section) => section.bets.length),
@@ -83,6 +92,16 @@
     </div>
   {:else if tab === 'open'}
     <div class="panel" {...tabPanel('tickets', tab)} in:rise>
+      {#if held.length}
+        <section transition:fold>
+          <SectionHeading title="Not placed yet" />
+          <ul>
+            {#each held as { bet, state } (bet.id)}
+              <li transition:fold><HeldBet {bet} {state} now={ticker.now} /></li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       {#each sections as { title, bets } (title)}
         <section transition:fold>
           <SectionHeading {title} />
@@ -93,7 +112,9 @@
           </ul>
         </section>
       {:else}
-        {#if isOut}
+        {#if held.length}
+          <!-- nothing more to say -->
+        {:else if isOut}
           <EmptyState title="No open tickets" text="That’s your week. How each ticket went is under Settled." />
         {:else if isHeld}
           <EmptyState title="No open tickets" text="Your results are in. See how they went first." />

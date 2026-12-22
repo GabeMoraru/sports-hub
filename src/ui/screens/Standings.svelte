@@ -1,15 +1,15 @@
-<!-- Standings: this week's table (live, by what may be seen) and the season's, with the playoff line. When betting closes,
-     everyone's bankroll turns over at once and the places follow: the week's one shared reveal, watched once. -->
+<!-- Standings: this week's table (live, by what may be seen) and the season's, with the playoff cutoff. When betting closes,
+     everyone's profit turns over at once and the places follow: the week's one shared reveal, watched once. -->
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
   import {
     areBankrollsWaiting,
     isBettingClosed,
     markBankrollsWatched,
+    profitIn,
     standingsView,
     weekRows,
   } from '../../app/table.svelte.ts';
-  import {shownChips} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {arrive, DURATION} from '../../kit/motion.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
@@ -58,10 +58,10 @@
   const rows = $derived(weekRows(isClosed));
   const table = $derived(seasonTable(hub.standings ?? []));
   const isLoading = $derived(hub.week === undefined || !hub.members || !hub.standings);
-  const chipsOf = (memberId: string) => {
-    if (memberId === hub.memberId) return shownChips();
-    return isClosed || areTurned ? (hub.bankrolls[memberId] ?? null) : null;
-  };
+  // the middle of the reveal: the flaps have turned, the places not yet
+  const turnedRows = $derived(isClosed ? rows : weekRows());
+  const profitOf = (memberId: string) =>
+    memberId === hub.memberId || isClosed || areTurned ? profitIn(turnedRows, memberId) : null;
   const enter = (panel: HTMLElement) => {
     arrive(panel, [{opacity: 0, transform: 'translateY(8px)'}, {}], DURATION.base);
   };
@@ -69,7 +69,7 @@
 
 <TabScreen tab="standings" title="Standings">
   {#snippet actions()}
-    <button class="barButton" aria-label="How the table works" onclick={openScoring}><Icon name="help" /></button>
+    <button class="barButton" aria-label="How the season works" onclick={openScoring}><Icon name="help" /></button>
   {/snippet}
   {#if hub.week === null}
     <EmptyState title="The season hasn’t started" text="The table opens with the first week." />
@@ -92,7 +92,7 @@
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
             {#if hub.week?.stage === 'playoffs'}<BracketLink />{/if}
-            <WeekTable {rows} {chipsOf} {isClosed} />
+            <WeekTable {rows} {profitOf} {isClosed} />
           {:else}
             <SeasonPlace {table} />
             <BracketLink />

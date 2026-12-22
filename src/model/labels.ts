@@ -26,6 +26,12 @@ export function statNoun(stat: PropStat, value: number): string {
   return value === 1 ? noun.replace(/s$/, '') : noun;
 }
 
+/** what a game is scored in */
+export const scoringUnit = ({league}: Pick<BetLeg, 'league'>) => (league === 'mlb' ? 'run' : 'point');
+/** the smallest whole number past a line, and the largest one short of it */
+export const firstOver = (line: number) => Math.floor(line) + 1;
+export const lastUnder = (line: number) => Math.ceil(line) - 1;
+
 export interface LabelParts {
   kind: MarketKind;
   side: SelectionSide;

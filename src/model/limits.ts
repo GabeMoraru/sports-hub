@@ -77,6 +77,15 @@ export function chipsOnGame(weekBets: readonly Bet[], gameId: string): {all: num
   return {all, live};
 }
 
+/**
+ * What one more bet may still put on a game before its limit. `sameKindBets`: the week's practice bets, or its counted
+ * ones: the two never share a limit. An All In has only the live limit.
+ */
+export function roomOnGame(sameKindBets: readonly Bet[], gameId: string, isLive: boolean): number {
+  const {all, live} = chipsOnGame(sameKindBets, gameId);
+  return Math.max(0, Math.min(GAME_LIMIT - all, isLive ? LIVE_GAME_LIMIT - live : GAME_LIMIT));
+}
+
 /** stats that are part of another: a player cannot pass the small line without nearing the big one */
 const PARTS_OF: Partial<Record<PropStat, readonly PropStat[]>> = {
   pointsReboundsAssists: ['points', 'rebounds', 'assists', 'threes'],

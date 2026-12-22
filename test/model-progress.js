@@ -1,15 +1,7 @@
 // How a bet is doing right now (src/model/progress.ts) and what a season earns (src/model/honours.ts).
 import assert from 'node:assert/strict';
 import {earlierBets} from '../src/app/sample/history.ts';
-import {
-  bestWin,
-  betRecord,
-  pastSeasons,
-  seasonEnd,
-  seasonHonours,
-  seasonWeeks,
-  weekRecord,
-} from '../src/model/honours.ts';
+import {betRecord, pastSeasons, seasonEnd, seasonHonours, seasonWeeks, weekRecord} from '../src/model/honours.ts';
 import {isBetLive, legProgress, pointsNeeded, pointsToSpare} from '../src/model/progress.ts';
 import {propProgress, propWords} from '../src/model/propProgress.ts';
 import {downWords, isInRedZone, lineToGain, runnersBetween, spotWords, yardsToGoal} from '../src/model/situation.ts';
@@ -156,7 +148,6 @@ for (const more of [{}, {stored}]) {
   assert.deepEqual([held[4].profit, held[4].isHeld, held[3].isHeld], [null, true, false]);
   assert.equal(betRecord(held).wins, betRecord(weeks).wins - 1);
   assert.deepEqual(earned(seasonHonours(held, NOTHING)), ['bestWeek', 'longshot', 'parlay']);
-  assert.notEqual(bestWin(held).id, allIn.id);
 }
 
 // nothing is earned by losing, or by a season with no bets

@@ -14,14 +14,14 @@
   import FinalLines from '../parts/game/FinalLines.svelte';
   import GameLines from '../parts/game/GameLines.svelte';
   import GameTicket from '../parts/game/GameTicket.svelte';
-  import HeldBet from '../parts/game/HeldBet.svelte';
+  import HeldBet from '../parts/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
   import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
-  import {heldStateOf, type HeldState} from '../parts/game/heldBets.ts';
+  import {heldStateOf, type HeldState} from '../parts/heldBets.ts';
   import {offeredProps} from '../parts/game/propsView.ts';
-  import {createTicker} from '../parts/game/ticker.svelte.ts';
+  import {createTicker} from '../parts/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
@@ -93,7 +93,9 @@
         <GameLines {game} />
       {/if}
 
-      {#each held as { bet, state } (bet.id)}<HeldBet {bet} {state} now={ticker.now} />{/each}
+      {#each held as { bet, state } (bet.id)}
+        <div class="held" transition:fold><HeldBet {bet} {state} now={ticker.now} /></div>
+      {/each}
 
       <div class="tabs">
         <TabStrip
@@ -143,6 +145,9 @@
 {/key}
 
 <style>
+  .held {
+    padding-top: var(--space-3);
+  }
   .news {
     padding-top: var(--space-3);
     font: var(--font-callout);

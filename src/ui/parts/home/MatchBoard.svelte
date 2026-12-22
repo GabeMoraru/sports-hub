@@ -4,7 +4,7 @@
   import {navigator} from '../../../app/navigation.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {signed} from './times.ts';
+  import {signed} from '../figures.ts';
 
   let {match, isPosting}: {match: MyMatch; isPosting: boolean} = $props();
 

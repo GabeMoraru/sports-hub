@@ -1,9 +1,9 @@
 /* Live bets that are not placed yet, or were just answered: which to show on the game, and their numbers. The hold and
    the payout are the model's. */
-import {holdEndsAt} from '../../../model/liveHold.ts';
-import {relabel} from '../../../model/labels.ts';
-import {formatPrice, payoutOf} from '../../../model/odds.ts';
-import type {Bet} from '../../../model/types.ts';
+import {holdEndsAt} from '../../model/liveHold.ts';
+import {relabel} from '../../model/labels.ts';
+import {formatPrice, payoutOf} from '../../model/odds.ts';
+import type {Bet} from '../../model/types.ts';
 
 /** how long an answer stays up */
 const ANSWER_SHOWN_MS = 12_000;
