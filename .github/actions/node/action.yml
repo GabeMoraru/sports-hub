@@ -1,5 +1,5 @@
 # Node 24 and node_modules. node_modules is cached whole, keyed on the exact Node version and package-lock.json,
-# so a hit skips npm ci. PR runs can only read main's caches: deploy.yml saves them there after each push to main.
+# so a hit skips npm ci. PR runs can only read main's caches: warm-caches.yml saves them there after each push to main.
 name: Node and dependencies
 description: Node 24 with node_modules restored from cache, npm ci on a miss
 runs:

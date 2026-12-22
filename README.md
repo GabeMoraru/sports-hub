@@ -1,8 +1,8 @@
 # Sports Hub
 
 A base for iPhone Home Screen web apps: Svelte 5, Vite and TypeScript, with three.js for 3D, optional Firebase sign-in
-and sync, a motion system whose every tap is tested to animate, and a CI that merges and deploys a passing PR by itself.
-Started from a copy of base-ios-web-app; standalone since. Published to GitHub Pages.
+and sync, a motion system whose every tap is tested to animate, and a CI that merges a passing PR by itself.
+Started from a copy of base-ios-web-app; standalone since. Published to Firebase Hosting.
 
 ## What you get
 
@@ -40,5 +40,5 @@ npm run assets                   # icons, launch screens and the link's picture 
 | `test/`                         | Playwright and Node suites; `support/` harness, scenes, CI groups           |
 
 Changes land through pull requests: CI runs `npm run check` and the tests in parallel jobs; a passing PR by the owner
-merges itself, and the merge publishes CI's build to GitHub Pages (Settings › Pages › Source: GitHub Actions).
+merges itself. A merge publishes nothing: `npm run deploy:server` puts the site and server on Firebase (BACKEND.md).
 Agents: CLAUDE.md (and CLAUDE-KIT.md, which it imports).
