@@ -1,12 +1,15 @@
 /* Plays a bet's moments on the app's paced clock. `finish()` goes straight to the end; `isStill` starts there (a result
    seen before, or reduced motion). */
+import {untrack} from 'svelte';
 import {reducedMotion} from '../../../kit/motion.ts';
 import {afterPaced} from '../../../kit/pace.svelte.ts';
 import type {Bet} from '../../../model/types.ts';
+import {isPhotoFinish, legCover} from '../../../model/legCover.ts';
+import {gameById} from '../../../app/hub.svelte.ts';
 import {momentsOf} from './revealMoments.ts';
 
 export function createReveal(bet: Bet, {isStill}: {isStill: boolean}) {
-  const moments = momentsOf(bet);
+  const moments = momentsOf(bet, (leg) => isPhotoFinish(legCover(leg, gameById(leg.gameId))));
   const last = moments.length - 1;
   let at = $state(isStill || reducedMotion.matches ? last : 0);
   let wasCutShort = $state(false);
@@ -20,6 +23,8 @@ export function createReveal(bet: Bet, {isStill}: {isStill: boolean}) {
   };
   return {
     bet,
+    /** it started at its end: nothing on it moves */
+    startsAtEnd: untrack(() => at === last),
     get moment() {
       return moments[at];
     },

@@ -4,14 +4,14 @@
   import {reveal} from '../../../kit/transitions.ts';
   import {betReason} from '../../../model/reasons.ts';
   import type {Bet} from '../../../model/types.ts';
+  import {betProfit} from '../../../model/winSize.ts';
   import LampDigits from '../LampDigits.svelte';
   import {printOfBet} from '../ticketPrint.ts';
-  import {profitOf} from './revealMoments.ts';
   import {signed} from '../figures.ts';
 
   let {bets}: {bets: Bet[]} = $props();
 
-  const net = $derived(bets.filter((bet) => !bet.isPractice).reduce((sum, bet) => sum + profitOf(bet), 0));
+  const net = $derived(bets.filter((bet) => !bet.isPractice).reduce((sum, bet) => sum + betProfit(bet), 0));
   const count = (status: Bet['status']) => bets.filter((bet) => bet.status === status).length;
   const returned = $derived(bets.length - count('won') - count('lost'));
   const summary = $derived(
@@ -23,7 +23,7 @@
       .filter(Boolean)
       .join(', '),
   );
-  const amountOf = (bet: Bet) => (bet.status === 'won' || bet.status === 'lost' ? signed(profitOf(bet)) : 'Returned');
+  const amountOf = (bet: Bet) => (bet.status === 'won' || bet.status === 'lost' ? signed(betProfit(bet)) : 'Returned');
 </script>
 
 <div class="tally">

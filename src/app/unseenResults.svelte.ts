@@ -8,6 +8,7 @@
 import {untrack} from 'svelte';
 import {persisted} from '../kit/persisted.svelte.ts';
 import {loadSaved, storageKey} from '../kit/storage.ts';
+import {chipsReturned} from '../model/settlement.ts';
 import type {Bet, FeedItem} from '../model/types.ts';
 import {hub} from './hub.svelte.ts';
 
@@ -62,6 +63,18 @@ export const isMySeasonHeld = () =>
 
 /** my bankroll as every screen but the bet slip shows it; null: loading, or held back */
 export const shownChips = (): number | null => (isMyWeekHeld() ? null : hub.chips);
+
+/**
+ * My bankroll as far as I have seen results: the ones still waiting, and `unpaid` (on screen, not paid out yet), are not
+ * in it. Null while loading, and when none of the results on screen belong to this week.
+ */
+export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): number | null {
+  const isThisWeeks = (bet: Bet) => bet.weekId === hub.week?.id && !bet.isPractice;
+  if (hub.chips === null || !onScreen.some(isThisWeeks)) return null;
+  const unseen = unseenResults();
+  const waiting = [...unseen, ...unpaid.filter(({id}) => !unseen.some((bet) => bet.id === id))].filter(isThisWeeks);
+  return Math.max(0, hub.chips - waiting.reduce((sum, bet) => sum + chipsReturned(bet), 0));
+}
 
 /** the feed without news of my own bets I have not seen the end of */
 export function shownFeed(): FeedItem[] | null {

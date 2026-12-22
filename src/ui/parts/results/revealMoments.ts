@@ -1,26 +1,13 @@
-/* A settled bet's reveal as a list of moments: the finals turn up on the board, leg by leg; the ticket is stamped or
-   torn; a win is counted up on the lamps. Bigger wins get a bigger and longer count; a loss is over in two seconds.
+/* A settled bet's reveal as a list of moments: each leg's final turns up on the board while the lamps run at its line,
+   a winner's last leg held back a little longer; the ticket is stamped or torn; a win is paid out across the counter and
+   counted up on the lamps, an event on the big board first. A loss is over in about two seconds.
    Plain values: reveal.svelte.ts plays them. */
-import {BIG_WIN_PROFIT} from '../../../model/feed.ts';
 import type {Bet, BetLeg} from '../../../model/types.ts';
+import {winSizeOf, type WinSize} from '../../../model/winSize.ts';
+import {WALL_STANDS_MS} from '../../scenes/payoutTiming.ts';
 
-export type WinSize = 'small' | 'medium' | 'big';
-const MEDIUM_WIN_PROFIT = 100;
-
-export const profitOf = (bet: Pick<Bet, 'status' | 'payout' | 'stake'>) => {
-  if (bet.status === 'won') return bet.payout - bet.stake;
-  return bet.status === 'lost' ? -bet.stake : 0;
-};
-
-/** null unless it won. An All In that hits is always big; practice never is. */
-export function winSizeOf(bet: Pick<Bet, 'status' | 'payout' | 'stake' | 'isAllIn' | 'isPractice'>): WinSize | null {
-  if (bet.status !== 'won') return null;
-  if (bet.isPractice) return 'small';
-  const profit = profitOf(bet);
-  if (bet.isAllIn || profit >= BIG_WIN_PROFIT) return 'big';
-  return profit >= MEDIUM_WIN_PROFIT ? 'medium' : 'small';
-}
-export const COUNT_MS: Record<WinSize, number> = {small: 650, medium: 1150, big: 2100};
+/** how long the winnings run up; the chips land meanwhile */
+export const COUNT_MS: Record<WinSize, number> = {nod: 700, payday: 1400, event: 1700};
 
 /** the legs worth turning up: up to the one that sank it; none when the bet never stood */
 export function legsToShow(bet: Pick<Bet, 'legs' | 'status'>): BetLeg[] {
@@ -36,32 +23,53 @@ export interface RevealMoment {
   leg: number;
   isPosted: boolean;
   marked: number;
+  /** how long its final takes to turn up, the lamps at its line with it */
+  runMs: number;
   /** stamped or torn, with the reason beside it */
   isJudged: boolean;
+  /** the big board has fallen over everything */
+  isWalled: boolean;
   /** the winnings run up */
   isPaid: boolean;
 }
 
-const FIRST_LOOK_MS = 620;
-const TURN_LEG_MS = 300;
-/** until both finals have landed, and a breath */
-const FINALS_MS = 1150;
-const LATER_FINALS_MS = 900;
-const STAMP_MS = 380;
-const ENDING_MS = 620;
+const FIRST_LOOK_MS = 560;
+const NEXT_LEG_MS = 260;
+/** the last leg of a parlay, before its final: everything rides on it */
+const LAST_LEG_MS = 700;
+const RUN_MS = {leg: 560, single: 880, lastLeg: 1150};
+/** more, for a finish that was in doubt to the end */
+const PHOTO_FINISH_MS = 500;
+const BREATH_MS = 240;
+const STAMP_MS = 420;
+const ENDING_MS = 420;
 
-export function momentsOf(bet: Bet): RevealMoment[] {
+/** `isClose`: did this leg finish right at its line? */
+export function momentsOf(bet: Bet, isClose: (leg: BetLeg) => boolean): RevealMoment[] {
   const legs = legsToShow(bet);
-  const start = {leg: 0, isPosted: false, marked: 0, isJudged: false, isPaid: false};
+  const start = {leg: 0, isPosted: false, marked: 0, isJudged: false, isWalled: false, isPaid: false, runMs: 0};
   const moments: RevealMoment[] = [{...start, after: 0}];
-  legs.forEach((_, leg) => {
-    if (leg) moments.push({...start, leg, marked: leg, after: LATER_FINALS_MS});
-    moments.push({...start, leg, marked: leg, isPosted: true, after: leg ? TURN_LEG_MS : FIRST_LOOK_MS});
+  // a loss is not drawn out, however near it came
+  const isWon = bet.status === 'won';
+  let untilNext = FIRST_LOOK_MS;
+  legs.forEach((one, leg) => {
+    // by the ticket's own count: a parlay sunk early never had its last leg
+    const isLast = leg > 0 && leg === bet.legs.length - 1;
+    if (leg) {
+      moments.push({...start, leg, marked: leg, after: untilNext});
+      untilNext = isLast && isWon ? LAST_LEG_MS : NEXT_LEG_MS;
+    }
+    const runMs =
+      (isLast && isWon ? RUN_MS.lastLeg : bet.legs.length > 1 ? RUN_MS.leg : RUN_MS.single) +
+      (isWon && isClose(one) ? PHOTO_FINISH_MS : 0);
+    moments.push({...start, leg, marked: leg, isPosted: true, runMs, after: untilNext});
+    untilNext = runMs + BREATH_MS;
   });
-  const end = {leg: Math.max(0, legs.length - 1), isPosted: legs.length > 0, marked: legs.length, isJudged: true};
-  moments.push({...end, isPaid: false, after: legs.length ? FINALS_MS : FIRST_LOOK_MS});
+  const end = {...moments[moments.length - 1], marked: legs.length, isJudged: true};
+  moments.push({...end, after: untilNext});
   const size = winSizeOf(bet);
-  if (size) moments.push({...end, isPaid: true, after: STAMP_MS});
+  if (size === 'event') moments.push({...end, isWalled: true, after: STAMP_MS});
+  if (size) moments.push({...end, isPaid: true, after: size === 'event' ? WALL_STANDS_MS : STAMP_MS});
   // the last one only says it is over
   moments.push({...end, isPaid: !!size, after: size ? COUNT_MS[size] : ENDING_MS});
   return moments;
