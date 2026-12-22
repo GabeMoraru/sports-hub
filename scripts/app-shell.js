@@ -5,6 +5,7 @@
 // - the service worker's cache name (public/sw.js reads `self.CACHE_NAME` from sw-config.js)
 // IPHONE_SCREENS is shared with scripts/assets.js, which renders the launch screens these tags name.
 // preloadFontsPlugin: the built page preloads the app's own font files (nothing for an app on system fonts).
+// preloadBackendPlugin: with Firebase set up, the page also preloads its code.
 
 /** Every iPhone screen iOS 26 runs on, in points (portrait). Test sizes for layout live in test/mobile.js. */
 export const IPHONE_SCREENS = [
@@ -68,6 +69,45 @@ export function preloadFontsPlugin() {
   };
 }
 
+/** code only an app with Firebase loads, whatever the bundler named its file */
+const isFirebaseChunk = (chunk) =>
+  chunk.type === 'chunk' && chunk.moduleIds.some((id) => /\/node_modules\/@?firebase\//.test(id));
+
+/** Vite plugin, builds only: with Firebase set up, every launch needs its code, which the browser would find only once the
+    entry has run and asked for it. The page names it, and `alsoNeeded` (source files loaded with it), so all of it comes
+    down at once. The Realtime Database's part waits: only live boards ask for it. */
+export function preloadBackendPlugin(appConfig, alsoNeeded = []) {
+  const wanted = ['/src/kit/backend/firebase.ts', ...alsoNeeded];
+  return {
+    name: 'preload-backend',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, {bundle = {}, chunk: entry}) {
+        if (!appConfig.firebase.apiKey) return [];
+        const files = new Set();
+        const add = (fileName) => {
+          if (files.has(fileName) || fileName === entry?.fileName || entry?.imports.includes(fileName)) return;
+          files.add(fileName);
+          bundle[fileName]?.imports?.forEach(add);
+        };
+        for (const source of wanted) {
+          const found = Object.values(bundle).find(
+            (chunk) => chunk.type === 'chunk' && chunk.moduleIds.some((id) => id.endsWith(source)),
+          );
+          if (!found) throw new Error(`preloadBackendPlugin: no chunk holds ${source}`);
+          add(found.fileName);
+        }
+        return [...files].map((fileName) => ({
+          tag: 'link',
+          attrs: {rel: 'modulepreload', crossorigin: '', href: `./${fileName}`},
+          injectTo: 'head',
+        }));
+      },
+    },
+  };
+}
+
 /** Vite plugin: fills index.html's <!-- app-shell --> and serves/emits the manifest and the worker's config. */
 export function appShellPlugin(appConfig) {
   if (!/^[a-z0-9-]+$/.test(appConfig.slug)) throw new Error('app.config.ts slug must be lowercase-dashed');
@@ -111,7 +151,7 @@ export function appShellPlugin(appConfig) {
       // with the backend off (no Firebase config) its chunk is never loaded: no need to download it for offline use
       const backendOff = !appConfig.firebase.apiKey;
       const precacheFiles = Object.keys(bundle).filter(
-        (fileName) => fileName.startsWith('assets/') && !(backendOff && /^assets\/firebase-/.test(fileName)),
+        (fileName) => fileName.startsWith('assets/') && !(backendOff && isFirebaseChunk(bundle[fileName])),
       );
       this.emitFile({type: 'asset', fileName: 'sw-config.js', source: workerConfig(precacheFiles)});
     },
