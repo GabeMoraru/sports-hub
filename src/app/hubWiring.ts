@@ -88,6 +88,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       followAge(gameId, live.checkedAt);
       hub.liveMarkets[gameId] = live.markets;
       hub.livePlayers[gameId] = live.players;
+      // left from the last time anyone watched: the board has read the game since
+      const board = Object.values(hub.boards).find((one) => one?.games.some((game) => game.id === gameId));
+      if (hub.quietLive[gameId] && (board?.checkedAt ?? 0) > (live.checkedAt ?? 0)) return;
       // the live score and clock are newer than the board's; a situation that is over must not outlive the play
       storeGames([{...hub.games[gameId], ...live.game, situation: live.game.situation, id: gameId}]);
     });
@@ -187,8 +190,8 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
             setClockOffset(offset);
             judgeLive();
           });
-          // a live copy is newer than the board
-          storeGames(board.games.filter((game) => !hub.liveMarkets[game.id]));
+          // a live copy is newer than the board, unless it has stopped coming
+          storeGames(board.games.filter((game) => !hub.liveMarkets[game.id] || hub.quietLive[game.id]));
         }),
       ),
       source.watchMyBets((bets) => {

@@ -9,7 +9,6 @@ import {defineInt, defineSecret, projectID} from 'firebase-functions/params';
 import {onMessagePublished} from 'firebase-functions/pubsub';
 import {onSchedule, type ScheduleOptions} from 'firebase-functions/scheduler';
 import {answerOddsChange as answer, placeBet as place, shareBet as share} from './bets/placeBet.ts';
-import {auditLiveBets, findOverdueGames, revealBets, settleDueGames} from './bets/settle.ts';
 import {googleBilling, handleBudget, type BudgetNotification} from './billing.ts';
 import {allowed, answerCalls, holdBackFloods} from './calls.ts';
 import {createBoardMemory, refreshBoards as refresh} from './lines/boards.ts';
@@ -21,11 +20,11 @@ import {removePushDevice, savePushDevice, sendTestPush} from './push/devices.ts'
 import {sendWaiting} from './push/queue.ts';
 import {createPush} from './push/sender.ts';
 import {createRealFeeds} from './realFeeds.ts';
-import {HOUR, runAll, type Server} from './server.ts';
+import {runAll, type Server} from './server.ts';
 import {noteBillingCut, readSpendingLimit} from './spending/limit.ts';
 import {googleMonitoring} from './spending/monitoring.ts';
 import {createUsageBreaker, reviewUsage, type UsageBreaker} from './spending/usageBreaker.ts';
-import {createWeekMemory, runWeeks} from './weeks/runWeeks.ts';
+import {createSeasonMemory, runSeasonMinute} from './weeks/seasonMinute.ts';
 
 const sgoApiKey = defineSecret('SGO_API_KEY');
 /** made by scripts/deploy-server.js, never replaced. Only the functions that name it below can send. */
@@ -106,18 +105,11 @@ export const pollLive = onSchedule(
   },
 );
 
-const weekMemory = createWeekMemory();
-let overdueAt = 0;
+const seasonMemory = createSeasonMemory();
 export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300, secrets: [pushPrivateKey]}, async () => {
   const hub = theServer();
-  // grading comes before the week's clock, so that a week never closes over a game graded in the same minute
-  await runAll('Grading', [settleDueGames(hub), auditLiveBets(hub), revealBets(hub)]);
-  if (Date.now() - overdueAt > HOUR) {
-    await runAll('Finding overdue games', [findOverdueGames(hub)]);
-    overdueAt = Date.now();
-  }
   try {
-    await runWeeks(hub, weekMemory);
+    await runSeasonMinute(hub, seasonMemory);
   } finally {
     // last, so that it can hold up nothing
     await sendWaiting(hub);

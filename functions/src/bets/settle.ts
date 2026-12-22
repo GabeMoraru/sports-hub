@@ -140,17 +140,10 @@ export async function settleGame(server: Server, settlement: Settlement): Promis
   const hasLiveBets = gameBets.some((bet) => bet.hasLiveLeg);
   const scoredAt = hasLiveBets ? await readScoredAt(server, [game]) : new Map<string, number[]>();
   if (hasLiveBets && !scoredAt.has(gameId)) throw new Error('its plays cannot be read');
-  await forEachBet(gameBets, ({id}) =>
-    changeBet(
-      server,
-      id,
-      (bet, {now}) => {
-        const audited = voidPastPosted(bet, scoredAt, now);
-        return settleBet(audited, [facts], now);
-      },
-      {facts: [facts]},
-    ),
-  );
+  const grade = (bet: StoredBet, now: number) => settleBet(voidPastPosted(bet, scoredAt, now), [facts], now);
+  // most looks find nothing new, and each bet opened costs several reads. A hidden one is opened to be shown.
+  const changed = gameBets.filter((bet) => !bet.isPublic || grade(bet, server.now()) !== bet);
+  await forEachBet(changed, ({id}) => changeBet(server, id, (bet, {now}) => grade(bet, now), {facts: [facts]}));
   // some games never get a box score: 2, 4, 8 … 64 minutes
   const boxScoreAt = server.now() + 2 ** Math.min(checks + 1, 6) * MINUTE;
   const dueAt = isWaitingForBoxScore ? boxScoreAt : await nextLook(server, checks, gameBets);

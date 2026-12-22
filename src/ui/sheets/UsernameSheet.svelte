@@ -49,7 +49,7 @@
     <p class="problem" role="alert" in:rise>{problem}</p>
   {/if}
   <p class="rules" id="usernameRules">
-    3 to 16 letters, numbers or underscores. You can change it once every 7 days, and your old one is free for anyone.
+    3 to 16 letters, numbers or underscores. You can change it once every 7 days. Your old one stays yours for 30 days.
   </p>
   <button class="button primary" id="saveUsername" disabled={isSaving || !username.trim()}>
     {isSaving ? 'Saving' : 'Save username'}
