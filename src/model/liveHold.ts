@@ -7,7 +7,7 @@ import type {AmericanPrice, Bet, BetLeg, League, Market, Week} from './types.ts'
 const SECOND = 1000;
 /** The first hold: longer than the live line takes to move after a score, as measured on December 21, 2026 (the numbers are
     in docs/architecture.md). Baseball waits for its season. A line slower than this once in a while is caught by the
-    play-by-play afterwards (settlement.ts, past posting). */
+    play-by-play afterwards (past posting, below). */
 export const LIVE_HOLD_MS: Record<League, number> = {
   nfl: 30 * SECOND,
   nba: 20 * SECOND,
