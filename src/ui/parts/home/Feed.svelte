@@ -13,7 +13,7 @@
   const shown = $derived((items ?? []).slice(0, limit));
 </script>
 
-<SectionHeading title="Around the book" />
+<SectionHeading title="What everyone’s up to" />
 {#if items === null}
   <p class="waiting">Loading what everyone is on.</p>
 {:else if !items.length}

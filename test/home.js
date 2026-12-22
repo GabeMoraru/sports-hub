@@ -67,6 +67,7 @@ try {
 
   await scenario('midSeason', async (page) => {
     const row = page.locator('.item', {hasText: 'ParlayPenguin'}).first();
+    await row.getByRole('button', {name: 'React'}).click();
     await row.getByRole('button', {name: 'Fire'}).click();
     await page.waitForFunction(() => T.hub.feed.some((item) => item.reactions.fire?.includes(T.hub.memberId)));
     await row.getByRole('button', {name: 'Tail'}).click();
@@ -76,9 +77,10 @@ try {
   });
   await scenario('offline', async (page) => {
     const row = page.locator('.item').first();
+    await row.getByRole('button', {name: 'React'}).click();
     await row.getByRole('button', {name: 'Laugh'}).click();
     await row.locator('.problem').waitFor();
-    assert.equal(await row.getByRole('button', {name: 'Laugh'}).getAttribute('aria-pressed'), 'false');
+    assert.equal(await row.locator('[aria-pressed=true]').count(), 0, 'the reaction goes back');
     assert.equal(await page.getByRole('button', {name: 'Tail'}).count(), 0, 'no tailing offline');
   });
   await scenario('bustedOut', async (page) => {
