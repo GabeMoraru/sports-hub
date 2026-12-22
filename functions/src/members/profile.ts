@@ -1,8 +1,9 @@
 /* Signing up and changing a name. usernames/{lowercase} holds each name, claimed in the same transaction, so two people
    can never share one. */
 import {createHash} from 'node:crypto';
+import type {Transaction} from 'firebase-admin/firestore';
 import type {Member} from '../../../src/model/types.ts';
-import {usernameKey, usernameProblem} from '../../../src/model/username.ts';
+import {usernameKey, usernameLook, usernameProblem} from '../../../src/model/username.ts';
 import {bankrollOf, weeklyBankroll} from '../bets/writeBet.ts';
 import {badRequest, Refusal} from '../refusal.ts';
 import {DAY, readNewestWeek, serverNote, type Server} from '../server.ts';
@@ -11,6 +12,12 @@ import {DAY, readNewestWeek, serverNote, type Server} from '../server.ts';
 const NAME_CHANGE_INTERVAL = 7 * DAY;
 
 const usernameOf = (server: Server, username: string) => server.firestore.doc('usernames/' + usernameKey(username));
+/** Does somebody else hold this name, or one that looks the same? Reads every name: at most a hundred, and seldom. */
+async function isNameTaken(server: Server, transaction: Transaction, username: string, memberId: string) {
+  const {docs} = await transaction.get(server.firestore.collection('usernames'));
+  const look = usernameLook(username);
+  return docs.some((name) => usernameLook(name.id) === look && name.data().memberId !== memberId);
+}
 export const memberCountNote = (server: Server) => serverNote(server, 'memberCount');
 
 function readUsername(input: unknown): string {
@@ -59,7 +66,7 @@ export async function createProfile(
     if (identity.exists && identity.data()?.memberId !== uid) throw new Refusal('alreadySignedUp');
     const count = (counted.data() as {count: number} | undefined)?.count ?? 0;
     if (count >= maximumMembers) throw new Refusal('signUpsFull');
-    if (claimed.exists) throw new Refusal('usernameTaken');
+    if (claimed.exists || (await isNameTaken(server, transaction, username, uid))) throw new Refusal('usernameTaken');
     const now = server.now();
     const isPlayable = newest?.status === 'open' && now < newest.bettingClosesAt;
     const fresh = isPlayable ? weeklyBankroll(server, newest.id, uid) : null;
@@ -109,8 +116,7 @@ export async function changeUsername(server: Server, memberId: string, input: un
     const changedAt = (changed.data() as {changedAt: number} | undefined)?.changedAt ?? 0;
     if (now - changedAt < NAME_CHANGE_INTERVAL)
       throw new Refusal('usernameChangedRecently', {retryAt: changedAt + NAME_CHANGE_INTERVAL});
-    const holder = (claimed.data() as {memberId: string} | undefined)?.memberId;
-    if (holder && holder !== memberId) throw new Refusal('usernameTaken');
+    if (await isNameTaken(server, transaction, username, memberId)) throw new Refusal('usernameTaken');
     const old = usernameOf(server, member.username);
     if (old.path !== claimed.ref.path) transaction.delete(old);
     transaction.set(claimed.ref, {memberId, claimedAt: now});

@@ -15,11 +15,12 @@
     slip,
     slipView,
   } from '../../app/betSlip.svelte.ts';
-  import {hub, marketById} from '../../app/hub.svelte.ts';
+  import {hub} from '../../app/hub.svelte.ts';
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
   import {popIn, popOut, rise, slideOnResize} from '../../kit/transitions.ts';
+  import {betInWords} from '../../model/betWords.ts';
   import {GAME_LIMIT, isBroke, isUnsettled, MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT, formatPrice} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -29,13 +30,20 @@
   import StakeLane from '../parts/StakeLane.svelte';
   import Ticket from '../parts/Ticket.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
-  import {numbersOf, printOfSlip} from '../parts/ticketPrint.ts';
+  import {kindOfMarket, numbersOf, printOfPlaced, printOfSlip} from '../parts/ticketPrint.ts';
   import {openExactStake, openPicks} from '../sheets/index.ts';
 
   const QUICK_STAKES = [25, 50, 100];
 
   const view = $derived(slipView());
-  const print = $derived(printOfSlip(view, (marketId) => marketById(marketId)?.kind ?? null));
+  /** the bet as the book took it: a price that moves from here on is no longer this ticket's */
+  const placed = $derived(
+    view.phase === 'accepted' && slip.tickets.length === 1
+      ? hub.myBets?.find((bet) => bet.id === slip.tickets[0].betId)
+      : undefined,
+  );
+  const print = $derived(placed ? printOfPlaced(placed) : printOfSlip(view));
+  const words = $derived(placed ? betInWords(placed.legs) : view.words);
   // out for the week: from here every bet is a practice bet, on chips that count for nothing
   const isPractice = $derived(
     hub.chips !== null &&
@@ -90,8 +98,7 @@
     const [pick, ...others] = view.picks;
     if (!pick || others.length) return null;
     const hasNewLine = !!pick.change && pick.change.line !== pick.line;
-    const kind = marketById(pick.marketId)?.kind ?? 'moneyline';
-    return numbersOf(kind, hasNewLine ? pick.line : null, pick.price);
+    return numbersOf(kindOfMarket(pick.marketId), hasNewLine ? pick.line : null, pick.price);
   });
 
   const status = $derived.by(() => {
@@ -167,7 +174,7 @@
       {#if heldBet && heldState}
         <div in:rise><HeldBet bet={heldBet} state={heldState} now={ticker.now} onanswer={answerOffer} /></div>
       {:else}
-        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} words={view.words} />
+        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} {words} />
       {/if}
       <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />

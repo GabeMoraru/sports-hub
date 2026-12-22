@@ -35,6 +35,8 @@ export function recapWaiting(): KeptRecap | null {
   const history = memberId ? hub.history[memberId] : null;
   return week && history && mayBeWaiting() ? newestRecap(history.seasons, week.seasonId) : null;
 }
+/** there may be one to offer, and my history has not come yet */
+export const isRecapLoading = () => mayBeWaiting() && hub.history[hub.memberId ?? ''] === undefined;
 export function markRecapSeen() {
   if (hub.week) recapOffered.value = {weekId: hub.week.id};
 }

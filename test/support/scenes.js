@@ -434,6 +434,50 @@ export function showScene(name) {
       navigator.resetTo(home);
       break;
     }
+    // Tuesday of the playoffs, everything at once: results nobody has seen, a round decided by them and the week's recap.
+    // Then with the results seen, and with the recap seen too
+    case 'homeTuesday':
+    case 'homeTuesdayOut':
+    case 'homeTuesdaySeen': {
+      loadSample('playoffs');
+      const isOut = name === 'homeTuesdayOut';
+      if (isOut) {
+        hub.bracket = T.playoffs(T.buildState('playoffs', 1, Date.now()), 2);
+        loseMySemifinal();
+      }
+      const week = hub.week.number - 1;
+      const history = structuredClone(T.buildState('newWeek', 1, Date.now()).histories[hub.memberId]);
+      const {weeks} = history.seasons.sample;
+      const lastRound = hub.bracket.findLast(
+        ({winnerId, ...match}) => winnerId && [match.higherSeedId, match.lowerSeedId].includes(hub.memberId),
+      );
+      const isHigher = lastRound.higherSeedId === hub.memberId;
+      const [mine, theirs] = isHigher
+        ? [lastRound.higherSeedProfit, lastRound.lowerSeedProfit]
+        : [lastRound.lowerSeedProfit, lastRound.higherSeedProfit];
+      const {recap} = weeks[5];
+      Object.assign(recap, {
+        profit: mine,
+        season: null,
+        match: {
+          opponentId: isHigher ? lastRound.lowerSeedId : lastRound.higherSeedId,
+          isWon: !isOut,
+          profit: mine,
+          opponentProfit: theirs,
+          roundsLeft: 3 - lastRound.round,
+        },
+      });
+      delete recap.tier;
+      weeks[week] = {...weeks[5], number: week, recap};
+      T.sampleHold.histories = {[hub.memberId]: history};
+      hub.history = {...hub.history, [hub.memberId]: history};
+      hub.week = {...hub.week, id: 'tuesday-' + Math.random(), opensAt: Date.now() - 3 * 3_600_000};
+      hub.chips = 1000;
+      hub.myBets = name === 'homeTuesdaySeen' ? [] : justSettled().slice(0, 3);
+      T.recapOffered.value = {weekId: ''};
+      navigator.resetTo(home);
+      break;
+    }
     case 'homeFirstWeek':
       showHome({
         week: {...loaded.week, number: 1},
@@ -803,6 +847,9 @@ const ALL_SCENES = [
   'homeQualified',
   'homeWentThrough',
   'homeWentOut',
+  'homeTuesday',
+  'homeTuesdayOut',
+  'homeTuesdaySeen',
   'homeFirstWeek',
   'homeAlone',
   'homeThree',

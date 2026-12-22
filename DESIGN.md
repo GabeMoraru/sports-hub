@@ -74,6 +74,13 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
+## What Home says first
+
+One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, or what
+the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else where I stand and my
+bets below. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
+
 ## Sheets, errors, waiting
 
 - **Sheets** are for a detail or a short choice, on `--color-surface` with no material of their own: a flap, lamp or
@@ -82,7 +89,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - **Errors** are said where they happened, in the interface's words, with what to do next: `.problem` (warm) when the
   person can fix it here ("This line is closed", with Remove pick beside it), `.problem.blocking` (danger) when it is stopped.
   Never a toast, never a stamp: stamps are results.
-- **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words.
+- **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words. Once
+  the bet is placed its ticket keeps the numbers it was taken at.
 - **Odds changed** always offers the same two buttons, Decline and "Accept -118", with the new "to win" above them.
 - **A held live bet** is not a ticket yet: an open dashed frame, never paper, and always the words "Held, not placed yet"
   (`HeldBet.svelte`).

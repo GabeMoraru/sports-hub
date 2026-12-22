@@ -6,7 +6,13 @@ import {usernameKey} from '../../../src/model/username.ts';
 import {serverNote, writeInBatches, type Server} from '../server.ts';
 import {memberCountNote} from './profile.ts';
 
-export async function removeAccount(server: Server, auth: Pick<Auth, 'deleteUser'>, username: string): Promise<string> {
+/** `isKeptOut`: their Google account cannot sign up again */
+export async function removeAccount(
+  server: Server,
+  auth: Pick<Auth, 'deleteUser'>,
+  username: string,
+  {isKeptOut = false} = {},
+): Promise<string> {
   const {firestore, realtime} = server;
   const nameReference = firestore.doc('usernames/' + usernameKey(username));
   const holder = (await nameReference.get()).data() as {memberId: string} | undefined;
@@ -17,6 +23,11 @@ export async function removeAccount(server: Server, auth: Pick<Auth, 'deleteUser
     if (error.code !== 'auth/user-not-found') throw error;
   });
   await realtime.ref('members/' + memberId).remove();
+  // before the profile goes, so there is no moment to sign up again in
+  if (isKeptOut) {
+    const {docs} = await firestore.collection('identities').where('memberId', '==', memberId).get();
+    for (const {ref} of docs) await ref.set({memberId: 'removed:' + usernameKey(username)});
+  }
   const memberReference = firestore.doc('members/' + memberId);
   await firestore.runTransaction(async (transaction) => {
     const [found, counted] = await transaction.getAll(memberReference, memberCountNote(server));

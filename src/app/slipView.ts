@@ -16,7 +16,7 @@ import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} 
 import type {Bet, Game, Market} from '../model/types.ts';
 import type {PlaceBetInput} from './hubSource.ts';
 import type {HubState} from './hubState.ts';
-import {CALL_MESSAGES, LIVE_PRICES_QUIET, OFFLINE_SLIP} from './messages.ts';
+import {CALL_MESSAGES, LIVE_PRICES_QUIET, ODDS_MOVED, OFFLINE_SLIP} from './messages.ts';
 import type {PickView, Slip, SlipPhase, SlipPick, SlipView} from './slipTypes.ts';
 
 export interface SlipContext {
@@ -197,7 +197,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     );
   // what stands in the way of placing, whatever happened last time
   const blocker = needsAccept
-    ? CALL_MESSAGES.oddsChanged
+    ? ODDS_MOVED
     : (picks.find((pick) => pick.problem)?.problem ??
       (opposite ? CALL_MESSAGES.bothSides : null) ??
       (slip.mode === 'parlay' && slip.picks.length > 1 && !canParlay ? CALL_MESSAGES.sameGameParlay : null) ??

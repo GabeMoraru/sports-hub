@@ -136,6 +136,17 @@ export async function propsForBet(server: Server, game: Game, memberId: string):
     if (server.now() >= giveUpAt) return null;
     await server.sleep(500);
   }
-  const stored = await propsOf(server, game.id).get();
-  return (stored.data() as StoredProps | undefined)?.markets ?? null;
+  return (await readStored(server, game.id))?.markets ?? null;
+}
+
+const readStored = async (server: Server, gameId: string) =>
+  (await propsOf(server, gameId).get()).data() as StoredProps | undefined;
+
+/** The props at the end of a hold. When a newer copy cannot be had, a recent one will do: the bet was placed on it, and
+    whether it stands must not depend on who used up the reads meanwhile. */
+export async function propsForHold(server: Server, game: Game, memberId: string): Promise<Market[] | null> {
+  const fresh = await propsForBet(server, game, memberId);
+  if (fresh) return fresh;
+  const stored = await readStored(server, game.id);
+  return stored && server.now() - stored.checkedAt <= BROWSING_MAXIMUM_AGE ? stored.markets : null;
 }
