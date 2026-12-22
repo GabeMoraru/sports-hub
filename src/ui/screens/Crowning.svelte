@@ -200,11 +200,15 @@
   }
   .hall {
     background: var(--color-background);
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
   .dark {
     background: var(--color-seam);
   }
   /* the room is dark to the very top until its lights come on; after that the words scroll under the status bar */
+  :global(#screen-crowning .statusScrim) {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
   :global(#screen-crowning:has(.dark) .statusScrim) {
     opacity: 0;
   }
@@ -223,6 +227,7 @@
   }
   .space p {
     position: absolute;
+    z-index: 1;
     inset: auto 0 calc(-1 * var(--space-3));
     text-align: center;
     font: var(--font-caption);
@@ -234,7 +239,14 @@
     min-height: calc(var(--screen) * 0.5);
     padding: var(--space-6) calc(var(--page-gutter) + var(--safe-right)) calc(var(--bottom-clear) + 92px)
       calc(var(--page-gutter) + var(--safe-left));
-    background: linear-gradient(transparent, var(--color-background) var(--space-8));
+    background: var(--color-background);
+  }
+  .words::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: var(--space-8);
+    background: linear-gradient(transparent, var(--color-background));
   }
   .again {
     display: block;

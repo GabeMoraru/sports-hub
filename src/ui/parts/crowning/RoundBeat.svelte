@@ -66,9 +66,7 @@
               <i class={['lamp', stateOf(lamp)]} style:--delay="{delayOf(lamp)}ms"></i>
             {/each}
           </span>
-          <span class={['name', !isOut && round + 1 === reached && 'here']}>
-            {ROUND_NAMES[beat.rounds - round - 1]}
-          </span>
+          {#if round + 1 === reached}<span class="name">{ROUND_NAMES[beat.rounds - round - 1]}</span>{/if}
         </div>
       {/each}
     </div>
@@ -171,9 +169,6 @@
     font: var(--font-caption);
     font-stretch: var(--width-tight);
     white-space: nowrap;
-    color: var(--color-text-muted);
-  }
-  .here {
     color: var(--color-text);
   }
   .road svg {

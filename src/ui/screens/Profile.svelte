@@ -5,6 +5,7 @@
   import {hub, me, memberById, showHistory, showSeason} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
+  import {afterPaced} from '../../kit/pace.svelte.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
   import Rivals from '../parts/mine/Rivals.svelte';
@@ -32,11 +33,14 @@
     const stops = wonKey ? wonKey.split(' ').map((seasonId) => showSeason(seasonId)) : [];
     return () => stops.forEach((stop) => stop());
   });
+  /** a won season that does not come must not keep the case shut: its cup then has a plain back */
+  let hasWaited = $state(false);
+  $effect(() => afterPaced(3000, () => (hasWaited = true)));
   const isHistoryIn = $derived(
     hub.isOffline ||
       hub.isStale ||
       (hub.history[hub.memberId ?? ''] !== undefined &&
-        (!wonKey || wonKey.split(' ').every((seasonId) => hub.finishedSeasons[seasonId]))),
+        (hasWaited || !wonKey || wonKey.split(' ').every((seasonId) => hub.finishedSeasons[seasonId]))),
   );
   function cupOf(seasonId = hub.week?.seasonId) {
     if (!seasonId || !member) return undefined;

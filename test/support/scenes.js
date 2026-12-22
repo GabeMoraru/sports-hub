@@ -26,6 +26,11 @@ export function showScene(name) {
   sheets.open.length = 0;
   clearSlip();
   chooseLeague('nfl');
+  // nothing has been watched yet: what is told once is there on every copy of a scene
+  T.watchedReveals.value.ids = [];
+  // the sample's own past seasons, whose brackets nobody kept
+  const unknown = {standings: [], bracket: []};
+  hub.finishedSeasons = {s1: unknown, s2: unknown};
   // the sample season is already someone's: the welcome scenes step back from it
   hub.status = 'ready';
   firstRun.stage = null;
@@ -71,13 +76,11 @@ export function showScene(name) {
   /** the season is over and the next has opened, and nobody has watched its crowning */
   function loadSeasonOver(scenario) {
     loadSample(scenario);
-    T.watchedReveals.value.ids = [];
     // another season each time: two scenes in a row are two screens
     globalThis.crownsShown = (globalThis.crownsShown ?? 2) + 1;
     const seasonId = 's' + globalThis.crownsShown;
     const {finishedSeasons, histories} = T.buildState(scenario, 1, Date.now());
     hub.week = {...hub.week, id: 'next-w1', seasonId: `s${globalThis.crownsShown + 1}`};
-    const unknown = {standings: [], bracket: []};
     hub.finishedSeasons = {s1: unknown, s2: unknown, [seasonId]: finishedSeasons.s3};
     for (const {seasons} of Object.values(histories)) {
       const {s3} = seasons;
@@ -132,6 +135,13 @@ export function showScene(name) {
   /** open or settled: the screen keeps the tab the scene before left it on */
   const showBetsTab = (index) =>
     requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
+  /** a trophy, as soon as the case is there: my history comes a moment after the screen */
+  const pickUp = (index, triesLeft = 60) =>
+    requestAnimationFrame(() => {
+      const trophy = [...document.querySelectorAll('#screen-profile .place.earned')].at(index);
+      if (trophy) trophy.click();
+      else if (triesLeft) pickUp(index, triesLeft - 1);
+    });
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -269,7 +279,6 @@ export function showScene(name) {
     }
     case 'bracketCrown':
       loadSample('championship');
-      T.watchedReveals.value.ids = [];
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
     // what the playoffs have just done to me, told once: a place, a round won, a round lost
@@ -282,7 +291,6 @@ export function showScene(name) {
         {homeQualified: 0, homeWentThrough: 1, homeWentOut: 2}[name],
       );
       if (name === 'homeWentOut') loseMySemifinal();
-      T.watchedReveals.value.ids = [];
       navigator.resetTo(home);
       break;
     }
@@ -399,11 +407,11 @@ export function showScene(name) {
       break;
     case 'trophyHeld':
       navigator.resetTo(home, {screen: 'profile'});
-      requestAnimationFrame(() => document.querySelector('#screen-profile .place.earned')?.click());
+      pickUp(0);
       break;
     case 'pastSeasonHeld':
       navigator.resetTo(home, {screen: 'profile'});
-      requestAnimationFrame(() => [...document.querySelectorAll('#screen-profile .place.earned')].at(-1)?.click());
+      pickUp(-1);
       break;
     case 'username':
       navigator.resetTo(home, {screen: 'profile'});
