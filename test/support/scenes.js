@@ -22,6 +22,9 @@ export function showScene(name) {
     firstRunSaved,
   } = T;
   const browserNavigator = window.navigator;
+  // what the scene before changed on the shared board goes back
+  window.undoScene?.();
+  window.undoScene = null;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
   sheets.open.length = 0;
@@ -330,6 +333,8 @@ export function showScene(name) {
       pick(1);
       const [chosen] = T.slip.picks;
       const favorite = T.marketById(chosen.marketId).selections.find((one) => one.side === chosen.side);
+      const usual = favorite.price;
+      window.undoScene = () => (favorite.price = usual);
       chosen.seenPrice = favorite.price = -500;
       T.setStake(100);
       break;
