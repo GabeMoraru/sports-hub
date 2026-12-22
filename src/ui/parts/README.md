@@ -54,7 +54,13 @@ materials mean is in DESIGN.md.
 - `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.
 
 **`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);
-`BracketTree` and `MatchPlate` draw the bracket; `Champion` puts the winner on the 3D board (`src/ui/scenes/bracketWall.ts`).
+`BracketTree` and `MatchPlate` draw the bracket; `bracketWords.ts` names its rounds.
+
+**`crowning/`: the end of a season, and the rounds on the way.** `CrownWaiting` says that there is a champion, never who; it
+leads to the screen `Crowning.svelte`, whose cup is `src/ui/scenes/crowning.ts`, with `CrownStory` under it and `FlatCup` where
+there is no WebGL. `ChampionWords` stands over a decided bracket. `RoundBeat` tells a member once, on Home, that they made the
+playoffs, won a round or went out. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
+(`mine/handedOver.ts`, `CupArriving`), which keeps it as the same solid cup (`src/ui/scenes/caseCup.ts`).
 
 **`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
 `sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.

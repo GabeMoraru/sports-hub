@@ -1,5 +1,6 @@
-<!-- Home: the week at a glance. Results waiting come first, then the recap of a week just
-     final, where I stand (my match, in the playoffs), what the week
+<!-- Home: the week at a glance. Results waiting come first, then a season's crowning, or the recap of a week just final
+     (never before the crowning, which it would give away), what the playoffs have just done to me, where I stand (my
+     match, in the playoffs), what the week
      still needs to count, my open bets with their live scores, the boosted game, and what everyone else is up to. -->
 <script lang="ts" module>
   /** the board as it was last posted: it turns over again only when it says something new */
@@ -9,16 +10,20 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import appConfig from '../../../app.config.ts';
+  import {beatWaiting, crownWaiting, feedBeforeCrowning, markBeatWatched} from '../../app/crowning.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
   import {hub, me} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
-  import {shownFeed, unseenResults} from '../../app/unseenResults.svelte.ts';
+  import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
+  import type {PlayoffBeat} from '../../model/crowning.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import BoardGame from '../parts/BoardGame.svelte';
+  import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
+  import RoundBeat from '../parts/crowning/RoundBeat.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import CountedWeek from '../parts/home/CountedWeek.svelte';
   import Feed from '../parts/home/Feed.svelte';
@@ -64,6 +69,16 @@
   const joined = $derived(week ? joiningWords(week, me()?.joinedAt) : null);
   const boosted = $derived(canBet ? boostedGame() : null);
 
+  const crownId = $derived(crownWaiting());
+  /** told once: it stays up until Home is left */
+  let beat = $state.raw<PlayoffBeat | null>(null);
+  $effect(() => {
+    const next = beatWaiting();
+    if (!next) return;
+    beat = next;
+    untrack(() => markBeatWatched(next));
+  });
+
   const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
   const isPosting = $derived(!!boardSays && untrack(() => postedBoard) !== boardSays);
   $effect(() => {
@@ -73,7 +88,7 @@
 
 <TabScreen tab="home" title={appConfig.name}>
   {#if waiting}<ResultsWaiting count={waiting} />{/if}
-  {#if recap}<RecapWaiting kept={recap} />{/if}
+  {#if crownId}<CrownWaiting seasonId={crownId} />{:else if recap}<RecapWaiting kept={recap} />{/if}
 
   {#if week === null}
     <EmptyState
@@ -95,8 +110,12 @@
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
     <StretchLink />
 
+    {#if beat && week?.stage === 'playoffs'}<RoundBeat {beat} />{/if}
+
     {#if playoffs?.match}
       <MatchBoard match={playoffs.match} {isPosting} />
+    {:else if playoffs && (crownId || beat?.kind === 'wentOut')}
+      <!-- told above -->
     {:else if playoffs}
       <EmptyState title={playoffs.headline} text={playoffs.text}>
         {#snippet action()}
@@ -160,7 +179,7 @@
       </div>
     {/if}
 
-    <Feed items={shownFeed()} {now} />
+    <Feed items={feedBeforeCrowning()} {now} />
   {/if}
 </TabScreen>
 

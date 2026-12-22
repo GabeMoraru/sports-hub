@@ -1,5 +1,6 @@
 /* The sample's bigger moments of a season: betting just closed on a full week, a season decided, a table of four and
    one of fifty. Shapes for state.ts. */
+import {weekRecord} from '../../model/honours.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {createBracket, playoffSize, playRound} from '../../model/season.ts';
 import type {Bet, BetStatus, Member, PlayoffMatch, SelectionSide, Standing} from '../../model/types.ts';
@@ -143,4 +144,53 @@ export function decideSeason(state: SampleState, championSeed: number) {
     bettingClosesAt: state.now - 12 * HOUR,
     finalizesAt: state.now - HOUR,
   };
+}
+
+/** the last week in everyone's history, with the winners it keeps; a season that is over is filed under a number */
+export function keepFinal(state: SampleState, finalBets: readonly Bet[]) {
+  const {bracket} = Object.values(state.finishedSeasons)[0] ?? state;
+  const final = bracket.at(-1)!;
+  for (const [memberId, history] of Object.entries(state.histories)) {
+    const bets = finalBets.filter((bet) => bet.memberId === memberId);
+    const profit = memberId === final.higherSeedId ? final.higherSeedProfit : final.lowerSeedProfit;
+    const season = history.seasons.sample;
+    season.weeks[10] = weekRecord(10, {profit: profit ?? 0, settledBets: bets.length, isCounted: true}, bets);
+    if (!(LAST_SEASON in state.finishedSeasons)) continue;
+    const rank = state.finishedSeasons[LAST_SEASON].standings.findIndex((row) => row.memberId === memberId) + 1;
+    const isInPlayoffs = bracket.some((one) => one.higherSeedId === memberId || one.lowerSeedId === memberId);
+    season.end = {rank, members: state.members.length, isInPlayoffs, championId: final.winnerId};
+    history.seasons[LAST_SEASON] = season;
+    delete history.seasons.sample;
+  }
+}
+
+const LAST_SEASON = 's3';
+/** files the season that has just been decided and opens the first week of the next: nobody has a bet or a result */
+export function openNextSeason(state: SampleState) {
+  const {now, standings, bracket} = state;
+  state.finishedSeasons = {[LAST_SEASON]: {standings, bracket}};
+  state.week = {
+    ...state.week,
+    id: 's4-w1',
+    seasonId: 's4',
+    number: 1,
+    stage: 'regular',
+    opensAt: now - HOUR,
+    bettingClosesAt: now + 6 * 24 * HOUR,
+    finalizesAt: now + 7 * 24 * HOUR,
+    status: 'open',
+  };
+  state.myBets = [];
+  state.otherBets = [];
+  state.bracket = [];
+  state.standings = standings.map((row) => ({
+    ...row,
+    previousRank: null,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    weekShares: 0,
+    totalProfit: 0,
+    isInPlayoffPosition: false,
+  }));
 }

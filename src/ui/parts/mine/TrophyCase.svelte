@@ -3,16 +3,20 @@
      page scrolling by all move the light. A tap picks a trophy up; another puts it back. Places not earned yet are cut
      outlines with what they take. The foil is one canvas (scenes/trophyCase.ts); everything readable is on the page. -->
 <script lang="ts">
-  import {tick, type Snippet} from 'svelte';
+  import {tick, untrack, type Snippet} from 'svelte';
   import {fade, fly} from 'svelte/transition';
+  import {draggable} from '../../../kit/gesture.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
   import {popIn, popOut, rise} from '../../../kit/transitions.ts';
+  import {afterPaced} from '../../../kit/pace.svelte.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
   import {textScale} from '../textScale.ts';
   import {HELD_FOOT, layoutCase, OUTLINES, type CaseCounts} from '../../scenes/trophyShapes.ts';
   import {openTicket} from '../../sheets/index.ts';
+  import CupArriving from './CupArriving.svelte';
+  import {takeHandedOver} from './handedOver.ts';
   import {askForTilt, followTilt, mustAskForTilt} from './tilt.ts';
   import type {TrophyPlace} from './trophies.ts';
   import TrophyStill from './TrophyStill.svelte';
@@ -55,9 +59,31 @@
         trophyCase(shown, shownCounts, (made) => {
           controls = made;
           made.hold(heldId);
+          if (arrivingId && !hasComeDown) made.expect(arrivingId);
+          isCaseReady = true;
           followScroll();
         }),
       );
+  });
+
+  /** the cup straight from the crowning: its picture comes down to where a trophy is held, then the case has the cup itself
+      and sets it on its shelf */
+  const arriving = reducedMotion.matches ? null : takeHandedOver();
+  const arrivingId = untrack(() =>
+    arriving ? (pieces.find(({id, cup}) => cup && [arriving.seasonId, 'champion'].includes(id))?.id ?? null) : null,
+  );
+  let isCaseReady = $state(false);
+  let hasComeDown = $state(false);
+  const isArriving = $derived(!!arrivingId && !(hasComeDown && isCaseReady));
+  $effect(() => {
+    if (!arrivingId || isArriving) return undefined;
+    untrack(() => controls?.arrive(arrivingId, arriving!.turn));
+    const index = places.findIndex(({id}) => id === arrivingId);
+    // it falls out of sight first, and the page follows it down
+    return afterPaced(300, () => {
+      box.querySelectorAll('.place')[index]?.scrollIntoView({block: 'center', behavior: 'smooth'});
+      haptic();
+    });
   });
 
   /** the finger or key that picked it up is on a button that is now behind it: the story takes the focus, then gives it back */
@@ -85,6 +111,22 @@
     const {left, top, height} = box.getBoundingClientRect();
     controls?.lean(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
   }
+  const heldCup = $derived(isStill ? undefined : pieces.find(({id}) => id === heldId)?.cup);
+  const isCupHeld = $derived(!!heldCup);
+  let lastX = 0;
+  /** a turn is not a tap: it must not put the cup back */
+  let hasTurned = false;
+  const turnCup = draggable({
+    axis: 'x',
+    startsAt: () => ((hasTurned = false), isCupHeld),
+    onStart: () => ((lastX = 0), (hasTurned = true)),
+    onMove({deltaX}) {
+      controls?.turnBy(deltaX - lastX);
+      lastX = deltaX;
+    },
+    onEnd: ({velocityX}) => controls?.release(velocityX),
+    onCancel: () => controls?.release(0),
+  });
   const letGo = () => controls?.lean(0, 0);
 
   const leave = (node: Element) =>
@@ -168,16 +210,21 @@
     {/each}
   </div>
 
+  {#if isArriving && arriving && width}
+    <CupArriving cup={arriving} {width} oncomedown={() => (hasComeDown = true)} />
+  {/if}
+
   {#if held}
     <button
       class="putBack"
       aria-label="Put the trophy back"
-      onclick={() => hold(null)}
+      {@attach turnCup}
+      onclick={() => !hasTurned && hold(null)}
       transition:fade={{duration: 140}}
     ></button>
     <div class="story" style:top="{HELD_FOOT}px" in:rise out:leave aria-live="polite">
       <h3 tabindex="-1">{held.title}</h3>
-      <p>{held.story}</p>
+      <p>{held.story}{heldCup?.run.length ? ' Turn it with a finger: your run is on the back.' : ''}</p>
       <div class="actions">
         {#if held.betId}
           <button class="button" onclick={() => held?.betId && openTicket(held.betId)}>Open the ticket</button>

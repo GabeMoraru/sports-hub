@@ -10,6 +10,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
+- **The cup** is a season won: one solid gold cup on black lacquer, engraved with the season and the username, the run to
+  it on its back. It is engraved on the crowning screen and then stands in the trophy case. Nothing else is solid metal.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -66,6 +68,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - The home stretch (`Stretch.svelte`): the week's last games as a race of flaps on a track. A score paints the lanes in its
   team's color, the flaps run, then jump over whoever they pass; between scores nothing moves. It ends with the winner's flap
   in a ring of lamps.
+- The biggest moment, once a season: the crowning. In the dark an engraver cuts the champion's name into the cup, the lights strike,
+  and the cup turns once: about five seconds, skipped by a tap. Paper falls only for the one who won it. Until a member has
+  watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 

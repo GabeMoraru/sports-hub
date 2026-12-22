@@ -27,6 +27,11 @@ export function showScene(name) {
   sheets.open.length = 0;
   clearSlip();
   chooseLeague('nfl');
+  // nothing has been watched yet: what is told once is there on every copy of a scene
+  T.watchedReveals.value.ids = [];
+  // the sample's own past seasons, whose brackets nobody kept
+  const unknown = {standings: [], bracket: []};
+  hub.finishedSeasons = {s1: unknown, s2: unknown};
   // the sample season is already someone's: the welcome scenes step back from it
   hub.status = 'ready';
   firstRun.stage = null;
@@ -99,6 +104,33 @@ export function showScene(name) {
       hub[key] = shown[key];
     T.standingsView.tab = 'week';
   }
+  /** the season is over and the next has opened, and nobody has watched its crowning */
+  function loadSeasonOver(scenario) {
+    loadSample(scenario);
+    // another season each time: two scenes in a row are two screens
+    globalThis.crownsShown = (globalThis.crownsShown ?? 2) + 1;
+    const seasonId = 's' + globalThis.crownsShown;
+    const {finishedSeasons, histories} = T.buildState(scenario, 1, Date.now());
+    hub.week = {...hub.week, id: 'next-w1', seasonId: `s${globalThis.crownsShown + 1}`};
+    hub.finishedSeasons = {s1: unknown, s2: unknown, [seasonId]: finishedSeasons.s3};
+    for (const {seasons} of Object.values(histories)) {
+      const {s3} = seasons;
+      delete seasons.s3;
+      seasons[seasonId] = s3;
+    }
+    hub.history = histories;
+    return seasonId;
+  }
+  function loseMySemifinal() {
+    const mine = hub.bracket.find(
+      (match) => match.round === 2 && [match.higherSeedId, match.lowerSeedId].includes(hub.memberId),
+    );
+    const isHigher = mine.higherSeedId === hub.memberId;
+    mine.winnerId = isHigher ? mine.lowerSeedId : mine.higherSeedId;
+    [mine.higherSeedProfit, mine.lowerSeedProfit] = isHigher ? [85, 385] : [385, 85];
+    const final = hub.bracket.at(-1);
+    for (const side of ['higherSeedId', 'lowerSeedId']) if (final[side] === hub.memberId) final[side] = mine.winnerId;
+  }
   // Home and Results in other weeks: the store as it was loaded, with these fields changed
   globalThis.loadedHub ??= JSON.stringify(
     Object.fromEntries(['week', 'chips', 'bankrolls', 'standings', 'bracket', 'myBets'].map((key) => [key, hub[key]])),
@@ -109,7 +141,10 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|^result|^recap|Offer|Held/.test(name);
+    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|^result|^recap|Offer|Held/.test(
+      name,
+    );
+  T.sampleHold.isHistoryHeld = /[cC]rown/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -173,6 +208,13 @@ export function showScene(name) {
   /** open or settled: the screen keeps the tab the scene before left it on */
   const showBetsTab = (index) =>
     requestAnimationFrame(() => document.querySelectorAll('#screen-bets [role=tab]')[index]?.click());
+  /** a trophy, as soon as the case is there: my history comes a moment after the screen */
+  const pickUp = (index, triesLeft = 60) =>
+    requestAnimationFrame(() => {
+      const trophy = [...document.querySelectorAll('#screen-profile .place.earned')].at(index);
+      if (trophy) trophy.click();
+      else if (triesLeft) pickUp(index, triesLeft - 1);
+    });
   switch (name) {
     case 'home':
       navigator.resetTo(home);
@@ -338,9 +380,39 @@ export function showScene(name) {
       break;
     case 'champion':
       loadSample('championship');
-      T.markCrownWatched();
+      T.markCrownWatched(hub.week.seasonId);
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
+    // the next season has opened. Unwatched, the crowning waits; pace holds it at its first moment, the cup in the dark
+    case 'homeCrown':
+    case 'crowning':
+    case 'crowningMine':
+    case 'crowningTheirs':
+    case 'trophyCrown': {
+      const seasonId = loadSeasonOver(name === 'crowningTheirs' ? 'seasonOverLost' : 'seasonOver');
+      if (name !== 'homeCrown' && name !== 'crowning') T.markCrownWatched(seasonId);
+      if (name === 'homeCrown') navigator.resetTo(home);
+      else if (name === 'trophyCrown') navigator.resetTo(home, {screen: 'profile'});
+      else navigator.resetTo(home, {screen: 'crowning', seasonId});
+      break;
+    }
+    case 'bracketCrown':
+      loadSample('championship');
+      navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
+      break;
+    // what the playoffs have just done to me, told once: a place, a round won, a round lost
+    case 'homeQualified':
+    case 'homeWentThrough':
+    case 'homeWentOut': {
+      loadSample('playoffs');
+      hub.bracket = T.playoffs(
+        T.buildState('playoffs', 1, Date.now()),
+        {homeQualified: 0, homeWentThrough: 1, homeWentOut: 2}[name],
+      );
+      if (name === 'homeWentOut') loseMySemifinal();
+      navigator.resetTo(home);
+      break;
+    }
     case 'homeFirstWeek':
       showHome({
         week: {...loaded.week, number: 1},
@@ -512,11 +584,11 @@ export function showScene(name) {
       break;
     case 'trophyHeld':
       navigator.resetTo(home, {screen: 'profile'});
-      requestAnimationFrame(() => document.querySelector('#screen-profile .place.earned')?.click());
+      pickUp(0);
       break;
     case 'pastSeasonHeld':
       navigator.resetTo(home, {screen: 'profile'});
-      requestAnimationFrame(() => [...document.querySelectorAll('#screen-profile .place.earned')].at(-1)?.click());
+      pickUp(-1);
       break;
     case 'username':
       navigator.resetTo(home, {screen: 'profile'});
@@ -635,6 +707,15 @@ const ALL_SCENES = [
   'bracket',
   'bracketClosed',
   'champion',
+  'bracketCrown',
+  'homeCrown',
+  'crowning',
+  'crowningMine',
+  'crowningTheirs',
+  'trophyCrown',
+  'homeQualified',
+  'homeWentThrough',
+  'homeWentOut',
   'homeFirstWeek',
   'homeAlone',
   'homeThree',

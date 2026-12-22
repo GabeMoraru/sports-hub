@@ -11,7 +11,7 @@ import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {mondayNight} from './mondayNight.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
-import {closeBetting, decideSeason, playoffs, resizeTable} from './table.ts';
+import {closeBetting, decideSeason, keepFinal, openNextSeason, playoffs, resizeTable} from './table.ts';
 import {buildWorld, MINUTE} from './world.ts';
 import type {SampleWorld} from './world.ts';
 
@@ -32,6 +32,8 @@ export const SCENARIOS = [
   'playoffsClosed',
   'championship',
   'championshipLost',
+  'seasonOver',
+  'seasonOverLost',
   'fourMembers',
   'fiftyMembers',
   'mondayNight',
@@ -58,6 +60,8 @@ export interface SampleState {
   feed: FeedItem[];
   /** by member */
   histories: Record<string, MemberHistory>;
+  /** seasons gone by, by id */
+  finishedSeasons: Record<string, {standings: Standing[]; bracket: PlayoffMatch[]}>;
 }
 
 const DAY = 24 * 60 * MINUTE;
@@ -90,6 +94,7 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     headToHead: headToHead(),
     feed: [],
     histories: {},
+    finishedSeasons: {},
   };
   const countChips = () => {
     for (const {id} of state.members) state.chips[id] = chipsAfter([...state.myBets, ...state.otherBets], id);
@@ -97,16 +102,26 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
   countChips();
   state.feed = feed(now, state.otherBets, state.chips);
   SHAPES[scenario]?.(state);
+  const finalBets = [...state.myBets, ...state.otherBets];
+  const isOver = scenario in SEASON_ENDS;
+  const standingsThen = state.standings;
+  if (isOver) openNextSeason(state);
   countChips();
   // a season that has begun has a past; the first week has none
-  if (state.myBets.length || scenario === 'newWeek') {
+  if (state.myBets.length || scenario === 'newWeek' || isOver) {
     const earlier = earlierBets(now, 6);
     state.myBets.push(...earlier);
-    state.histories = memberHistories(state.members, earlier, state.standings);
+    state.histories = memberHistories(state.members, earlier, standingsThen);
+    if (state.week.status === 'final' || isOver) keepFinal(state, finalBets);
   }
   return state;
 }
 
+/** the same two, a day later: the next season has opened, as it does within moments of a final */
+const SEASON_ENDS: Partial<Record<Scenario, (state: SampleState) => void>> = {
+  seasonOver: (state) => decideSeason(state, 4),
+  seasonOverLost: (state) => decideSeason(state, 2),
+};
 const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   firstWeek(state) {
     state.week = {...state.week, number: 1};
@@ -177,6 +192,7 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   },
   championship: (state) => decideSeason(state, 4),
   championshipLost: (state) => decideSeason(state, 2),
+  ...SEASON_ENDS,
   fourMembers: (state) => resizeTable(state, 4, 5),
   fiftyMembers(state) {
     resizeTable(state, 50, 5);

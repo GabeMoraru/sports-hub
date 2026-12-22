@@ -4,6 +4,7 @@ import {allInsLeft, boostsLeft, isBroke, isGameBoostLeft, isUnsettled} from '../
 import {isBetLive, nextStart} from '../model/progress.ts';
 import {canWeekCount, isCountedWeek} from '../model/season.ts';
 import type {Game} from '../model/types.ts';
+import {crownHidden} from './crowning.ts';
 import {gameById, hub} from './hub.svelte.ts';
 import {MY_BETS_LIMIT} from './hubSource.ts';
 import {KEPT_BETS} from './lastSeen.svelte.ts';
@@ -101,14 +102,17 @@ export function seasonOf(memberId: string | null) {
     stored: history?.seasons[week.seasonId]?.weeks,
     unseenIds: isMe ? unseenResults().map((bet) => bet.id) : [],
   });
+  // a cup nobody has seen engraved yet is not on anyone's shelf
+  const waiting = crownHidden();
+  const playoffs = playoffHonours(memberId, bracket ?? []);
   return {
     /** false: a week behind us is not known */
     isWhole: weeks.every(({when, profit, isHeld}) => when !== 'past' || profit !== null || isHeld),
     isHeld: weeks.some((one) => one.isHeld),
     weeks,
     bets: betRecord(weeks),
-    honours: seasonHonours(weeks, playoffHonours(memberId, bracket ?? [])),
-    past: pastSeasons(history, week.seasonId),
+    honours: seasonHonours(weeks, waiting === week.seasonId ? {...playoffs, isChampion: false} : playoffs),
+    past: pastSeasons(history, week.seasonId).filter((one) => one.seasonId !== waiting),
   };
 }
 export const mySeason = () => seasonOf(hub.memberId);

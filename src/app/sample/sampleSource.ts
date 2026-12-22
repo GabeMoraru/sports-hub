@@ -25,9 +25,10 @@ const HOLD_MS = 6000;
 const NAME_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** a test showing a season of its own (test/support/scenes.js): what the sample says of members, bets and tables is not
-    delivered, or a later tick or call would write over it. `histories`: told in place of the sample's */
-export const sampleHold: {isHeld: boolean; histories: SampleState['histories'] | null} = {
+    delivered, or a later tick or call would write over it. `histories`: told in place of the sample's. `isHistoryHeld`: those stay too */
+export const sampleHold: {isHeld: boolean; isHistoryHeld: boolean; histories: SampleState['histories'] | null} = {
   isHeld: false,
+  isHistoryHeld: false,
   histories: null,
 };
 
@@ -42,10 +43,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
 
   // ---- watching: every watcher reads the state again after a change, and hears only what differs
   const watchers = new Set<() => void>();
-  function watch<Value>(read: () => Value, next: (value: Value) => void, isSeason = false): Stop {
+  function watch<Value>(read: () => Value, next: (value: Value) => void, isSeason = false, isHistory = false): Stop {
     let last: string | undefined;
     const check = () => {
-      if (isSeason && sampleHold.isHeld) return;
+      if ((isSeason && sampleHold.isHeld) || (isHistory && sampleHold.isHistoryHeld)) return;
       const value = read();
       const now = JSON.stringify(value) ?? 'null';
       if (now === last) return;
@@ -193,11 +194,15 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       ),
     watchSeason: (seasonId, next) =>
       watch(
-        () => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}),
+        () => {
+          const {standings, bracket} = state.finishedSeasons[seasonId] ?? state;
+          return {seasonId, standings, bracket, headToHead: state.headToHead};
+        },
         next,
         true,
       ),
-    watchHistory: (memberId, next) => watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next),
+    watchHistory: (memberId, next) =>
+      watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next, false, true),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
     watchClock: () => () => {},
     watching: () => () => {},

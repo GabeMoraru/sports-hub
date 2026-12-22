@@ -70,6 +70,9 @@ week being played or a week without a record. `src/model/honours.ts` works both 
 (owner only, BACKEND.md) grades a final week again and works out everything after it anew: results, history, standings,
 bracket and news, but not the tiers. It is also how a week that was final before histories existed gets its records.
 
+The run that settles a final opens the next season in the same moment, so a phone finds the champion in the season before
+the one being played: `showSeason` reads that one document until the member has watched the crowning (`src/app/crowning.ts`).
+
 A week's `recap` (`WeekRecap`, `src/model/recap.ts`, about 1.3 KB) is worked out by the server as the week goes final,
 because it draws on bets and games the phone does not hold. It names others only by member id and only with what is public
 by then. `recapWords.ts` turns it into at most six beats on the phone; `src/app/recap.svelte.ts` offers the newest on Home

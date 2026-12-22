@@ -2,6 +2,7 @@
      sheets. Welcome lies over all of it until there is a member and their first minute is done (app/firstRun.svelte.ts);
      when it fades away the screen beneath is already there. -->
 <script lang="ts">
+  import {followLastSeason} from './app/crowning.ts';
   import {welcomeStep} from './app/firstRun.svelte.ts';
   import {hub} from './app/hub.svelte.ts';
   import {isFullScreen, navigator} from './app/navigation.ts';
@@ -12,6 +13,7 @@
   import AllIn from './ui/screens/AllIn.svelte';
   import BetSlip from './ui/screens/BetSlip.svelte';
   import Bracket from './ui/screens/Bracket.svelte';
+  import Crowning from './ui/screens/Crowning.svelte';
   import GameDetail from './ui/screens/GameDetail.svelte';
   import Home from './ui/screens/Home.svelte';
   import MemberDetail from './ui/screens/MemberDetail.svelte';
@@ -23,6 +25,9 @@
   import Standings from './ui/screens/Standings.svelte';
   import Stretch from './ui/screens/Stretch.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
+
+  // whether the last season's champion still has to be told
+  $effect(followLastSeason);
 
   const route = $derived(navigator.current);
   const isWelcoming = $derived(welcomeStep() !== null);
@@ -60,6 +65,8 @@
   {:else if route.screen === 'stretch'}
     <!-- a new week is another race -->
     {#key hub.week?.id}<Stretch />{/key}
+  {:else if route.screen === 'crowning'}
+    {#key route.seasonId}<Crowning seasonId={route.seasonId} />{/key}
   {/if}
   {#if hasFoot}
     <div class="foot">

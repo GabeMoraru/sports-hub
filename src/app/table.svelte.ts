@@ -1,22 +1,22 @@
-/* The standings and the bracket, as the signed-in member may see them now, and which of their two reveals (everyone's
-   profit when betting closes, a season's champion) that member has already watched. */
+/* The standings and the bracket, as the signed-in member may see them now, and which reveals (everyone's profit when
+   betting closes, a round of the playoffs, a season's champion) that member has already watched. */
 import {persisted} from '../kit/persisted.svelte.ts';
-import {championOf} from '../model/season.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
 import type {PublicBet} from '../model/visibility.ts';
 import {hub} from './hub.svelte.ts';
 import {shownChips, unseenResults} from './unseenResults.svelte.ts';
 
 const REMEMBERED = 40;
-const watched = persisted('watchedReveals', 1, (saved) => {
+/** exported for the tests' scenes, which start with nothing watched */
+export const watchedReveals = persisted('watchedReveals', 1, (saved) => {
   const ids = (saved as {ids?: unknown} | null)?.ids;
   return {ids: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(-REMEMBERED) : []};
 });
 /** one per member: two people can share a phone */
 const revealId = (what: string) => `${hub.memberId ?? ''}|${what}`;
-const hasWatched = (what: string) => watched.value.ids.includes(revealId(what));
-function markWatched(what: string) {
-  if (!hasWatched(what)) watched.value.ids = [...watched.value.ids, revealId(what)].slice(-REMEMBERED);
+export const hasWatched = (what: string) => watchedReveals.value.ids.includes(revealId(what));
+export function markWatched(what: string) {
+  if (!hasWatched(what)) watchedReveals.value.ids = [...watchedReveals.value.ids, revealId(what)].slice(-REMEMBERED);
 }
 
 export const isBettingClosed = () => !!hub.week && hub.week.status !== 'open';
@@ -62,10 +62,6 @@ export const isReplayWaiting = () => !hasWatched('stretch ' + hub.week?.id);
 export const markReplayWatched = () => markWatched('stretch ' + hub.week?.id);
 export const isFinishWaiting = () => !hasWatched('finish ' + hub.week?.id);
 export const markFinishWatched = () => markWatched('finish ' + hub.week?.id);
-
-export const championId = () => championOf(hub.bracket ?? []);
-export const isCrownWaiting = () => !!championId() && !hasWatched('crown ' + hub.week?.seasonId);
-export const markCrownWatched = () => markWatched('crown ' + hub.week?.seasonId);
 
 /** which of the two tables is open, kept while another screen covers it */
 export const standingsView = $state({tab: 'week' as 'week' | 'season'});

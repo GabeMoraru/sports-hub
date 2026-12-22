@@ -5,7 +5,7 @@ import {buildState} from '../src/app/sample/state.ts';
 import * as bracketModel from '../src/model/bracket.ts';
 import {createBracket, playRound} from '../src/model/season.ts';
 import {profitAsItStands, reachOfOneWeek, seasonTable, weekTable} from '../src/model/table.ts';
-import {wallLines} from '../src/ui/parts/table/wallLines.ts';
+import {wallLines} from '../src/ui/scenes/nameLines.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
 
 const same = (actual, expected, what) => assert.deepEqual(actual, expected, what);
@@ -239,9 +239,26 @@ try {
   assert.match(match.heading, match.isMineAhead ? /You lead/ : /You trail/);
 
   await show('championship', {screen: 'standings'}, {screen: 'bracket'});
+  const saysChampion = () => page.evaluate(() => /won the season|won it all/.test(document.body.textContent));
+  await page.locator('#seeCrown').waitFor();
+  same(await saysChampion(), false, 'the bracket does not say who won before the crowning has');
+  await page.locator('#seeCrown').click();
+  await page.locator('#screen-crowning h2', {hasText: 'You won season 3'}).waitFor();
+  await page.locator('#screen-crowning li', {hasText: 'Beat ChalkWitch'}).waitFor();
+  same(await page.evaluate(() => T.crownWaiting()), null, 'no WebGL: the flat cup, and still watched');
+  await page.evaluate(() => T.navigator.pop());
   await page.locator('h2', {hasText: 'You won the season'}).waitFor();
-  await page.locator('.plain').waitFor();
-  same(await page.evaluate(() => T.isCrownWaiting()), false, 'no WebGL: plain flaps, and still watched');
+
+  // a day later the next season has opened: Home still leads to the crowning, and says no name
+  await show('seasonOverLost');
+  await page.locator('#seeCrown').waitFor();
+  same(await saysChampion(), false, 'nor does Home, its news included');
+  await page.locator('#seeCrown').click();
+  await page.locator('#screen-crowning h2', {hasText: 'ChalkWitch won season 3'}).waitFor();
+  await page.locator('#screen-crowning h3', {hasText: 'You were one match away'}).waitFor();
+  await page.locator('#leaveCrowning').click();
+  await page.locator('[data-screen=home]').waitFor();
+  same(await page.locator('#seeCrown').count(), 0, 'once');
   same(page.errors, []);
 } finally {
   await browser.close();

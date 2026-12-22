@@ -1,19 +1,21 @@
 <!-- The playoffs: the whole bracket with my path through it, this week's matches live, and before the playoffs who would
-     play whom if the season ended today. Once it is decided, the champion goes up on the big board above it. -->
+     play whom if the season ended today. Once it is decided, the crowning comes first. -->
 <script lang="ts">
   import {hub, memberById} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
-  import {championId, isBettingClosed, profitIn, weekRows} from '../../app/table.svelte.ts';
+  import {championId, crownHidden} from '../../app/crowning.ts';
+  import {isBettingClosed, profitIn, weekRows} from '../../app/table.svelte.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {liveRound, projectedBracket, roundAsItStands} from '../../model/bracket.ts';
   import {seasonTable} from '../../model/table.ts';
   import type {PlayoffMatch} from '../../model/types.ts';
+  import ChampionWords from '../parts/crowning/ChampionWords.svelte';
+  import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ResultsFirst from '../parts/ResultsFirst.svelte';
   import BracketTree from '../parts/table/BracketTree.svelte';
   import BracketWords from '../parts/table/BracketWords.svelte';
-  import Champion from '../parts/table/Champion.svelte';
   import TableSkeleton from '../parts/table/TableSkeleton.svelte';
 
   const isProjected = $derived(!hub.bracket?.length);
@@ -31,6 +33,8 @@
     <TableSkeleton />
   {:else if isMySeasonHeld()}
     <ResultsFirst what="The bracket" />
+  {:else if crownHidden()}
+    <CrownWaiting seasonId={hub.week!.seasonId} />
   {:else if !bracket.length}
     <EmptyState
       title="No bracket yet"
@@ -38,7 +42,7 @@
     />
   {:else}
     {#if champion}
-      <Champion {champion} {bracket} />
+      <ChampionWords {champion} {bracket} />
     {:else}
       <BracketWords {bracket} {isProjected} {leaderOf} round={liveRound(bracket)} />
     {/if}

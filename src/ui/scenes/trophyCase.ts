@@ -1,9 +1,14 @@
-/* The trophy case: the season ticket, every trophy earned and the past seasons under them, as pressed foil on one canvas. It draws only while
+/* The trophy case: the season ticket, every trophy earned and the past seasons under them, as pressed foil on one canvas,
+   but for a season's cup, which is the solid one the crowning engraved (caseCup.ts). It draws only while
    something moves: the light (a finger, the phone's tilt, the page scrolling by), the foil being pressed on when the
    case first shows, or a piece picked up. Reduced motion: the finished pieces under a light that stays put. */
 import {Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene as ThreeScene, Vector2} from 'three';
 import type {SceneContext, SceneModule} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
+import {createCaseCup, type CaseCup} from './caseCup.ts';
+import {loadEngravingFonts, type CupWords} from './cupEngraving.ts';
+import {createCupGeometry, SHELF_DETAIL} from './cupShape.ts';
+import {settle as settleSpring, spring, type Spring} from './springs.ts';
 import {drawShards, drawTrophy, loadTrophyFonts, type TrophyPiece} from './trophyArt.ts';
 import {CAMERA_Z, createFoil, SHADOW_SPREAD, shardTexture, type Foil} from './trophyFoil.ts';
 import {HELD, layoutCase, OUTLINES, type CaseCounts, type Place} from './trophyShapes.ts';
@@ -16,19 +21,20 @@ export interface CaseControls {
   lean(x: number, y: number): void;
   /** where the case is on the screen, -1 (leaving at the top) to 1 (arriving at the foot) */
   scrollTo(share: number): void;
+  /** a finger turns the cup that is held up: px across, then its speed as it lets go, px a millisecond */
+  turnBy(pixels: number): void;
+  release(speed: number): void;
+  /** a cup is on its way from the crowning: its place is empty until `arrive` */
+  expect(id: string): void;
+  /** a cup comes from the crowning, held up and turned as it was, and goes to its shelf */
+  arrive(id: string, turn: number): void;
 }
 export interface CasePiece extends TrophyPiece {
   /** its place on the shelves; null for the season ticket */
   place: number | null;
+  /** a season won: the cup, with what is engraved on it */
+  cup?: CupWords;
 }
-
-interface Spring {
-  value: number;
-  speed: number;
-  goal: number;
-}
-const spring = (value = 0): Spring => ({value, speed: 0, goal: value});
-const STEP_SECONDS = 1 / 120;
 
 const REST_LIGHT = {x: 0.1, y: 0.04};
 const PRESS_SECONDS = 0.8;
@@ -74,22 +80,37 @@ async function createCase(
   const light = {value: new Vector2(REST_LIGHT.x, REST_LIGHT.y)};
   const square = new PlaneGeometry(1, 1);
   const standings: Standing[] = [];
+  const cups: {piece: CasePiece; cup: CaseCup}[] = [];
+  const cupGeometry = pieces.some((piece) => piece.cup) ? createCupGeometry(SHELF_DETAIL) : null;
   const [leanX, leanY] = [spring(), spring()];
   const lightX = spring(REST_LIGHT.x);
   let scrollShare = 0;
   let heldId: string | null = null;
   let layout = layoutCase(context.width, counts);
   let isDisposed = false;
+  /** `turn` null: still on its way */
+  let arriving: {id: string; turn: number | null} | null = null;
   // the full ratio: the stage lowers its own while frames run slow
   const {pixelRatio} = context;
   const placeOf = (piece: CasePiece): Place => (piece.place === null ? layout.ticket : layout.places[piece.place]);
   const artOf = (piece: CasePiece, isLarge: boolean) =>
     drawTrophy(piece, Math.round(Math.max(placeOf(piece).width, isLarge ? HELD.width : 0) * pixelRatio));
 
-  await loadTrophyFonts();
+  await Promise.all([loadTrophyFonts(), cupGeometry && loadEngravingFonts()]);
   const shards = shardTexture(drawShards());
 
   function stand(piece: CasePiece, index: number) {
+    if (piece.cup && cupGeometry) {
+      const {reducedMotion} = context;
+      const wait = index * PRESS_EVERY_SECONDS;
+      const restTurn = restTurnOf(piece) * 4;
+      cups.push({
+        piece,
+        cup: createCaseCup({words: piece.cup, geometry: cupGeometry, scene, reducedMotion, wait, restTurn}),
+      });
+      if (arriving?.id === piece.id) receive();
+      return;
+    }
     const foil = createFoil(artOf(piece, false), OUTLINES[piece.shape].width, piece.finish, light, shards);
     const card = new Group();
     for (const depth of EDGE_CUTS.toReversed()) {
@@ -109,7 +130,7 @@ async function createCase(
       dim: spring(),
       isDrawnLarge: false,
       pressed: context.reducedMotion ? PRESS_SECONDS : -index * PRESS_EVERY_SECONDS,
-      restTurn: piece.place === null ? 0 : (((piece.place * 5) % 7) - 3) * 0.022,
+      restTurn: restTurnOf(piece),
     });
   }
 
@@ -121,22 +142,10 @@ async function createCase(
   }
   measure();
 
-  /** moves a spring; true while it is still going */
-  function settle(one: Spring, seconds: number, stiffness = 130, damping = 17): boolean {
-    if (context.reducedMotion) {
-      one.value = one.goal;
-      return false;
-    }
-    for (let left = seconds; left > 0; left -= STEP_SECONDS) {
-      const step = Math.min(left, STEP_SECONDS);
-      one.speed += ((one.goal - one.value) * stiffness - one.speed * damping) * step;
-      one.value += one.speed * step;
-    }
-    if (Math.abs(one.goal - one.value) > 0.001 || Math.abs(one.speed) > 0.005) return true;
-    one.value = one.goal;
-    one.speed = 0;
-    return false;
-  }
+  const settle = (one: Spring, seconds: number, stiffness?: number, damping?: number) =>
+    settleSpring(one, seconds, context.reducedMotion, stiffness, damping);
+
+  const restTurnOf = ({place}: CasePiece) => (place === null ? 0 : (((place * 5) % 7) - 3) * 0.022);
 
   const smooth = (share: number) => share * share * (3 - 2 * share);
   function pose(one: Standing) {
@@ -181,6 +190,13 @@ async function createCase(
     }
   })();
 
+  function receive() {
+    const cup = cups.find(({piece}) => piece.id === arriving?.id)?.cup;
+    if (!cup || !arriving) return;
+    if (arriving.turn === null) cup.expect();
+    else cup.arrive(arriving.turn);
+    context.invalidate();
+  }
   function drawFor(one: Standing, isLarge: boolean) {
     if (one.isDrawnLarge === isLarge || placeOf(one.piece).width >= HELD.width) return;
     one.isDrawnLarge = isLarge;
@@ -193,8 +209,13 @@ async function createCase(
       one.dim.goal = id !== null && one.piece.id !== id ? 1 : 0;
       if (one.held.goal) drawFor(one, true);
     }
+    for (const {piece, cup} of cups) {
+      cup.hold(piece.id === id);
+      cup.dim.goal = id !== null && piece.id !== id ? 1 : 0;
+    }
     context.invalidate();
   }
+  const cupInHand = () => cups.find(({piece}) => piece.id === heldId)?.cup;
   connect({
     hold,
     lean(x, y) {
@@ -202,6 +223,22 @@ async function createCase(
       leanX.goal = Math.min(1, Math.max(-1, x));
       leanY.goal = Math.min(1, Math.max(-1, y));
       context.invalidate();
+    },
+    turnBy(pixels) {
+      cupInHand()?.turnBy(pixels);
+      context.invalidate();
+    },
+    release(speed) {
+      cupInHand()?.release(speed);
+      context.invalidate();
+    },
+    arrive(id, turn) {
+      arriving = {id, turn};
+      receive();
+    },
+    expect(id) {
+      arriving = {id, turn: null};
+      receive();
     },
     scrollTo(share) {
       if (context.reducedMotion || Math.abs(share - scrollShare) < 0.002) return;
@@ -231,12 +268,16 @@ async function createCase(
         if (settle(one.dim, seconds)) isMoving = true;
         pose(one);
       }
+      for (const {piece, cup} of cups)
+        if (cup.frame(seconds, placeOf(piece), context.width, context.height, lightX.value)) isMoving = true;
       renderer.render(scene, camera);
       return isMoving;
     },
     dispose() {
       isDisposed = true;
       for (const one of standings) one.foil.dispose();
+      for (const {cup} of cups) cup.dispose();
+      cupGeometry?.dispose();
       shards.dispose();
       square.dispose();
       disposeRenderer();

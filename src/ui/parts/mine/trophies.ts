@@ -12,6 +12,7 @@ import {
 import {formatPrice} from '../../../model/odds.ts';
 import type {Member, Standing} from '../../../model/types.ts';
 import type {FoilFinish} from '../../scenes/trophyArt.ts';
+import type {CupWords} from '../../scenes/cupEngraving.ts';
 import type {CasePiece} from '../../scenes/trophyCase.ts';
 import {ordinal, recordWords, signed} from '../figures.ts';
 
@@ -171,6 +172,8 @@ export function casePieces(
   past: readonly PastSeason[],
   /** my place and record wait for results I have not seen */
   isHeld = false,
+  /** what is engraved on the cup of a season I won; no id: this one */
+  cupOf: (seasonId?: string) => CupWords | undefined = () => undefined,
 ): CasePiece[] {
   const hasPlayed = !isHeld && !!standing && standing.wins + standing.losses + standing.ties > 0;
   return [
@@ -189,14 +192,24 @@ export function casePieces(
     },
     ...honours.flatMap((honour, place): CasePiece[] =>
       honour.isEarned
-        ? [{id: honour.kind, shape: honour.kind, finish: FINISHES[honour.kind], place, words: tellOf(honour).words}]
+        ? [
+            {
+              id: honour.kind,
+              shape: honour.kind,
+              finish: FINISHES[honour.kind],
+              place,
+              words: tellOf(honour).words,
+              ...(honour.kind === 'champion' && {cup: cupOf()}),
+            },
+          ]
         : [],
     ),
     ...past.slice(0, PAST_SEASONS_SHOWN).flatMap(({seasonId, number, honours: [best]}, index): CasePiece[] => {
       if (!best) return [];
       const {kind} = best;
       const words = kind === 'champion' ? [`S${number}`] : tellOf(best).words;
-      return [{id: seasonId, shape: kind, finish: FINISHES[kind], place: honours.length + index, words}];
+      const cup = kind === 'champion' ? cupOf(seasonId) : undefined;
+      return [{id: seasonId, shape: kind, finish: FINISHES[kind], place: honours.length + index, words, cup}];
     }),
   ];
 }

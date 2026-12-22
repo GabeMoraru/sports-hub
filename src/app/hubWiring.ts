@@ -100,6 +100,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   const historyWatches = refCounted((memberId) =>
     source.watchHistory(memberId, (history) => (hub.history[memberId] = history)),
   );
+  const seasonWatches = refCounted((seasonId) =>
+    source.watchSeason(seasonId, ({standings, bracket}) => (hub.finishedSeasons[seasonId] = {standings, bracket})),
+  );
   /** tells the server a live board is on screen, only while the app is in front */
   const presence = refCounted((gameId) => {
     let release: Stop = () => {};
@@ -261,6 +264,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       return holding(() => [propWatches.hold(gameId), liveWatches.hold(gameId), presence.hold(gameId)]);
     },
     showHistory: (memberId: string) => holding(() => [historyWatches.hold(memberId)]),
+    showSeason: (seasonId: string) => holding(() => [seasonWatches.hold(seasonId)]),
     showLive: (gameId: string) => holding(() => [liveWatches.hold(gameId), presence.hold(gameId)]),
   };
 }
