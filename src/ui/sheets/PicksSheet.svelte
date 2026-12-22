@@ -2,7 +2,6 @@
      a way to take one off. -->
 <script lang="ts">
   import {removePick, setBoost, setMode, setShared, setStake, slip, slipView} from '../../app/betSlip.svelte.ts';
-  import {marketById} from '../../app/hub.svelte.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {fold, reorder} from '../../kit/transitions.ts';
   import {MIN_STAKE} from '../../model/limits.ts';
@@ -10,7 +9,7 @@
   import Icon from '../parts/Icon.svelte';
   import Switch from '../parts/Switch.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
-  import {numbersOf} from '../parts/ticketPrint.ts';
+  import {kindOfMarket, numbersOf} from '../parts/ticketPrint.ts';
 
   let {close, isForStake = false}: SheetProps & {/** opened to type the stake */ isForStake?: boolean} = $props();
   const takeFocus = (field: HTMLInputElement) => {
@@ -56,7 +55,7 @@
             <p class="problem">{pick.problem}</p>
           {:else if pick.change}
             <p class="problem">
-              Was {numbersOf(marketById(pick.marketId)?.kind ?? 'moneyline', pick.change.line, pick.change.price)}
+              Was {numbersOf(kindOfMarket(pick.marketId), pick.change.line, pick.change.price)}
             </p>
           {/if}
         </div>

@@ -14,7 +14,7 @@
   {/each}
   <span class="sheet"><Paper edges="left" /></span>
   <span class="words">
-    <span class="title">{count === 1 ? '1 result is in' : `${count} results are in`}</span>
+    <span class="title">{count === 1 ? 'A result is in' : `${count} results are in`}</span>
     <span class="text">{count === 1 ? 'See how it went' : 'See how they went'}</span>
   </span>
   <Icon name="chevron" />

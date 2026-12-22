@@ -116,11 +116,14 @@ export function myPlayoffs(): MyPlayoffs | null {
   }
   if (championOf(bracket) === memberId)
     return {match: null, headline: 'You won the season', text: 'Nobody left to beat until the next one.'};
-  const lostIn = bracket.find(isMine);
+  // not the first match I played: the one I did not come through
+  const lostIn = bracket.find((match) => isMine(match) && match.winnerId !== null && match.winnerId !== memberId);
   const mine = standings.find((one) => one.memberId === memberId);
   return {
     match: null,
-    headline: lostIn ? `Out in the ${roundName(lostIn).toLowerCase()}` : 'Out of the playoffs',
+    headline: lostIn
+      ? `Out in the ${roundName(lostIn).toLowerCase()}${lostIn.round === lastRound ? '' : 's'}`
+      : 'Out of the playoffs',
     text: `${mine ? `You finished the regular season at number ${mine.rank}. ` : ''}The bracket is still on.`,
   };
 }
