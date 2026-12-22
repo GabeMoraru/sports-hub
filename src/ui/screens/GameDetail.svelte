@@ -25,7 +25,7 @@
   import {createTicker} from '../parts/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
   import ResultsLink from '../parts/ResultsLink.svelte';
-  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
+  import TabStrip, {sectionsBeside, tabPanel, turnIn} from '../parts/TabStrip.svelte';
 
   let {gameId}: {gameId: string} = $props();
 
@@ -69,6 +69,9 @@
   const usualTab = $derived<Tab>(hasProps ? 'props' : standing.length || !others.length ? 'mine' : 'others');
   const tab = $derived(tabs.some(([one]) => one === chosenTab) ? chosenTab! : usualTab);
 
+  const tabNames = $derived(tabs.map(([one]) => one));
+  const sections = $derived(sectionsBeside('gameBets', tabNames, tab, (next) => (chosenTab = next)));
+
   let isArenaGone = $state(false);
   function barTitle(one: Game) {
     const {away, home, awayScore, homeScore, state, clockLabel} = one;
@@ -83,7 +86,7 @@
 
 <!-- another game is another screen: from its top -->
 {#key gameId}
-  <Screen id="game" title={game ? barTitle(game) : 'Game'} onback={() => navigator.pop()}>
+  <Screen id="game" title={game ? barTitle(game) : 'Game'} onback={() => navigator.pop()} {sections}>
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
@@ -102,7 +105,7 @@
         <div class="held" transition:fold><HeldBet {bet} {state} now={ticker.now} /></div>
       {/each}
 
-      <div class="tabs">
+      <div class="tabs pinnedHead">
         <TabStrip
           label="Bets on this game"
           panel="gameBets"
@@ -112,7 +115,7 @@
         />
       </div>
       {#key tab}
-        <div class="panel" {...tabPanel('gameBets', tab)} {@attach reveal}>
+        <div class="panel" {...tabPanel('gameBets', tab)} {@attach turnIn(tabNames.indexOf(tab), reveal)}>
           {#if tab === 'props'}
             <PropsBrowser {game} props={offered} />
           {:else if tab === 'mine'}
@@ -168,12 +171,8 @@
     padding-top: var(--space-2);
   }
   .tabs {
-    position: sticky;
-    top: 0;
-    z-index: 5;
     margin: var(--space-3) calc(var(--page-gutter) * -1) 0;
     padding: 0 var(--page-gutter);
-    background: var(--color-background);
   }
   .panel {
     display: grid;

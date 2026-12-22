@@ -12,7 +12,6 @@
   } from '../../app/table.svelte.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
-  import {arrive, DURATION} from '../../kit/motion.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import {seasonTable} from '../../model/table.ts';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -27,7 +26,7 @@
   import WeekPlace from '../parts/table/WeekPlace.svelte';
   import WeekTable from '../parts/table/WeekTable.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
+  import TabStrip, {sectionsBeside, tabPanel, turnIn} from '../parts/TabStrip.svelte';
   import {openScoring} from '../sheets/index.ts';
 
   /** a breath with the blank flaps, the flaps turning, and a beat to read them before the places follow */
@@ -66,33 +65,37 @@
   const turnedRows = $derived(isClosed ? rows : weekRows());
   const profitOf = (memberId: string) =>
     memberId === hub.memberId || isClosed || areTurned ? profitIn(turnedRows, memberId) : null;
-  const enter = (panel: HTMLElement) => {
-    arrive(panel, [{opacity: 0, transform: 'translateY(8px)'}, {}], DURATION.base);
-  };
+  const TABLES = ['week', 'season'] as const;
 </script>
 
-<TabScreen tab="standings" title="Standings">
+<TabScreen
+  tab="standings"
+  title="Standings"
+  sections={sectionsBeside('table', TABLES, standingsView.tab, (tab) => (standingsView.tab = tab))}
+>
   {#snippet actions()}
     <button class="barButton" aria-label="How the season works" onclick={openScoring}><Icon name="help" /></button>
   {/snippet}
   {#if hub.week === null}
     <EmptyState title="The season hasn’t started" text="The table opens with the first week." />
   {:else}
-    <TabStrip
-      label="Standings"
-      panel="table"
-      options={[
-        ['week', 'This week'],
-        ['season', 'Season'],
-      ]}
-      value={standingsView.tab}
-      onchange={(tab) => (standingsView.tab = tab)}
-    />
+    <div class="pinnedHead">
+      <TabStrip
+        label="Standings"
+        panel="table"
+        options={[
+          ['week', 'This week'],
+          ['season', 'Season'],
+        ]}
+        value={standingsView.tab}
+        onchange={(tab) => (standingsView.tab = tab)}
+      />
+    </div>
     {#if isLoading}
       <div {...tabPanel('table', standingsView.tab)}><TableSkeleton /></div>
     {:else}
       {#key standingsView.tab}
-        <div {...tabPanel('table', standingsView.tab)} {@attach enter}>
+        <div {...tabPanel('table', standingsView.tab)} {@attach turnIn(TABLES.indexOf(standingsView.tab))}>
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
             <StretchLink />

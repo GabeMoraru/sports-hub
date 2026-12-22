@@ -149,10 +149,10 @@ export function pageTools() {
       const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
       while (performance.now() - start < timeoutMs) {
         if (quietFor(160)) {
-          // no frame in a second: a page the browser has stopped drawing is not at rest, and must not be waited for forever
+          // no frame in 5 seconds (3D drawn in software can take one or two): a page the browser has stopped drawing is not at rest, and must not be waited for forever
           const isDrawn = await Promise.race([
             nextFrame().then(() => true),
-            new Promise((r) => setTimeout(r, 1000, false)),
+            new Promise((r) => setTimeout(r, 5000, false)),
           ]);
           if (isDrawn && quietFor(160)) return true;
         }

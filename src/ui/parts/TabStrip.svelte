@@ -2,16 +2,51 @@
      pairs; Featured and five league names fit an SE. What the open tab shows is an element with `{...tabPanel(panel, value)}`. One stop
      for the Tab key; the arrows, Home and End move between the tabs and open them. -->
 <script lang="ts" module>
+  import {arrive, DURATION} from '../../kit/motion.ts';
+
   /** the attributes of the element a tab strip changes */
   export const tabPanel = (panel: string, value: string) => ({
     id: panel,
     role: 'tabpanel',
     'aria-labelledby': `${panel}-${value}`,
   });
+
+  /** the open tab's neighbors, for a swipe (kit/ui/Screen.svelte `sections`) */
+  export function sectionsBeside<Value extends string>(
+    panel: string,
+    values: readonly Value[],
+    value: Value,
+    onchange: (value: Value) => void,
+  ) {
+    const open = values.indexOf(value);
+    const turnTo = (index: number) => (values[index] === undefined ? undefined : () => onchange(values[index]));
+    return {panel, previous: turnTo(open - 1), next: turnTo(open + 1)};
+  }
+
+  /** the tab each screen showed last: a new screen has none */
+  const lastIndexes = new WeakMap<Element, number>();
+  const settleIn = (panel: HTMLElement) =>
+    void arrive(panel, [{opacity: 0, transform: 'translateY(8px)'}, {}], DURATION.base);
+  /** Attachment for the panel: it comes in from its tab's side, at its top. The first one on a screen enters as `first`
+      says. */
+  export const turnIn =
+    (index: number, first: (panel: HTMLElement) => void = settleIn) =>
+    (panel: HTMLElement) => {
+      const screen = panel.closest('[data-screen]')!;
+      const last = lastIndexes.get(screen);
+      lastIndexes.set(screen, index);
+      if (last === undefined) return first(panel);
+      if (last === index) return;
+      // scrolled down the last one: this one starts under the pinned strip, not halfway
+      const head = screen.querySelector('.pinnedHead');
+      const hidden = head ? head.getBoundingClientRect().bottom - panel.getBoundingClientRect().top : 0;
+      if (hidden > 0) panel.closest('.scroller')!.scrollTop -= hidden;
+      arrive(panel, [{opacity: 0, transform: `translateX(${index > last ? 25 : -25}%)`}, {}], DURATION.base);
+    };
 </script>
 
 <script lang="ts" generics="Value extends string">
-  import {animate, DURATION} from '../../kit/motion.ts';
+  import {animate} from '../../kit/motion.ts';
 
   let {
     label,

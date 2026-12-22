@@ -1,8 +1,10 @@
 <!-- One full screen: it scrolls its own content under a TopBar (kit/ui/TopBar.svelte) and keeps clear of the status
      bar and the home indicator. With `largeTitle`, the title sits big at the top of the content and moves into the bar
      as it scrolls away, iOS style. `onback` shows the back button and lets a swipe to the right (or Escape, on a
-     keyboard, with no sheet open) go back. `onswipeleft`, `onswiperight`: where a swipe leads on a screen without it
-     (the tabs on either side). A swipe starts in empty space, or at the left edge over anything to go back.
+     keyboard, with no sheet open) go back. `sections`: the views a tab strip on this screen changes between; a swipe
+     turns to the one beside, and past the last it only gives a little. With `onback` too, that is from the strip down;
+     above it, from the left edge, and from the first section to the right, it goes back. A swipe may start on a button,
+     which is then not pressed, but never on a field or something that drags sideways itself.
      `leading`: what stands at the bar's left when there is no back button (a tab's title), in place of the centered one:
      that screen writes its own h1. Every other one has `title` as its h1, seen with `largeTitle` and only spoken without.
      `immersive`: no bar and no padding (a full-bleed 3D or game screen); a scrim keeps the status bar readable.
@@ -21,8 +23,7 @@
     title,
     largeTitle = false,
     onback,
-    onswipeleft,
-    onswiperight = onback,
+    sections,
     immersive = false,
     titleTransitionName,
     leading,
@@ -34,8 +35,13 @@
     title: string;
     largeTitle?: boolean;
     onback?: () => void;
-    onswipeleft?: () => void;
-    onswiperight?: () => void;
+    sections?: {
+      /** the id of the element that shows the open one (role=tabpanel, named by its tab's aria-controls) */
+      panel: string;
+      /** undefined at either end */
+      previous?: () => void;
+      next?: () => void;
+    };
     immersive?: boolean;
     /** a view-transition-name for the large title: the element that opened this screen, given the same name, morphs
         into it on push and back on pop (e.g. a list row's title) */
@@ -65,20 +71,20 @@
     };
   }
 
-  // the finger drags the screen a little way; letting go far or fast enough changes it (Home Screen apps have no
-  // browser back gesture), and anything else springs back
+  // the finger drags the screen, or the open section, a little way; letting go far or fast enough changes it (Home
+  // Screen apps have no browser back gesture), and anything else springs back
   const EDGE_PX = 24,
     SWIPE_PX = 70,
     FLING_PX_PER_MS = 0.5,
     FOLLOW = 0.4,
     /** with nothing on that side */
     FOLLOW_NOWHERE = 0.12;
-  const CONTROLS = 'button, a, input, textarea, select, label, summary, [contenteditable], .selectable';
+  const FIELDS = 'input, textarea, select, [contenteditable], .selectable';
   const isZoomedIn = () => (visualViewport?.scale ?? 1) > 1.01;
 
-  /** nothing under the finger has a use of its own for a press or a sideways drag */
-  function isEmptySpace(target: Element, screen: Element) {
-    if (target.closest(CONTROLS)) return false;
+  /** nothing under the finger has a use of its own for a sideways drag */
+  function isFree(target: Element, screen: Element) {
+    if (target.closest(FIELDS)) return false;
     const screensOwn = getComputedStyle(screen).touchAction;
     for (let element: Element | null = target; element && element !== screen; element = element.parentElement) {
       const {touchAction, overflowX} = getComputedStyle(element);
@@ -88,31 +94,62 @@
     return true;
   }
 
+  /** a drag that began on a button must not press it as well */
+  function ignoreNextClick() {
+    const ignore = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    addEventListener('click', ignore, {capture: true, once: true});
+    // the click, if one comes at all, follows the release at once
+    setTimeout(() => removeEventListener('click', ignore, {capture: true}), 50);
+  }
+
+  interface Swipe {
+    moved: HTMLElement;
+    toRight?: () => void;
+    toLeft?: () => void;
+  }
+  /** what a swipe that starts here moves, and where it leads */
+  function swipeFrom(event: PointerEvent, screen: HTMLElement): Swipe | null {
+    if (isZoomedIn()) return null;
+    const back = onback && {moved: screen, toRight: onback};
+    if (back && event.clientX <= EDGE_PX) return back;
+    if (!isFree(event.target as Element, screen)) return null;
+    const panel = sections && document.getElementById(sections.panel);
+    if (!sections || !panel) return back ?? null;
+    const strip = screen.querySelector(`[aria-controls="${sections.panel}"]`);
+    if (back && strip && event.clientY < strip.getBoundingClientRect().top) return back;
+    return {moved: panel, toRight: sections.previous ?? onback, toLeft: sections.next};
+  }
+
   function swipeable(screen: HTMLElement) {
+    let swipe: Swipe | null = null;
     let offset = 0;
     const settle = () => {
-      if (!offset) return;
-      screen.style.transform = '';
+      if (!offset || !swipe) return;
+      const {moved} = swipe;
+      moved.style.transform = '';
       const from = {transform: `translateX(${offset}px)`};
-      animate(screen, [from, {transform: 'none'}], {duration: DURATION.base, easing: EASE.out});
+      animate(moved, [from, {transform: 'none'}], {duration: DURATION.base, easing: EASE.out});
       offset = 0;
     };
     const stopDragging = draggable({
       axis: 'x',
-      startsAt: (event) =>
-        !isZoomedIn() && ((!!onback && event.clientX <= EDGE_PX) || isEmptySpace(event.target as Element, screen)),
+      startsAt: (event) => (swipe = swipeFrom(event, screen)) !== null,
       onMove({deltaX}) {
-        if (reducedMotion.matches) return;
-        offset = deltaX * ((deltaX > 0 ? onswiperight : onswipeleft) ? FOLLOW : FOLLOW_NOWHERE);
-        screen.style.transform = `translateX(${offset}px)`;
+        if (reducedMotion.matches || !swipe) return;
+        offset = deltaX * ((deltaX > 0 ? swipe.toRight : swipe.toLeft) ? FOLLOW : FOLLOW_NOWHERE);
+        swipe.moved.style.transform = `translateX(${offset}px)`;
       },
       onEnd({deltaX, velocityX}) {
+        ignoreNextClick();
         const distance = Math.abs(deltaX),
           speed = velocityX * Math.sign(deltaX);
-        // the change of screen starts from where the finger left this one
+        // the change starts from where the finger left what it moved
         settle();
         if (distance > SWIPE_PX || (distance > 20 && speed > FLING_PX_PER_MS))
-          (deltaX > 0 ? onswiperight : onswipeleft)?.();
+          (deltaX > 0 ? swipe?.toRight : swipe?.toLeft)?.();
       },
       onCancel: settle,
     })(screen);
@@ -165,7 +202,7 @@
   }
   .scroller {
     height: 100%;
-    overflow-y: auto;
+    overflow: hidden auto;
     /* a box that scrolls does not take it from the screen: every one that fills a screen says it again */
     touch-action: var(--screen-touch-action);
     overscroll-behavior-y: contain;
