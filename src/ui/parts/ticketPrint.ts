@@ -94,17 +94,28 @@ export function printOfBet(bet: Pick<Bet, 'id' | 'legs' | 'stake' | 'payout' | '
   };
 }
 
+/** the slip's ticket the moment the book took it: that bet's own numbers, whatever has become of it since */
+export const printOfPlaced = (bet: Bet): TicketPrint => ({
+  ...printOfBet({...bet, status: 'open'}),
+  serial: 'Placed',
+  state: 'draft',
+  stamp: 'PLACED',
+});
+
 /** "-3.5 -110": a pick's numbers as one line, for "was …" */
 export const numbersOf = (kind: MarketKind, line: number | null, price: number) =>
   [line === null ? '' : kind === 'spread' ? formatSpread(line) : String(line), formatPrice(price)]
     .filter(Boolean)
     .join(' ');
 
-/** the slip as the ticket it would print; `kindOf` finds a pick's market kind */
-export function printOfSlip(view: SlipView, kindOf: (marketId: string) => MarketKind | null): TicketPrint | null {
+/** a market's kind is in its id, so a line that has been taken down still says what it was */
+export const kindOfMarket = (marketId: string) => marketId.split(':')[1] as MarketKind;
+
+/** the slip as the ticket it would print */
+export function printOfSlip(view: SlipView): TicketPrint | null {
   const [first] = view.picks;
   if (!first) return null;
-  const kind = kindOf(first.marketId) ?? 'moneyline';
+  const kind = kindOfMarket(first.marketId);
   const isParlay = view.mode === 'parlay';
   const isSingle = view.picks.length === 1;
   const isMoved = isSingle && !!first.change;

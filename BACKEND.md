@@ -41,7 +41,7 @@ looks first, so running it again is safe, and is also how a new version of the s
   `npx firebase-tools functions:secrets:set SGO_API_KEY --project sports-hub-club`, then the line from step 2.
 - **Remove an account:** in Cloud Shell, in the `sports-hub` folder: `npm run remove-account -- theirusername`. It asks
   before it deletes their sign-in, profile, bets and settings. The same Google account can then sign up again; without this
-  it cannot, even after deleting its own sign-in.
+  it cannot, even after deleting its own sign-in. To keep them out, add `--keep-out` after the name.
 - **A league corrected a result after Tuesday 6:00:** `npm run correct-week -- s1-w3` in the same folder (season 1, week 3). It
   reads that week's games again, regrades the bets and puts the standings, playoffs, trophies and news right. Tiers stay.
   It says whose week changed. Run it once for each week that was final before trophies were kept, too. A correction to
@@ -146,8 +146,8 @@ minutes) and Firestore (5), and **not for Hosting and the Realtime Database**, s
   `firebasedatabase.googleapis.com/network/sent_bytes_count` are. That settles the two unknown rows.
 
 What else holds: signing up needs a Google account and works once for each; sign-ups stop at 100; one person gets about 2,000
-calls a day (counted in memory, so a replaced instance starts again); synced settings are 50,000 characters each, under names
-the app could use (the number of names is not limited); SportsGameOdds is never asked past its allowance.
+calls a day (counted in memory, so a replaced instance starts again); synced settings are 50,000 characters each, under the
+app's own names; SportsGameOdds is never asked past its allowance.
 
 ## Working on it
 

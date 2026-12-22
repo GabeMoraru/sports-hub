@@ -1,12 +1,12 @@
 // The live poller, the hold on live bets and the past-posting audit.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Game} from '../../src/model/types.ts';
+import type {Game, Market} from '../../src/model/types.ts';
 import {answerOddsChange, placeBet} from '../src/bets/placeBet.ts';
 import {auditLiveBets} from '../src/bets/settle.ts';
 import {holdLease} from '../src/live/lease.ts';
 import {pollLive, type LiveNode} from '../src/live/poll.ts';
-import {HOUR, MINUTE, SECOND, type StoredBet} from '../src/server.ts';
+import {DAY, HOUR, MINUTE, SECOND, type StoredBet} from '../src/server.ts';
 import {
   addGame,
   addMember,
@@ -205,6 +205,34 @@ test('a game suspended by the league locks its markets at once and turns held be
   assert.equal((await node()).markets[0].status, 'suspended');
   assert.equal((await storedBet(bet.id)).status, 'rejected');
   assert.equal(await codeOf(placeBet(server, 'ann', liveSlip())), 'marketSuspended');
+});
+
+test('nobody calls a held bet off by using up the prop reads', async () => {
+  await setUp();
+  const propOf = (gameId: string): Market => {
+    const id = gameId + ':playerProp:7:passingYards:250.5';
+    const sides = ['over', 'under'] as const;
+    const selections = sides.map((side) => ({id: `${id}:${side}`, side, line: 250.5, price: -110}));
+    const prop = {playerId: '7', playerName: 'Player Seven', teamId: '1', stat: 'passingYards' as const};
+    const times = {checkedAt: 0, movedAt: 0};
+    return {id, gameId, kind: 'playerProp', phase: 'pregame', status: 'open', selections, prop, ...times};
+  };
+  for (const id of ['601', '602']) {
+    await addGame(id, {league: 'nfl', startsAt: START + 6 * HOUR});
+    feeds.props.set(id, [propOf(id)]);
+  }
+  const leg = (id: string) => ({marketId: propOf(id).id, side: 'over', seenLine: 250.5, seenPrice: -110});
+  await placeBet(server, 'ann', slip('601', {stake: 25, legs: [leg('601')]}));
+  const today = Math.floor(server.now() / DAY);
+  await server.firestore.doc('server/sgoBudget').update({members: {day: today, reads: {ann: {bet: 19}}}});
+  // the copy is fresh enough now, and will not be at the end of the hold
+  passTime(160 * SECOND);
+  const held = await placeBet(server, 'ann', liveSlip({legs: [liveSlip().legs[0], leg('601')]}));
+  passTime(15 * SECOND);
+  await placeBet(server, 'ann', slip('602', {stake: 25, legs: [leg('602')]}));
+  passTime(20 * SECOND);
+  await pollLive(server, 'a');
+  assert.equal((await storedBet(held.id)).status, 'open');
 });
 
 test('a feed that is down leaves the game as it was and the bet waiting', async () => {

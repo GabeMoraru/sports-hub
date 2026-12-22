@@ -1,11 +1,11 @@
 /* What someone who joins in the middle of a week or a season is told, in one line. The rule is seasonLeftFor's. */
 import {WEEKLY_BANKROLL} from '../../../model/limits.ts';
-import {FORFEIT_SHARE, REGULAR_WEEKS, seasonLeftFor} from '../../../model/season.ts';
+import {REGULAR_WEEKS, seasonLeftFor} from '../../../model/season.ts';
 import type {Week} from '../../../model/types.ts';
+import {FORFEIT_WORDS} from '../figures.ts';
 import {dayAndTime} from './times.ts';
 
 const CHIPS = WEEKLY_BANKROLL.toLocaleString('en-US');
-const MISSED = `a ${FORFEIT_SHARE * 100}% record`;
 /** from Friday evening on, a newcomer wonders whether it is worth starting */
 const LATE_IN_THE_WEEK = 3 * 24 * 60 * 60_000;
 
@@ -20,8 +20,8 @@ export function joiningWords(week: Week, joinedAt: number | undefined, {isJustNo
     return `You joined in week ${week.number} of ${REGULAR_WEEKS}, too late for this season’s playoffs. The next season starts everyone level.`;
   const missed =
     missedWeeks === 1
-      ? `Week 1 is gone and goes down as ${MISSED}.`
-      : `You missed ${missedWeeks} weeks, each ${MISSED}.`;
+      ? `Week 1 is gone, scored as ${FORFEIT_WORDS}.`
+      : `You missed ${missedWeeks} weeks, each scored as ${FORFEIT_WORDS}.`;
   const isEveryWeekNeeded = !seasonLeftFor(joinedAt, {...week, number: week.number + 1})?.canMakePlayoffs;
   if (missedWeeks)
     return `${missed} ${isEveryWeekNeeded ? `All ${weeksLeft} weeks left have to count for the playoffs.` : 'You can still make the playoffs.'}`;

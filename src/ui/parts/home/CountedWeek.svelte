@@ -4,7 +4,7 @@
   import type {MyWeek} from '../../../app/mySeason.ts';
   import {fold} from '../../../kit/transitions.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../../model/limits.ts';
-  import {FORFEIT_SHARE} from '../../../model/season.ts';
+  import {FORFEIT_WORDS} from '../figures.ts';
   import Icon from '../Icon.svelte';
   import LampCounts from '../LampCounts.svelte';
 
@@ -30,7 +30,7 @@
   ]);
   const worth = $derived.by(() => {
     if (isPlayoffs) return 'loses to one that counts, whatever the profit';
-    const forfeit = `goes down as a ${FORFEIT_SHARE * 100}% record`;
+    const forfeit = `is scored as ${FORFEIT_WORDS}`;
     return week.settledBets ? forfeit + ', or worse if your profit earned less' : forfeit;
   });
 </script>
@@ -44,7 +44,7 @@
     <p><strong>This week won’t count.</strong> It {worth}.</p>
   {:else}
     <div out:fold>
-      <p>To count, this week needs both:</p>
+      <p>To count in the season, this week needs both:</p>
       <LampCounts rows={conditions} />
       <p class="otherwise">A week that doesn’t count {worth}.</p>
     </div>

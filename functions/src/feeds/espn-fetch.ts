@@ -1,6 +1,6 @@
 /* The ESPN reads. No key. Every address gets a changing query parameter: the plain one may be 15 minutes old. */
 import type {BasketballSituation, Game, League, Market} from '../../../src/model/types.ts';
-import {parseBoxScore, parseDidNotPlay} from './espn-boxscore.ts';
+import {parseBoxScore, parsePlayed} from './espn-boxscore.ts';
 import type {BoxScore} from './espn-boxscore.ts';
 import {parseGameOdds} from './espn-odds.ts';
 import {parsePlays} from './espn-plays.ts';
@@ -76,9 +76,9 @@ export function createEspn({fetch, now = Date.now}: EspnOptions) {
     async boxScore(league: League, gameId: string): Promise<BoxScore> {
       return parseBoxScore(league, await summary(league, gameId));
     },
-    /** athlete ids of a team who did not play: football box scores list only players with a statistic */
-    async didNotPlay(league: League, gameId: string, teamId: string): Promise<string[]> {
-      return parseDidNotPlay(await read(`${competition(league, gameId)}/competitors/${teamId}/roster`));
+    /** athlete ids of a team who played: football box scores list only players with a statistic */
+    async played(league: League, gameId: string, teamId: string): Promise<string[]> {
+      return parsePlayed(await read(`${competition(league, gameId)}/competitors/${teamId}/roster`));
     },
     async plays(league: League, gameId: string): Promise<Play[]> {
       return parsePlays(await summary(league, gameId));

@@ -63,12 +63,13 @@ service cloud.firestore {
     }
 
     // synced settings (src/kit/backend/cloud.svelte.ts): users/<uid>/docs/<key> = {updatedAt, j}. A write must be
-    // newer than the stored copy, so a device that was offline can't overwrite a newer change with an older one.
+    // newer than the stored copy, so a device that was offline can't overwrite a newer change with an older one. The
+    // names are the app's own (persisted() in src/; test:rules compares them), so what one account can store is bounded.
     match /users/{uid}/docs/{key} {
       allow read: if isSelf(uid) && isMember();
       allow create, update: if isSelf(uid)
         && isMember()
-        && key.matches('sports-hub[.][a-z][A-Za-z]{2,23}[.]v[1-9][0-9]?')
+        && key.matches('sports-hub[.](firstRun|lastSeen|oddsBoard|recapSeen|seenResults|watchedReveals)[.]v[1-9][0-9]?')
         && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
         && request.resource.data.updatedAt is number
         && request.resource.data.j is string

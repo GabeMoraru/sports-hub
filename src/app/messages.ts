@@ -32,6 +32,8 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
 
 /** in the slip's way, whatever the server would say */
 export const OFFLINE_SLIP = 'You’re offline. Your picks stay here until you’re back.';
+/** nothing has been sent yet */
+export const ODDS_MOVED = 'The odds have changed since you picked.';
 export const LIVE_PRICES_QUIET = 'Waiting for live prices. Try again in a moment.';
 
 /** "on Tuesday, January 5", or "today at 4:15 PM" */

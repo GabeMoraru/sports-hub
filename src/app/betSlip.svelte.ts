@@ -15,7 +15,7 @@ import {betIdOf, canFade, oppositeSelection} from '../model/betting.ts';
 import {serverNow} from './clock.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {CallError} from './hubSource.ts';
-import {hub, loadedSource, marketById} from './hub.svelte.ts';
+import {hub, loadedSource, marketById, showLive} from './hub.svelte.ts';
 import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
@@ -258,8 +258,20 @@ function settleAwaited(bets: readonly Bet[]) {
   }
 }
 
-/** follows sent bets to their answer (the server writes it on the bet) */
+const isLiveMarket = (marketId: string) => marketId.endsWith(':live');
+
+/** follows sent bets to their answer (the server writes it on the bet), and the live prices of what is picked */
 $effect.root(() => {
+  // the board that offered a live price lets go of it when it leaves the screen: from the tap on, the slip holds it
+  const liveGameIds = $derived(
+    [...new Set(slip.picks.filter((pick) => isLiveMarket(pick.marketId)).map((pick) => pick.marketId.split(':')[0]))]
+      .sort()
+      .join(' '),
+  );
+  $effect(() => {
+    const releases = liveGameIds ? liveGameIds.split(' ').map(showLive) : [];
+    return () => releases.forEach((release) => release());
+  });
   // an All In stays all of it when another bet settles meanwhile, also after being refused for the old amount
   $effect(() => {
     const canFollow = slip.tickets.every((ticket) => ticket.phase === 'rejected');

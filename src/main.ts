@@ -4,6 +4,8 @@ import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
+import {navigator} from './app/navigation.ts';
+import {isNewsWaiting} from './app/news.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import './kit/installPrompt.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
@@ -26,7 +28,8 @@ mount(App, {target: document.body});
 startCloudSync();
 
 // a member in iPhone Safari who hasn't seen it: once the first screen has settled, show how to add the app to the Home
-// Screen, once. Someone new meets it as a step of the welcome screen instead (ui/parts/welcome/Opening.svelte)
+// Screen, once. Someone new meets it as a step of the welcome screen instead (ui/parts/welcome/Opening.svelte). It never
+// talks over news: with results, a crowning or a recap waiting, or on any screen but Home, it leaves it to the next launch
 const HOME_SCREEN_GUIDE_OFFERED_KEY = storageKey('homeScreenGuideOffered', 1);
 const HOME_SCREEN_GUIDE_DELAY_MS = 1200;
 function offerHomeScreenGuide() {
@@ -34,6 +37,10 @@ function offerHomeScreenGuide() {
   if (welcomeStep() === 'waiting') return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
   if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
+  if (navigator.current.screen !== 'home') return;
+  const isWaiting = isNewsWaiting();
+  if (isWaiting === null) return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
+  if (isWaiting) return;
   // saved first: a reload mid-guide doesn't bring it back
   save(HOME_SCREEN_GUIDE_OFFERED_KEY, true);
   void openHomeScreenGuide();

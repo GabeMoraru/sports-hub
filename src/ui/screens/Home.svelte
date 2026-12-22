@@ -1,7 +1,8 @@
-<!-- Home: the week at a glance. Results waiting come first, then a season's crowning, or the recap of a week just final
-     (never before the crowning, which it would give away), what the playoffs have just done to me, where I stand (my
-     match, in the playoffs), what the week
-     still needs to count, my open bets with their live scores, the boosted game, and what everyone else is up to. -->
+<!-- Home: the week at a glance, one thing first. Results waiting come before anything and nothing else asks for a tap
+     meanwhile. Then a season's crowning; or what the playoffs have just done to me and, under it, the recap of the week that
+     did it (never before the crowning, which it would give away). Then the week: my open bets while one of them is live,
+     else where I stand (my match, in the playoffs) with my bets under it, what the week still needs to count, the boosted
+     game, an invite while few are in, and what everyone else is up to. -->
 <script lang="ts" module>
   /** the board as it was last posted: it turns over again only when it says something new */
   let postedBoard = '';
@@ -13,14 +14,16 @@
   import {beatWaiting, crownWaiting, feedBeforeCrowning, markBeatWatched} from '../../app/crowning.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlayoffs, standingRows} from '../../app/homeWeek.ts';
-  import {hub, me} from '../../app/hub.svelte.ts';
+  import {gameById, hub, me} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
+  import {isNewsWaiting} from '../../app/news.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import type {PlayoffBeat} from '../../model/crowning.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
+  import {isBetLive} from '../../model/progress.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import RoundBeat from '../parts/crowning/RoundBeat.svelte';
@@ -41,11 +44,19 @@
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
 
+  /** Decided as Home opens, or is come back to, and kept: nothing changes places under a finger. Once betting is closed
+      the places lead: the week is being decided. */
+  let doBetsLead = $state<boolean | null>(null);
+
   const MINUTE = 60_000;
   let now = $state(serverNow());
   $effect(() => {
     // on the minute, and at once after the phone was asleep
-    const onReturn = () => void (document.hidden || (now = serverNow()));
+    const onReturn = () => {
+      if (document.hidden) return;
+      now = serverNow();
+      doBetsLead = null;
+    };
     document.addEventListener('visibilitychange', onReturn);
     const cancel = afterPaced(MINUTE - (now % MINUTE), () => (now = serverNow()));
     return () => {
@@ -67,17 +78,30 @@
   // someone with nothing to bet is offered nothing, seen or not
   const canBet = $derived(isOpen && !isOutOfChips());
   const joined = $derived(week ? joiningWords(week, me()?.joinedAt) : null);
+  const isAlone = $derived(hub.members?.length === 1);
   const boosted = $derived(canBet ? boostedGame() : null);
 
+  $effect.pre(() => {
+    const areGamesKnown = openBets.every((bet) => bet.legs.every((leg) => gameById(leg.gameId)));
+    if (doBetsLead !== null || !hub.myBets || !week || !areGamesKnown) return;
+    doBetsLead = isOpen && openBets.some((bet) => isBetLive(bet, gameById));
+  });
+
   const crownId = $derived(crownWaiting());
-  /** told once: it stays up until Home is left */
-  let beat = $state.raw<PlayoffBeat | null>(null);
+  /** told once: it stays up until Home is left, or its week is over (a Home Screen app can stay on Home for days) */
+  let told = $state.raw<{beat: PlayoffBeat; weekId: string} | null>(null);
+  const beat = $derived(week?.stage === 'playoffs' && told?.weekId === week.id ? told.beat : null);
   $effect(() => {
     const next = beatWaiting();
-    if (!next) return;
-    beat = next;
+    if (!next || !week) return;
+    told = {beat: next, weekId: week.id};
     untrack(() => markBeatWatched(next));
   });
+
+  /** out of the playoffs: bets are for fun from here, and Home does not ask for one */
+  const isKnockedOut = $derived(!!playoffs && !playoffs.match);
+  /** no news, and still in it: only then does Home put a bet forward */
+  const isQuiet = $derived(isNewsWaiting() === false && !beat && !isKnockedOut);
 
   const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
   const isPosting = $derived(!!boardSays && untrack(() => postedBoard) !== boardSays);
@@ -88,6 +112,7 @@
 
 <TabScreen tab="home" title={appConfig.name}>
   {#if waiting}<ResultsWaiting count={waiting} />{/if}
+  {#if beat}<RoundBeat {beat} />{/if}
   {#if crownId}<CrownWaiting seasonId={crownId} />{:else if recap}<RecapWaiting kept={recap} />{/if}
 
   {#if week === null}
@@ -109,8 +134,7 @@
   {:else}
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
     <StretchLink />
-
-    {#if beat && week?.stage === 'playoffs'}<RoundBeat {beat} />{/if}
+    {#if doBetsLead && openBets.length}<MyTickets bets={openBets} />{/if}
 
     {#if playoffs?.match}
       <MatchBoard match={playoffs.match} {isPosting} />
@@ -119,15 +143,18 @@
     {:else if playoffs}
       <EmptyState title={playoffs.headline} text={playoffs.text}>
         {#snippet action()}
-          <button class="button" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
-            See the bracket
-          </button>
+          <!-- until my results are seen, the bracket says no more than this does -->
+          {#if !waiting}
+            <button class="button" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
+              See the bracket
+            </button>
+          {/if}
         {/snippet}
       </EmptyState>
     {:else}
       <StandingBoard {rows} isBettingOpen={isOpen || !week} {isPosting} />
       {#if joined}<p class="note">{joined}</p>{/if}
-      {#if isFewMembers(hub.members)}<InviteFriends />{/if}
+      {#if isAlone}<InviteFriends />{/if}
     {/if}
 
     {#if week && mine?.isOut}
@@ -139,11 +166,9 @@
         </p>
       </div>
     {/if}
-    {#if mine && !(playoffs && !playoffs.match)}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
-
     {#if openBets.length}
-      <MyTickets bets={openBets} />
-    {:else if hub.myBets && canBet}
+      {#if !doBetsLead}<MyTickets bets={openBets} />{/if}
+    {:else if hub.myBets && canBet && !waiting && !isKnockedOut}
       <EmptyState
         title={weekBets.length
           ? 'Nothing riding right now'
@@ -156,7 +181,7 @@
       >
         {#snippet action()}
           <button
-            class={['button', !weekBets.length && !waiting && 'primary']}
+            class={['button', !weekBets.length && isQuiet && 'primary']}
             id="goToOdds"
             onclick={() => openTab('odds')}
           >
@@ -165,6 +190,8 @@
         {/snippet}
       </EmptyState>
     {/if}
+
+    {#if mine && !isKnockedOut}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
 
     {#if boosted}
       {#snippet boostNote()}{mine?.isGameBoostLeft
@@ -179,6 +206,7 @@
       </div>
     {/if}
 
+    {#if !playoffs && !isAlone && isFewMembers(hub.members)}<InviteFriends />{/if}
     <Feed items={feedBeforeCrowning()} {now} />
   {/if}
 </TabScreen>
