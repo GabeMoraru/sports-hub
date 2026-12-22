@@ -10,6 +10,7 @@ import {OVERDUE_AFTER} from '../bets/settle.ts';
 import {isOver, type Settlement} from '../bets/settlementDue.ts';
 import {
   advanceSeason,
+  recapsOf,
   regularResultsOf,
   resultsOf,
   seasonEnds,
@@ -83,14 +84,17 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
   const everyResult = [...resultsOf(earlier), ...results];
   const season = advanceSeason(before, week, memberIds, seasonResults, everyResult, results);
 
+  // what each tier becomes, or would if the season ended here
+  const nextTiers = seasonTiers(season, members, seasonResults);
+  const tiers = members.map(({id, tier}, index) => ({id, from: tier, to: nextTiers[index].tier}));
+  const recaps = await recapsOf(server, week, season, {bets, results, tiers});
+
   const batch = firestore.batch();
   batch.set(firestore.doc('seasons/' + season.seasonId), season);
   for (const item of weekNews(week, season, before, results, server.now()))
     batch.set(firestore.doc('feed/' + item.id), item);
-  writeHistory(server, batch, {week, bets, results, members, endOf: seasonEnds(season, seasonResults)});
-  if (season.isFinished)
-    for (const {id, tier} of seasonTiers(season, members, seasonResults))
-      batch.update(firestore.doc('members/' + id), {tier});
+  writeHistory(server, batch, {week, bets, results, members, recaps, endOf: seasonEnds(season, seasonResults)});
+  if (season.isFinished) for (const {id, tier} of nextTiers) batch.update(firestore.doc('members/' + id), {tier});
   batch.update(weekReference, {status: 'final', isFinalizing: false, results});
   await batch.commit();
   return true;

@@ -17,6 +17,7 @@ import type {SampleWorld} from './world.ts';
 export const SCENARIOS = [
   'midSeason',
   'firstWeek',
+  'newWeek',
   'bustedOut',
   'bigWinWaiting',
   'playoffs',
@@ -93,10 +94,10 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
   SHAPES[scenario]?.(state);
   countChips();
   // a season that has begun has a past; the first week has none
-  if (state.myBets.length) {
+  if (state.myBets.length || scenario === 'newWeek') {
     const earlier = earlierBets(now, 6);
     state.myBets.push(...earlier);
-    state.histories = memberHistories(state.members, earlier);
+    state.histories = memberHistories(state.members, earlier, state.standings);
   }
   return state;
 }
@@ -119,6 +120,20 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
     }));
     state.headToHead = [];
     state.feed = state.feed.filter((item) => item.kind === 'memberJoined');
+  },
+  /** Tuesday morning: week 5 is final, week 6 has just opened and nobody has bet */
+  newWeek(state) {
+    const HOUR = 60 * MINUTE;
+    state.week = {
+      ...state.week,
+      opensAt: state.now - 3 * HOUR,
+      bettingClosesAt: state.now + 6 * DAY,
+      finalizesAt: state.now + 7 * DAY - 3 * HOUR,
+    };
+    state.myBets = [];
+    state.otherBets = [];
+    const news = state.feed.filter(({kind}) => ['weeklyWinner', 'rankChange', 'memberJoined'].includes(kind));
+    state.feed = news.map((item) => (item.kind === 'memberJoined' ? item : {...item, at: state.week.opensAt}));
   },
   bustedOut(state) {
     const {world, now} = state;

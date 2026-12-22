@@ -12,6 +12,7 @@ import {forEachBet, readAll, type Server, type StoredBet, type StoredWeek} from 
 import {
   advanceSeason,
   newSeason,
+  recapsOf,
   regularResultsOf,
   resultsOf,
   seasonEnds,
@@ -51,12 +52,14 @@ async function gradeAgain(server: Server, bets: readonly StoredBet[]): Promise<s
   return unread;
 }
 
-/** every season from `firstSeasonId` on, played again week by week, with the news each week from `weekId` on made */
+/** every season from `firstSeasonId` on, played again week by week, with the news each week from `weekId` on made, and
+    the season as that week left it */
 function replay(weeks: readonly StoredWeek[], firstSeasonId: string, weekId: string, at: number) {
   const inOrder = weeks.toSorted((a, b) => a.opensAt - b.opensAt);
   const seasons = new Map<string, StoredSeason>();
   const news: FeedItem[] = [];
   const newsWeeks: string[] = [];
+  let asItEnded: StoredSeason | undefined;
   let headToHead: StoredSeason['headToHead'] = [];
   const start = inOrder.findIndex(({seasonId}) => seasonId === firstSeasonId);
   for (let index = start; index < inOrder.length; index++) {
@@ -71,11 +74,12 @@ function replay(weeks: readonly StoredWeek[], firstSeasonId: string, weekId: str
     const season = advanceSeason(before, week, memberIds, seasonResults, resultsOf(played), results);
     seasons.set(week.seasonId, season);
     ({headToHead} = season);
+    if (week.id === weekId) asItEnded = season;
     if (!newsWeeks.length && week.id !== weekId) continue;
     newsWeeks.push(week.id);
     news.push(...weekNews(week, season, before, results, at));
   }
-  return {seasons, news, newsWeeks};
+  return {seasons, news, newsWeeks, asItEnded};
 }
 
 const NEWS_KINDS = ['weeklyWinner', 'rankChange', 'champion'];
@@ -105,10 +109,12 @@ export async function correctWeek(server: Server, weekId: string): Promise<Corre
       : {...result, settledChips: result.isCounted ? CHIPS_FOR_A_COUNTED_WEEK : 0};
   const results = playWeek(weekId, week.results.map(summaryOf));
   const corrected = weeks.map((one) => (one === week ? {...week, results} : one));
-  const {seasons, news, newsWeeks} = replay(corrected, week.seasonId, weekId, server.now());
+  const {seasons, news, newsWeeks, asItEnded} = replay(corrected, week.seasonId, weekId, server.now());
 
   const newsReferences = newsWeeks.flatMap((id) => NEWS_KINDS.map((kind) => firestore.doc(`feed/${id}:${kind}`)));
   const posted = await firestore.getAll(...newsReferences);
+  // the week's own recap; the ones after it keep the places they told
+  const recaps = await recapsOf(server, week, asItEnded as StoredSeason, {bets, results});
   const batch = firestore.batch();
   for (const season of seasons.values()) batch.set(firestore.doc('seasons/' + season.seasonId), season);
   for (const old of posted) {
@@ -119,7 +125,7 @@ export async function correctWeek(server: Server, weekId: string): Promise<Corre
   }
   const season = seasons.get(week.seasonId) as StoredSeason;
   const endOf = seasonEnds(season, regularResultsOf(week.seasonId, corrected));
-  writeHistory(server, batch, {week, bets, results, members, endOf});
+  writeHistory(server, batch, {week, bets, results, members, recaps, endOf});
   // someone who joined after this week still has a place in how the season ended
   const isWritten = new Set(results.map(({memberId}) => memberId));
   for (const {id: memberId} of season.isFinished ? members : [])

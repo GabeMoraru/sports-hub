@@ -39,6 +39,7 @@ attribute float part; // 0 upper still, 1 lower still, 2 falling front, 3 fallin
 attribute float side;
 uniform float time;
 uniform float glint;
+uniform float glintAt;
 uniform vec3 colors[${WALL_COLORS.length}];
 uniform vec4 strikes[${STRIKES}];
 varying vec3 flapColor;
@@ -67,8 +68,8 @@ void main() {
       lift += strikes[i].w * exp(-away * away * .7) * exp(-since * 7.) * abs(sin(since * 34. + turn.w * 6.));
   }
   float shine = 0.;
-  if (time > ${GLINT.from} && time < ${GLINT.to} && turn.y > .5) {
-    float wave = place.x + place.y * .55 - ((time - ${GLINT.from}) * 17. - 9.);
+  if (time > glintAt && time < glintAt + ${GLINT.to - GLINT.from} && turn.y > .5) {
+    float wave = place.x + place.y * .55 - ((time - glintAt) * 17. - 9.);
     shine = glint * .62 * exp(-wave * wave * .9);
     lift += shine;
   }
@@ -159,6 +160,7 @@ export function createFlapWall(rows: number, random: () => number) {
   const uniforms = {
     time: {value: 0},
     glint: {value: 1},
+    glintAt: {value: GLINT.from},
     colors: {value: WALL_COLORS.map((token) => new Color(cssColor(token)))},
     strikes: {value: Array.from({length: STRIKES}, () => new Vector4(0, 0, -99, 0))},
   };
@@ -174,12 +176,15 @@ export function createFlapWall(rows: number, random: () => number) {
   return {
     mesh,
     uniforms,
-    /** turns to `picture`, spreading from a point on the wall as `uniforms.time` runs on from 0 */
-    post(picture: Uint8Array, fromX: number, fromY: number) {
+    /** turns to `picture`, spreading from a point on the wall as `uniforms.time` runs on from `startsAt`.
+        `isChangeOnly`: a flap that already shows its color stays still, instead of riffling back to it */
+    post(picture: Uint8Array, fromX: number, fromY: number, {startsAt = 0, isChangeOnly = false} = {}) {
       for (let index = 0; index < count; index++) {
+        if (isChangeOnly && turns[index * 4 + 1] === picture[index]) continue;
         const away = Math.hypot((places[index * 3] - fromX) * 0.9, places[index * 3 + 1] - fromY);
+        turns[index * 4] = turns[index * 4 + 1];
         turns[index * 4 + 1] = picture[index];
-        turns[index * 4 + 2] = away * SPREAD + random() * 0.05;
+        turns[index * 4 + 2] = startsAt + away * SPREAD + random() * 0.05;
       }
       turn.needsUpdate = true;
     },

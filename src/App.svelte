@@ -17,6 +17,7 @@
   import MyBets from './ui/screens/MyBets.svelte';
   import Odds from './ui/screens/Odds.svelte';
   import Profile from './ui/screens/Profile.svelte';
+  import Recap from './ui/screens/Recap.svelte';
   import Results from './ui/screens/Results.svelte';
   import Standings from './ui/screens/Standings.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
@@ -48,6 +49,8 @@
     <AllIn betId={route.betId} />
   {:else if route.screen === 'result'}
     <Results betId={route.betId} />
+  {:else if route.screen === 'recap'}
+    <Recap seasonId={route.seasonId} number={route.number} />
   {:else if route.screen === 'member'}
     <MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}

@@ -3,8 +3,9 @@
 import {settledWeek, weekRecord} from '../../model/honours.ts';
 import type {KeptBet, MemberHistory, SeasonEnd, WeekRecord} from '../../model/honours.ts';
 import {isCountedWeek} from '../../model/season.ts';
-import type {Bet, Member} from '../../model/types.ts';
+import type {Bet, Member, Standing} from '../../model/types.ts';
 import {idOf, ME} from './people.ts';
+import {myRecap} from './recaps.ts';
 
 const WEEKS = [1, 2, 3, 4, 5];
 
@@ -34,7 +35,24 @@ function shifted(records: Record<string, WeekRecord>, by: number): Record<string
   );
 }
 
-export function memberHistories(members: readonly Member[], earlier: readonly Bet[]): Record<string, MemberHistory> {
+/** my weeks of this season, each with its recap */
+function withRecaps(
+  records: Record<string, WeekRecord>,
+  ...from: [readonly Member[], readonly Bet[], readonly Standing[]]
+) {
+  return Object.fromEntries(
+    Object.values(records).map((week) => {
+      const recap = myRecap(week.number, ...from);
+      return [week.number, recap ? {...week, recap} : week];
+    }),
+  );
+}
+
+export function memberHistories(
+  members: readonly Member[],
+  earlier: readonly Bet[],
+  standings: readonly Standing[],
+): Record<string, MemberHistory> {
   const mine = recordsOf(earlier);
   const champions = {s2: idOf('ChalkWitch'), s1: ME};
   const end = (index: number, championId: string, memberId: string): SeasonEnd => {
@@ -52,7 +70,16 @@ export function memberHistories(members: readonly Member[], earlier: readonly Be
         const byNumber = Object.fromEntries(older.map((week) => [week.number, week]));
         return [seasonId, {weeks: byNumber, end: end(index + turn, championId, memberId)}];
       });
-      return [memberId, {memberId, seasons: {...Object.fromEntries(past), sample: {weeks, end: null}}}];
+      return [
+        memberId,
+        {
+          memberId,
+          seasons: {
+            ...Object.fromEntries(past),
+            sample: {weeks: memberId === ME ? withRecaps(weeks, members, earlier, standings) : weeks, end: null},
+          },
+        },
+      ];
     }),
   );
 }

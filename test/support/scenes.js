@@ -76,7 +76,7 @@ export function showScene(name) {
   const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
-  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|^results$|Offer|Held/.test(name);
+  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|^results$|^recap|Offer|Held/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -352,6 +352,46 @@ export function showScene(name) {
         memberId: hub.otherBets.find((bet) => bet.status === 'open' && bet.isShared).memberId,
       });
       break;
+    // Tuesday: a week has just gone final. Then its recap from the first beat, at its last one, a week that did not count,
+    // one that lost everything, and one of the playoffs with the longest names there are
+    case 'homeRecap':
+    case 'recap':
+    case 'recapLast':
+    case 'recapUncounted':
+    case 'recapBusted':
+    case 'recapPlayoffs': {
+      const history = structuredClone(T.buildState('newWeek', 1, Date.now()).histories[hub.memberId]);
+      const {weeks} = history.seasons.sample;
+      const told = weeks[5].recap;
+      const {field} = told;
+      if (name === 'recapBusted') {
+        const place = field.length;
+        Object.assign(told, {place, profit: -1000, field: [...field.slice(0, -1), -1000], best: null, swing: null});
+        told.beat = [];
+        told.season = {...told.season, rank: 9, previousRank: 4, isInPlayoffPosition: false};
+      }
+      if (name === 'recapPlayoffs') {
+        const opponentId = told.winner.memberId;
+        hub.members = hub.members.map((one) => (one.id === opponentId ? {...one, username: 'ParlayPenguinMMM'} : one));
+        told.match = {opponentId, isWon: false, profit: told.profit, opponentProfit: field[0], roundsLeft: 1};
+        told.season = null;
+      }
+      hub.history = {...hub.history, [hub.memberId]: history};
+      hub.week = {...loaded.week, opensAt: Date.now() - 3 * 3_600_000};
+      T.recapOffered.value = {weekId: ''};
+      if (name === 'homeRecap') navigator.resetTo(home);
+      else navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: name === 'recapUncounted' ? 4 : 5});
+      if (name === 'recapLast' || name === 'recapPlayoffs') {
+        const goOn = () => {
+          const button = document.querySelector('#advanceRecap');
+          if (button?.textContent.trim() === 'Done') return;
+          button?.click();
+          requestAnimationFrame(goOn);
+        };
+        requestAnimationFrame(goOn);
+      }
+      break;
+    }
     default:
       throw new Error('unknown scene ' + name);
   }
@@ -419,6 +459,12 @@ const ALL_SCENES = [
   'pastSeasonHeld',
   'username',
   'member',
+  'homeRecap',
+  'recap',
+  'recapLast',
+  'recapUncounted',
+  'recapBusted',
+  'recapPlayoffs',
 ];
 
 /** `CRAWL_SCENES=game,slip` runs a suite over those alone, while working on them */

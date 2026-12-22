@@ -1,4 +1,5 @@
-<!-- Home: the week at a glance. Results waiting come first, then where I stand (my match, in the playoffs), what the week
+<!-- Home: the week at a glance. Results waiting come first, then the recap of a week just
+     final, where I stand (my match, in the playoffs), what the week
      still needs to count, my open bets with their live scores, the boosted game, and what everyone else is up to. -->
 <script lang="ts" module>
   /** the board as it was last posted: it turns over again only when it says something new */
@@ -13,6 +14,7 @@
   import {hub} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
+  import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
   import {shownFeed, unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
@@ -23,6 +25,7 @@
   import MatchBoard from '../parts/home/MatchBoard.svelte';
   import MyTickets from '../parts/home/MyTickets.svelte';
   import PostClock from '../parts/home/PostClock.svelte';
+  import RecapWaiting from '../parts/home/RecapWaiting.svelte';
   import ResultsWaiting from '../parts/home/ResultsWaiting.svelte';
   import StandingBoard from '../parts/home/StandingBoard.svelte';
   import {dayAndTime} from '../parts/home/times.ts';
@@ -45,6 +48,8 @@
   const week = $derived(hub.week);
   const isOpen = $derived(isBettingOpen());
   const waiting = $derived(unseenResults().length);
+  $effect(watchForRecap);
+  const recap = $derived(recapWaiting());
   const mine = $derived(myWeek());
   const rows = $derived(standingRows());
   const playoffs = $derived(myPlayoffs());
@@ -63,6 +68,7 @@
 
 <TabScreen tab="home" title={appConfig.name}>
   {#if waiting}<ResultsWaiting count={waiting} />{/if}
+  {#if recap}<RecapWaiting kept={recap} />{/if}
 
   {#if week === null}
     <EmptyState

@@ -8,6 +8,7 @@ import {
   REGULAR_WEEKS,
 } from '../../../src/model/season.ts';
 import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
+import {weekRecaps, type RecapInputs, type WeekRecap} from '../../../src/model/recap.ts';
 import type {
   FeedItem,
   FeedKind,
@@ -18,7 +19,7 @@ import type {
   WeekResult,
 } from '../../../src/model/types.ts';
 import type {WriteBatch} from 'firebase-admin/firestore';
-import type {Server, StoredBet, StoredWeek} from '../server.ts';
+import {readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 import {formatChips} from '../words.ts';
 
 /** seasons/{seasonId} */
@@ -119,6 +120,19 @@ export function seasonEnds(season: StoredSeason, seasonResults: readonly WeekRes
 
 const historyOf = (server: Server, memberId: string) => server.firestore.doc('history/' + memberId);
 
+/** Everyone's week in a few beats. Reads the games that were bet on (a hundred or so, once a week): how each one ended. */
+export async function recapsOf(
+  server: Server,
+  week: Pick<StoredWeek, 'number' | 'stage'>,
+  season: StoredSeason,
+  inputs: Pick<RecapInputs, 'results' | 'tiers'> & {bets: readonly StoredBet[]},
+): Promise<Map<string, WeekRecap>> {
+  const games = await readGames(server, [...new Set(inputs.bets.flatMap(({gameIds}) => gameIds))]);
+  const {standings, bracket, isFinished} = season;
+  const playoffRound = week.stage === 'playoffs' ? week.number - REGULAR_WEEKS : null;
+  return weekRecaps({...inputs, games, standings, bracket, playoffRound, isSeasonOver: isFinished});
+}
+
 /** Written with the results, so it says nothing before they are final. One write a member, no reads. */
 export function writeHistory(
   server: Server,
@@ -129,12 +143,14 @@ export function writeHistory(
     results,
     members,
     endOf,
+    recaps,
   }: {
     week: StoredWeek;
     bets: readonly StoredBet[];
     results: readonly WeekResult[];
     members: readonly Member[];
     endOf: (memberId: string) => SeasonEnd | null;
+    recaps: ReadonlyMap<string, WeekRecap>;
   },
 ): void {
   const betsOf = Map.groupBy(bets, ({memberId}) => memberId);
@@ -142,7 +158,8 @@ export function writeHistory(
   for (const result of results) {
     const {memberId} = result;
     if (!isHere.has(memberId)) continue;
-    const weeks = {[week.number]: weekRecord(week.number, result, betsOf.get(memberId) ?? [])};
+    const record = weekRecord(week.number, result, betsOf.get(memberId) ?? []);
+    const weeks = {[week.number]: {...record, recap: recaps.get(memberId)}};
     const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
     batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
   }
