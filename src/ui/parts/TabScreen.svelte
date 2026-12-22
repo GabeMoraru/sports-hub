@@ -1,8 +1,9 @@
 <!-- A tab's screen: its title at the left of the bar, my bankroll in lamps at the right, the offline line under both, and
-     room for the foot. A swipe in empty space slides to the tab beside it. Everything a tab shows goes in `children`; `actions` stand beside the bankroll. -->
+     room for the foot. A swipe turns to the section beside the open one (`sections`), never to another tab: the tab bar
+     does that. Everything a tab shows goes in `children`; `actions` stand beside the bankroll. -->
 <script lang="ts">
-  import type {Snippet} from 'svelte';
-  import {swipeToTabBeside, type Tab} from '../../app/navigation.ts';
+  import type {ComponentProps, Snippet} from 'svelte';
+  import type {Tab} from '../../app/navigation.ts';
   import {notifications} from '../../app/notifications.svelte.ts';
   import {fold} from '../../kit/transitions.ts';
   import Screen from '../../kit/ui/Screen.svelte';
@@ -12,12 +13,19 @@
   let {
     tab,
     title,
+    sections,
     actions: extraActions,
     children,
-  }: {tab: Tab; title: string; actions?: Snippet; children: Snippet} = $props();
+  }: {
+    tab: Tab;
+    title: string;
+    sections?: ComponentProps<typeof Screen>['sections'];
+    actions?: Snippet;
+    children: Snippet;
+  } = $props();
 </script>
 
-<Screen id={tab} {title} onswipeleft={swipeToTabBeside(tab, 'right')} onswiperight={swipeToTabBeside(tab, 'left')}>
+<Screen id={tab} {title} {sections}>
   {#snippet leading()}<h1 class={['title', tab === 'home' && 'logotype']}>{title}</h1>{/snippet}
   {#snippet actions()}
     <Bankroll />

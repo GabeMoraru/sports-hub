@@ -5,7 +5,7 @@
   import {myOpenBets, mySettledWeeks, myWeek} from '../../app/mySeason.ts';
   import {openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
-  import {fold, rise} from '../../kit/transitions.ts';
+  import {fold} from '../../kit/transitions.ts';
   import type {Bet} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
@@ -15,14 +15,15 @@
   import ResultsLink from '../parts/ResultsLink.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
+  import TabStrip, {sectionsBeside, tabPanel, turnIn} from '../parts/TabStrip.svelte';
   import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {openTicket} from '../sheets/index.ts';
   import {signed} from '../parts/figures.ts';
 
-  let tab = $state<'open' | 'settled'>('open');
+  const TICKETS = ['open', 'settled'] as const;
+  let tab = $state<(typeof TICKETS)[number]>('open');
   const open = $derived(myOpenBets());
   // new odds stand for seconds: they are never behind the other tab
   $effect(() => {
@@ -72,18 +73,20 @@
   };
 </script>
 
-<TabScreen tab="bets" title="My bets">
+<TabScreen tab="bets" title="My bets" sections={sectionsBeside('tickets', TICKETS, tab, (next) => (tab = next))}>
   <WeekPanel />
-  <TabStrip
-    label="My bets"
-    panel="tickets"
-    options={[
-      ['open', openCount ? `Open, ${openCount}` : 'Open'],
-      ['settled', 'Settled'],
-    ]}
-    value={tab}
-    onchange={(next) => (tab = next)}
-  />
+  <div class="pinnedHead">
+    <TabStrip
+      label="My bets"
+      panel="tickets"
+      options={[
+        ['open', openCount ? `Open, ${openCount}` : 'Open'],
+        ['settled', 'Settled'],
+      ]}
+      value={tab}
+      onchange={(next) => (tab = next)}
+    />
+  </div>
   {#if waiting}
     <div class="waiting" transition:fold><ResultsLink count={waiting} /></div>
   {/if}
@@ -93,7 +96,7 @@
       <i></i><i></i><i></i>
     </div>
   {:else if tab === 'open'}
-    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} {@attach turnIn(0)}>
       {#if held.length}
         <section transition:fold>
           <SectionHeading title="Not placed yet" />
@@ -128,7 +131,7 @@
       {/each}
     </div>
   {:else}
-    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} {@attach turnIn(1)}>
       {#each settled as { weekId, title, profit, bets } (weekId)}
         <section>
           <SectionHeading {title}>

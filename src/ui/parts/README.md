@@ -40,13 +40,14 @@ materials mean is in DESIGN.md.
 - `invite/`: `InviteFriends`, Home's board with flaps held for the next friend; `InviteResult`, what came of a tap;
   `inviteWords.ts`, what a season of one, two or three is like.
 - `notifications/KnowResults`: the one line after a bet that offers notifications.
-- `TabScreen`: a tab's screen: title, bankroll, offline line, and the line of a notification that came too late; swipes to the tab beside it. Pushed screens use the kit's `Screen` with `onback`.
+- `TabScreen`: a tab's screen: title, bankroll, offline line, and the line of a notification that came too late; a swipe turns to the section beside (`sections`), never to another tab. Pushed screens use the kit's `Screen` with `onback`.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
 - `figures.ts`: how a profit, a place, a record and a count are written.
 - `ticker.svelte.ts`: the time, for what counts down.
 - `Switch`: a setting that is on or off, with what on means.
-- `TabStrip`: tabs inside a screen (leagues, open and settled); `tabPanel()` marks what the open one shows.
+- `TabStrip`: tabs inside a screen (leagues, open and settled); `tabPanel()` marks what the open one shows, `turnIn` brings it in from its side,
+  `sectionsBeside()` gives `Screen` what a swipe turns to. It stands in a `.pinnedHead`, so a swipe always shows where it leads.
 - `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
 - `ResultsLink`: the way to results not seen yet; `ResultsFirst`: that, in place of a whole table they would give away.
 - `textScale.ts`: how much larger than usual type is, for a layout worked out in pixels.

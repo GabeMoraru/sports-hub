@@ -198,3 +198,15 @@ button.groupRow:active {
   color: var(--color-text-muted);
   text-wrap: pretty;
 }
+
+/* a tab strip that stays under the bar while its section scrolls: a swipe changes what is below, so it always shows */
+.pinnedHead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-background);
+  /* a row that runs wider than the gutter passes under it too */
+  box-shadow:
+    var(--space-2) 0 0 var(--color-background),
+    calc(var(--space-2) * -1) 0 0 var(--color-background);
+}

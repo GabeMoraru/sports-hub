@@ -24,7 +24,7 @@
   import ErrorState from '../parts/ErrorState.svelte';
   import Icon from '../parts/Icon.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
+  import TabStrip, {sectionsBeside, tabPanel, turnIn} from '../parts/TabStrip.svelte';
   import {openTerms} from '../sheets/index.ts';
 
   const ROW_DELAY_MS = 70;
@@ -43,13 +43,13 @@
     (sections ?? []).slice(0, index).reduce((count, section) => count + section.games.length, 0);
 </script>
 
-<TabScreen tab="odds" title="Odds">
+<TabScreen tab="odds" title="Odds" sections={sectionsBeside('board', BOARD_TABS, tab, chooseBoardTab)}>
   {#snippet actions()}
     <button class="barButton" id="openTerms" aria-label="Betting terms" onclick={openTerms}>
       <Icon name="help" />
     </button>
   {/snippet}
-  <div class="stickyHead">
+  <div class="stickyHead pinnedHead">
     <TabStrip
       label="Board"
       panel="board"
@@ -67,7 +67,7 @@
   {/if}
 
   {#key tab}
-    <div class="board" {...tabPanel('board', tab)} {@attach reveal}>
+    <div class="board" {...tabPanel('board', tab)} {@attach turnIn(BOARD_TABS.indexOf(tab), reveal)}>
       {#if sections === null && hub.isOffline}
         <ErrorState title="No prices saved" text="Connect once and this board stays readable offline." />
       {:else if sections === null}
@@ -110,12 +110,6 @@
   .board {
     /* the board runs a little wider than the page's gutter: three columns need it */
     margin-inline: calc(var(--space-1) * -1);
-  }
-  .stickyHead {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    background: var(--color-background);
   }
   .columns {
     display: grid;
