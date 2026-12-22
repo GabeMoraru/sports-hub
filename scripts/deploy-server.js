@@ -3,6 +3,7 @@
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {ensurePushKey} from './push-key.js';
 
 const PROJECT = 'sports-hub-club';
 const REGION = 'us-central1';
@@ -71,6 +72,17 @@ if (!has('secrets', 'versions', 'access', 'latest', '--secret=SGO_API_KEY')) {
   console.log('Paste the key and press return. It stays hidden, and goes to Google Secret Manager only.');
   firebase('functions:secrets:set', 'SGO_API_KEY');
 }
+
+step('The key for notifications');
+const isPushKeyNew = ensurePushKey((args, input) =>
+  execFileSync('gcloud', [...args, '--project', PROJECT, '--quiet'], {
+    cwd: root,
+    encoding: 'utf8',
+    input: input ?? '',
+    stdio: 'pipe',
+  }),
+);
+console.log(isPushKeyNew ? 'Made, and kept in Google Secret Manager only.' : 'There already: it stays as it is.');
 
 step('The sign-in settings of the app');
 const configPath = root + 'app.config.ts';
