@@ -68,13 +68,14 @@
   .count {
     position: absolute;
     top: 3px;
-    left: calc(50% + 6px);
+    left: calc(50% + 4px);
     min-width: 18px;
     padding: 2px 5px;
     border-radius: var(--radius-pill);
     background: var(--color-warm);
     color: var(--color-on-accent);
     font: var(--font-tab);
+    font-size: 1em;
     font-weight: 800;
     text-align: center;
   }

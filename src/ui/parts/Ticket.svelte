@@ -271,6 +271,7 @@
     gap: 5px;
     font: var(--font-callout);
     font-weight: 600;
+    white-space: nowrap;
     color: var(--color-paper-ink-soft);
   }
   button.figure {
@@ -302,9 +303,6 @@
     font-stretch: var(--width-condensed);
     letter-spacing: -0.02em;
     color: var(--color-paper-ink);
-  }
-  .figure .name {
-    white-space: nowrap;
   }
   .long strong {
     font-size: min(2.2em, 11cqi);
