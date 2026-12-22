@@ -359,7 +359,7 @@ export function showScene(name) {
 }
 
 /** every scene the crawlers and the fit test visit */
-export const SCENES = [
+const ALL_SCENES = [
   'home',
   'odds',
   'oddsPicked',
@@ -420,3 +420,7 @@ export const SCENES = [
   'username',
   'member',
 ];
+
+/** `CRAWL_SCENES=game,slip` runs a suite over those alone, while working on them */
+const asked = globalThis.process?.env.CRAWL_SCENES?.split(',');
+export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)) : ALL_SCENES;
