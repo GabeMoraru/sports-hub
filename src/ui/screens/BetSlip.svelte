@@ -54,6 +54,8 @@
   let counter = $state.raw({bankroll: 0, stake: 0});
   $effect.pre(() => {
     if (isEditing) counter = {bankroll: chips, stake: Math.min(stake, chips)};
+    // opened again with the bet already sent: its chips lie across the line, the rest wait
+    else if (!counter.bankroll) counter = {bankroll: chips + stake, stake};
   });
 
   /** a live bet of this slip the book has not placed yet: it stands here in the ticket's place until it is */

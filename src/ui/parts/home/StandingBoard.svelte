@@ -61,7 +61,7 @@
           {#if row.isMe || row.record}
             <span class="record">
               {[row.record, row.isMe && movedFrom(row)].filter(Boolean).join(', ') ||
-                (isMySeasonHeld() ? 'After your results' : 'No results yet')}
+                (isMySeasonHeld() ? 'Your results first' : 'No results yet')}
             </span>
           {/if}
         </span>

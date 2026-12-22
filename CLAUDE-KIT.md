@@ -10,8 +10,8 @@ Vite, three.js for 3D, Firebase for optional sign-in and sync. Node 24. Name thi
 ## Audience: iPhone, from the Home Screen
 
 Every app runs from Safari's Add to Home Screen icon (standalone, offline-capable) on an iPhone. Design, test and fix for
-that first: the SE (375×667), the base model (393×852), the Pro (402×874) and the Pro Max (440×956) (`IPHONES` in
-`test/support/app.js`). Keep taps and motion at 60 fps on a phone GPU and battery: small first bundle, heavy code lazy
+that first: the SE (375×667, and 320×568 with Display Zoom), the base model (393×852), the Pro (402×874) and the Pro
+Max (440×956) (`IPHONES` in `test/support/app.js`). Keep taps and motion at 60 fps on a phone GPU and battery: small first bundle, heavy code lazy
 (three.js loads with the first 3D scene, Firebase with sign-in). Press states use `:active`; `:hover` only inside
 `@media (hover: hover)`, which an iPhone never matches (a tap would leave it stuck).
 
@@ -32,7 +32,10 @@ the column like a phone.
   Screen WebKit can report a viewport short by the top inset and leave a dead strip at the foot (bug 301108; the fix is
   in `kit.css`).
 - Zoom: pinch zoom stays on, so every field's text is 16 px or more (iOS zooms into a smaller one and stays there).
-- Tests: `mobile.js` fails a control under either edge, under 44 px, off screen or clipped, a field under 16 px, and a
+- Text size: type follows the iPhone's own setting up to 135% (`--pt` in `kit.css`, which every font token is made of).
+  A box whose height holds text is `calc(46 * var(--pt))`, container queries are in `em`, and a figure limited by its
+  box's width is `min(1em, 25cqi)`.
+- Tests: `mobile.js` (usual and largest text) fails text off the side, a control under either edge, under 44 px, off screen or clipped, a field under 16 px, and a
   page that scrolls sideways or clips its root. In Chromium the insets are stand-ins set by `newPhonePage`.
 
 ## Layers

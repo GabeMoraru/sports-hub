@@ -31,7 +31,20 @@ try {
     for (const scene of SCENES) {
       await page.evaluate(showScene, scene);
       // until every entrance has landed (a software-rendered 3D scene can make frames slow)
-      await waitForStillness(page);
+      const isStill = await waitForStillness(page).then(
+        () => true,
+        () => false,
+      );
+      if (!isStill) {
+        const moving = await page.evaluate(() => {
+          const running = document.getAnimations().filter((one) => one.playState === 'running');
+          return running.map(
+            (one) =>
+              `${one.animationName ?? one.transitionProperty ?? 'an animation'} on ${one.effect?.target?.className}`,
+          );
+        });
+        problems.push(`${phoneName} ${scene}: never comes to rest: ${[...new Set(moving)].join(', ')}`);
+      }
       await page.waitForTimeout(150);
       const found = await page.evaluate(
         ({phone, statusBarClearance, homeIndicatorClearance}) => {

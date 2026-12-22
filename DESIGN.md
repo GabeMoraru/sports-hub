@@ -41,6 +41,9 @@ Archivo, one variable file, at four widths: `--width-poster` (tickets), `--width
 no second display face. The `font` shorthand resets the width, so set `font-stretch` after it. Chivo Mono
 (`--font-serial`) is only for a ticket's machine-printed serial. Figures are tabular everywhere.
 
+Every size is in `--pt`, which grows with the iPhone's text size up to 135%: flaps, rows and bars grow with it, words
+wrap, and a name or a figure with no more width is set smaller before it is cut.
+
 Headings are sentence case at `--font-title` or `--font-headline`. No small uppercase labels above headings.
 
 ## Motion
@@ -76,13 +79,16 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 
 ## Honesty
 
+- The chips are the bet slip's largest thing on every phone. A short screen gives them the ticket's height: its names stand
+  beside its figures, and the machine's line goes (`Ticket.svelte`, `@container tight`).
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
   shows in the bar and on a member's page; tables, places and matches go by profit.
 - Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers, and what
   the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.
-- Results not seen yet leave my own lamps dark, won or lost alike. The bet slip still says the true amount.
+- Results not seen yet leave my own lamps dark, won or lost alike, and the way to them (`ResultsLink.svelte`) stands where
+  they would show: a game's bets, a ticket, the season's table, the bracket. The bet slip still says the true amount.
 - Real team logos sit in a shield holder (`TeamShield.svelte`); without one, the abbreviation in the team's colors.
 
 ## Words and numbers

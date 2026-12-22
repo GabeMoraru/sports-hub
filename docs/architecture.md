@@ -155,8 +155,10 @@ used on the game is that one, so it never costs one of the three (`boostsLeftOn`
 
 A result is seen in the reveal. Until then nothing on the member's own phone gives it away, whether it is good or bad: the
 bankroll and the week's profit are dark, that week is face down on Profile and its trophies wait, their row in the week's
-table has no place, and their own news stays out of the feed (`src/app/unseenResults.svelte.ts`). The bet slip always works with, and says, the
-true amount. Nobody out of chips is offered a bet meanwhile.
+table has no place, their own news stays out of the feed, and the bet's own ticket stays open. Once that week is final,
+the season's table, the bracket, their record and their head to heads wait too (`isMySeasonHeld` in
+`src/app/unseenResults.svelte.ts`). A game's score is never hidden. The bet slip always works with, and says, the true
+amount. Nobody out of chips is offered a bet meanwhile.
 
 ## Season rules
 
