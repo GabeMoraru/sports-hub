@@ -16,7 +16,7 @@ export function showScene(name) {
     sheets,
     clearSlip,
     toggleSelection,
-    chooseLeague,
+    chooseBoardTab,
     hub,
     firstRun,
     firstRunSaved,
@@ -29,7 +29,7 @@ export function showScene(name) {
   pace.scale = 500;
   sheets.open.length = 0;
   clearSlip();
-  chooseLeague('nfl');
+  chooseBoardTab('nfl');
   // nothing has been watched yet: what is told once is there on every copy of a scene
   T.watchedReveals.value.ids = [];
   // the sample's own past seasons, whose brackets nobody kept
@@ -256,6 +256,10 @@ export function showScene(name) {
     case 'standings':
     case 'profile':
       navigator.resetTo(home, {screen: name});
+      break;
+    case 'oddsFeatured':
+      chooseBoardTab('featured');
+      navigator.resetTo(home, {screen: 'odds'});
       break;
     case 'oddsPicked':
       navigator.resetTo(home, {screen: 'odds'});
@@ -848,6 +852,7 @@ export function showScene(name) {
 const ALL_SCENES = [
   'home',
   'odds',
+  'oddsFeatured',
   'oddsPicked',
   'bets',
   'standings',

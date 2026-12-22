@@ -146,6 +146,7 @@ try {
     await page.evaluate(() => {
       T.pace.scale = 1000;
       T.openTab('odds');
+      T.chooseBoardTab('nfl');
     });
     const live = await page
       .waitForFunction(

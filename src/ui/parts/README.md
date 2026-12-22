@@ -51,7 +51,7 @@ materials mean is in DESIGN.md.
 - `ResultsLink`: the way to results not seen yet; `ResultsFirst`: that, in place of a whole table they would give away.
 - `textScale.ts`: how much larger than usual type is, for a layout worked out in pixels.
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
-- `BoardGame`: one game on the odds board, its two teams and their prices.
+- `BoardGame`: one game on the odds board, its two teams and their prices; with its league and day on Featured.
 - `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.
 
 **`table/`: the standings and the bracket.** `TableRows` is the board both tables share (rows travel, mine stays in sight);

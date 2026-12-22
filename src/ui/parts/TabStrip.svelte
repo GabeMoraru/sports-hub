@@ -1,5 +1,5 @@
 <!-- A row of tabs with one underline that slides to the open one: leagues, open and settled. `options` are [value, label]
-     pairs; five league names fit an SE. What the open tab shows is an element with `{...tabPanel(panel, value)}`. One stop
+     pairs; Featured and five league names fit an SE. What the open tab shows is an element with `{...tabPanel(panel, value)}`. One stop
      for the Tab key; the arrows, Home and End move between the tabs and open them. -->
 <script lang="ts" module>
   /** the attributes of the element a tab strip changes */
@@ -60,7 +60,7 @@
 </script>
 
 <div
-  class={['tabStrip', options.length > 2 && 'many']}
+  class={['tabStrip', options.length > 2 && 'many', options.length > 5 && 'crowded']}
   role="tablist"
   tabindex="-1"
   aria-label={label}
@@ -113,6 +113,10 @@
   }
   .many button {
     font-size: min(0.9375em, 5.2cqi);
+  }
+  .crowded button {
+    padding: 0 var(--space-1);
+    font-size: min(0.9375em, 4.2cqi);
   }
   .underline {
     position: absolute;
