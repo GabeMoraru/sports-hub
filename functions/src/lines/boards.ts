@@ -43,7 +43,10 @@ const changesGameDocument = (before: Game | undefined, game: Game) =>
   !before ||
   before.state !== game.state ||
   before.startsAt !== game.startsAt ||
-  (game.state === 'final' && (before.homeScore !== game.homeScore || before.awayScore !== game.awayScore));
+  (game.state === 'final' &&
+    (before.homeScore !== game.homeScore ||
+      before.awayScore !== game.awayScore ||
+      before.isShortened !== game.isShortened));
 
 async function readDueOdds(server: Server, games: readonly Game[], memory: BoardMemory, markets: readonly Market[]) {
   const now = server.now();

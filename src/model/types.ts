@@ -32,6 +32,8 @@ export interface Game {
   awayScore: number | null;
   /** as fans say it: "Q3 4:12", "Halftime", "Final/OT"; empty before the start */
   clockLabel: string;
+  /** baseball only: officially over after five to eight innings. Left out unless the feed is sure. */
+  isShortened?: true;
   /** only while it is played, and only when the feed says; stored copies without one are normal */
   situation?: GameSituation;
 }
@@ -244,7 +246,7 @@ export interface WeekResult {
   weekId: string;
   profit: number;
   settledBets: number;
-  /** five settled bets with 750 chips on them, voids aside */
+  /** five settled bets and 600 chips that count (`countingChips` in limits.ts), voids aside */
   isCounted: boolean;
   /** against everyone else that week */
   wins: number;

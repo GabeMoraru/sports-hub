@@ -29,6 +29,7 @@ import {
   slip,
   storedBet,
   THURSDAY,
+  wonBet,
 } from './support/hub.ts';
 import {createPushService} from './support/pushService.ts';
 
@@ -525,8 +526,7 @@ test('the playoffs: a matchup without a spoiler, and a champion without a name',
     for (const [memberId, profit] of Object.entries(profits)) {
       for (let n = 0; n < 5; n++) {
         const id = `${memberId}.${week.id}-${n}`;
-        const stored = {id, memberId, stake: 150, weekId: week.id, status: 'won', isStakePublic: true, legs: []};
-        await firestore.doc('bets/' + id).set({...stored, isPractice: false});
+        await firestore.doc('bets/' + id).set(wonBet(id, memberId, week.id));
       }
       const id = `${week.id}-${memberId}:payout`;
       const entry = {id, memberId, weekId: week.id, betId: 'x', kind: 'payout', chips: profit, at: 1};

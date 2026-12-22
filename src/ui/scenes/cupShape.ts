@@ -180,7 +180,6 @@ const handleThickness = (along: number) => 3.1 + 2.5 * Math.sin(Math.PI * Math.m
 export const MIDDLE_Y = 110;
 /** where it stands, from its middle */
 export const FOOT_Y = MIDDLE_Y - 211;
-export const CUP_HEIGHT = 203;
 /** how finely it is turned. The ribs round the bowl's foot cost nothing: the shader draws them */
 export interface CupDetail {
   around: number;

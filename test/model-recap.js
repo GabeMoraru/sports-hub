@@ -51,7 +51,7 @@ const bet = (memberId, stake, legs, more = {}) => {
 };
 const chiefs = (line = -2.5) => leg('g1', 'spread', 'home', line, -110);
 const bears = leg('g2', 'moneyline', 'away', null, 200);
-const lions = leg('g2', 'moneyline', 'home', null, -240);
+const lions = leg('g2', 'moneyline', 'home', null, -160);
 const nameOf = (id) => id[0].toUpperCase() + id.slice(1);
 
 function tell(bets, members, more = {}) {

@@ -4,6 +4,9 @@ import {FORFEIT_SHARE} from '../../model/season.ts';
 /** what a missed or short week is worth, for someone who has never read a record: "beating 4 in 10 people" */
 export const FORFEIT_WORDS = `beating ${FORFEIT_SHARE * 10} in 10 people`;
 
+/** `countingChips` for someone who has never bet */
+export const COUNTING_WORDS = 'A bet adds the chips you put on it, or what it would win if that’s less.';
+
 /** a profit with its sign: "+130", "-45", "0" */
 export const signed = (chips: number) => (chips > 0 ? '+' : '') + chips.toLocaleString('en-US');
 

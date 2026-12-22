@@ -8,8 +8,12 @@ import {
   areOpposite,
   boostsLeft,
   boostsLeftOn,
+  CHIPS_FOR_A_COUNTED_WEEK,
+  countingChips,
+  countingChipsOf,
   isBroke,
   isGameBoostLeft,
+  isStanding,
   roomOnGame,
 } from '../model/limits.ts';
 import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} from '../model/odds.ts';
@@ -160,6 +164,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
   const isParlay = units[0]?.key === 'parlay';
   let totalStake = 0;
   let payout = 0;
+  let counting = 0;
   for (const unit of units) {
     if (!unit.stake) continue;
     const views = picks.filter((view) => unit.picks.some((pick) => pick.key === view.key));
@@ -168,6 +173,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     const unitPayout = payoutOf(unit.stake, prices, boosted ? BOOST_PERCENT : 0);
     totalStake += unit.stake;
     payout += unitPayout;
+    counting += countingChips({stake: unit.stake, legs: views});
     if (!isParlay)
       Object.assign(views[0], {
         stake: unit.stake,
@@ -208,6 +214,8 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     chips: roomOnGame(sameKindBets, marketId.split(':')[0], isLive),
     isLive,
   }));
+  const weekHas = countingChipsOf(weekBets.filter((bet) => !bet.isPractice && isStanding(bet)));
+  const isWorthSaying = !isPractice && weekHas < CHIPS_FOR_A_COUNTED_WEEK && counting < totalStake / 2;
   const isOpen = phase === 'editing' || phase === 'rejected';
   const isOut = hub.isOffline && isOpen;
   const message = isOut ? OFFLINE_SLIP : ticketCode ? CALL_MESSAGES[ticketCode] : isOpen ? blocker : null;
@@ -232,6 +240,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
             ? parlayInWords(picks.length)
             : picks[0].words,
     room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
+    countingChips: isWorthSaying ? counting : null,
     message,
     canPlace: isOpen && hasStakes && blocker === null && !isOut && hub.status === 'ready',
     needsAccept,

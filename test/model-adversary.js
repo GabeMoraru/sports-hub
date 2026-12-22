@@ -216,7 +216,7 @@ for (let i = 0; i < 3000; i++) {
     return {
       memberId: 'm' + id,
       settledBets,
-      settledChips: settledBets * whole(25, 250),
+      countingChips: settledBets * whole(25, 250),
       profit: settledBets ? whole(-1000, 1500) : 0,
     };
   });

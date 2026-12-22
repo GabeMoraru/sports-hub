@@ -21,7 +21,7 @@ export function standingWords(runner: Runner, field: readonly Runner[]): string 
   const [who, are, lead] = isMe(runner.memberId)
     ? ['You', 'You’re', 'lead']
     : [nameOf(runner.memberId), `${nameOf(runner.memberId)} is`, 'leads'];
-  if (runner.place === null) return `${are} not in it: too few chips bet for the week to count`;
+  if (runner.place === null) return `${are} not in it: too few bets, or chips that count, for the week`;
   const others = field.filter((one) => one !== runner && one.place !== null);
   const next = others.reduce<Runner | null>((best, one) => (!best || one.now > best.now ? one : best), null);
   if (runner.place === 1) {

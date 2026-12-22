@@ -3,7 +3,7 @@
    writes the results, and keeps it in the member's history: the phone reads nothing more to show it. Only what every
    member may see by then is in it. src/model/recapWords.ts says it. */
 import type {SeasonEnd} from './honours.ts';
-import {WEEKLY_BANKROLL} from './limits.ts';
+import {countingChipsOf, WEEKLY_BANKROLL} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {scoringUnit, statNoun} from './labels.ts';
 import type {PlateRow} from './plate.ts';
@@ -68,7 +68,8 @@ export interface WeekRecap {
   profit: number;
   record: Pick<WeekResult, 'wins' | 'losses' | 'ties'>;
   settledBets: number;
-  settledChips: number;
+  /** as `WeekSummary.countingChips` */
+  countingChips: number;
   /** every counted profit, best first */
   field: number[];
   /** just behind me, nearest first, and just ahead */
@@ -306,7 +307,7 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
         profit,
         record: {wins, losses, ties},
         settledBets,
-        settledChips: own.reduce((sum, {stake}) => sum + stake, 0),
+        countingChips: countingChipsOf(own),
         field,
         beat: isCounted
           ? others

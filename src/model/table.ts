@@ -1,6 +1,6 @@
 /* What the standings screen shows, worked out from what one member may see: the week as it stands (before and after
    betting closes), how far each member is from the playoff cutoff, and what one more week can still change. */
-import {WEEKLY_BANKROLL, isUnsettled} from './limits.ts';
+import {countingChips, isUnsettled, WEEKLY_BANKROLL} from './limits.ts';
 import {isCountedWeek, playoffSize, playWeek} from './season.ts';
 import type {WeekSummary} from './settlement.ts';
 import type {Standing, WeekResult} from './types.ts';
@@ -32,7 +32,7 @@ export interface WeekRow {
   profit: number | null;
   /** against everyone whose week can count, once bankrolls are public */
   record: Record3 | null;
-  /** false once betting has closed on too few bets, or too few chips on them */
+  /** false once betting has closed on too few bets, or too few chips that count */
   canCount: boolean;
 }
 
@@ -67,6 +67,8 @@ export function weekTable({weekId, memberIds, bets, bankrolls, isClosed}: WeekIn
     const count = (status: PublicBet['status']) => own.filter((bet) => bet.status === status).length;
     const running = own.filter(isUnsettled);
     const stakesOf = (some: readonly PublicBet[]) => some.reduce((sum, bet) => sum + (bet.stake ?? 0), 0);
+    const countingOf = (some: readonly PublicBet[]) =>
+      some.reduce((sum, {stake, legs}) => sum + countingChips({stake: stake ?? 0, legs}), 0);
     const [won, lost, pushed] = [count('won'), count('lost'), count('push')];
     // what is still running will have settled by Tuesday
     const standing = own.filter((bet) => ['won', 'lost', 'push', 'open'].includes(bet.status));
@@ -86,7 +88,7 @@ export function weekTable({weekId, memberIds, bets, bankrolls, isClosed}: WeekIn
       profit: chips === null || riding === null ? null : profitAsItStands({chips, riding}),
       record: null,
       canCount:
-        !isClosed || isUnknown || isCountedWeek({settledBets: standing.length, settledChips: stakesOf(standing)}),
+        !isClosed || isUnknown || isCountedWeek({settledBets: standing.length, countingChips: countingOf(standing)}),
     };
   });
   return isClosed ? closedWeek(weekId, rows) : openWeek(rows);
@@ -105,7 +107,7 @@ function closedWeek(weekId: string, rows: WeekRow[]): WeekRow[] {
   const summaries = known.map((row): WeekSummary => {
     const settledBets = row.won + row.lost + row.pushed + row.open;
     // the model asks how many bets and chips; canCount already answered
-    const enough = row.canCount ? {settledBets: Infinity, settledChips: Infinity} : {settledBets, settledChips: 0};
+    const enough = row.canCount ? {settledBets: Infinity, countingChips: Infinity} : {settledBets, countingChips: 0};
     return {memberId: row.memberId, profit: row.profit!, ...enough};
   });
   const results = new Map(playWeek(weekId, summaries).map((result) => [result.memberId, result]));

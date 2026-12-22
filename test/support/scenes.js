@@ -22,6 +22,9 @@ export function showScene(name) {
     firstRunSaved,
   } = T;
   const browserNavigator = window.navigator;
+  // what the scene before changed on the shared board goes back
+  window.undoScene?.();
+  window.undoScene = null;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
   sheets.open.length = 0;
@@ -320,6 +323,19 @@ export function showScene(name) {
         .slice(0, 6)
         .forEach((market) => toggleSelection(market.id, 'home'));
       T.slip.mode = 'parlay';
+      T.setStake(100);
+      break;
+    }
+    // a heavy favorite on a fresh week: the slip says how little of it counts
+    case 'slipFavorite': {
+      navigator.resetTo(home, {screen: 'slip'});
+      hub.myBets = hub.myBets.filter((bet) => bet.weekId !== hub.week.id);
+      pick(1);
+      const [chosen] = T.slip.picks;
+      const favorite = T.marketById(chosen.marketId).selections.find((one) => one.side === chosen.side);
+      const usual = favorite.price;
+      window.undoScene = () => (favorite.price = usual);
+      chosen.seenPrice = favorite.price = -500;
       T.setStake(100);
       break;
     }
@@ -847,6 +863,7 @@ const ALL_SCENES = [
   'slipHeld',
   'slipOffer',
   'slipLive',
+  'slipFavorite',
   'terms',
   'slipEmpty',
   'picks',

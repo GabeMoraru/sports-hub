@@ -2,7 +2,8 @@
 // its service worker (public/sw.js) precaches every built file, so a lazy part never opened online (the bet slip's 3D counter)
 // still opens offline; a slow network launches from the cache; pruning drops only older builds' files; and a new
 // deploy reaches the app (src/kit/update.ts): on return from the background, never under a tap since the return or an
-// open sheet, and a relaunch gets past the HTTP cache.
+// open sheet, and a relaunch gets past the HTTP cache. The first load keeps to a budget, and a screen whose code is still on
+// its way answers a tap all the same (src/ui/laterScreens.svelte.ts).
 // Run: node test/build.js. The other tests use the test build (window.T, no service worker); this one boots the bundle
 // as published.
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {gzipSync} from 'node:zlib';
 import {svelte} from '@sveltejs/vite-plugin-svelte';
 import {build} from 'vite';
 import appConfig from '../app.config.ts';
@@ -46,6 +48,41 @@ assert.ok(
   `the lazy 3D scene is precached: ${precacheFiles}`,
 );
 for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), `precached ${file} exists`);
+
+// what a first visit downloads before Home shows, gzipped: the scripts and styles index.html names and whatever those scripts
+// import statically. Over budget: look for a static import that should be lazy before raising it (three.js once came in
+// with one constant of a scene)
+{
+  const FIRST_SCRIPTS_KB = 104,
+    FIRST_STYLES_KB = 13,
+    LATER_SCREENS_KB = 84;
+  const read = (file) => readFileSync(join(currentDir, file), 'utf8');
+  const page = read('index.html');
+  const scripts = new Set([...page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(([, file]) => file));
+  // a Set also visits what is added on the way
+  for (const file of scripts)
+    for (const [, name] of read(file).matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g))
+      scripts.add('assets/' + name);
+  const styles = [...page.matchAll(/href="\.\/(assets\/[^"]+\.css)"/g)].map(([, file]) => file);
+  const kilobytesOf = (files) => [...files].reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
+  const later = precacheFiles.filter((file) => /^assets\/later-.+\.js$/.test(file));
+  assert.equal(later.length, 1, 'the later screens are one chunk');
+  assert.ok(!scripts.has(later[0]), 'the later screens wait for the first one');
+  for (const file of scripts)
+    assert.doesNotMatch(read(file), /Multiple instances of Three\.js/, `no three.js in ${file}`);
+  for (const [what, files, budget] of [
+    ['first scripts', scripts, FIRST_SCRIPTS_KB],
+    ['first styles', styles, FIRST_STYLES_KB],
+    ['later screens', later, LATER_SCREENS_KB],
+  ]) {
+    const size = kilobytesOf(files);
+    assert.ok(
+      files.size !== 0 && size > 1 && size <= budget,
+      `${what}: ${size.toFixed(1)} kB gzipped, budget ${budget}`,
+    );
+    console.log(`Passed budget: ${what} ${size.toFixed(1)} of ${budget} kB`);
+  }
+}
 
 // with Firebase set up (a made-up key; only the files are looked at, nothing is contacted): the page names Firebase's code so
 // it loads beside the entry, the Realtime Database is apart from it, and the worker keeps both. Off, it keeps neither
@@ -266,6 +303,8 @@ try {
   await page.click('#closeSheet');
   await page.waitForSelector('[role=dialog]', {state: 'detached'});
   await reloadsOnto(false, '[data-screen=profile]');
+  // its trophy case is still loading: left now, that would count as a failed request
+  await page.waitForSelector('[data-screen=profile] canvas.stage[data-ready]', {timeout: 15000});
   console.log('Passed no reload under a tap or an open sheet; the next return reloads');
 
   // a relaunch while the HTTP cache still holds the old page (max-age=600) opens the new deploy
@@ -274,6 +313,20 @@ try {
   await page.waitForSelector(HOME);
   assert.match(await entryScript(page), /-next-/, 'a relaunch gets past the HTTP cache onto the new deploy');
   console.log('Passed a relaunch after a deploy opens it');
+
+  // the deploy's worker saves its files and waits: taking over at once would stop the old one while it opens a page, which
+  // then never comes. It takes over when the app goes to the background
+  const isWorkerWaiting = () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+  await eventually(isWorkerWaiting, 'the new worker waits');
+  await page.waitForTimeout(500);
+  assert.equal(await isWorkerWaiting(), true, 'it does not take over by itself');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+  });
+  await eventually(async () => !(await isWorkerWaiting()), 'in the background, it takes over');
+  console.log('Passed a new worker takes over in the background only');
 
   // the page takes longer than the worker waits (NAVIGATION_TIMEOUT_MS): the launch shows the saved page, then the
   // launch check reloads onto the deploy
@@ -300,6 +353,37 @@ try {
   assert.match(await idle.locator('script[type="module"][src]').getAttribute('src'), /-next-/);
   await idleContext.close();
   console.log('Passed an idle open app reloads onto a new deploy');
+
+  // a tap that comes before the later screens do: a bare screen at once, then the real one in its place; and when they
+  // cannot be fetched it says so, until the connection is back
+  servedDir = currentDir;
+  for (const isLost of [false, true]) {
+    const context = await browser.newContext({viewport: {width: 402, height: 874}, serviceWorkers: 'block'});
+    await context.addInitScript(fakeFirebase);
+    const early = await context.newPage();
+    let arrive,
+      isBack = false;
+    const arrival = new Promise((resolve) => (arrive = resolve));
+    await early.route(/\/later-[^/]+\.js/, async (route) => {
+      await arrival;
+      if (isLost && !isBack) return route.abort();
+      return route.continue();
+    });
+    await early.goto(appUrl);
+    await early.waitForSelector(HOME);
+    await early.click('#tab-standings');
+    await early.waitForSelector('[data-screen=coming]', {timeout: 5000});
+    arrive();
+    if (isLost) {
+      await early.getByRole('alert').waitFor();
+      isBack = true;
+      await early.evaluate(() => void dispatchEvent(new Event('online')));
+    }
+    await early.waitForSelector('[data-screen=standings]', {timeout: 15000});
+    assert.equal(await early.locator('[data-screen=coming]').count(), 0);
+    await context.close();
+  }
+  console.log('Passed a tap before the later screens have come');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

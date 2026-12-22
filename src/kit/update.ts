@@ -1,6 +1,7 @@
 /* Offline launch and new deploys for the Home Screen app (production bundles only; started by src/main.ts).
    The caller decides when a reload is safe (main.ts: no sheet open, nothing mid-edit).
    - registerServiceWorker: public/sw.js, so the app launches offline; it also caches what this first load fetched.
+     A newer one waits until the app is in the background or closed.
    - watchForNewBuild: iOS keeps a Home Screen app paused in the background for days. At launch, each time it comes
      back, and every IDLE_CHECK_MS while it sits open untouched for IDLE_BEFORE_RELOAD_MS, the page is fetched again and,
      when it names another build, the app reloads, but only when the caller's canReloadNow() and every guard
@@ -75,8 +76,8 @@ async function serverHasNewerBuild(): Promise<boolean> {
   return liveEntryScript !== '' && liveEntryScript !== entryScriptOf(document);
 }
 
-/** After a failed lazy import: reloads onto the server's build, at most once per RELOAD_LOOP_GUARD_MS. */
-function reloadAfterMissingChunk() {
+/** After a failed lazy import: loads the page again, on the same screen, at most once per RELOAD_LOOP_GUARD_MS. */
+export function reloadAfterMissingChunk() {
   if (!navigator.onLine) return;
   try {
     if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT_SESSION_KEY) ?? 0) < RELOAD_LOOP_GUARD_MS) return;
@@ -136,5 +137,14 @@ export async function registerServiceWorker() {
   const registration = await navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready);
   registration.active?.postMessage({
     cache: [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)],
+  });
+  // a new build's worker takes over while the app is in the background: no page is being opened then. Leaving the page
+  // hides it too, but the next one is already on its way.
+  let isLeaving = false;
+  addEventListener('pagehide', () => (isLeaving = true));
+  addEventListener('pageshow', () => (isLeaving = false));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && !isLeaving && !isReloadingForNewBuild)
+      registration.waiting?.postMessage({takeOver: true});
   });
 }

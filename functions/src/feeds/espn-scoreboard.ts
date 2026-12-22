@@ -37,6 +37,11 @@ function gameState(status: RawStatus): GameState {
   return completed ? 'final' : 'postponed';
 }
 
+/** Rain ends a few baseball games a year after five to eight innings. The inning and the label must agree: a short game
+    voids bets, for good. A game stopped during the ninth reads as any other. */
+const isShortened = (league: League, state: GameState, {period = 0, type}: RawStatus) =>
+  league === 'mlb' && state === 'final' && period >= 5 && period <= 8 && type?.shortDetail === `Final/${period}`;
+
 function periodName(league: League, period: number): string {
   const regulation = league === 'ncaab' ? 2 : 4;
   if (period > regulation) return period === regulation + 1 ? 'OT' : `${period - regulation}OT`;
@@ -99,6 +104,7 @@ export function parseScoreboard(league: League, json: unknown): Game[] {
       homeScore: score(home),
       awayScore: score(away),
       clockLabel: clockLabel(league, state, status),
+      ...(isShortened(league, state, status) ? {isShortened: true} : {}),
     };
     const situation = parseSituation(league, competition?.situation, game);
     return [situation ? {...game, situation} : game];
