@@ -172,7 +172,7 @@ try {
     await canvas.waitFor();
     await waitForStillness(lost);
     await canvas.scrollIntoViewIfNeeded();
-    // until it rests: no frame for a while
+    // until it rests: no frame for a while. All In draws 91 first, a few a second in software on CI
     await lost.waitForFunction(
       () => {
         const frames = document.querySelector('[data-screen] canvas.stage').framesDrawn;
@@ -181,7 +181,7 @@ try {
         return isResting;
       },
       null,
-      {polling: 700, timeout: 20000},
+      {polling: 700, timeout: 60000},
     );
     const before = await looksOf(canvas);
     if (scene === 'profile') {
