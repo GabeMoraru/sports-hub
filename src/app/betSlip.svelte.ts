@@ -15,7 +15,7 @@ import {betIdOf, canFade, oppositeSelection} from '../model/betting.ts';
 import {serverNow} from './clock.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {CallError} from './hubSource.ts';
-import {hub, loadedSource, marketById} from './hub.svelte.ts';
+import {hub, loadedSource, marketById, showLive} from './hub.svelte.ts';
 import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
@@ -47,6 +47,20 @@ const picksOf = (unit: Unit) =>
 
 addReloadGuard(() => slip.picks.length > 0);
 
+// A live price is only heard while its game is followed. The board stops following as it leaves the screen, so the slip
+// follows the games of its own live picks: else each of them reads as closed the moment the slip opens.
+const liveGamesOnSlip = () => {
+  const ids = slip.picks.filter(({marketId}) => marketId.endsWith(':live')).map(({marketId}) => marketId.split(':')[0]);
+  return [...new Set(ids)].sort().join(' ');
+};
+$effect.root(() => {
+  const gameIds = $derived(liveGamesOnSlip());
+  $effect(() => {
+    const releases = gameIds ? gameIds.split(' ').map(showLive) : [];
+    return () => releases.forEach((release) => release());
+  });
+});
+
 const context = () => ({hub, marketById, now: serverNow()});
 export const slipView = (): SlipView => viewOf(slip, context());
 export const isOnSlip = (marketId: string, side: SelectionSide) =>
@@ -57,7 +71,10 @@ function editing(): boolean {
   if (slip.tickets.some((ticket) => ticket.phase === 'placing')) return false;
   if (slip.tickets.length && slip.tickets.every((ticket) => ticket.phase === 'accepted'))
     Object.assign(slip, emptySlip());
-  else slip.tickets = [];
+  else {
+    slip.tickets = [];
+    for (const pick of slip.picks) pick.placed = null;
+  }
   return true;
 }
 
@@ -78,6 +95,7 @@ function pickFor(market: Market, side: SelectionSide): SlipPick | null {
     seenPrice: selection.price,
     stake: null,
     offered: null,
+    placed: null,
   };
 }
 
@@ -201,6 +219,16 @@ export function fade(bet: Bet | PublicBet): boolean {
   return true;
 }
 
+/** what the server has of a sent bet: how it went and, while it stands, the numbers it stands at */
+function showBet(key: string, bet: Bet) {
+  setTicket(ticketFor(key, bet));
+  const isStanding = bet.status !== 'rejected' && bet.status !== 'oddsChanged';
+  for (const leg of bet.legs) {
+    const pick = slip.picks.find((one) => one.key === `${leg.marketId}:${leg.side}`);
+    if (pick) pick.placed = isStanding ? leg : null;
+  }
+}
+
 function setTicket(ticket: Ticket) {
   const index = slip.tickets.findIndex((one) => one.key === ticket.key);
   if (index < 0) slip.tickets.push(ticket);
@@ -235,7 +263,7 @@ function showPlaced(unit: Unit, bet: Bet) {
     if (unit.key === 'parlay') slip.stake = bet.stake;
     else unit.picks[0].stake = bet.stake;
   }
-  setTicket(ticketFor(unit.key, bet));
+  showBet(unit.key, bet);
 }
 
 /** a bet whose answer was lost turned up among mine: it is not offered again */
@@ -271,8 +299,7 @@ $effect.root(() => {
     for (const ticket of slip.tickets) {
       if (!ticket.betId || (ticket.phase !== 'pending' && ticket.phase !== 'oddsChanged')) continue;
       const bet = hub.myBets?.find((one) => one.id === ticket.betId);
-      if (bet && bet.status !== ticket.phase && bet.placedAt >= (ticket.placedAt ?? 0))
-        setTicket(ticketFor(ticket.key, bet));
+      if (bet && bet.status !== ticket.phase && bet.placedAt >= (ticket.placedAt ?? 0)) showBet(ticket.key, bet);
     }
   });
   $effect(() => settleAwaited(hub.myBets ?? []));
@@ -314,7 +341,7 @@ export async function answerOffer(accept: boolean) {
   setTicket({...ticket, phase: 'placing'});
   try {
     const bet = await (await loadedSource()).answerOddsChange(ticket.betId, accept);
-    if (accept) setTicket(ticketFor(ticket.key, bet));
+    if (accept) showBet(ticket.key, bet);
     else clearSlip();
   } catch (error) {
     const code = error instanceof CallError ? error.code : 'unknown';

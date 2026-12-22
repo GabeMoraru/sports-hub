@@ -27,8 +27,9 @@ export interface SlipContext {
 
 const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[marketId.split(':')[0]] ?? null;
 
-/** the line and price a pick takes right now */
+/** the line and price a pick takes right now, or took when it was placed */
 export function currentNumbers(pick: SlipPick, market: Market | null) {
+  if (pick.placed) return {line: pick.placed.line, price: pick.placed.price};
   const selection = market?.selections.find((one) => one.side === pick.side);
   if (pick.offered && (!market || market.checkedAt <= pick.offered.seenAt)) return pick.offered;
   return selection ? {line: selection.line, price: selection.price} : {line: pick.seenLine, price: pick.seenPrice};
@@ -42,33 +43,23 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets:
   const better = moved && line === pick.seenLine && isSameOrBetterPrice(price, pick.seenPrice);
   const boostedGameId = hub.week?.boostedGameId ?? null;
   const gameId = pick.marketId.split(':')[0];
-  const refusal = hub.week ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
+  const refusal =
+    hub.week && !pick.placed ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
   const isQuiet = refusal === 'marketSuspended' && market?.phase === 'live' && !!hub.quietLive[gameId];
-  const label =
-    market && game
-      ? selectionLabel({kind: market.kind, side: pick.side, line, prop: market.prop}, game)
-      : 'Line closed';
+  const {marketKind, prop} = pick.placed ?? {marketKind: market?.kind, prop: market?.prop ?? null};
+  const isKnown = marketKind !== undefined && !!game;
+  const label = isKnown ? selectionLabel({kind: marketKind, side: pick.side, line, prop}, game) : 'Line closed';
   return {
     key: pick.key,
     marketId: pick.marketId,
     side: pick.side,
     label,
-    words:
-      market && game
-        ? pickInWords({
-            marketKind: market.kind,
-            side: pick.side,
-            line,
-            prop: market.prop,
-            league: game.league,
-            label,
-          })
-        : null,
+    words: isKnown ? pickInWords({marketKind, side: pick.side, line, prop, league: game.league, label}) : null,
     gameLabel: game ? gameLabel(game) : '',
-    isLive: market?.phase === 'live',
+    isLive: (pick.placed ?? market)?.phase === 'live',
     line,
     price,
-    change: moved ? {line: pick.seenLine, price: pick.seenPrice, better, needsAccept: !better} : null,
+    change: moved ? {line: pick.seenLine, price: pick.seenPrice, better, needsAccept: !better && !pick.placed} : null,
     problem: refusal && (isQuiet ? LIVE_PRICES_QUIET : CALL_MESSAGES[refusal]),
     stake: null,
     payout: 0,

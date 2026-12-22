@@ -10,6 +10,7 @@
 // - googleAs = an email: Google sign-in signs in that account (new emails get a new uid); unset = the popup is closed
 // - popupError = a code: the popup fails with it ('auth/popup-blocked' falls back to the redirect)
 // - signOutError = a code: sign-out fails with it
+// - refuseWatches: watches are refused (permission-denied), as before the account has a username
 // - refuseWrites: every write is refused (permission-denied); writesHang: writes never reach the server (offline)
 // - firebaseStandIn.remoteWrite(path, value): another device writes a document (watchers hear it)
 // - firebaseStandIn.documents(): every stored document
@@ -116,7 +117,7 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve();
     },
     watchDocuments(collectionPath, next, failWatch) {
-      if (!current || collectionPath !== `users/${current.uid}/docs`) {
+      if (window.refuseWatches || !current || collectionPath !== `users/${current.uid}/docs`) {
         setTimeout(() => failWatch(Object.assign(new Error('permission-denied'), {code: 'permission-denied'})), 0);
         return () => {};
       }

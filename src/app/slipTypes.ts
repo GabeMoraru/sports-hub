@@ -1,5 +1,5 @@
 /* The bet slip's shapes (betSlip.svelte.ts). */
-import type {SelectionSide} from '../model/types.ts';
+import type {BetLeg, SelectionSide} from '../model/types.ts';
 import type {CallCode} from './hubSource.ts';
 
 export interface SlipPick {
@@ -14,6 +14,8 @@ export interface SlipPick {
   stake: number | null;
   /** fresh numbers the server sent with a refusal, used until the market's own copy catches up */
   offered: {line: number | null; price: number; seenAt: number} | null;
+  /** once placed, the bet's own leg: its numbers are fixed, whatever the market does next */
+  placed: BetLeg | null;
 }
 
 /** where one bet of the slip is (a parlay is one bet; singles are one each) */
