@@ -15,7 +15,7 @@ import type {HubSource, PriceChange, Stop} from '../hubSource.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
 import {buildState, SCENARIOS} from './state.ts';
-import type {Scenario} from './state.ts';
+import type {SampleState, Scenario} from './state.ts';
 
 const TICK_MS = 2500;
 const CALL_MS = 400;
@@ -24,8 +24,11 @@ const HOLD_MS = 6000;
 const NAME_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** a test showing a season of its own (test/support/scenes.js): what the sample says of members, bets and tables is not
-    delivered, or a later tick or call would write over it */
-export const sampleHold = {isHeld: false};
+    delivered, or a later tick or call would write over it. `histories`: told in place of the sample's */
+export const sampleHold: {isHeld: boolean; histories: SampleState['histories'] | null} = {
+  isHeld: false,
+  histories: null,
+};
 
 export function createSampleSource(parameters: URLSearchParams): HubSource {
   const asked = parameters.get('scenario') as Scenario;
@@ -190,7 +193,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         next,
         true,
       ),
-    watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next),
+    watchHistory: (memberId, next) => watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
     watchClock: () => () => {},
     watching: () => () => {},

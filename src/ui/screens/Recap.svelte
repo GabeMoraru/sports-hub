@@ -17,7 +17,6 @@
   import {recapBeats, type RecapBeat} from '../../model/recapWords.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
-  import {framesFor, type WallSpace} from '../parts/recap/beatPictures.ts';
   import StillWall from '../parts/recap/StillWall.svelte';
   import SharePictureButton from '../parts/share/SharePictureButton.svelte';
   import {createSceneLink, type SceneLink} from '../scenes/sceneLink.ts';
@@ -58,16 +57,12 @@
   let [headerHeight, panelHeight] = $state([0, 0]);
   /** the wall ends where the words begin */
   const covered = $derived({top: headerHeight, bottom: 0});
-  const tellOf =
-    (told: RecapBeat, {recap}: KeptRecap) =>
-    (space: WallSpace) =>
-      framesFor(told, recap, space);
-  const tell = $derived(shown && beat ? tellOf(beat, shown.kept) : null);
+  const telling = $derived(shown && beat ? {beat, recap: shown.kept.recap} : null);
   const tellNow = () => void (isTold = true);
 
   let link: SceneLink<RecapWallValues> | null = null;
   const wall = () => {
-    link = createSceneLink<RecapWallValues>({tell: tell!, tappedAt: null, covered, ontold: tellNow});
+    link = createSceneLink<RecapWallValues>({telling: telling!, tappedAt: null, covered, ontold: tellNow});
     const made = link;
     return () => import('../scenes/recapWall.ts').then((module) => ({default: module.recapWallScene(made)}));
   };
@@ -80,7 +75,7 @@
   function show(at: number, tappedAt: RecapWallValues['tappedAt']) {
     index = at;
     isTold = false;
-    link?.update({tell: tell!, tappedAt, covered, ontold: tellNow});
+    link?.update({telling: telling!, tappedAt, covered, ontold: tellNow});
   }
   function advance(tappedAt: RecapWallValues['tappedAt'] = null) {
     haptic();
@@ -124,9 +119,9 @@
   <Screen id="recap" title="Week {number} recap" immersive onback={() => navigator.pop()}>
     <div class="recap" {@attach tapAnywhere}>
       <div class="wall" aria-hidden="true" style:bottom="{panelHeight}px">
-        {#if tell && panelHeight && headerHeight}
+        {#if telling && panelHeight && headerHeight}
           <Stage scene={untrack(wall)} label="A wall of flaps">
-            {#snippet fallback()}<StillWall {tell} {covered} onshown={tellNow} />{/snippet}
+            {#snippet fallback()}<StillWall {telling} {covered} onshown={tellNow} />{/snippet}
           </Stage>
         {/if}
       </div>
@@ -204,9 +199,9 @@
   .beats i {
     width: 18px;
     height: 10px;
-    border-radius: 2px;
+
     background: linear-gradient(var(--color-flap-top) 50%, var(--color-flap) 50%);
-    transition: background-color var(--duration-base) var(--ease-out);
+    transition: background-color var(--duration-fast) var(--ease-out);
   }
   .beats .past {
     background: var(--color-text-faint);

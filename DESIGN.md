@@ -56,6 +56,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   nothing that invites the next bet.
 - A result is revealed on a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs, twice
   the size for a big win. For a loss it stays dark.
+- A finished week is told on a wall of flaps, one picture a beat, and the words land after the picture. Six beats at most;
+  one with nothing to say is left out. A tap never waits for the wall.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
@@ -99,6 +101,12 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A bet's line keeps every number in its place: the odds beside the pick, the money on the right, "150 to win 132"
   (`TicketLine.svelte`).
 - A limit is said before it is hit, and what is at risk before it is bet.
+
+## Pictures to share
+
+A won ticket, a week or a trophy as a portrait PNG (`src/ui/parts/share/sharePicture.ts`), in the same materials and type.
+It carries the sharer's username and their own results, nobody else's; a lost bet has none. `SharePictureButton` sends it
+to the share sheet, or saves it.
 
 ## Limits
 

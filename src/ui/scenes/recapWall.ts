@@ -4,15 +4,14 @@
 import {Mesh, MeshBasicMaterial, NoToneMapping, PerspectiveCamera, PlaneGeometry, Scene as ThreeScene} from 'three';
 import type {SceneFactory} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
-import type {WallFrame, WallSpace} from '../parts/recap/beatPictures.ts';
+import {framesFor, type Telling, type WallFrame, type WallSpace} from '../parts/recap/beatPictures.ts';
 import {fontsForFlaps} from '../parts/recap/flapGrid.ts';
 import {cssColor} from './colors.ts';
 import {createFlapWall, FLAP_SIZE, WALL_COLUMNS} from './flapWall.ts';
 import type {SceneLink} from './sceneLink.ts';
 
 export interface RecapWallValues {
-  /** the beat's pictures, for the wall this screen has room for */
-  tell: (space: WallSpace) => WallFrame[];
+  telling: Telling;
   /** where it was asked for, in px; null: the middle */
   tappedAt: {x: number; y: number} | null;
   /** px at the top and at the foot that something else covers */
@@ -29,6 +28,8 @@ const REST_SECONDS = 1.9;
 const GLINT_SECONDS = 1.1;
 /** the flaps have mostly landed */
 const TOLD_AFTER_SECONDS = 0.55;
+/** and a beat of one picture has crossed the wall */
+const SHORTEST_WAIT_SECONDS = 1.3;
 /** then the clock starts over with the next beat, before the shader's numbers get coarse */
 const LONGEST_SECONDS = 600;
 
@@ -93,6 +94,8 @@ export const recapWallScene =
       };
     };
 
+    const framesNow = () => framesFor(link.values.telling.beat, link.values.telling.recap, space());
+
     function showFrame(frame: WallFrame, isFirst: boolean) {
       if (!wall) return;
       const tapped = link.values.tappedAt ?? {x: context.width / 2, y: context.height / 3};
@@ -107,7 +110,7 @@ export const recapWallScene =
       }
     }
     function rest() {
-      const frames = link.values.tell(space());
+      const frames = framesNow();
       wall?.show(frames.at(-1)!.picture);
       waiting = [];
       endsAt = seconds;
@@ -116,7 +119,7 @@ export const recapWallScene =
     function begin() {
       if (context.reducedMotion) return rest();
       if (seconds > LONGEST_SECONDS) seconds = 0;
-      const frames = link.values.tell(space());
+      const frames = framesNow();
       beatStart = seconds;
       waiting = frames.slice(1);
       isTold = false;
@@ -147,7 +150,11 @@ export const recapWallScene =
         seconds += step;
         wall.uniforms.time.value = seconds;
         while (waiting.length && seconds - beatStart >= waiting[0].at) showFrame(waiting.shift()!, false);
-        if (!isTold && !waiting.length && seconds > lastAt + TOLD_AFTER_SECONDS) {
+        if (
+          !isTold &&
+          !waiting.length &&
+          seconds > Math.max(lastAt + TOLD_AFTER_SECONDS, beatStart + SHORTEST_WAIT_SECONDS)
+        ) {
           isTold = true;
           link.values.ontold();
         }

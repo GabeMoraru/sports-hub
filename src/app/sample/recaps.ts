@@ -30,7 +30,7 @@ const TEAMS = Object.fromEntries(
 /** games I had nothing on: league, away, home, the home side's spread, and the score */
 const MORE_GAMES: Record<number, [League, string, string, number, [away: number, home: number]][]> = {
   5: [['nfl', 'LV', 'KC', -3, [24, 20]]],
-  4: [['nfl', 'KC', 'BUF', -2.5, [17, 27]]],
+  4: [['nfl', 'LAC', 'PIT', -2.5, [17, 27]]],
   3: [['nfl', 'SF', 'GB', 1.5, [30, 13]]],
 };
 /** who was on the Chiefs in week 5 */

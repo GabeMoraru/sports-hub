@@ -40,6 +40,7 @@ export const GROUPS = [
     'test/welcome.js',
     'test/table.js',
     'test/home.js',
+    'test/recap.js',
   ],
 ];
 

@@ -22,6 +22,12 @@ export interface WallSpace {
   figure?: number;
 }
 
+/** which beat, of whose week */
+export interface Telling {
+  beat: RecapBeat;
+  recap: WeekRecap;
+}
+
 const MIDDLE = GRID_COLUMNS / 2;
 const WIDEST = 46;
 
@@ -143,7 +149,7 @@ function burst(space: WallSpace, at: number, reach: number): Painter {
   return (grid) => {
     for (let ray = 0; ray < 22; ray++) {
       const angle = (ray / 22) * Math.PI * 2 + 0.1;
-      for (let step = 0; step < 4; step++) {
+      for (let step = 0; step < 6; step++) {
         const away = reach + step;
         const column = Math.round(MIDDLE + Math.cos(angle) * away * 1.25);
         const row = Math.round(at + Math.sin(angle) * away);

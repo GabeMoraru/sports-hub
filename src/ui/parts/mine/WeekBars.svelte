@@ -71,7 +71,8 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    margin: 0;
+    /* into the gutter, so that a week is wide enough to tap on the narrowest phone */
+    margin: 0 calc(var(--space-3) * -1);
     padding: 0;
     list-style: none;
     text-align: center;
@@ -148,7 +149,7 @@
     display: inline-block;
     min-width: 24px;
     padding: 3px 5px;
-    border-radius: 3px;
+    border-radius: var(--radius-flap);
     background: linear-gradient(var(--color-flap-top) 50%, var(--color-flap) 50%);
     color: var(--color-text);
   }

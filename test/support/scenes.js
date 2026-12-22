@@ -76,6 +76,7 @@ export function showScene(name) {
   const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
+  T.sampleHold.histories = null;
   T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|^results$|^recap|Offer|Held/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
@@ -368,6 +369,7 @@ export function showScene(name) {
         const place = field.length;
         Object.assign(told, {place, profit: -1000, field: [...field.slice(0, -1), -1000], best: null, swing: null});
         told.beat = [];
+        delete told.tier;
         told.season = {...told.season, rank: 9, previousRank: 4, isInPlayoffPosition: false};
       }
       if (name === 'recapPlayoffs') {
@@ -376,11 +378,16 @@ export function showScene(name) {
         told.match = {opponentId, isWon: false, profit: told.profit, opponentProfit: field[0], roundsLeft: 1};
         told.season = null;
       }
+      T.sampleHold.histories = {[hub.memberId]: history};
       hub.history = {...hub.history, [hub.memberId]: history};
       hub.week = {...loaded.week, opensAt: Date.now() - 3 * 3_600_000};
       T.recapOffered.value = {weekId: ''};
-      if (name === 'homeRecap') navigator.resetTo(home);
-      else navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: name === 'recapUncounted' ? 4 : 5});
+      // from Home: a recap already on screen keeps the beats it opened with
+      navigator.resetTo(home);
+      if (name !== 'homeRecap')
+        requestAnimationFrame(() =>
+          navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: name === 'recapUncounted' ? 4 : 5}),
+        );
       if (name === 'recapLast' || name === 'recapPlayoffs') {
         const goOn = () => {
           const button = document.querySelector('#advanceRecap');
@@ -388,10 +395,15 @@ export function showScene(name) {
           button?.click();
           requestAnimationFrame(goOn);
         };
-        requestAnimationFrame(goOn);
+        requestAnimationFrame(() => requestAnimationFrame(goOn));
       }
       break;
     }
+    case 'ticketWon':
+      navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(1);
+      void T.openTicket(hub.myBets.find((bet) => bet.isAllIn && bet.status === 'won').id);
+      break;
     default:
       throw new Error('unknown scene ' + name);
   }
@@ -459,6 +471,7 @@ const ALL_SCENES = [
   'pastSeasonHeld',
   'username',
   'member',
+  'ticketWon',
   'homeRecap',
   'recap',
   'recapLast',

@@ -177,7 +177,7 @@ function matchWords(recap: WeekRecap, match: RecapMatch, nameOf: (memberId: stri
   const them = nameOf(match.opponentId);
   const score = `${signedChips(profit)} against ${signedChips(opponentProfit)}`;
   const figure = signedChips(profit);
-  const tier = tierWords(recap);
+  const tier = recap.tier?.isFinal ? tierWords(recap) : '';
   if (!isWon)
     return {
       headline: roundsLeft ? `${them} knocked you out` : `${them} took the final`,

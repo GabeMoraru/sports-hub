@@ -103,7 +103,8 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - Firestore: about 41,000 of 50,000 reads and 4,000 of 20,000 writes on an ordinary day. The server's own checks are 9,000
   of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.03
   for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
-  Tuesday.
+  Tuesday. The week's recap goes in that same write; working it out reads the games bet on, about 100, once a week, and
+  Home reads a member's own history until they have opened it, for three days at most.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
   Cloud Run › Metrics.
