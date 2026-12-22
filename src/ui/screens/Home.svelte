@@ -44,9 +44,9 @@
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
 
-  /** Decided as Home opens, or is come back to, and kept: nothing changes places under a finger. Once betting is closed
-      the places lead: the week is being decided. */
-  let doBetsLead = $state<boolean | null>(null);
+  /** Decided as Home opens, or is come back to, and kept while the week goes on: nothing changes places under a finger.
+      Once betting is closed the places lead: the week is being decided. */
+  let order = $state.raw<{during: string; doBetsLead: boolean} | null>(null);
 
   const MINUTE = 60_000;
   let now = $state(serverNow());
@@ -55,7 +55,7 @@
     const onReturn = () => {
       if (document.hidden) return;
       now = serverNow();
-      doBetsLead = null;
+      order = null;
     };
     document.addEventListener('visibilitychange', onReturn);
     const cancel = afterPaced(MINUTE - (now % MINUTE), () => (now = serverNow()));
@@ -81,10 +81,12 @@
   const isAlone = $derived(hub.members?.length === 1);
   const boosted = $derived(canBet ? boostedGame() : null);
 
+  const during = $derived(`${week?.id} ${isOpen}`);
+  const doBetsLead = $derived(order?.during === during && order.doBetsLead);
   $effect.pre(() => {
     const areGamesKnown = openBets.every((bet) => bet.legs.every((leg) => gameById(leg.gameId)));
-    if (doBetsLead !== null || !hub.myBets || !week || !areGamesKnown) return;
-    doBetsLead = isOpen && openBets.some((bet) => isBetLive(bet, gameById));
+    if (order?.during === during || !hub.myBets || !week || !areGamesKnown) return;
+    order = {during, doBetsLead: isOpen && openBets.some((bet) => isBetLive(bet, gameById))};
   });
 
   const crownId = $derived(crownWaiting());
