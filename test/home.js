@@ -55,6 +55,33 @@ try {
     assert.equal(await waiting(page), 0);
   });
 
+  // a week that is final, its results not watched: no ticket, table, bracket or profile says how it went
+  await scenario('bigWinWaiting', async (page) => {
+    const show = (...screens) => page.evaluate((list) => T.navigator.resetTo({screen: 'home'}, ...list), screens);
+    const says = (words) => page.getByText(words).first().waitFor();
+    const spoiler = /\b(Won|Lost|Paid|Push|Void)\b/;
+    const bet = await page.evaluate(() => {
+      const [unseen] = T.unseenResults();
+      T.hub.myBets = T.hub.myBets.map((one) => (one.settledAt ? {...one, weekId: 's0-w1'} : one));
+      return {id: unseen.id, gameId: unseen.legs[0].gameId};
+    });
+    assert.ok(await page.evaluate(() => T.isMySeasonHeld()));
+    await page.evaluate((id) => void T.openTicket(id), bet.id);
+    await page.locator('[role=dialog] .ticket.open').waitFor();
+    assert.doesNotMatch(await page.locator('[role=dialog]').innerText(), spoiler);
+    await page.locator('[role=dialog]').getByRole('button', {name: 'A result is in'}).click();
+    await page.locator('#screen-result').waitFor();
+    assert.equal(await waiting(page), 2, 'the ticket leads to its own result');
+    await page.evaluate(() => (T.standingsView.tab = 'season'));
+    await show({screen: 'standings'});
+    await says('Your results come first');
+    assert.equal(await page.locator('#screen-standings li').count(), 0, 'no season table');
+    await show({screen: 'bracket'});
+    await says('Your results come first');
+    await page.evaluate(() => T.unseenResults().forEach((one) => T.markSeen(one.id)));
+    await page.getByText('Your results come first').waitFor({state: 'detached'});
+  });
+
   // reduced motion: the result is simply there
   await scenario(
     'bigWinWaiting',

@@ -66,8 +66,8 @@
 
 <style>
   .shell {
-    --tab-bar-height: 54px;
-    --dock-height: 60px;
+    --tab-bar-height: calc(54 * var(--pt));
+    --dock-height: calc(60 * var(--pt));
     position: relative;
   }
   .withFoot {

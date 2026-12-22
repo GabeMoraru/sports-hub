@@ -44,6 +44,8 @@
 
 <style>
   .topBar {
+    /* what stands in the bar can ask how wide it is */
+    container: bar / inline-size;
     position: absolute;
     inset: 0 0 auto;
     z-index: 10;
@@ -85,7 +87,7 @@
   .title {
     justify-self: center;
     font: var(--font-headline);
-    max-width: 52vw;
+    max-width: 52cqi;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

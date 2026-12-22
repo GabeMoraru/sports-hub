@@ -30,7 +30,7 @@
 </script>
 
 <form onsubmit={save}>
-  <label for="newUsername">Username</label>
+  <label class="srOnly" for="newUsername">Username</label>
   <input
     class="field"
     id="newUsername"
@@ -60,9 +60,6 @@
   form {
     display: grid;
     gap: var(--space-2);
-  }
-  label {
-    font: var(--font-headline);
   }
   .rules {
     font: var(--font-caption);

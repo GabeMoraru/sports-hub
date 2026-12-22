@@ -40,8 +40,8 @@
       .join(', ');
 
   const LABEL_PX = 28;
-  /** where the stamp lands on a ticket */
-  const STAMP_FROM_TOP_PX = 164;
+  /** where the stamp lands on a ticket, as a share of its height */
+  const STAMP_FROM_TOP = 0.74;
   const JOLT = {small: '0.99', medium: '0.975', big: '0.955'};
   let wall = $state<LampWallEngine | null>(null);
   let stage = $state<HTMLElement>();
@@ -63,7 +63,8 @@
     if (!size || untrack(() => isPaid)) return;
     wall.ring(
       papers.offsetWidth / 2 / LAMP_PITCH_PX + 2,
-      (papers.offsetTop + STAMP_FROM_TOP_PX) / LAMP_PITCH_PX,
+      (papers.offsetTop + (papers.querySelector<HTMLElement>('.slot')?.offsetHeight ?? 0) * STAMP_FROM_TOP) /
+        LAMP_PITCH_PX,
       size,
       performance.now() + 130,
     );
@@ -128,6 +129,8 @@
 
 <style>
   .stage {
+    /* the ticket and the flaps are printed shorter when it is not tall enough for them and the winnings */
+    container: tight / size;
     position: absolute;
     inset: 0;
     display: flex;
@@ -150,7 +153,7 @@
   }
   .papers {
     display: grid;
-    grid-template-rows: 234px auto;
+    grid-template-rows: auto auto;
     /* tickets come out from under the board: cut at the top, free to leave everywhere else */
     clip-path: inset(0 -600px -900px);
   }
@@ -176,6 +179,12 @@
   .notes {
     font: var(--font-callout);
     color: var(--color-text-muted);
+  }
+  @container tight (max-height: 27em) {
+    .words {
+      min-height: 0;
+      padding-top: var(--space-2);
+    }
   }
   .room {
     flex: 1;

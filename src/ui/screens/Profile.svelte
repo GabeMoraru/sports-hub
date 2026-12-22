@@ -3,6 +3,7 @@
 <script lang="ts">
   import {hub, me, memberById, showHistory} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
+  import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
   import Rivals from '../parts/mine/Rivals.svelte';
@@ -19,7 +20,9 @@
   const isHistoryIn = $derived(hub.isOffline || hub.isStale || hub.history[hub.memberId ?? ''] !== undefined);
   const member = $derived(me());
   const season = $derived(mySeason());
-  const standing = $derived(standingOf(hub.memberId));
+  // my place and record would give away a week I have not watched
+  const isHeld = $derived(isMySeasonHeld());
+  const standing = $derived(isHeld ? null : standingOf(hub.memberId));
   const total = $derived(hub.standings?.length ?? 0);
   const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0 || week.isHeld));
   const isTotalHeld = $derived(!!season?.weeks.some((week) => week.isHeld && week.when === 'past'));
@@ -46,7 +49,7 @@
 
   {#if member && season && hub.standings && isHistoryIn}
     <TrophyCase
-      pieces={casePieces(season.honours, member, standing, total, season.past)}
+      pieces={casePieces(season.honours, member, standing, total, season.past, isHeld)}
       places={[...trophyPlaces(season.honours, isOnPhone), ...pastPlaces(season.past, member.id, nameOf)]}
       {ticketLabel}
     >
@@ -69,7 +72,7 @@
     {/if}
 
     <SectionHeading title="Head to head" />
-    <Rivals />
+    {#if isHeld}<p class="note">Shows after your results.</p>{:else}<Rivals />{/if}
   {:else if hub.week === null}
     <EmptyState
       title="The season hasn’t started"

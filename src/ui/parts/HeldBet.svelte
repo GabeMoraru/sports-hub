@@ -123,6 +123,7 @@
   .body {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
   }
@@ -173,8 +174,11 @@
   }
   .answers {
     display: grid;
-    grid-template-columns: 1fr 1.6fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
     gap: var(--space-2);
     padding-top: var(--space-1);
+  }
+  .answers .button {
+    padding-inline: var(--space-2);
   }
 </style>

@@ -69,9 +69,11 @@
       </div>
     {/if}
     {#if !isPosted}<button class="skip" id="skipAllIn" aria-label="Skip to the ticket" onclick={post}></button>{/if}
-    <div class={['panel', !isPosted && 'waiting']} inert={!isPosted} bind:offsetHeight={panelHeight} {@attach riseUp}>
-      <Ticket {print} />
-      <button class="button primary" id="seeMyBets" onclick={() => openTab('bets')}>See my bets</button>
+    <div class="area">
+      <div class={['panel', !isPosted && 'waiting']} inert={!isPosted} bind:offsetHeight={panelHeight} {@attach riseUp}>
+        <Ticket {print} />
+        <button class="button primary" id="seeMyBets" onclick={() => openTab('bets')}>See my bets</button>
+      </div>
     </div>
   {:else}
     <div class="gone">
@@ -103,7 +105,15 @@
     border: 0;
     background: none;
   }
+  /* on a short screen the ticket is printed shorter, and the board keeps its room */
+  .area {
+    container: tight / size;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
   .panel {
+    pointer-events: auto;
     position: absolute;
     inset: auto 0 0;
     display: grid;

@@ -68,8 +68,8 @@
           {#if game}
             <TeamShield team={game[side]} size={28} />
             <span class={['name', isLive && 'beside']}>{game[side].name}</span>
+            <span class={['abbreviation', isLive && 'beside']} aria-hidden="true">{game[side].abbreviation}</span>
             {#if isLive}
-              <span class="abbreviation" aria-hidden="true">{game[side].abbreviation}</span>
               <LampDigits
                 value={scoreOf(game, side)}
                 figures={2}
@@ -148,7 +148,7 @@
   }
   .teams {
     display: grid;
-    grid-template-rows: 46px 46px;
+    grid-template-rows: repeat(2, calc(46 * var(--pt)));
     gap: var(--space-1);
     min-width: 0;
   }
@@ -177,13 +177,26 @@
   .abbreviation {
     display: none;
   }
-  /* the narrowest phones: a live row has no room for a name and a score */
-  @container (max-width: 356px) {
-    .beside {
+  /* a small phone: a live row has no room for a name and a score */
+  @container (max-width: 22.25em) {
+    .name.beside {
+      display: none;
+    }
+    .abbreviation.beside {
+      display: block;
+    }
+  }
+  /* the narrowest, or large text: letters for every team, and a live one is its shield and its score */
+  @container (max-width: 19.5em) {
+    .name,
+    .abbreviation.beside {
       display: none;
     }
     .abbreviation {
       display: block;
+    }
+    .team {
+      justify-content: space-between;
     }
   }
 </style>

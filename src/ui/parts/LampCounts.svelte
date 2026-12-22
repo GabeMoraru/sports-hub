@@ -28,7 +28,7 @@
 <style>
   dl {
     display: grid;
-    grid-template-columns: 98px 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-2);
     margin: var(--space-2) 0 0;
@@ -44,7 +44,9 @@
   .lamps {
     justify-self: start;
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
+    min-width: 0;
     padding: 4px 5px;
     border-radius: var(--radius-flap);
     background: var(--color-flap);

@@ -65,7 +65,7 @@
 <style>
   .flap {
     display: block;
-    height: 36px;
+    height: calc(36 * var(--pt));
   }
   .record {
     font: var(--font-headline);

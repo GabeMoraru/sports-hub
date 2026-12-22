@@ -3,16 +3,16 @@
 <script lang="ts">
   import {gameById, hub, showLive} from '../../app/hub.svelte.ts';
   import {myOpenBets, mySettledWeeks, myWeek} from '../../app/mySeason.ts';
-  import {navigator, openTab} from '../../app/navigation.ts';
+  import {openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {fold, rise} from '../../kit/transitions.ts';
   import type {Bet} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
-  import Icon from '../parts/Icon.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import OpenTicket from '../parts/mine/OpenTicket.svelte';
   import WeekPanel from '../parts/mine/WeekPanel.svelte';
+  import ResultsLink from '../parts/ResultsLink.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
@@ -81,9 +81,7 @@
     onchange={(next) => (tab = next)}
   />
   {#if waiting}
-    <button class="waiting" onclick={() => navigator.push({screen: 'result'})} transition:fold>
-      {waiting === 1 ? 'A result is in' : `${waiting} results are in`}<Icon name="chevron" />
-    </button>
+    <div class="waiting" transition:fold><ResultsLink count={waiting} /></div>
   {/if}
 
   {#if hub.myBets === null}
@@ -129,7 +127,9 @@
     <div class="panel" {...tabPanel('tickets', tab)} in:rise>
       {#each settled as { weekId, title, profit, bets } (weekId)}
         <section>
-          <SectionHeading {title}>{#snippet aside()}{profit === null ? '' : signed(profit)}{/snippet}</SectionHeading>
+          <SectionHeading {title}>
+            {#snippet aside()}{profit === null || weekId === hub.week?.id ? '' : signed(profit)}{/snippet}
+          </SectionHeading>
           <ul class="rows">
             {#each bets as bet (bet.id)}
               <li><TicketRow print={rowPrint(bet)} onclick={() => openTicket(bet.id)} /></li>
@@ -155,21 +155,7 @@
     gap: 2px;
   }
   .waiting {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 50px;
-    margin-top: var(--space-3);
-    padding: 0 var(--space-4);
-    border: 0;
-    border-radius: var(--radius-medium);
-    background: var(--color-surface-raised);
-    font: var(--font-headline);
-    transition: background-color var(--duration-fast) var(--ease-out);
-  }
-  .waiting:active {
-    background: var(--color-surface-pressed);
+    padding-top: var(--space-3);
   }
   .blanks {
     display: grid;

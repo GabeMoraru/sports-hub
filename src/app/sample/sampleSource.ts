@@ -23,6 +23,10 @@ const CALL_MS = 400;
 const HOLD_MS = 6000;
 const NAME_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** a test showing a season of its own (test/support/scenes.js): what the sample says of members, bets and tables is not
+    delivered, or a later tick or call would write over it */
+export const sampleHold = {isHeld: false};
+
 export function createSampleSource(parameters: URLSearchParams): HubSource {
   const asked = parameters.get('scenario') as Scenario;
   const scenario: Scenario = SCENARIOS.includes(asked) ? asked : 'midSeason';
@@ -34,9 +38,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
 
   // ---- watching: every watcher reads the state again after a change, and hears only what differs
   const watchers = new Set<() => void>();
-  function watch<Value>(read: () => Value, next: (value: Value) => void): Stop {
+  function watch<Value>(read: () => Value, next: (value: Value) => void, isSeason = false): Stop {
     let last: string | undefined;
     const check = () => {
+      if (isSeason && sampleHold.isHeld) return;
       const value = read();
       const now = JSON.stringify(value) ?? 'null';
       if (now === last) return;
@@ -137,8 +142,8 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
   return {
     isSample: true,
     watchSession: (next) => watch(() => state.session, next),
-    watchMembers: (next) => watch(() => state.members, next),
-    watchWeek: (next) => watch(() => state.week, next),
+    watchMembers: (next) => watch(() => state.members, next, true),
+    watchWeek: (next) => watch(() => state.week, next, true),
     watchBankrolls: (_, everyone, next) =>
       watch(
         () =>
@@ -146,6 +151,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
             ? state.members.map((one) => ({memberId: one.id, chips: state.chips[one.id] ?? 0}))
             : [{memberId: ME, chips: state.chips[ME] ?? 0}],
         next,
+        true,
       ),
     watchBoard: (league, next) =>
       watch(() => {
@@ -170,15 +176,20 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         );
         return {gameId, game, markets, players: world.players[gameId] ?? {}};
       }, next),
-    watchMyBets: (next) => watch(() => [...state.myBets].sort((a, b) => b.placedAt - a.placedAt), next),
+    watchMyBets: (next) => watch(() => [...state.myBets].sort((a, b) => b.placedAt - a.placedAt), next, true),
     watchOtherBets: (_, next) =>
       watch(
         () =>
           state.otherBets.flatMap((bet) => publicCopy(bet, state.week, [...world.games.values()], Date.now()) ?? []),
         next,
+        true,
       ),
     watchSeason: (seasonId, next) =>
-      watch(() => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}), next),
+      watch(
+        () => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}),
+        next,
+        true,
+      ),
     watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
     watchClock: () => () => {},

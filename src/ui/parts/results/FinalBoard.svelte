@@ -89,7 +89,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    height: 26px;
+    min-height: calc(24 * var(--pt));
     font: var(--font-callout);
     font-weight: 600;
     color: var(--color-text-muted);
@@ -122,6 +122,22 @@
     align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-1);
+  }
+  @container tight (max-height: 27em) {
+    .score {
+      height: calc(40 * var(--pt));
+    }
+    .score :global(.card) {
+      height: 100%;
+    }
+  }
+  @container tight (max-height: 20em) {
+    .heading {
+      display: none;
+    }
+    .score {
+      height: calc(30 * var(--pt));
+    }
   }
   .who {
     display: flex;

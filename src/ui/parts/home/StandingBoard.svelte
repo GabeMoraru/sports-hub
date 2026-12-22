@@ -4,6 +4,7 @@
 <script lang="ts">
   import type {StandingRow} from '../../../app/homeWeek.ts';
   import {navigator} from '../../../app/navigation.ts';
+  import {isMySeasonHeld} from '../../../app/unseenResults.svelte.ts';
   import {reorder} from '../../../kit/transitions.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
@@ -55,11 +56,12 @@
             postDelay={postDelay(index)}
           />
         </span>
-        <span class="who">
+        <span class="who" style:--letters={row.username.length}>
           <span class={['name', row.username.length > LONG_NAME && 'long']}>{row.username}</span>
           {#if row.isMe || row.record}
             <span class="record">
-              {[row.record, row.isMe && movedFrom(row)].filter(Boolean).join(', ') || 'No results yet'}
+              {[row.record, row.isMe && movedFrom(row)].filter(Boolean).join(', ') ||
+                (isMySeasonHeld() ? 'Your results first' : 'No results yet')}
             </span>
           {/if}
         </span>
@@ -88,6 +90,8 @@
 
 <style>
   .board {
+    /* my name is sized by the board's width (cqi) once that is what limits it */
+    container-type: inline-size;
     margin-top: var(--space-3);
   }
   .columns {
@@ -115,7 +119,7 @@
     align-items: center;
     gap: var(--space-3);
     width: 100%;
-    height: 48px;
+    height: calc(48 * var(--pt));
     padding: 5px 0;
     border: 0;
     background: none;
@@ -128,7 +132,7 @@
     color: var(--color-text);
   }
   .mine {
-    height: 68px;
+    height: calc(68 * var(--pt));
     padding: 7px 0;
     color: var(--color-text);
   }
@@ -140,20 +144,25 @@
     display: grid;
     gap: 1px;
     min-width: 0;
+    /* a name is set smaller before it is cut */
+    container-type: inline-size;
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font: var(--font-team);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 0.9375em);
     font-stretch: var(--width-condensed);
   }
   .mine .name {
     font: var(--font-title);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 1.375em);
     font-stretch: var(--width-condensed);
   }
   .mine .long {
     font: var(--font-ticket-row);
+    font-size: min(1.125em, 5.2cqi);
     font-stretch: var(--width-poster);
   }
   .record {

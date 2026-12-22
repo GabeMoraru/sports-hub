@@ -23,7 +23,8 @@ const COLUMN_GAP = 10;
 /** the room above the first plates, for their round's name */
 const TOP = 26;
 
-export function layoutOf(bracket: readonly PlayoffMatch[], width: number): BracketLayout {
+/** `scale`: how much larger than usual the text is set */
+export function layoutOf(bracket: readonly PlayoffMatch[], width: number, scale = 1): BracketLayout {
   const lastRound = Math.max(...bracket.map((match) => match.round));
   const inRound = (round: number) => bracket.filter((match) => match.round === round);
   const rows: {matches: PlayoffMatch[]; size: PlacedMatch['size']; hasLabel: boolean}[] = [];
@@ -40,7 +41,7 @@ export function layoutOf(bracket: readonly PlayoffMatch[], width: number): Brack
   const placed: PlacedMatch[] = [];
   let y = TOP;
   for (const {matches, size, hasLabel} of rows) {
-    const height = PLATE_HEIGHT[size];
+    const height = PLATE_HEIGHT[size] * scale;
     const plateWidth =
       size === 'half'
         ? (width - COLUMN_GAP) / 2

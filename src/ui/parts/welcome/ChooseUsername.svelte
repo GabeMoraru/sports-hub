@@ -104,7 +104,7 @@
   }
   .says {
     /* two lines' room, so a longer sentence moves nothing */
-    min-height: calc(2 * 1.35 * 15px);
+    min-height: 2.7em;
     padding-top: var(--space-2);
     font: var(--font-callout);
     color: var(--color-text-muted);
@@ -130,6 +130,7 @@
   .photo input {
     appearance: none;
     display: grid;
+    flex: none;
     place-items: center;
     width: var(--tap-min);
     height: var(--tap-min);

@@ -59,7 +59,13 @@
   };
 </script>
 
-<div class="tabStrip" role="tablist" tabindex="-1" aria-label={label} onkeydown={moveByKey}>
+<div
+  class={['tabStrip', options.length > 2 && 'many']}
+  role="tablist"
+  tabindex="-1"
+  aria-label={label}
+  onkeydown={moveByKey}
+>
   {#each options as [option, name] (option)}
     <button
       role="tab"
@@ -101,6 +107,12 @@
     button:hover {
       color: var(--color-text);
     }
+  }
+  .many {
+    container-type: inline-size;
+  }
+  .many button {
+    font-size: min(0.9375em, 5.2cqi);
   }
   .underline {
     position: absolute;

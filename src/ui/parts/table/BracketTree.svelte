@@ -2,6 +2,7 @@
      I have won, dotted over what is still ahead. `standing`: the live round with its profits and leaders so far (null
      profits stay blank flaps). `liveProfitOf`: a profit that may be shown now. -->
 <script lang="ts">
+  import {textScale} from '../textScale.ts';
   import {hub} from '../../../app/hub.svelte.ts';
   import {isInMatch, liveRound, nextMatch, pathOf, roundsOf, seedsOf} from '../../../model/bracket.ts';
   import {REGULAR_WEEKS} from '../../../model/season.ts';
@@ -23,7 +24,8 @@
   } = $props();
 
   let width = $state(0);
-  const layout = $derived(layoutOf(bracket, width));
+  const scale = textScale();
+  const layout = $derived(layoutOf(bracket, width, scale));
   const seeds = $derived(seedsOf(bracket));
   const rounds = $derived(roundsOf(bracket));
   const round = $derived(isProjected ? null : liveRound(bracket));

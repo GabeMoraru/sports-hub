@@ -75,6 +75,8 @@ export function showScene(name) {
   const loaded = JSON.parse(globalThis.loadedHub);
   const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
   Object.assign(hub, loaded);
+  // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
+  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|^results$|Offer|Held/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -164,6 +166,19 @@ export function showScene(name) {
       T.slip.tickets = [{key: T.slip.picks[0].key, phase, betId: bet.id, code: null}];
       break;
     }
+    // six legs: the slip at its longest
+    case 'slipParlay': {
+      navigator.resetTo(home, {screen: 'slip'});
+      const isUpcoming = ({gameId}) => hub.games[gameId]?.state === 'scheduled';
+      Object.values(hub.boards)
+        .flatMap((board) => board.markets.filter((market) => market.kind === 'spread' && market.status === 'open'))
+        .filter(isUpcoming)
+        .slice(0, 6)
+        .forEach((market) => toggleSelection(market.id, 'home'));
+      T.slip.mode = 'parlay';
+      T.setStake(100);
+      break;
+    }
     // a live line: its own smaller limit shows before it is hit
     case 'slipLive':
       navigator.resetTo(home, {screen: 'slip'});
@@ -226,6 +241,21 @@ export function showScene(name) {
         ...loaded.myBets.filter((bet) => !bet.settledAt || !/w[56]$/.test(bet.weekId)),
       ];
       navigator.resetTo(home, {screen: name === 'betsResultsWaiting' ? 'bets' : 'profile'});
+      break;
+    // a game that is over with my result unseen, that bet's own ticket, and what last week did to the season
+    case 'gameResultsWaiting':
+      hub.myBets = [...justSettled(), ...loaded.myBets.filter((bet) => !bet.settledAt)];
+      navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-gb-det'});
+      break;
+    case 'ticketResultsWaiting':
+      hub.myBets = [...justSettled(), ...loaded.myBets.filter((bet) => !bet.settledAt)];
+      navigator.resetTo(home, {screen: 'bets'});
+      void T.openTicket(hub.myBets[0].id);
+      break;
+    case 'seasonResultsWaiting':
+      hub.myBets = justSettled();
+      T.standingsView.tab = 'season';
+      navigator.resetTo(home, {screen: 'standings'});
       break;
     case 'homeBroke':
       showHome({chips: 0, myBets: loaded.myBets.filter((bet) => bet.status === 'lost')});
@@ -340,6 +370,7 @@ export const SCENES = [
   'gameBaseball',
   'slip',
   'slipAccepted',
+  'slipParlay',
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',
@@ -369,6 +400,9 @@ export const SCENES = [
   'homeResultsWaiting',
   'betsResultsWaiting',
   'profileResultsWaiting',
+  'gameResultsWaiting',
+  'ticketResultsWaiting',
+  'seasonResultsWaiting',
   'homeBroke',
   'homeClosed',
   'homePlayoffs',

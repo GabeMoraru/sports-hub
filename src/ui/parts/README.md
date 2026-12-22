@@ -20,7 +20,8 @@ materials mean is in DESIGN.md.
 
 **Paper: your bet**
 
-- `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void.
+- `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void (`TicketStamp`). With `words`, the bet slip's short
+  one. Inside a container named `tight` it is printed shorter on a short screen.
 - `TicketRow`: a bet in a list.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
@@ -43,6 +44,8 @@ materials mean is in DESIGN.md.
 - `Switch`: a setting that is on or off, with what on means.
 - `TabStrip`: tabs inside a screen (leagues, open and settled); `tabPanel()` marks what the open one shows.
 - `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
+- `ResultsLink`: the way to results not seen yet; `ResultsFirst`: that, in place of a whole table they would give away.
+- `textScale.ts`: how much larger than usual type is, for a layout worked out in pixels.
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
 - `BoardGame`: one game on the odds board, its two teams and their prices.
 - `StakeLane`: the bet slip's 3D counter as a slider for the stake; flat chips without WebGL.

@@ -93,9 +93,11 @@
             size="row"
           />
         </span>
-        <span class="words">
+        {const username = $derived(memberById(memberId)?.username ?? 'Member')}
+        {const marks = $derived(match.winnerId === memberId ? 3 : leaderId === memberId ? 6 : 0)}
+        <span class="words" style:--letters={username.length + marks}>
           <span class="name">
-            <span class="username">{memberById(memberId)?.username ?? 'Member'}</span>
+            <span class="username">{username}</span>
             {#if match.winnerId === memberId}<Icon name="check" />{/if}
             {#if leaderId === memberId}<span class="leading">leads</span>{/if}
           </span>
@@ -153,13 +155,15 @@
   .seed {
     flex: none;
     width: 26px;
-    height: 34px;
+    height: calc(34 * var(--pt));
   }
   .words {
     flex: 1;
     display: grid;
     gap: 3px;
     min-width: 0;
+    /* a long name is set smaller before it is cut */
+    container-type: inline-size;
   }
   .name {
     display: flex;
@@ -167,6 +171,7 @@
     gap: var(--space-1);
     min-width: 0;
     font: var(--font-team);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 0.9375em);
     font-stretch: var(--width-condensed);
   }
   .username {
@@ -194,7 +199,7 @@
     flex: none;
     display: block;
     width: 60px;
-    height: 20px;
+    height: calc(20 * var(--pt));
   }
   .lamps {
     width: fit-content;
@@ -203,23 +208,25 @@
   .wide .figure:not(.lamps),
   .final .figure:not(.lamps) {
     width: 66px;
-    height: 34px;
+    height: calc(34 * var(--pt));
   }
   .wide .name,
   .final .name {
     font: var(--font-headline);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 1.0625em);
     font-stretch: var(--width-condensed);
   }
   .final .seed {
     width: 34px;
-    height: 42px;
+    height: calc(42 * var(--pt));
   }
   .final .name {
     font: var(--font-title);
+    font-size: clamp(0.65em, 172cqi / var(--letters), 1.375em);
     font-stretch: var(--width-condensed);
   }
   .final .figure:not(.lamps) {
-    height: 42px;
+    height: calc(42 * var(--pt));
   }
   .final .leading {
     font: var(--font-headline);

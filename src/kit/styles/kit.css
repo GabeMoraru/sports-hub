@@ -8,6 +8,11 @@
    - --top-clear: where the first readable or tappable content may start (test/mobile.js checks every control)
    - --bottom-clear: above the home indicator
 
+   Text size. --pt is one CSS pixel at the iPhone's standard text size and grows with Settings > Display & Brightness >
+   Text Size, up to 1.35 (past that a phone holds too little of a table). Type tokens are sized in it, and so is every
+   box whose height holds text: calc(46 * var(--pt)). -apple-system-body is the one font whose size follows the setting;
+   it is 17px at the standard size, and the root's size is all that is taken from it.
+
    Desktop (and iPad): a window wider and taller than any iPhone, landscape included, shows the app as a centered
    column --app-column-width wide, the phone layout unchanged inside it; fixed parts (sheets) keep to the column with
    --app-inline-inset. Hover styles live only in @media (hover: hover), which an iPhone never matches. */
@@ -23,9 +28,20 @@
   --screen: 100svh;
   /* the smallest box a finger hits reliably (Apple HIG: 44 pt); test/mobile.js fails smaller controls */
   --tap-min: 44px;
+  --pt: clamp(1px, 1rem / 16, 1.35px);
   --app-column-width: 480px;
   /* from the window's side to the column's (0 on a phone) */
   --app-inline-inset: 0px;
+}
+
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-family-text);
+  }
+  :root {
+    --pt: clamp(1px, 1rem / 17, 1.35px);
+  }
 }
 
 /* iOS 26+ Home Screen app (viewport-fit=cover, black-translucent): after a launch or reload WebKit can make the layout
@@ -207,6 +223,7 @@ html[data-navigation='fade']::view-transition-new(root) {
 /* a round glass button for bars and sheet heads (back, close, a screen's actions): a 44 px target */
 .barButton {
   appearance: none;
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--tap-min);

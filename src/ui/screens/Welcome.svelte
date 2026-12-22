@@ -199,6 +199,7 @@
   }
   .logotype {
     font: var(--font-logotype);
+    font-size: min(1.375em, 7.6vw);
     font-stretch: var(--width-wide);
     white-space: nowrap;
     opacity: 0;
@@ -255,6 +256,7 @@
     color: var(--color-text-muted);
   }
   .skip {
+    flex: none;
     min-height: var(--tap-min);
     background: none;
     pointer-events: auto;

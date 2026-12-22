@@ -5,6 +5,7 @@ import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
 import {isOutOfChips} from './mySeason.ts';
+import {isMySeasonHeld} from './unseenResults.svelte.ts';
 import {profitIn, weekRows} from './table.svelte.ts';
 
 export interface StandingRow {
@@ -36,7 +37,7 @@ const isSeasonUnderWay = () => !!hub.standings?.some((one) => one.wins + one.los
 
 /**
  * Three rows of a standings board. While betting is open: the season's places, with only my week filled in. Once it
- * closes: this week's places, by profit. Before anyone has a result: only me, with no place. Null while loading.
+ * closes: this week's places, by profit. Before anyone has a result, or while mine wait to be seen: only me, no place. Null while loading.
  */
 export function standingRows(): StandingRow[] | null {
   const {standings, memberId, members} = hub;
@@ -65,7 +66,8 @@ export function standingRows(): StandingRow[] | null {
     return mine?.place === null ? [...placed.slice(0, NEIGHBOURS * 2), mine] : around(placed);
   }
   const ranked = [...standings].sort((a, b) => a.rank - b.rank);
-  if (!isSeasonUnderWay() || !ranked.some((one) => one.memberId === memberId)) return [rowOf(memberId, null)];
+  if (!isSeasonUnderWay() || isMySeasonHeld() || !ranked.some((one) => one.memberId === memberId))
+    return [rowOf(memberId, null)];
   return around(ranked.map((one) => ({...rowOf(one.memberId, one.rank, one), previousPlace: one.previousRank})));
 }
 
@@ -92,6 +94,9 @@ const isMine = (match: PlayoffMatch) => match.higherSeedId === hub.memberId || m
 export function myPlayoffs(): MyPlayoffs | null {
   const {bracket, standings, week, memberId} = hub;
   if (week?.stage !== 'playoffs' || !bracket?.length || !standings) return null;
+  // who I play next, or that I am out, tells how last week went
+  if (isMySeasonHeld())
+    return {match: null, headline: 'Your results come first', text: 'Your match shows once you’ve seen them.'};
   const lastRound = Math.max(...bracket.map((match) => match.round));
   const roundName = (match: PlayoffMatch) => ROUND_NAMES[lastRound - match.round] ?? `Round ${match.round}`;
   const seeds = [...standings].filter((one) => one.isInPlayoffPosition).sort((a, b) => a.rank - b.rank);

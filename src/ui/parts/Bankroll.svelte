@@ -26,7 +26,7 @@
   </button>
 {:else}
   <span class="bankroll">
-    <span aria-hidden="true">Bankroll</span>
+    <span class="word" aria-hidden="true">Bankroll</span>
     {@render lamps(label)}
   </span>
 {/if}
@@ -50,6 +50,13 @@
   }
   button:active .see {
     color: var(--color-text-muted);
+  }
+  /* a narrow bar (kit/ui/TopBar.svelte), or large text: the lamps say it alone, or the words do */
+  @container bar (max-width: 21em) {
+    .word,
+    .see + .well {
+      display: none;
+    }
   }
   .well {
     padding: 6px 8px;

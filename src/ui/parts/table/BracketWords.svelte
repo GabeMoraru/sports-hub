@@ -69,7 +69,7 @@
 
 <style>
   .words {
-    padding: var(--space-2) var(--space-1) var(--space-5);
+    padding-block: var(--space-2) var(--space-5);
   }
   h2 {
     font: var(--font-title);

@@ -42,6 +42,7 @@
 
 <style>
   .match {
+    container-type: inline-size;
     margin-top: var(--space-3);
   }
   .top {
@@ -67,7 +68,7 @@
   }
   .player {
     display: grid;
-    grid-template-columns: 54px 1fr 112px;
+    grid-template-columns: 54px 1fr min(112px, 28cqi);
     align-items: center;
     gap: var(--space-3);
     padding: 7px 0;
@@ -83,6 +84,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font: var(--font-title);
+    font-size: min(1.375em, 6cqi);
     font-stretch: var(--width-condensed);
     color: var(--color-text-muted);
   }
