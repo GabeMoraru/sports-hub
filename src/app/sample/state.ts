@@ -1,10 +1,12 @@
 /* The whole sample as one plain object, and the named scenarios that reshape it for tests and design. */
+import type {MemberHistory} from '../../model/honours.ts';
 import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} from '../../model/types.ts';
 import type {Session} from '../hubSource.ts';
-import {myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
+import {chipsAfter, myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
 import type {Picks} from './bets.ts';
 import {feed} from './feed.ts';
 import {earlierBets} from './history.ts';
+import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
@@ -48,6 +50,8 @@ export interface SampleState {
   bracket: PlayoffMatch[];
   headToHead: HeadToHead[];
   feed: FeedItem[];
+  /** by member */
+  histories: Record<string, MemberHistory>;
 }
 
 const DAY = 24 * 60 * MINUTE;
@@ -72,24 +76,34 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
       boostedGameId: 'nfl-dal-phi',
       status: 'open',
     },
-    chips: {[ME]: 420},
+    chips: {},
     myBets: myBets(world, now),
     otherBets: otherBets(world, now),
     standings: standings(),
     bracket: [],
     headToHead: headToHead(),
-    feed: feed(now),
+    feed: [],
+    histories: {},
   };
+  const countChips = () => {
+    for (const {id} of state.members) state.chips[id] = chipsAfter([...state.myBets, ...state.otherBets], id);
+  };
+  countChips();
+  state.feed = feed(now, state.otherBets, state.chips);
   SHAPES[scenario]?.(state);
+  countChips();
   // a season that has begun has a past; the first week has none
-  if (state.myBets.length) state.myBets.push(...earlierBets(now, 6));
+  if (state.myBets.length) {
+    const earlier = earlierBets(now, 6);
+    state.myBets.push(...earlier);
+    state.histories = memberHistories(state.members, earlier);
+  }
   return state;
 }
 
 const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   firstWeek(state) {
     state.week = {...state.week, number: 1};
-    state.chips = {[ME]: 1000};
     state.myBets = [];
     state.otherBets = [];
     state.standings = state.standings.map((one, index) => ({
@@ -107,10 +121,14 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
     state.feed = state.feed.filter((item) => item.kind === 'memberJoined');
   },
   bustedOut(state) {
-    state.chips = {[ME]: 0};
-    state.myBets = state.myBets
-      .filter((bet) => bet.status === 'lost' || bet.status === 'push')
-      .map((bet) => ({...bet, status: 'lost', stake: 250, legs: bet.legs.map((leg) => ({...leg, result: 'lost'}))}));
+    const {world, now} = state;
+    const lost = (name: string, picks: Picks, stake: number, allIn = false) =>
+      sampleBet(world, now, ME, name, picks, stake, 'lost', {allIn, placedAgo: 40 * 60 * MINUTE});
+    state.myBets = [
+      lost('last-stand', [['nfl-gb-det:total', 'under']], 500, true),
+      lost('packers', [['nfl-gb-det:spread', 'away']], 250),
+      lost('under-cubs', [['mlb-atl-chc:total', 'under']], 250),
+    ];
   },
   bigWinWaiting(state) {
     const {world, now} = state;
@@ -130,7 +148,6 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
       settled('miss', [['mlb-atl-chc:total', 'under']], 60, 'lost'),
       ...state.myBets.filter((bet) => bet.status === 'open'),
     ];
-    state.chips = {[ME]: 1085};
   },
   playoffs: (state) => void (state.bracket = playoffs(state, 1)),
   bettingClosed: closeBetting,

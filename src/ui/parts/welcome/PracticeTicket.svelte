@@ -62,7 +62,7 @@
     const profit = practiceProfit(picked, stake);
     if (isOver) return `Your ${stake} back, plus ${profit}. Practice bets always win. Real ones don’t.`;
     if (isPlaced) return `If the ${PRACTICE_TEAMS[picked]} win, you get your ${stake} back and ${profit} more.`;
-    return 'The stake is what you risk. To win is what you make on top of it.';
+    return 'If it wins, you get your stake back and the “to win” on top. If it loses, the stake is gone.';
   });
 
   function pick(side: PracticeSide) {

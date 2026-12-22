@@ -3,7 +3,7 @@
 // up, the limits must hold, and some result must still lose every bet.
 import assert from 'node:assert/strict';
 import {decideBet} from '../src/model/betting.ts';
-import {allInsLeft, boostsLeft, chipsOnGame, isStanding, isUnsettled} from '../src/model/limits.ts';
+import {allInsLeft, boostsLeft, BOOSTS_PER_WEEK, chipsOnGame, isStanding, isUnsettled} from '../src/model/limits.ts';
 import {answerOffer, decideHold} from '../src/model/liveHold.ts';
 import {MAX_PAYOUT, parlayDecimal, payoutOf} from '../src/model/odds.ts';
 import {playWeek} from '../src/model/season.ts';
@@ -44,6 +44,8 @@ for (let i = 0; i < 20_000; i++) {
 
 // ---- every result a game can have, as far as bets can tell
 const LIVE_GAMES = ['g4'];
+const BOOSTED = 'g1';
+const BOOSTED_WEEK = {...WEEK, boostedGameId: BOOSTED};
 const GAME_IDS = ['g1', 'g2', 'g3', ...LIVE_GAMES];
 const RESULTS = [];
 for (const [homeScore, awayScore] of [
@@ -112,7 +114,7 @@ function playRandomWeek() {
     const stake = isAllIn && chance(0.8) ? chips : pick([25, 26, 49, 100, 250, chips, whole(-5, 2000)]);
     const slip = makeSlip(picks, {stake, isAllIn, useBoost: chance(0.4)});
     const weekBets = [...bets.values()];
-    const decision = decideBet(slip, makeContext({now, markets, games, weekBets, bankroll: chips}));
+    const decision = decideBet(slip, makeContext({week: BOOSTED_WEEK, now, markets, games, weekBets, bankroll: chips}));
     if (decision.ok) save(decision.bet);
     for (const bet of [...bets.values()]) {
       if (bet.status === 'pending') {
@@ -136,6 +138,7 @@ function playRandomWeek() {
 let accepted = 0;
 let holds = 0;
 let corrections = 0;
+let extraBoosts = 0;
 for (let round = 0; round < 1500; round++) {
   const {bets, ledger, save, bankroll} = playRandomWeek();
   for (const bet of bets.values()) {
@@ -151,9 +154,12 @@ for (let round = 0; round < 1500; round++) {
     assert.ok(all <= 250 && live <= 100, `${all} chips on one game, ${live} live`);
   }
   assert.ok(standing.filter((bet) => bet.isAllIn).length <= 1 && allInsLeft(standing) >= 0);
-  assert.ok(standing.filter((bet) => bet.boostPercent > 0).length <= 3 && boostsLeft(standing) >= 0);
-  for (const bet of standing.filter((candidate) => candidate.boostPercent))
-    assert.ok(bet.legs.length === 1 && bet.legs[0].price <= 200);
+  const boosted = standing.filter((bet) => bet.boostPercent > 0);
+  const boostedElsewhere = boosted.filter((bet) => bet.legs[0].gameId !== BOOSTED);
+  assert.ok(boosted.length <= BOOSTS_PER_WEEK + 1 && boostedElsewhere.length <= BOOSTS_PER_WEEK, 'too many boosts');
+  assert.ok(boostsLeft(standing, BOOSTED) >= 0);
+  if (boosted.length > BOOSTS_PER_WEEK) extraBoosts++;
+  for (const bet of boosted) assert.ok(bet.legs.length === 1 && bet.legs[0].price <= 200);
 
   // no sure thing: each game has a result that loses every leg on it, so all bets can lose together
   const worst = GAME_IDS.map((id) => {
@@ -201,6 +207,7 @@ function ledgerTotalAfter(bets, facts) {
   return bankrollOf(ledger, 'ana', WEEK.id);
 }
 assert.ok(accepted > 5000 && holds > 1000, `the attack got ${accepted} bets and ${holds} holds in`);
+assert.ok(extraBoosts > 20, `the boosted game's extra boost was used ${extraBoosts} times`);
 
 // ---- a short week never beats sitting out, and sitting out never beats 40%
 for (let i = 0; i < 3000; i++) {

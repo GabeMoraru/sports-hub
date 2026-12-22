@@ -1,7 +1,7 @@
 /* Why a bet won or lost, in one line a bettor would say: "Lions by 7, and you needed 4". And how a pick stands while its
    game is on. A sentence is only made from a score that agrees with the grade: while a corrected score is on its way,
    the plain result is said instead. */
-import {STAT_NAMES, statNoun} from './labels.ts';
+import {firstOver, lastUnder, scoringUnit, STAT_NAMES, statNoun} from './labels.ts';
 import {gradeLeg, legMargin, propMargin} from './settlement.ts';
 import type {Bet, BetLeg, Game, LegResult} from './types.ts';
 
@@ -16,10 +16,6 @@ const RESULT_WORDS: Record<LegResult, string> = {
 };
 
 const count = (number: number, noun: string) => `${number} ${noun}${number === 1 ? '' : 's'}`;
-const scoringUnit = (leg: Pick<BetLeg, 'league'>) => (leg.league === 'mlb' ? 'run' : 'point');
-/** the smallest whole number past the line, and the largest one short of it */
-const firstOver = (line: number) => Math.floor(line) + 1;
-const lastUnder = (line: number) => Math.ceil(line) - 1;
 
 /** the player's own number, when the bet kept it and it agrees with the grade; else null */
 function propReasonByNumber({side, line, prop, result, statValue}: BetLeg): string | null {

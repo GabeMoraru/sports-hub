@@ -94,6 +94,7 @@
   --font-ticket-row: 750 18px/1.15 var(--font-family-text);
   --font-stamp: 900 46px/1 var(--font-family-display);
   --font-serial: 500 12px/1 var(--font-family-serial);
+  --width-tight: 66%;
   --width-poster: 78%;
   --width-condensed: 82%;
   --width-figure: 88%;

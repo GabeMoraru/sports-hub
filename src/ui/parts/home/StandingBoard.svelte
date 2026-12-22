@@ -1,5 +1,5 @@
 <!-- Where I stand: the one ahead, me, the one behind. Places and profits are flaps; a profit that is still hidden (or
-     waits on results I haven't seen: `isMineHeld`) is a blank one. Mine is the big row. Null rows: blank, loading.
+     mine, while it waits on results I haven't seen) is a blank one. Mine is the big row. Null rows: blank, loading.
      `isPosting`: the flaps turn over from blank as the board shows. -->
 <script lang="ts">
   import type {StandingRow} from '../../../app/homeWeek.ts';
@@ -7,28 +7,23 @@
   import {reorder} from '../../../kit/transitions.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {ordinal, signed} from './times.ts';
+  import {ordinal, signed} from '../figures.ts';
 
-  let {
-    rows,
-    isBettingOpen,
-    isMineHeld,
-    isPosting,
-  }: {rows: StandingRow[] | null; isBettingOpen: boolean; isMineHeld: boolean; isPosting: boolean} = $props();
+  let {rows, isBettingOpen, isPosting}: {rows: StandingRow[] | null; isBettingOpen: boolean; isPosting: boolean} =
+    $props();
 
   const ROW_DELAY_MS = 90;
   /** as many as fit my flap at its large size */
   const MOST_BIG_FIGURES = 4;
   const LONG_NAME = 12;
   const single = (text: string) => ({upper: null, lower: text});
-  const profitOf = (row: StandingRow) => (row.isMe && isMineHeld ? null : row.profit);
   const postDelay = (index: number) => (isPosting ? 260 + index * ROW_DELAY_MS : undefined);
   function movedFrom({place, previousPlace}: StandingRow) {
     if (place === null || previousPlace === null || place === previousPlace) return '';
     return `${place < previousPlace ? 'up' : 'down'} from ${ordinal(previousPlace)}`;
   }
   function describe(row: StandingRow) {
-    const profit = profitOf(row);
+    const {profit} = row;
     return [
       row.isMe ? `You, ${row.username}` : row.username,
       row.place === null ? 'no place yet' : `${ordinal(row.place)} ${isBettingOpen ? 'in the season' : 'this week'}`,
@@ -46,7 +41,7 @@
   </div>
   {#if rows}
     {#each rows as row, index (row.memberId)}
-      {const profit = $derived(profitOf(row))}
+      {const {profit} = $derived(row)}
       <button
         class={['row', row.isMe && 'mine']}
         aria-label={describe(row)}

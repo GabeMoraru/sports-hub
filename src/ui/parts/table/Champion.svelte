@@ -8,8 +8,8 @@
   import {roundsOf, seedsOf} from '../../../model/bracket.ts';
   import type {Member, PlayoffMatch} from '../../../model/types.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {signed} from './tableFaces.ts';
   import {WALL_LETTERS, wallLines} from './wallLines.ts';
+  import {signed} from '../figures.ts';
 
   let {champion, bracket}: {champion: Member; bracket: PlayoffMatch[]} = $props();
 
@@ -61,7 +61,7 @@
     {/key}
   </div>
   <div class={['words', !hasLanded && 'waiting']}>
-    <h1>{isMine ? 'You won the season' : `${champion.username} won the season`}</h1>
+    <h2>{isMine ? 'You won the season' : `${champion.username} won the season`}</h2>
     <p>
       The {seed} seed beat {beaten} in the final{score[0] !== null && score[1] !== null
         ? `, ${signed(score[0])} to ${signed(score[1])}`
@@ -99,7 +99,7 @@
   .waiting {
     opacity: 0;
   }
-  h1 {
+  h2 {
     font: var(--font-large-title);
     font-stretch: var(--width-condensed);
     overflow-wrap: anywhere;

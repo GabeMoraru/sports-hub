@@ -2,7 +2,7 @@
      doesn't widen as it grows; `pitch`: px from bulb to bulb (7 rows tall; under 2.6 reads badly); `label`: what a
      screen reader says. `countFrom`: starts there and runs up to `value` when it first shows. -->
 <script lang="ts">
-  import {createLampPanel, lampColumnsFor, type LampPanel} from './lampPanel.ts';
+  import {createLampPanel, lampColumnsFor, lampColumnsOf, lampText, type LampPanel} from './lampPanel.ts';
   import {reducedMotion} from '../../kit/motion.ts';
 
   let {
@@ -21,9 +21,9 @@
     countFrom?: number;
   } = $props();
 
-  const lengthOf = (number: number | null | undefined) =>
-    number == null ? 0 : String(Math.round(number)).length + (withPlus && number > 0 ? 1 : 0);
-  const room = $derived(Math.max(1, figures, lengthOf(value), lengthOf(countFrom)));
+  const columnsOf = (number: number | null | undefined) =>
+    number == null ? 0 : lampColumnsOf(lampText(number, withPlus));
+  const columns = $derived(Math.max(lampColumnsFor(Math.max(1, figures)), columnsOf(value), columnsOf(countFrom)));
   const COUNT_MS = 1150;
 
   function panel(canvas: HTMLCanvasElement) {
@@ -31,7 +31,7 @@
     let shown: number | null | undefined;
     let countFrame = 0;
     $effect(() => {
-      made = createLampPanel(canvas, {figures: room, pitch, withPlus});
+      made = createLampPanel(canvas, {columns, pitch, withPlus});
       shown = undefined;
       return () => made?.dispose();
     });
@@ -45,7 +45,7 @@
       countFrame = requestAnimationFrame(step);
     }
     $effect(() => {
-      void room;
+      void columns;
       cancelAnimationFrame(countFrame);
       if (shown === undefined && countFrom !== undefined && value !== null && !reducedMotion.matches) {
         made?.show(countFrom, {withoutMotion: true});
@@ -58,7 +58,7 @@
 </script>
 
 <span class="lamps" role="img" aria-label={label}>
-  <canvas style:width="{lampColumnsFor(room) * pitch}px" style:height="{7 * pitch}px" {@attach panel}></canvas>
+  <canvas style:width="{columns * pitch}px" style:height="{7 * pitch}px" {@attach panel}></canvas>
 </span>
 
 <style>

@@ -1,6 +1,7 @@
 /* The real backends: Firebase Auth (Google sign-in) and Firestore behind SyncBackend, and those plus the Realtime
-   Database and callable functions behind DataBackend. The only file that imports Firebase (eslint.config.js);
-   cloud.svelte.ts and data.ts load it on demand, so the first screen never waits for the SDK. */
+   Database (firebaseLive.ts, loaded when something live is first watched) and callable functions behind DataBackend. These
+   two are the only files that import Firebase (eslint.config.js); cloud.svelte.ts and data.ts load this one on demand, so
+   the first screen never waits for the SDK. */
 import {initializeApp, type FirebaseOptions} from 'firebase/app';
 import {
   GoogleAuthProvider,
@@ -12,16 +13,6 @@ import {
   signInWithRedirect,
   signOut,
 } from 'firebase/auth';
-import {
-  connectDatabaseEmulator,
-  getDatabase,
-  onDisconnect,
-  onValue,
-  ref,
-  remove,
-  serverTimestamp,
-  set,
-} from 'firebase/database';
 import {
   clearIndexedDbPersistence,
   collection,
@@ -41,6 +32,7 @@ import {
 } from 'firebase/firestore';
 import {connectFunctionsEmulator, getFunctions, httpsCallable} from 'firebase/functions';
 import type {DataBackend, SyncBackend} from './backend.ts';
+import type {LiveDatabase} from './firebaseLive.ts';
 
 /** emulatorHost: the Mac running the Firebase emulators (ports in firebase.json); null for production */
 function createServices(config: FirebaseOptions, emulatorHost: string | null) {
@@ -89,14 +81,30 @@ export function createFirebaseData(config: FirebaseOptions, emulatorHost: string
   const {app, auth, firestore} = servicesFor(config, emulatorHost);
   const functions = getFunctions(app);
   if (emulatorHost) connectFunctionsEmulator(functions, emulatorHost, 5001);
-  // made on first use: getDatabase throws without a databaseURL, which only live boards need
-  let database: ReturnType<typeof getDatabase> | null = null;
-  const realtime = () => {
-    if (!database) {
-      database = getDatabase(app);
-      if (emulatorHost) connectDatabaseEmulator(database, emulatorHost, 9000);
-    }
-    return database;
+  let loading: Promise<LiveDatabase> | null = null;
+  const loadLive = () =>
+    // a failed load (a lost connection) is tried again on the next call
+    (loading ??= import('./firebaseLive.ts')
+      .then(({createLiveDatabase}) => createLiveDatabase(app, emulatorHost))
+      .catch((error: unknown) => {
+        loading = null;
+        throw error;
+      }));
+  /** starts once the Realtime Database's code is here; the stop works before then too */
+  const live = (start: (database: LiveDatabase) => () => void, fail: (error: unknown) => void) => {
+    let stop = () => {};
+    let isStopped = false;
+    loadLive()
+      .then((database) => {
+        if (!isStopped) stop = start(database);
+      })
+      .catch((error: unknown) => {
+        if (!isStopped) fail(error);
+      });
+    return () => {
+      isStopped = true;
+      stop();
+    };
   };
   return {
     onUserChanged: (callback) =>
@@ -126,22 +134,14 @@ export function createFirebaseData(config: FirebaseOptions, emulatorHost: string
           ),
         fail,
       ),
-    call: async (name, input) => (await httpsCallable(functions, name)(input)).data,
-    watchValue: (path, next, fail) => onValue(ref(realtime(), path), (snapshot) => next(snapshot.val()), fail),
-    setWhileConnected(path) {
-      const target = ref(realtime(), path);
-      const stopListening = onValue(ref(realtime(), '.info/connected'), (connected) => {
-        if (connected.val() !== true) return;
-        // the removal is registered before the value exists, so a lost phone never leaves it behind
-        onDisconnect(target)
-          .remove()
-          .then(() => set(target, serverTimestamp()))
-          .catch((error: unknown) => console.warn('Could not mark ' + path, error));
-      });
-      return () => {
-        stopListening();
-        remove(target).catch((error: unknown) => console.warn('Could not clear ' + path, error));
-      };
-    },
+    // one function answers them all (functions/src/calls.ts)
+    call: async (name, input) => (await httpsCallable(functions, 'call')({name, input})).data,
+    watchValue: (path, next, fail) => live((database) => database.watchValue(path, next, fail), fail),
+    watchClock: (next, fail) => live((database) => database.watchClock(next, fail), fail),
+    setWhileConnected: (path) =>
+      live(
+        (database) => database.setWhileConnected(path),
+        (error) => console.warn('Could not mark ' + path, error),
+      ),
   };
 }

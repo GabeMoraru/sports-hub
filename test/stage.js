@@ -1,9 +1,10 @@
 // Run with Playwright. Scenes on a Stage (kit/stage/Stage.svelte): the 3D bet slip starts and draws; its frames stop while
 // the page is hidden and come back after; under reduced motion it draws only when asked (no endless loop); leaving its
-// screen frees its WebGL context (no more live than canvases shown); and with no WebGL the stage shows its fallback.
+// screen frees its WebGL context (no more live than canvases shown); a GPU lost and given back finds every scene drawn
+// again, and the trophy case takes little of it; and with no WebGL the stage shows its fallback.
 // The scene is the bet slip's counter (src/ui/scenes/).
 import assert from 'node:assert/strict';
-import open, {launch, newPhonePage} from './support/app.js';
+import open, {launch, newPhonePage, waitForStillness} from './support/app.js';
 import {showScene} from './support/scenes.js';
 
 // never just `canvas`: the lamps are canvases too
@@ -17,6 +18,28 @@ const framesPass = (page, count, what) =>
 // the counter sleeps once its chips lie still: the stake goes back and forth so there is always something to draw
 const keepChipsMoving = (page) =>
   page.evaluate(() => void setInterval(() => T.setStake(T.slip.stake === 50 ? 200 : 50), 150));
+const blank = [];
+/** runs in the page before the app: adds up what the live textures of every canvas take, mipmaps included */
+function countTextureBytes() {
+  const sizes = new Map();
+  const bound = new WeakMap();
+  const patch = (name, after) => {
+    const original = WebGL2RenderingContext.prototype[name];
+    WebGL2RenderingContext.prototype[name] = function (...args) {
+      after(this, args);
+      return original.apply(this, args);
+    };
+  };
+  patch('bindTexture', (gl, [target, texture]) => target === gl.TEXTURE_2D && bound.set(gl, texture));
+  patch('texStorage2D', (gl, [target, levels, , width, height]) => {
+    if (target === gl.TEXTURE_2D) sizes.set(bound.get(gl), {gl, bytes: width * height * 4 * (levels > 1 ? 4 / 3 : 1)});
+  });
+  patch('deleteTexture', (gl, [texture]) => sizes.delete(texture));
+  window.textureBytes = () => {
+    const shown = document.querySelector('[data-screen] canvas.stage').getContext('webgl2');
+    return [...sizes.values()].reduce((sum, {gl, bytes}) => sum + (gl === shown ? bytes : 0), 0);
+  };
+}
 const browser = await launch();
 try {
   const page = await newPhonePage(browser);
@@ -119,6 +142,77 @@ try {
   await still.mouse.up();
   await framesPass(still, stillFrames, 'reduced motion: a push still moves the chips');
   console.log('Passed stage: reduced motion draws on demand');
+
+  // the GPU's memory taken back while the app was away (iOS does this), then returned: every scene is drawn again as it was,
+  // also one that had come to rest. Two pictures of one still scene differ by nothing but noise
+  const lost = await newPhonePage(browser);
+  await lost.addInitScript(countTextureBytes);
+  await open(lost);
+  const looksOf = async (canvas) => {
+    const picture = (await canvas.screenshot()).toString('base64');
+    return lost.evaluate(async (source) => {
+      const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + source)).blob());
+      const small = new OffscreenCanvas(48, 48).getContext('2d');
+      small.drawImage(image, 0, 0, 48, 48);
+      return [...small.getImageData(0, 0, 48, 48).data];
+    }, picture);
+  };
+  const difference = (one, other) => one.reduce((sum, value, at) => sum + Math.abs(value - other[at]), 0) / one.length;
+  for (const scene of ['slip', 'allIn', 'profile', 'champion', 'gameFinal']) {
+    // the memory is an iPhone's: two pixels to a point, not this suite's one
+    await lost.evaluate(
+      (ratio) => {
+        Object.defineProperty(window, 'devicePixelRatio', {value: ratio, configurable: true});
+      },
+      scene === 'profile' ? 2 : 1,
+    );
+    await lost.evaluate(showScene, scene);
+    const canvas = lost.locator('[data-screen] canvas.stage[data-ready]').first();
+    await canvas.waitFor();
+    await waitForStillness(lost);
+    await canvas.scrollIntoViewIfNeeded();
+    // until it rests: no frame for a while
+    await lost.waitForFunction(
+      () => {
+        const frames = document.querySelector('[data-screen] canvas.stage').framesDrawn;
+        const isResting = frames > 0 && frames === window.lastFrames;
+        window.lastFrames = frames;
+        return isResting;
+      },
+      null,
+      {polling: 700, timeout: 20000},
+    );
+    const before = await looksOf(canvas);
+    if (scene === 'profile') {
+      const megabytes = (await lost.evaluate(() => window.textureBytes())) / 1e6;
+      console.log(`The trophy case holds ${megabytes.toFixed(1)} MB of textures`);
+      assert.ok(megabytes < 8, `the trophy case holds ${megabytes.toFixed(1)} MB of textures`);
+    }
+    await canvas.evaluate(async (element) => {
+      const extension = element.getContext('webgl2').getExtension('WEBGL_lose_context');
+      const heard = (type) => new Promise((resolve) => element.addEventListener(type, resolve, {once: true}));
+      const isLost = heard('webglcontextlost');
+      extension.loseContext();
+      await isLost;
+      // the browser refuses to restore a context while its loss is still being told
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const isBack = heard('webglcontextrestored');
+      extension.restoreContext();
+      await isBack;
+    });
+    // software rendering takes its time on a busy machine; a scene that isn't drawn again never gets there
+    const giveUpAt = Date.now() + 10000;
+    let change;
+    do {
+      await lost.waitForTimeout(300);
+      change = difference(before, await looksOf(canvas));
+    } while (change > 2 && Date.now() < giveUpAt);
+    if (change > 2) blank.push(`${scene} (${change.toFixed(1)})`);
+  }
+  assert.deepEqual(blank, [], 'drawn again after the GPU came back');
+  assert.deepEqual(lost.errors, []);
+  await lost.context().close();
+  console.log('Passed stage: scenes come back with the GPU, the trophy case stays small');
 
   // no WebGL: the fallback shows, no page error
   const noWebgl = await newPhonePage(browser);

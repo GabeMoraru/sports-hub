@@ -1,10 +1,11 @@
 /* The standings and the bracket, as the signed-in member may see them now, and which of their two reveals (everyone's
-   bankrolls when betting closes, a season's champion) that member has already watched. */
+   profit when betting closes, a season's champion) that member has already watched. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import {championOf} from '../model/season.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
 import type {PublicBet} from '../model/visibility.ts';
 import {hub} from './hub.svelte.ts';
+import {shownChips, unseenResults} from './unseenResults.svelte.ts';
 
 const REMEMBERED = 40;
 const watched = persisted('watchedReveals', 1, (saved) => {
@@ -28,12 +29,24 @@ export function weekRows(isClosed = isBettingClosed()): WeekRow[] {
   const memberIds = hub.members
     .map((member) => member.id)
     .sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) || (a < b ? -1 : 1));
-  const bets: PublicBet[] | null = hub.otherBets && hub.myBets ? [...hub.myBets, ...hub.otherBets] : null;
-  const mine = hub.memberId && hub.chips !== null ? {[hub.memberId]: hub.chips} : {};
-  return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls: isClosed ? hub.bankrolls : mine, isClosed});
+  const waiting = unseenResults().map((bet) => bet.id);
+  // a result I have not seen yet is still running, as far as this table tells
+  const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
+  const bets: PublicBet[] | null = hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
+  const bankrolls: Record<string, number> = isClosed ? {...hub.bankrolls} : {};
+  const chips = shownChips();
+  if (hub.memberId) {
+    if (chips === null) delete bankrolls[hub.memberId];
+    else bankrolls[hub.memberId] = chips;
+  }
+  return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls, isClosed});
 }
 
-/** everyone's bankroll is public and this member has not watched them turn over yet */
+/** a member's profit this week out of `weekRows()`, the one number every screen says; null: hidden, held or not known */
+export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
+  rows.find((row) => row.memberId === memberId)?.profit ?? null;
+
+/** everyone's profit is public and this member has not watched it revealed yet */
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);

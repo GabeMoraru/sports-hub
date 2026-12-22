@@ -1,11 +1,13 @@
 /* What the interface says when a bet or a call is refused. One sentence, plain words, what to do next. */
+import {serverNow} from './clock.svelte.ts';
+import {dayKey} from './days.ts';
 import {CallError} from './hubSource.ts';
 import type {CallCode} from './hubSource.ts';
 
 export const CALL_MESSAGES: Record<CallCode, string> = {
   marketSuspended: 'This line is suspended right now. Try again in a moment.',
-  marketClosed: 'This line is closed. Take it off your slip.',
-  oddsChanged: 'The odds changed. Accept the new price to place the bet.',
+  marketClosed: 'This line is closed. It can’t be bet any more.',
+  oddsChanged: 'The odds changed before your bet was placed.',
   notEnoughChips: 'You don’t have enough chips for that.',
   stakeTooSmall: 'The smallest bet is 25 chips.',
   gameLimit: 'That goes over the limit for one game: 250 chips.',
@@ -28,5 +30,23 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   unknown: 'Something went wrong. Try again.',
 };
 
+/** in the slip's way, whatever the server would say */
+export const OFFLINE_SLIP = 'You’re offline. Your picks stay here until you’re back.';
+export const LIVE_PRICES_QUIET = 'Waiting for live prices. Try again in a moment.';
+
+/** "on Tuesday, January 5", or "today at 4:15 PM" */
+function when(at: number): string {
+  const date = new Date(at);
+  if (dayKey(at) === dayKey(serverNow()))
+    return `today at ${date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}`;
+  return `on ${date.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'})}`;
+}
+
 /** the words for a failed call */
-export const callMessage = (error: unknown) => CALL_MESSAGES[error instanceof CallError ? error.code : 'unknown'];
+export function callMessage(error: unknown): string {
+  if (!(error instanceof CallError)) return CALL_MESSAGES.unknown;
+  const {code, retryAt} = error;
+  if (code === 'usernameChangedRecently' && retryAt && retryAt > serverNow())
+    return `You can change your username again ${when(retryAt)}.`;
+  return CALL_MESSAGES[code];
+}

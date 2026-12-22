@@ -2,6 +2,7 @@
    flat drawing (arenaStill.ts) both turn the same flaps. */
 import type {GameSituation, GameState, League} from '../../model/types.ts';
 import {LETTER_ROWS, textColumns} from './arenaFont.ts';
+import {luminance, mixed, rgbOf} from '../../kit/contrast.ts';
 import {cssColor} from './colors.ts';
 
 export type Side = 'away' | 'home';
@@ -56,31 +57,10 @@ const newCells = () => new Uint8Array(BOARD_COLUMNS * BOARD_ROWS);
 /** a flap's place in the list, `row` counted up from the wall's foot */
 export const cellAt = (column: number, row: number) => (BOARD_ROWS - 1 - row) * BOARD_COLUMNS + column;
 
-type Rgb = [red: number, green: number, blue: number];
-const rgbOf = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as Rgb;
-const hexOf = (rgb: Rgb) =>
-  '#' +
-  rgb
-    .map((part) =>
-      Math.round(part * 255)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('');
-function luminance(hex: string) {
-  const [red, green, blue] = rgbOf(hex).map((part) =>
-    part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
-  );
-  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
-}
-export function mixed(from: string, to: string, share: number): string {
-  const [a, b] = [rgbOf(from), rgbOf(to)];
-  return hexOf(a.map((part, index) => part + (b[index] - part) * share) as Rgb);
-}
 const saturation = (hex: string) => Math.max(...rgbOf(hex)) - Math.min(...rgbOf(hex));
 
 /** enough light to read on a black flap */
-const READABLE_LUMINANCE = 0.17;
+const READABLE_LUMINANCE = 0.24;
 /** a team's color as it reads on black: its own, its second one if that is a color too, else its own made lighter */
 export function litTeamColor({color, alternateColor}: ArenaTeam): string {
   if (luminance(color) >= READABLE_LUMINANCE) return color;

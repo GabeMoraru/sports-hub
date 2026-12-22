@@ -2,7 +2,7 @@
    people.ts. Only what a finished ticket shows; their games are long gone from the slate. */
 import {payoutOf} from '../../model/odds.ts';
 import type {Bet, BetLeg, League, MarketKind, SelectionSide} from '../../model/types.ts';
-import {ME} from './people.ts';
+import {betIdOf, ME} from './people.ts';
 
 const DAY = 86_400_000;
 
@@ -60,7 +60,7 @@ export const earlierBets = (now: number, currentWeek: number): Bet[] =>
     });
     const prices = legs.map((leg) => leg.price);
     return {
-      id: `${ME}.past-${String(index).padStart(2, '0')}`,
+      id: betIdOf(ME, `past-${String(index).padStart(2, '0')}`),
       memberId: ME,
       weekId: `sample-w${week}`,
       legs,

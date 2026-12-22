@@ -1,4 +1,5 @@
-<!-- The trophy case: my season ticket, then two shelves of trophies in foil. A finger over it, the phone's tilt, and the
+<!-- The trophy case: my season ticket, two shelves of this season's trophies in foil, and under them the seasons gone by,
+     each as the best thing it won. A finger over it, the phone's tilt, and the
      page scrolling by all move the light. A tap picks a trophy up; another puts it back. Places not earned yet are cut
      outlines with what they take. The foil is one canvas (scenes/trophyCase.ts); everything readable is on the page. -->
 <script lang="ts">
@@ -6,10 +7,10 @@
   import {fade, fly} from 'svelte/transition';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
-  import {fold, popOut, rise} from '../../../kit/transitions.ts';
+  import {popIn, popOut, rise} from '../../../kit/transitions.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
-  import {HELD_FOOT, layoutCase, OUTLINES} from '../../scenes/trophyShapes.ts';
+  import {HELD_FOOT, layoutCase, OUTLINES, type CaseCounts} from '../../scenes/trophyShapes.ts';
   import {openTicket} from '../../sheets/index.ts';
   import {askForTilt, followTilt, mustAskForTilt} from './tilt.ts';
   import type {TrophyPlace} from './trophies.ts';
@@ -29,25 +30,27 @@
   } = $props();
 
   let width = $state(0);
-  const layout = $derived(layoutCase(width || 1, places.length));
+  const pastCount = $derived(places.filter((place) => place.isPast).length);
+  const counts = $derived({season: places.length - pastCount, past: pastCount});
+  const layout = $derived(layoutCase(width || 1, counts));
   let heldId = $state<string | null>(null);
-  const held = $derived(places.find((place) => place.kind === heldId) ?? null);
+  const held = $derived(places.find((place) => place.id === heldId) ?? null);
   const label = $derived(`Trophy case: ${ticketLabel}`);
   /** new words mean new art: the case is built again */
   const artKey = $derived(JSON.stringify(pieces));
 
-  /** apart, as a plain number: the list itself is made anew with every score, and the scene must not be */
-  const placeCount = $derived(places.length);
+  /** apart, as plain text: the list itself is made anew with every score, and the scene must not be */
+  const countsKey = $derived(JSON.stringify(counts));
 
   let controls: CaseControls | null = null;
   /** no WebGL: a still print, with no light to move */
   let isStill = $state(false);
   const scene = $derived.by(() => {
     const shown = JSON.parse(artKey) as CasePiece[];
-    const count = placeCount;
+    const shownCounts = JSON.parse(countsKey) as CaseCounts;
     return () =>
       import('../../scenes/trophyCase.ts').then(({trophyCase}) =>
-        trophyCase(shown, count, (made) => {
+        trophyCase(shown, shownCounts, (made) => {
           controls = made;
           made.hold(heldId);
           followScroll();
@@ -115,9 +118,9 @@
 >
   <div class={['fittings', held && 'hushed']}>
     {#each layout.shelves as shelf (shelf)}<i class="shelf" style:top="{shelf}px"></i>{/each}
-    {#each places as place, index (place.kind)}
+    {#each places as place, index (place.id)}
       {#if !place.isEarned}
-        {const outline = $derived(OUTLINES[place.kind])}
+        {const outline = $derived(OUTLINES[place.shape])}
         <svg
           class="empty"
           style={outlineStyle(index)}
@@ -132,10 +135,10 @@
 
   {#if width}
     <div class="foil">
-      {#key artKey}
+      {#key artKey + countsKey}
         <Stage {scene} {label}>
           {#snippet fallback()}
-            <TrophyStill {pieces} places={places.length} {width} {heldId} onshown={() => (isStill = true)} />
+            <TrophyStill {pieces} {counts} {width} {heldId} onshown={() => (isStill = true)} />
           {/snippet}
         </Stage>
       {/key}
@@ -143,7 +146,8 @@
   {/if}
 
   <div class={['words', held && 'hushed']} inert={!!held}>
-    {#each places as place, index (place.kind)}
+    {#each places as place, index (place.id)}
+      {#if index === counts.season}<h3 class="pastHeading" style:top="{layout.pastHeading}px">Past seasons</h3>{/if}
       {const at = $derived(layout.places[index])}
       {const column = $derived((width - 24) / 3)}
       <svelte:element
@@ -154,10 +158,10 @@
         style:width="{column}px"
         style:padding-top="{at.height + 13}px"
         role={place.isEarned ? 'button' : undefined}
-        onclick={place.isEarned ? () => hold(place.kind) : undefined}
+        onclick={place.isEarned ? () => hold(place.id) : undefined}
       >
         <strong>{place.title}</strong>
-        <span>{place.isEarned ? '' : 'Not yet. '}{place.note}</span>
+        <span>{place.isEarned || place.isPast ? '' : 'Not yet. '}{place.note}</span>
       </svelte:element>
     {/each}
   </div>
@@ -184,13 +188,19 @@
 
 <div class="under">
   {@render children?.()}
-  {#if tilt === 'off' && !isStill && !reducedMotion.matches}
-    <button class="button" onclick={turnOnTilt} out:popOut>Follow phone tilt</button>
+  {#if mustAskForTilt() && !isStill && !reducedMotion.matches}
+    <!-- the answer is said in the button's own place, so nothing below moves -->
+    <div class="tilt">
+      {#if tilt === 'off'}
+        <button class="button" onclick={turnOnTilt} out:popOut>Follow phone tilt</button>
+      {:else}
+        <p class="note" role="status" in:popIn>
+          {tilt === 'on' ? 'Tilt your phone to move the light.' : 'Motion is off. Move a finger over the case instead.'}
+        </p>
+      {/if}
+    </div>
   {/if}
 </div>
-{#if tilt === 'refused'}
-  <p class="note" in:fold>Motion is off for this app. Move a finger over the case instead.</p>
-{/if}
 
 <style>
   .case {
@@ -268,7 +278,14 @@
     padding: 0 var(--space-4) var(--space-4);
     text-align: center;
   }
-  h3 {
+  .pastHeading {
+    position: absolute;
+    inset-inline: 0;
+    padding-top: var(--space-3);
+    text-align: center;
+    font: var(--font-headline);
+  }
+  .story h3 {
     outline: none;
     font: var(--font-title);
   }
@@ -297,8 +314,15 @@
     padding-inline: var(--space-2);
     font: var(--font-team);
   }
+  .tilt {
+    flex: 1;
+    display: grid;
+  }
+  .tilt > * {
+    grid-area: 1 / 1;
+  }
   .note {
-    margin-top: var(--space-3);
+    align-self: center;
     text-align: center;
     font: var(--font-caption);
     color: var(--color-text-muted);

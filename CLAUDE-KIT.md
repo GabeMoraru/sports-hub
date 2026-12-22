@@ -45,6 +45,8 @@ the column like a phone.
 - `src/kit/`: the same in every app, app-agnostic (never imports `app/`, `ui/` or `model/`; `app.config.ts` aside).
   Fix kit bugs here.
 - One door per SDK: three.js only in `src/kit/stage/` and `src/ui/scenes/`; Firebase only in `src/kit/backend/firebase.ts`
+  and `firebaseLive.ts` beside it, which holds the Realtime Database and loads when something live is first watched (the
+  page preloads the first once it is set up: `preloadBackendPlugin`)
   (screens reach sign-in through `src/app/account.ts`). `eslint.config.js` enforces the layers; `test/conventions.js`
   the house rules ESLint can't see. Files stay under 400 lines (ESLint `max-lines`): split a part out.
 - Identity: `app.config.ts` (name, slug, colors, Firebase config) feeds the page head, manifest, launch screens, icons,
@@ -57,7 +59,9 @@ the column like a phone.
   `push`/`pop` are View Transitions (slide in, slide back; reduced motion: a 150 ms cross fade); a state change that
   belongs to the move goes in their `alongside` callback so it lands in the new screen. `Screen.svelte`: a scrolling
   screen with `largeTitle` that moves into the bar, `onback` (also a swipe from the left edge: Home Screen apps have no
-  browser back), or `immersive` for full-bleed 3D.
+  browser back), or `immersive` for full-bleed 3D. The focus moves along (`screenFocus.ts`): to the new screen's h1
+  (every `Screen` has one: `title`, unseen without `largeTitle`), and back to the control that opened a closed one; a
+  change that is neither push nor pop goes through `swapScreen`.
 - Sheets: `openSheet(title, Component, props)` (`sheets.svelte.ts`), or a loader `() => import(...)` for a heavy sheet.
   A sheet component gets `close` (`SheetProps`). They stack; close by button, dim, Escape or a flick down. An open sheet
   holds the focus (its title, or a field that focuses itself), the page behind is inert, and closing gives focus back.
@@ -106,7 +110,8 @@ A scene is one file in `src/ui/scenes/` whose default export is a `SceneFactory`
 on `context.canvas`, draws in `frame()` (return true to keep animating, false to sleep until `invalidate()`), follows
 `pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
 the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
-motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`);
+motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`),
+which draws again when iOS has taken the GPU's memory back;
 `src/ui/scenes/` holds the app's own. Colors come from theme tokens (`cssColor`). Tests run WebGL in
 software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
 

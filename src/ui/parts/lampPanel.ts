@@ -20,6 +20,19 @@ export const FIGURES: Record<string, string> = {
   '+': '00000001000010011111001000010000000',
   '-': '00000000000000011111000000000000000',
 };
+/** two columns wide: it sits between the figures it parts */
+const COMMA = {bulbs: '00000000000110', columns: 2};
+const glyphOf = (character: string) =>
+  character === ',' ? COMMA : {bulbs: FIGURES[character], columns: FIGURE_COLUMNS};
+const COMMAS_FROM = 10_000;
+/** a number as the lamps spell it: thousands are parted once there are five figures */
+export function lampText(value: number, withPlus = false): string {
+  const whole = Math.round(value);
+  const figures = Math.abs(whole) >= COMMAS_FROM ? whole.toLocaleString('en-US') : String(whole);
+  return (withPlus && whole > 0 ? '+' : '') + figures;
+}
+export const lampColumnsOf = (text: string) =>
+  [...text].reduce((sum, character) => sum + glyphOf(character).columns + 1, -1);
 const HEAT_MS = 28;
 const COOL_MS = 95;
 /** from here up a bulb is big enough to see unlit */
@@ -44,9 +57,8 @@ export interface LampPanel {
 
 export function createLampPanel(
   canvas: HTMLCanvasElement,
-  {figures, pitch, withPlus = false}: {figures: number; pitch: number; withPlus?: boolean},
+  {columns, pitch, withPlus = false}: {columns: number; pitch: number; withPlus?: boolean},
 ): LampPanel {
-  const columns = lampColumnsFor(figures);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2D canvas for the lamps');
   const pixelRatio = Math.max(2, devicePixelRatio);
@@ -102,17 +114,15 @@ export function createLampPanel(
   return {
     show(value, {withoutMotion = false} = {}) {
       target.fill(0);
-      const text = value === null ? '' : (withPlus && value > 0 ? '+' : '') + Math.round(value);
-      if (text.length > figures) throw new Error(`${text} needs more than ${figures} lamp figures`);
-      const firstColumn = columns - lampColumnsFor(text.length);
-      [...text].forEach((character, place) => {
-        const figure = FIGURES[character];
-        for (let bulb = 0; bulb < figure.length; bulb++) {
-          if (figure[bulb] !== '1') continue;
-          const column = firstColumn + place * (FIGURE_COLUMNS + 1) + (bulb % FIGURE_COLUMNS);
-          target[Math.floor(bulb / FIGURE_COLUMNS) * columns + column] = 1;
-        }
-      });
+      const text = value === null ? '' : lampText(value, withPlus);
+      let left = columns - lampColumnsOf(text);
+      if (text && left < 0) throw new Error(`${text} needs more than ${columns} columns of lamps`);
+      for (const character of text) {
+        const {bulbs, columns: width} = glyphOf(character);
+        for (let bulb = 0; bulb < bulbs.length; bulb++)
+          if (bulbs[bulb] === '1') target[Math.floor(bulb / width) * columns + left + (bulb % width)] = 1;
+        left += width + 1;
+      }
       if (withoutMotion || reducedMotion.matches) {
         cancelAnimationFrame(frame);
         frame = 0;

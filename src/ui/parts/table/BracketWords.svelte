@@ -7,7 +7,8 @@
   import {seasonTable} from '../../../model/table.ts';
   import type {PlayoffMatch} from '../../../model/types.ts';
   import {ROUND_NAMES} from './bracketWords.ts';
-  import {count, dayAndTime} from './tableFaces.ts';
+  import {dayAndTime} from './tableFaces.ts';
+  import {count} from '../figures.ts';
 
   let {
     bracket,
@@ -37,11 +38,11 @@
   );
 
   const title = $derived.by(() => {
-    if (isProjected) return opponent ? `You’d play ${opponent}` : 'You’re outside the line';
+    if (isProjected) return opponent ? `You’d play ${opponent}` : 'You’re outside the playoffs';
     if (match) {
       const leader = leaderOf(match);
       if (!leader) return `You play ${opponent}`;
-      return leader === hub.memberId ? `You lead ${opponent}` : `${opponent} leads you`;
+      return leader === hub.memberId ? `You lead ${opponent}` : `You trail ${opponent}`;
     }
     if (lastLoss) return `${nameOf(lastLoss.winnerId)} knocked you out`;
     return roundName === 'Final' ? 'The final is on' : `The ${roundName.toLowerCase()} are on`;
@@ -49,18 +50,18 @@
 </script>
 
 <div class="words">
-  <h1>{title}</h1>
+  <h2>{title}</h2>
   <p>
     {#if isProjected}
       If the season ended today.
-      {#if !opponent && myRow?.gamesFromLine}You’re {count(Math.abs(myRow.gamesFromLine), 'game')} out.{/if}
+      {#if !opponent && myRow?.gamesFromLine}You’re {count(Math.abs(myRow.gamesFromLine), 'game')} short.{/if}
       {#if hub.week}Seeds are set after week seven; this is week {hub.week.number}.{/if}
     {:else if hub.week}
       {#if isBettingClosed()}
         The bigger profit goes on. Final {dayAndTime(hub.week.finalizesAt)}.
       {:else}
         {#if match && riding}You have {count(riding, 'chip')} riding.{/if}
-        Bankrolls turn over {dayAndTime(hub.week.bettingClosesAt)}, when betting closes.
+        Everyone’s profit is revealed {dayAndTime(hub.week.bettingClosesAt)}, when betting closes.
       {/if}
     {/if}
   </p>
@@ -70,7 +71,7 @@
   .words {
     padding: var(--space-2) var(--space-1) var(--space-5);
   }
-  h1 {
+  h2 {
     font: var(--font-title);
     font-stretch: var(--width-figure);
     overflow-wrap: anywhere;

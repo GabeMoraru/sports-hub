@@ -37,9 +37,25 @@ export function isBroke(bankroll: number, weekBets: readonly Bet[]): boolean {
   return bankroll < MIN_STAKE && !weekBets.some((bet) => !bet.isPractice && isUnsettled(bet));
 }
 
-export function boostsLeft(weekBets: readonly Bet[]): number {
-  const used = weekBets.filter((bet) => !bet.isPractice && isStanding(bet) && bet.boostPercent > 0).length;
-  return Math.max(0, BOOSTS_PER_WEEK - used);
+const boostedBets = (weekBets: readonly Bet[]) =>
+  weekBets.filter((bet) => !bet.isPractice && isStanding(bet) && bet.boostPercent > 0);
+
+/** the week's boosted game takes one boost of its own, on top of the three: the first one used on it is that one */
+export function isGameBoostLeft(weekBets: readonly Bet[], boostedGameId: string | null): boolean {
+  if (boostedGameId === null) return false;
+  return !boostedBets(weekBets).some((bet) => bet.legs.some((leg) => leg.gameId === boostedGameId));
+}
+
+/** of the three that go on any game */
+export function boostsLeft(weekBets: readonly Bet[], boostedGameId: string | null): number {
+  const isGameBoostUsed = boostedGameId !== null && !isGameBoostLeft(weekBets, boostedGameId);
+  return Math.max(0, BOOSTS_PER_WEEK - boostedBets(weekBets).length + Number(isGameBoostUsed));
+}
+
+/** how many more boosts a member can put on this game */
+export function boostsLeftOn(gameId: string, weekBets: readonly Bet[], boostedGameId: string | null): number {
+  const isGameBoost = gameId === boostedGameId && isGameBoostLeft(weekBets, boostedGameId);
+  return boostsLeft(weekBets, boostedGameId) + Number(isGameBoost);
 }
 
 export function allInsLeft(weekBets: readonly Bet[]): number {
@@ -59,6 +75,15 @@ export function chipsOnGame(weekBets: readonly Bet[], gameId: string): {all: num
     if (leg.phase === 'live') live += bet.stake;
   }
   return {all, live};
+}
+
+/**
+ * What one more bet may still put on a game before its limit. `sameKindBets`: the week's practice bets, or its counted
+ * ones: the two never share a limit. An All In has only the live limit.
+ */
+export function roomOnGame(sameKindBets: readonly Bet[], gameId: string, isLive: boolean): number {
+  const {all, live} = chipsOnGame(sameKindBets, gameId);
+  return Math.max(0, Math.min(GAME_LIMIT - all, isLive ? LIVE_GAME_LIMIT - live : GAME_LIMIT));
 }
 
 /** stats that are part of another: a player cannot pass the small line without nearing the big one */

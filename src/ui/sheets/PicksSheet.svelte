@@ -8,10 +8,16 @@
   import {MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
   import Icon from '../parts/Icon.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import Switch from '../parts/Switch.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {numbersOf} from '../parts/ticketPrint.ts';
 
-  let {close}: SheetProps = $props();
+  let {close, isForStake = false}: SheetProps & {/** opened to type the stake */ isForStake?: boolean} = $props();
+  const takeFocus = (field: HTMLInputElement) => {
+    if (!isForStake) return;
+    field.focus({preventScroll: true});
+    field.select();
+  };
 
   const view = $derived(slipView());
   const hasSeveralStakes = $derived(view.mode === 'singles' && view.picks.length > 1);
@@ -28,6 +34,7 @@
 {#if view.canParlay}
   <TabStrip
     label="Bet type"
+    panel="picks"
     options={[
       ['parlay', 'Parlay'],
       ['singles', 'Singles'],
@@ -37,75 +44,79 @@
   />
 {/if}
 
-<ul class="picks">
-  {#each view.picks as pick (pick.key)}
-    <li animate:reorder out:fold>
-      <div class="words">
-        <p class="pick">{pick.label} <span class="price">{formatPrice(pick.price)}</span></p>
-        <p class="detail">{pick.gameLabel}{pick.isLive ? ', live' : ''}</p>
-        {#if pick.problem}
-          <p class="problem">{pick.problem}</p>
-        {:else if pick.change}
-          <p class="problem">
-            Was {numbersOf(marketById(pick.marketId)?.kind ?? 'moneyline', pick.change.line, pick.change.price)}
-          </p>
-        {/if}
-      </div>
-      <button class="barButton" aria-label="Take {pick.label} off the slip" onclick={() => remove(pick.key)}>
-        <Icon name="close" />
-      </button>
-      {#if hasSeveralStakes}
-        <div class="own" transition:fold>
-          <label class="stake">
-            <span>Stake</span>
-            <input
-              class="field"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder={String(MIN_STAKE)}
-              value={pick.stake ?? ''}
-              onchange={(event) => setStake(chipsIn(event), pick.key)}
-            />
-          </label>
-          {#if pick.canBoost && view.boostsLeft > 0}
-            <button
-              class={['button toggle', pick.isBoosted && 'on']}
-              aria-pressed={slip.boostOn === pick.key}
-              onclick={() => setBoost(slip.boostOn !== pick.key, pick.key)}
-            >
-              +{BOOST_PERCENT}%
-            </button>
+<div {...view.canParlay ? tabPanel('picks', view.mode) : {}}>
+  <ul class="picks">
+    {#each view.picks as pick (pick.key)}
+      <li animate:reorder out:fold>
+        <div class="words">
+          <p class="pick">{pick.label} <span class="price">{formatPrice(pick.price)}</span></p>
+          <p class="detail">{pick.gameLabel}{pick.isLive ? ', live' : ''}</p>
+          {#if pick.words}<p class="detail">{pick.words}</p>{/if}
+          {#if pick.problem}
+            <p class="problem">{pick.problem}</p>
+          {:else if pick.change}
+            <p class="problem">
+              Was {numbersOf(marketById(pick.marketId)?.kind ?? 'moneyline', pick.change.line, pick.change.price)}
+            </p>
           {/if}
         </div>
-      {/if}
-    </li>
-  {/each}
-</ul>
+        <button class="barButton" aria-label="Take {pick.label} off the slip" onclick={() => remove(pick.key)}>
+          <Icon name="close" />
+        </button>
+        {#if hasSeveralStakes}
+          <div class="own" transition:fold>
+            <label class="stake">
+              <span>Stake</span>
+              <input
+                class="field"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="{MIN_STAKE} or more"
+                value={pick.stake ?? ''}
+                onchange={(event) => setStake(chipsIn(event), pick.key)}
+              />
+            </label>
+            {#if pick.canBoost}
+              <button
+                class={['button toggle', pick.isBoosted && 'on']}
+                aria-pressed={slip.boostOn === pick.key}
+                onclick={() => setBoost(slip.boostOn !== pick.key, pick.key)}
+              >
+                +{BOOST_PERCENT}%
+              </button>
+            {/if}
+          </div>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 
-{#if !hasSeveralStakes}
-  <label class="stake whole" transition:fold>
-    <span>Exact stake</span>
-    <input
-      class="field"
-      id="exactStake"
-      inputmode="numeric"
-      autocomplete="off"
-      placeholder={String(MIN_STAKE)}
-      value={slip.stake ?? ''}
-      onchange={(event) => setStake(chipsIn(event))}
-    />
-  </label>
-{/if}
+  {#if !hasSeveralStakes}
+    <label class="stake whole" transition:fold>
+      <span>Exact stake</span>
+      <input
+        class="field"
+        id="exactStake"
+        inputmode="numeric"
+        autocomplete="off"
+        placeholder="{MIN_STAKE} or more"
+        value={slip.stake ?? ''}
+        onchange={(event) => setStake(chipsIn(event))}
+        {@attach takeFocus}
+      />
+    </label>
+  {/if}
+</div>
 
-<button
-  class={['button toggle wide', slip.isShared && 'on']}
-  id="shareBet"
-  aria-pressed={slip.isShared}
-  onclick={() => setShared(!slip.isShared)}
->
-  {slip.isShared ? 'Everyone will see this bet now' : 'Show this bet to everyone now'}
-</button>
-<p class="detail note">Otherwise it shows once the game starts.</p>
+<div class="share">
+  <Switch
+    id="shareBet"
+    label="Share to the feed"
+    note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
+    isOn={slip.isShared}
+    onchange={setShared}
+  />
+</div>
 <button class="button wide" id="picksDone" onclick={close}>Done</button>
 
 <style>
@@ -167,7 +178,7 @@
   .wide {
     width: 100%;
   }
-  .note {
-    margin: var(--space-2) 0 var(--space-4);
+  .share {
+    margin-bottom: var(--space-5);
   }
 </style>

@@ -27,7 +27,8 @@ import {
 } from 'three';
 import type {SceneContext, SceneFactory} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
-import {BOARD_COLUMNS, boardCells, boardColors, litTeamColor, loadBoardFont, mixed, momentCells} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, boardCells, boardColors, litTeamColor, loadBoardFont, momentCells} from './arenaBoard.ts';
 import type {ArenaView, ScoreMoment, Side} from './arenaBoard.ts';
 import {CAMERA_DISTANCE, endOf, fixturesOf, FLOOR_WIDTH, frameArena, paintFloor, sportOf} from './arenaField.ts';
 import type {Point} from './arenaField.ts';
@@ -318,10 +319,6 @@ export const arenaScene =
       return {surge, zoom: isBig ? surge : surge * 0.3, side: sign};
     }
 
-    // iOS takes a hidden app's GPU memory back; three.js uploads everything again, but nothing would draw it
-    const onRestored = () => context.invalidate();
-    context.canvas.addEventListener('webglcontextrestored', onRestored);
-
     return {
       resize(latest) {
         three.fit(latest);
@@ -374,7 +371,6 @@ export const arenaScene =
       },
       dispose() {
         link.onUpdate = null;
-        context.canvas.removeEventListener('webglcontextrestored', onRestored);
         wall.dispose();
         floorTexture.dispose();
         floorGeometry.dispose();

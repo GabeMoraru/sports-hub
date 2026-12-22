@@ -2,7 +2,8 @@
    and lying in front of the flap wall. One unit is one flap. The camera stands square to the wall and looks down on the
    floor through a shifted lens, so the flaps stay square however low it stands. */
 import type {League} from '../../model/types.ts';
-import {BOARD_COLUMNS, CONTENT_ROWS, mixed} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, CONTENT_ROWS} from './arenaBoard.ts';
 import type {ArenaView} from './arenaBoard.ts';
 import {cssColor} from './colors.ts';
 

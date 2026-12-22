@@ -56,8 +56,8 @@ const INKS: Record<TrophyShape, string> = {
   playoffs: '--color-danger',
   champion: '--color-paper-perforation',
 };
-/** texture pixels per outline unit: enough for a piece held up close */
-const SCALE: Partial<Record<TrophyShape, number>> = {seasonTicket: 1.7};
+/** pixels per outline unit at which pressed edges are softened to 0.3 of the size: the same softness at every size */
+const SOFTENED_AT = 2.8 * 0.3;
 const RIM_WIDTH: Partial<Record<TrophyShape, number>> = {seasonTicket: 7};
 
 const BARE = '#f00';
@@ -160,9 +160,10 @@ export async function loadTrophyFonts() {
   await Promise.all(['normal', 'condensed'].map((stretch) => document.fonts.load(`900 ${stretch} 40px Archivo`)));
 }
 
-export function drawTrophy({shape, finish, words}: TrophyPiece): TrophyArt {
+/** `pixelsWide`: as many as it is shown at, so no memory goes to detail nobody sees */
+export function drawTrophy({shape, finish, words}: TrophyPiece, pixelsWide: number): TrophyArt {
   const {width, height, layers} = OUTLINES[shape];
-  const scale = SCALE[shape] ?? 2.8;
+  const scale = pixelsWide / width;
   const {canvas: inkCanvas, context: ink} = sheet(width, height, scale);
   const {canvas: maskCanvas, context: mask} = sheet(width, height, scale);
   const metal = cssColor(`--color-foil-${finish}`);
@@ -227,14 +228,14 @@ export function drawTrophy({shape, finish, words}: TrophyPiece): TrophyArt {
       context.fillText(word, stamp.x, stamp.y);
     }
   });
-  pressEdges(maskCanvas, mask);
+  pressEdges(maskCanvas, mask, Math.min(1, SOFTENED_AT / scale));
   return {ink: inkCanvas, mask: maskCanvas};
 }
 
 /** blue = the bare metal softened, so the shader can round its edges like pressed foil */
-function pressEdges(canvas: HTMLCanvasElement, mask: CanvasRenderingContext2D) {
+function pressEdges(canvas: HTMLCanvasElement, mask: CanvasRenderingContext2D, softness: number) {
   const {width, height} = canvas;
-  const soft = sheet(width, height, 0.3);
+  const soft = sheet(width, height, softness);
   soft.context.imageSmoothingQuality = 'high';
   soft.context.drawImage(canvas, 0, 0, width, height);
   const back = sheet(width, height, 1);

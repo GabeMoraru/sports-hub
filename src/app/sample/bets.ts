@@ -1,8 +1,10 @@
 /* The sample's bets: open and settled, of every status, at the sample world's prices. */
 import {gameLabel, selectionLabel} from '../../model/labels.ts';
+import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {BOOST_PERCENT, payoutOf} from '../../model/odds.ts';
+import {ledgerFor} from '../../model/settlement.ts';
 import type {Bet, BetLeg, BetStatus, LegResult, SelectionSide} from '../../model/types.ts';
-import {ME, idOf} from './people.ts';
+import {betIdOf, idOf, ME} from './people.ts';
 import {MINUTE} from './world.ts';
 import type {SampleWorld} from './world.ts';
 
@@ -60,7 +62,7 @@ export function sampleBet(
   const boostPercent = boost ? BOOST_PERCENT : 0;
   const isSettled = ['won', 'lost', 'push', 'void', 'rejected'].includes(status);
   return {
-    id: `${memberId}.${name}`,
+    id: betIdOf(memberId, name),
     memberId,
     weekId: WEEK_ID,
     legs,
@@ -83,6 +85,12 @@ export function sampleBet(
     acceptedAt: status === 'pending' || status === 'rejected' ? null : now - placedAgo,
     settledAt: isSettled ? now - settledAgo : null,
   };
+}
+
+/** what a member's bets have left them this week, by the same ledger the server keeps */
+export function chipsAfter(bets: readonly Bet[], memberId: string): number {
+  const own = bets.filter((bet) => bet.memberId === memberId && bet.weekId === WEEK_ID);
+  return own.flatMap((bet) => ledgerFor(bet, [], 0)).reduce((sum, {chips}) => sum + chips, WEEKLY_BANKROLL);
 }
 
 export function myBets(world: SampleWorld, now: number): Bet[] {
@@ -122,7 +130,7 @@ export function otherBets(world: SampleWorld, now: number): Bet[] {
     bet('ChalkWitch', [['nfl-buf-kc:moneyline', 'away']], 100, 'open', {placedAgo: 4 * HOUR}),
     bet('Underdog_Deluxe1', [['nfl-buf-kc:playerProp:micah-stroud:rushingYards:68.5', 'under']], 60, 'open'),
     bet('Underdog_Deluxe1', [['ncaaf-ore-osu:spread', 'home']], 200, 'open'),
-    bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 420, 'open', {allIn: true, shared: true}),
+    bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 1000, 'open', {allIn: true, shared: true}),
     bet(
       'moose',
       [

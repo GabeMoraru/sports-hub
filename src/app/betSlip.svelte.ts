@@ -3,7 +3,7 @@
    when it moved, `problem` when suspended or closed, to-win amounts, `message` (one sentence, or null) and `canPlace`.
      setStake(chips, key?)   the slip's stake; with a pick's key, that single's own
      setMode('singles' | 'parlay'), setBoost(on, key?), setAllIn(on), setShared(on), removePick(key), clearSlip()
-     acceptChanges()         agrees to the new numbers (then Place again)
+     acceptChanges()         agrees to the new numbers (then Place again); declineChanges() takes those picks off
      placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
                              'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
      answerOffer(accept)     a live bet held on a worse price (phase 'oddsChanged', ticket has a betId)
@@ -11,13 +11,14 @@
    After 'accepted', the next change to the slip starts a new one; call clearSlip() when the confirmation closes. */
 import {haptic} from '../kit/haptics.ts';
 import {addReloadGuard} from '../kit/update.ts';
-import {canFade, oppositeSelection} from '../model/betting.ts';
+import {betIdOf, canFade, oppositeSelection} from '../model/betting.ts';
+import {serverNow} from './clock.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {CallError} from './hubSource.ts';
 import {hub, loadedSource, marketById} from './hub.svelte.ts';
 import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
-import {currentNumbers, inputFor, unitsOf, viewOf} from './slipView.ts';
+import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
 
 export type {PickView, Slip, SlipPhase, SlipPick, SlipView, Ticket, TicketPhase} from './slipTypes.ts';
 
@@ -34,12 +35,19 @@ const emptySlip = (): Slip => ({
 });
 
 export const slip: Slip = $state(emptySlip());
-/** request ids by what was sent: a retry after a lost connection can't place a second bet */
-const requestIds: Record<string, string> = {};
+/** Bets sent and not yet known to be placed: request ids by the picks they are on, and only by those, so a retry is the
+    same bet though its price or stake moved meanwhile. One is dropped when its bet is seen, never on a refusal: an earlier
+    try may still be on its way, and a refused bet is kept nowhere, so its id is free to use again. */
+const awaited: Record<string, string> = $state({});
+const picksOf = (unit: Unit) =>
+  unit.picks
+    .map((pick) => pick.key)
+    .sort()
+    .join('+');
 
 addReloadGuard(() => slip.picks.length > 0);
 
-const context = () => ({hub, marketById, now: Date.now()});
+const context = () => ({hub, marketById, now: serverNow()});
 export const slipView = (): SlipView => viewOf(slip, context());
 export const isOnSlip = (marketId: string, side: SelectionSide) =>
   slip.picks.some((pick) => pick.key === `${marketId}:${side}`);
@@ -153,6 +161,11 @@ export function acceptChanges() {
   }
 }
 
+/** no to the new numbers: the picks they are on leave the slip */
+export function declineChanges() {
+  for (const {key, change} of slipView().picks) if (change?.needsAccept) removePick(key);
+}
+
 /** the same pick today: a pregame line that has gone live is found under its live market */
 function marketForLeg(leg: BetLeg): Market | null {
   const pregame = leg.marketId.replace(/:live$/, '');
@@ -204,9 +217,48 @@ const ticketFor = (key: string, bet: Bet): Ticket => ({
         ? 'rejected'
         : 'accepted',
   code: bet.status === 'rejected' ? 'marketSuspended' : null,
+  placedAt: bet.placedAt,
 });
 
-/** follows held live bets to their answer (the server writes it on the bet) */
+/** singles that went through leave the slip once the rest need another look */
+function dropPlaced() {
+  const isPlaced = ({phase}: Ticket) => phase === 'accepted' || phase === 'pending';
+  if (slip.tickets.every(isPlaced)) return;
+  const placed = slip.tickets.filter(isPlaced).map((ticket) => ticket.key);
+  slip.picks = slip.picks.filter((pick) => !placed.includes(pick.key));
+}
+
+/** the bet is placed: the slip shows the one the server has, which a first try may have sent with another stake */
+function showPlaced(unit: Unit, bet: Bet) {
+  delete awaited[picksOf(unit)];
+  if (unit.stake !== bet.stake) {
+    if (unit.key === 'parlay') slip.stake = bet.stake;
+    else unit.picks[0].stake = bet.stake;
+  }
+  setTicket(ticketFor(unit.key, bet));
+}
+
+/** a bet whose answer was lost turned up among mine: it is not offered again */
+function settleAwaited(bets: readonly Bet[]) {
+  if (!hub.memberId || slip.tickets.some((ticket) => ticket.phase === 'placing')) return;
+  for (const [picks, requestId] of Object.entries(awaited)) {
+    const betId = betIdOf(hub.memberId, requestId);
+    const bet = bets.find((one) => one.id === betId);
+    if (!bet) continue;
+    const unit = unitsOf(slip).find((one) => picksOf(one) === picks);
+    if (!unit) delete awaited[picks];
+    else if (slip.tickets.length || unitsOf(slip).length === 1) {
+      showPlaced(unit, bet);
+      dropPlaced();
+    } else {
+      // changed since: the rest of the slip is still being written
+      delete awaited[picks];
+      removePick(unit.key);
+    }
+  }
+}
+
+/** follows sent bets to their answer (the server writes it on the bet) */
 $effect.root(() => {
   // an All In stays all of it when another bet settles meanwhile, also after being refused for the old amount
   $effect(() => {
@@ -217,11 +269,13 @@ $effect.root(() => {
   });
   $effect(() => {
     for (const ticket of slip.tickets) {
-      if (ticket.phase !== 'pending' || !ticket.betId) continue;
+      if (!ticket.betId || (ticket.phase !== 'pending' && ticket.phase !== 'oddsChanged')) continue;
       const bet = hub.myBets?.find((one) => one.id === ticket.betId);
-      if (bet && bet.status !== 'pending') setTicket(ticketFor(ticket.key, bet));
+      if (bet && bet.status !== ticket.phase && bet.placedAt >= (ticket.placedAt ?? 0))
+        setTicket(ticketFor(ticket.key, bet));
     }
   });
+  $effect(() => settleAwaited(hub.myBets ?? []));
 });
 
 export async function placeSlip() {
@@ -229,33 +283,29 @@ export async function placeSlip() {
   haptic();
   const now = context();
   const sends = unitsOf(slip).map((unit) => {
-    const input = inputFor(slip, unit, '', now);
-    const content = JSON.stringify(input);
-    input.requestId = requestIds[content] ??= crypto.randomUUID();
-    return {unit, input, content};
+    const requestId = (awaited[picksOf(unit)] ??= crypto.randomUUID());
+    return {unit, input: inputFor(slip, unit, requestId, now)};
   });
   slip.tickets = sends.map(({unit}) => ({key: unit.key, phase: 'placing', betId: null, code: null}));
   const source = await loadedSource();
-  for (const {unit, input, content} of sends) {
+  let isCutOff = false;
+  for (const {unit, input} of sends) {
     try {
-      const bet = await source.placeBet(input);
-      delete requestIds[content];
-      setTicket(ticketFor(unit.key, bet));
+      // the rest would only wait as long for the same silence
+      if (isCutOff) throw new CallError('offline');
+      showPlaced(unit, await source.placeBet(input));
     } catch (error) {
-      const {code, legs} = error instanceof CallError ? error : new CallError('unknown', error);
-      if (code !== 'offline') delete requestIds[content];
+      const {code, legs} = error instanceof CallError ? error : new CallError('unknown', {cause: error});
+      isCutOff ||= code === 'offline';
       if (!(error instanceof CallError)) console.error('Placing a bet failed', error);
       for (const change of legs) {
         const pick = slip.picks.find((one) => one.key === `${change.marketId}:${change.side}`);
-        if (pick) pick.offered = {line: change.line, price: change.price, seenAt: Date.now()};
+        if (pick) pick.offered = {line: change.line, price: change.price, seenAt: serverNow()};
       }
       setTicket({key: unit.key, betId: null, phase: code === 'oddsChanged' ? 'oddsChanged' : 'rejected', code});
     }
   }
-  // singles that went through leave the slip once the rest need another look
-  const done = slip.tickets.filter((ticket) => ticket.phase === 'accepted' || ticket.phase === 'pending');
-  if (done.length && done.length < slip.tickets.length)
-    slip.picks = slip.picks.filter((pick) => !done.some((ticket) => ticket.key === pick.key));
+  dropPlaced();
 }
 
 export async function answerOffer(accept: boolean) {

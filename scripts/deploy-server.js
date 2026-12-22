@@ -11,8 +11,14 @@ const TOPIC = 'billing-alerts';
 const BUDGET = 'Sports Hub limit';
 /** the same number as DISCONNECT_AT_DOLLARS in functions/src/billing.ts */
 const BUDGET_AMOUNT = 5;
+/** Google's own hard caps, one for each name it bills functions under. They count the free allowance as spent (up to
+    about $6), and pausing the functions also stops the kill switches: high enough that those always act first. */
+const SPEND_CAP_AMOUNT = 15;
+const SPEND_CAPS = {'Cloud Run': '152E-C115-5142', 'Cloud Run functions': '29E7-DA93-CA13'};
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+/** said again at the end, where they are not scrolled away */
+const warnings = [];
 const step = (text) => console.log('\n== ' + text);
 function run(command, args, {isQuiet = false} = {}) {
   return execFileSync(command, args, {
@@ -41,8 +47,8 @@ step('The Google services it uses');
 const services =
   'cloudfunctions run cloudbuild artifactregistry eventarc pubsub cloudscheduler secretmanager firestore ' +
   'firebasedatabase firebaserules firebasehosting identitytoolkit cloudbilling billingbudgets cloudresourcemanager ' +
-  // makes the account the functions run as
-  'compute';
+  // the account the functions run as, the usage counts, the log filter
+  'compute monitoring logging';
 gcloud('services', 'enable', ...services.split(' ').map((name) => name + '.googleapis.com'));
 
 step('The databases');
@@ -101,13 +107,14 @@ run('npm', ['run', 'build']);
 step('The billing limit');
 if (!has('pubsub', 'topics', 'describe', TOPIC)) gcloud('pubsub', 'topics', 'create', TOPIC);
 const serviceAccount = `serviceAccount:${projectNumber}-compute@developer.gserviceaccount.com`;
-// what the functions run as: the last two let the kill switch see and cut the billing
+// what the functions run as: the last three let the kill switches read the usage, and see and cut the billing
 for (const role of [
   'datastore.user',
   'firebasedatabase.admin',
   'eventarc.eventReceiver',
   'run.invoker',
   'cloudbuild.builds.builder',
+  'monitoring.viewer',
   'browser',
   'billing.projectManager',
 ])
@@ -138,6 +145,54 @@ if (!budgets.split('\n').includes(BUDGET))
     '--threshold-rule=percent=1.0',
     `--notifications-rule-pubsub-topic=projects/${PROJECT}/topics/${TOPIC}`,
   );
+for (const [service, id] of Object.entries(SPEND_CAPS)) {
+  const displayName = `${BUDGET}: ${service} cap`;
+  if (budgets.split('\n').includes(displayName)) continue;
+  // gcloud has no words for a spend cap yet. https://docs.cloud.google.com/billing/docs/how-to/budget-api-spend-cap
+  const created = await fetch(`https://billingbudgets.googleapis.com/v1/billingAccounts/${billingAccount}/budgets`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      displayName,
+      budgetFilter: {
+        projects: ['projects/' + PROJECT],
+        services: ['services/' + id],
+        creditTypesTreatment: 'EXCLUDE_ALL_CREDITS',
+        calendarPeriod: 'MONTH',
+      },
+      amount: {specifiedAmount: {units: String(SPEND_CAP_AMOUNT)}},
+      thresholdRules: [{thresholdPercent: 0.5}, {thresholdPercent: 0.8}, {thresholdPercent: 1}],
+      notificationsRule: {enableProjectLevelRecipients: true},
+      spendCap: {inputState: 'CONFIGURED'},
+    }),
+  });
+  // the usage breaker and the budget above are the limit; this only backs them up, so without it the app still goes out
+  if (!created.ok) warnings.push(`Google refused its extra spend cap on ${service}: ` + (await created.text()));
+}
+
+step('The log filter');
+// A stranger's call writes about 1.5 KB of log, and calls Google turns away at the door write too: at $0.50 a GB a flood
+// of them would cost more than the calls. What the function itself reports as an error is still kept.
+const isServer = 'resource.type="cloud_run_revision"';
+const isCall = 'resource.labels.service_name="call"';
+const refusals = [
+  'labels."firebase-log-type"="callable-request-verification"',
+  ...['Request has', 'Request body', 'Request is missing body', 'Invalid request', 'Failed to validate'].flatMap(
+    (start) => [`textPayload=~"^${start}"`, `jsonPayload.message=~"^${start}"`],
+  ),
+];
+const exclusions = {
+  'requests-from-outside': `${isServer} AND log_id("run.googleapis.com/requests") AND (${isCall} OR httpRequest.status=(401 OR 403 OR 429))`,
+  'refused-calls': `${isServer} AND ${isCall} AND (${refusals.join(' OR ')})`,
+};
+const knownExclusions = ask('logging', 'sinks', 'describe', '_Default', '--format=value(exclusions[].name)').split(
+  /[;,\s]+/,
+);
+for (const [name, filter] of Object.entries(exclusions)) {
+  const flag = knownExclusions.includes(name) ? '--update-exclusion' : '--add-exclusion';
+  // ^|^ makes the separator a bar, so that a filter may hold commas
+  gcloud('logging', 'sinks', 'update', '_Default', `${flag}=^|^name=${name}|filter=${filter}`);
+}
 
 step('Deploying');
 const deploy = () =>
@@ -159,4 +214,5 @@ if (!deploy()) {
   await new Promise((resolve) => setTimeout(resolve, 120_000));
   if (!deploy()) throw new Error('The deploy failed: send Claude the lines above');
 }
+for (const warning of warnings) console.log('\nSend this to Claude (the $5 limit itself is on): ' + warning);
 console.log(`\nDone: https://${PROJECT}.web.app`);

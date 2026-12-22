@@ -1,4 +1,5 @@
 /* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {MemberHistory} from '../model/honours.ts';
 import type {
   Bet,
   FeedItem,
@@ -19,6 +20,7 @@ export interface HubState {
   isOffline: boolean;
   isStale: boolean;
   isSample: boolean;
+  /** the newest moment the server read the prices on the boards */
   updatedAt: number | null;
   memberId: string | null;
   members: Member[] | null;
@@ -30,6 +32,8 @@ export interface HubState {
   games: Record<string, Game>;
   props: Record<string, Market[]>;
   liveMarkets: Record<string, Market[]>;
+  /** live games whose prices have stopped coming, by id: nobody can bet them (marketsOfGame) */
+  quietLive: Record<string, boolean>;
   /** by game, then by player: the numbers so far of those bet on; read through statsOf */
   livePlayers: Record<string, Record<string, PlayerStats>>;
   myBets: Bet[] | null;
@@ -38,6 +42,8 @@ export interface HubState {
   bracket: PlayoffMatch[] | null;
   headToHead: HeadToHead[] | null;
   feed: FeedItem[] | null;
+  /** by member, while `showHistory` asks for it; missing while it loads */
+  history: Record<string, MemberHistory | null>;
 }
 
 export const emptyHub = () => ({
@@ -54,6 +60,7 @@ export const emptyHub = () => ({
   games: {},
   props: {},
   liveMarkets: {},
+  quietLive: {},
   livePlayers: {},
   myBets: null,
   otherBets: null,
@@ -61,4 +68,5 @@ export const emptyHub = () => ({
   bracket: null,
   headToHead: null,
   feed: null,
+  history: {},
 });

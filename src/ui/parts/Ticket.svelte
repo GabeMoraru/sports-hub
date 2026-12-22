@@ -1,14 +1,25 @@
 <!-- A bet, printed on canary stock: pick and price, then stake and what it pays under the perforation. Its state shows on
      the paper itself: won is stamped and has its corner torn off (paid), lost is punched, torn through and gray, push
      and void are stamped. Moving to a state plays it; `isRevealed` plays the state it first shows with. It is as wide as
-     its parent and 234 px tall. Stamps stay below the perforation: ink may cross a figure, never the pick. -->
+     its parent and 234 px tall. `onstake`: the stake is a button that asks for an exact one. Stamps stay below the perforation: ink may cross a figure, never the pick. -->
 <script lang="ts">
   import {arrive, reducedMotion, REDUCED_FADE_MS} from '../../kit/motion.ts';
+  import Icon from './Icon.svelte';
   import Paper from './Paper.svelte';
   import {reprint} from './reprint.ts';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
 
-  let {print, isRevealed = false}: {print: TicketPrint; isRevealed?: boolean} = $props();
+  let {
+    print,
+    isRevealed = false,
+    onstake,
+    isStakeLocked = false,
+  }: {
+    print: TicketPrint;
+    isRevealed?: boolean;
+    /** makes the stake a control */ onstake?: () => void;
+    isStakeLocked?: boolean;
+  } = $props();
 
   const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
   const stamp = $derived(print.stamp ?? STAMPS[print.state]);
@@ -61,11 +72,20 @@
   </span>
   <span class="perforation"></span>
   <span class={['figures', longestFigure > 5 && 'long']}>
-    <span class="figure">
-      <span class="name">Stake</span><strong {@attach reprint(print.stake)}>
+    <svelte:element
+      this={onstake ? 'button' : 'span'}
+      class="figure"
+      role={onstake ? 'button' : undefined}
+      aria-label={onstake ? `Stake ${print.stake.toLocaleString('en-US')}, type an exact stake` : undefined}
+      disabled={onstake ? isStakeLocked : undefined}
+      onclick={onstake}
+    >
+      <span class="name">
+        Stake{#if onstake}<Icon name="pencil" />{/if}
+      </span><strong {@attach reprint(print.stake)}>
         {print.stake.toLocaleString('en-US')}
       </strong>
-    </span>
+    </svelte:element>
     <span class="figure">
       <span class="name">{print.figureLabel}</span><strong {@attach reprint(print.figure)}>
         {print.figure.toLocaleString('en-US')}
@@ -214,6 +234,27 @@
     font: var(--font-callout);
     font-weight: 600;
     color: var(--color-paper-ink-soft);
+  }
+  button.figure {
+    min-width: var(--tap-min);
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .figure:disabled :global(svg) {
+    opacity: 0;
+  }
+  button.figure:active {
+    opacity: 0.6;
+  }
+  .figure .name :global(svg) {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    margin-left: 5px;
+    transition: opacity var(--duration-fast) var(--ease-out);
+    vertical-align: -2px;
   }
   .figure + .figure {
     text-align: right;

@@ -3,14 +3,19 @@
 // seed: uid = signed in (null: signed out), docs = {path: data}, values = {path: realtime value}.
 // In the page: standIn.set(path, data) changes a document, standIn.setValue(path, value) a realtime value, standIn.calls lists callable requests,
 // standIn.present lists the realtime paths held, sessionStorage 'standInOffline' = '1' makes the next launch hear
-// nothing back. standIn.answers[name] = (input) => result, or {throw: {...error fields}}, answers a callable.
+// nothing back. standIn.fromCache = true: documents come from this device's copy (seed.fromCache: from the start), and
+// standIn.tellAgain() says everything once more. standIn.fail(path, code) ends every watch of a path with an error;
+// standIn.watching(path) counts the ones running. seed.clockOffset: the server's clock less the phone's, in ms.
+// standIn.answers[name] = (input) => result, or {throw: {...error fields}}, answers a callable; a promise
+// answers when it settles.
 export default function fakeData(seed = {}) {
   const docs = structuredClone(seed.docs ?? {});
   const watchers = new Set();
   const silent = () => sessionStorage.getItem('standInOffline') === '1';
   const later = (run) => setTimeout(run, 5);
-  const listen = (tell) => {
-    const watcher = () => !silent() && tell();
+  const listen = (path, tell, fail) => {
+    const watcher = () => !silent() && watchers.has(watcher) && tell();
+    Object.assign(watcher, {path, fail});
     watchers.add(watcher);
     later(watcher);
     return () => watchers.delete(watcher);
@@ -20,6 +25,15 @@ export default function fakeData(seed = {}) {
   const answers = {};
   const values = structuredClone(seed.values ?? {});
   window.standIn = {
+    fromCache: !!seed.fromCache,
+    tellAgain: () => watchers.forEach((watcher) => later(watcher)),
+    watching: (path) => [...watchers].filter((watcher) => watcher.path === path).length,
+    fail(path, code) {
+      for (const watcher of [...watchers].filter((one) => one.path === path)) {
+        watchers.delete(watcher);
+        watcher.fail(Object.assign(new Error(code), {code}));
+      }
+    },
     setValue(path, value) {
       values[path] = value;
       watchers.forEach((watcher) => later(watcher));
@@ -38,19 +52,24 @@ export default function fakeData(seed = {}) {
       later(() => callback(seed.uid ? {uid: seed.uid, displayName: '', photoUrl: ''} : null));
       return () => {};
     },
-    watchDocument: (path, next) => listen(() => next(structuredClone(docs[path] ?? null), false)),
-    watchQuery(collectionPath, {where = [], orderBy, limit}, next) {
-      return listen(() => {
-        let found = Object.entries(docs)
-          .filter(([path]) => path.slice(0, path.lastIndexOf('/')) === collectionPath)
-          .map(([path, data]) => ({id: path.split('/').pop(), data: structuredClone(data)}))
-          .filter(({data}) => where.every(([field, , value]) => data[field] === value));
-        if (orderBy) {
-          const [field, direction] = orderBy;
-          found.sort((a, b) => (a.data[field] - b.data[field]) * (direction === 'desc' ? -1 : 1));
-        }
-        next(found.slice(0, limit ?? found.length), false);
-      });
+    watchDocument: (path, next, fail) =>
+      listen(path, () => next(structuredClone(docs[path] ?? null), window.standIn.fromCache), fail),
+    watchQuery(collectionPath, {where = [], orderBy, limit}, next, fail) {
+      return listen(
+        collectionPath,
+        () => {
+          let found = Object.entries(docs)
+            .filter(([path]) => path.slice(0, path.lastIndexOf('/')) === collectionPath)
+            .map(([path, data]) => ({id: path.split('/').pop(), data: structuredClone(data)}))
+            .filter(({data}) => where.every(([field, , value]) => data[field] === value));
+          if (orderBy) {
+            const [field, direction] = orderBy;
+            found.sort((a, b) => (a.data[field] - b.data[field]) * (direction === 'desc' ? -1 : 1));
+          }
+          next(found.slice(0, limit ?? found.length), window.standIn.fromCache);
+        },
+        fail,
+      );
     },
     async call(name, input) {
       calls.push({name, input});
@@ -58,7 +77,11 @@ export default function fakeData(seed = {}) {
       if (answer?.throw) throw Object.assign(new Error(name), answer.throw);
       return answer;
     },
-    watchValue: (path, next) => listen(() => next(structuredClone(values[path] ?? null))),
+    watchValue: (path, next, fail) => listen(path, () => next(structuredClone(values[path] ?? null)), fail),
+    watchClock(next) {
+      later(() => next(seed.clockOffset ?? 0));
+      return () => {};
+    },
     setWhileConnected(path) {
       present.add(path);
       return () => present.delete(path);

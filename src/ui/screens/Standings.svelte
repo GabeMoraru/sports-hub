@@ -1,11 +1,12 @@
-<!-- Standings: this week's table (live, by what may be seen) and the season's, with the playoff line. When betting closes,
-     everyone's bankroll turns over at once and the places follow: the week's one shared reveal, watched once. -->
+<!-- Standings: this week's table (live, by what may be seen) and the season's, with the playoff cutoff. When betting closes,
+     everyone's profit turns over at once and the places follow: the week's one shared reveal, watched once. -->
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
   import {
     areBankrollsWaiting,
     isBettingClosed,
     markBankrollsWatched,
+    profitIn,
     standingsView,
     weekRows,
   } from '../../app/table.svelte.ts';
@@ -22,7 +23,7 @@
   import WeekPlace from '../parts/table/WeekPlace.svelte';
   import WeekTable from '../parts/table/WeekTable.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {openScoring} from '../sheets/index.ts';
 
   /** a breath with the blank flaps, the flaps turning, and a beat to read them before the places follow */
@@ -57,10 +58,10 @@
   const rows = $derived(weekRows(isClosed));
   const table = $derived(seasonTable(hub.standings ?? []));
   const isLoading = $derived(hub.week === undefined || !hub.members || !hub.standings);
-  const chipsOf = (memberId: string) => {
-    if (memberId === hub.memberId) return hub.chips;
-    return isClosed || areTurned ? (hub.bankrolls[memberId] ?? null) : null;
-  };
+  // the middle of the reveal: the flaps have turned, the places not yet
+  const turnedRows = $derived(isClosed ? rows : weekRows());
+  const profitOf = (memberId: string) =>
+    memberId === hub.memberId || isClosed || areTurned ? profitIn(turnedRows, memberId) : null;
   const enter = (panel: HTMLElement) => {
     arrive(panel, [{opacity: 0, transform: 'translateY(8px)'}, {}], DURATION.base);
   };
@@ -68,13 +69,14 @@
 
 <TabScreen tab="standings" title="Standings">
   {#snippet actions()}
-    <button class="barButton" aria-label="How the table works" onclick={openScoring}><Icon name="help" /></button>
+    <button class="barButton" aria-label="How the season works" onclick={openScoring}><Icon name="help" /></button>
   {/snippet}
   {#if hub.week === null}
     <EmptyState title="The season hasn’t started" text="The table opens with the first week." />
   {:else}
     <TabStrip
       label="Standings"
+      panel="table"
       options={[
         ['week', 'This week'],
         ['season', 'Season'],
@@ -83,14 +85,14 @@
       onchange={(tab) => (standingsView.tab = tab)}
     />
     {#if isLoading}
-      <TableSkeleton />
+      <div {...tabPanel('table', standingsView.tab)}><TableSkeleton /></div>
     {:else}
       {#key standingsView.tab}
-        <div {@attach enter}>
+        <div {...tabPanel('table', standingsView.tab)} {@attach enter}>
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
             {#if hub.week?.stage === 'playoffs'}<BracketLink />{/if}
-            <WeekTable {rows} {chipsOf} {isClosed} />
+            <WeekTable {rows} {profitOf} {isClosed} />
           {:else}
             <SeasonPlace {table} />
             <BracketLink />

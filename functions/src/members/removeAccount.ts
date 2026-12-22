@@ -32,6 +32,7 @@ export async function removeAccount(server: Server, auth: Pick<Auth, 'deleteUser
     ...(await Promise.all(own)).flatMap(({docs}) => docs.map(({ref}) => ref)),
     ...weeks.docs.map(({ref}) => ref.collection('bankrolls').doc(memberId)),
     ...(await firestore.collection(`users/${memberId}/docs`).listDocuments()),
+    firestore.doc('history/' + memberId),
     serverNote(server, 'username-' + memberId),
   ];
   await writeInBatches(

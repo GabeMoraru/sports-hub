@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
 import {canPost, feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
-import {areOpposite} from '../src/model/limits.ts';
+import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
 import * as settlement from '../src/model/settlement.ts';
@@ -178,6 +178,47 @@ const lostAll = {...homeBet, stake: 1000, isAllIn: true, status: 'lost'};
 same(codeOf(one(spread, 'home'), {bankroll: 0, weekBets: [{...lostAll, status: 'open'}]}), 'notEnoughChips');
 const practice = mustBet(one(spread, 'away'), {...base, bankroll: 10, weekBets: [lostAll]});
 same([practice.isPractice, ledgerFor(practice, [], NOW)], [true, []]);
+// the room left on a game is what the rules would still take, to the chip
+{
+  const none = [];
+  same([roomOnGame(none, 'g1', false), roomOnGame(none, 'g1', true)], [250, 100]);
+  const first = mustBet(one(spread, 'home', {stake: 150}), base);
+  const more = {...base, weekBets: [first]};
+  const left = roomOnGame([first], first.legs[0].gameId, false);
+  same(left, 100);
+  same(decideBet(one(spread, 'home', {stake: left}), more).ok, true);
+  same(decideBet(one(spread, 'home', {stake: left + 1}), more).code, 'gameLimit');
+}
+
+// the week's boosted game takes one boost more than the three, used first and only there
+{
+  const boostedWeek = {...WEEK, boostedGameId: g1.id};
+  const elsewhere = makeGame('elsewhere');
+  const away = makeMarket('elsewhere', 'spread', -3.5, {home: -110, away: -110});
+  const boost = (market) => one(market, 'home', {useBoost: true, stake: 50});
+  const place = (weekBets, market, week = boostedWeek) =>
+    decideBet(boost(market), makeContext({week, weekBets, games: [g1, elsewhere], markets: [spread, away]}));
+  const fill = (...markets) =>
+    markets.reduce((bets, market) => {
+      const decision = place(bets, market);
+      assert.ok(decision.ok, decision.code);
+      return [...bets, decision.bet];
+    }, []);
+  const threeAway = fill(away, away, away);
+  same(place(threeAway, away).code, 'noBoostsLeft', 'three on any game');
+  assert.ok(place(threeAway, spread).ok, 'and the extra one on the boosted game');
+  same(place(threeAway, spread, WEEK).code, 'noBoostsLeft', 'no boosted game, no extra');
+  same(place(fill(away, away, away, spread), spread).code, 'noBoostsLeft', 'only one extra');
+  same(place(fill(spread, away, away, away), away).code, 'noBoostsLeft', 'the order does not matter');
+  const four = fill(spread, spread, spread, spread);
+  same([boostsLeft(four, g1.id), isGameBoostLeft(four, g1.id)], [0, false]);
+  const called = four.map((bet) => ({...bet, status: 'void'}));
+  same([boostsLeft(called, g1.id), isGameBoostLeft(called, g1.id)], [3, true], 'a void gives it back');
+  same(boostsLeftOn('elsewhere', [], g1.id), 3);
+  same(boostsLeftOn(g1.id, [], g1.id), 4);
+  // everything else about a boost stays: singles, +200 or shorter
+  same(decideBet(one(other, 'home', {useBoost: true}), {...base, week: boostedWeek}).code, 'noBoostsLeft');
+}
 same(codeOf(one(spread, 'home', {useBoost: true}), {bankroll: 0, weekBets: [lostAll]}), 'noBoostsLeft');
 
 // tails and fades

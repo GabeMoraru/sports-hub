@@ -4,20 +4,24 @@
   import {haptic} from '../../kit/haptics.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {rise} from '../../kit/transitions.ts';
-  import {holdEndsAt} from '../../model/liveHold.ts';
+  import {betInWords} from '../../model/betWords.ts';
+  import {BOOST_STAKE_LIMIT} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import HeldBet from '../parts/HeldBet.svelte';
+  import {heldStateOf} from '../parts/heldBets.ts';
   import Icon from '../parts/Icon.svelte';
-  import HoldClock from '../parts/mine/HoldClock.svelte';
   import LegLine from '../parts/mine/LegLine.svelte';
-  import OddsOffer from '../parts/mine/OddsOffer.svelte';
   import Ticket from '../parts/Ticket.svelte';
+  import {createTicker} from '../parts/ticker.svelte.ts';
   import {printOfBet} from '../parts/ticketPrint.ts';
 
   let {betId}: SheetProps & {betId: string} = $props();
   const bet = $derived(hub.myBets?.find((one) => one.id === betId) ?? null);
   const isParlay = $derived((bet?.legs.length ?? 0) > 1);
   const canShare = $derived(!!bet && bet.status === 'open' && !bet.isPractice && !bet.isShared);
-  const endsAt = $derived(bet ? holdEndsAt(bet) : 0);
+  const ticker = createTicker(1000);
+  const isHeld = $derived(bet?.status === 'pending' || bet?.status === 'oddsChanged');
+  const heldState = $derived(bet && isHeld ? heldStateOf(bet, false, ticker.now) : null);
 
   const moment = (at: number) =>
     new Date(at).toLocaleString([], {
@@ -33,7 +37,10 @@
           ['Placed', moment(bet.placedAt)],
           bet.settledAt && ['Settled', moment(bet.settledAt)],
           bet.isAllIn && ['All In', 'Every chip you had'],
-          bet.boostPercent > 0 && ['Boost', `${bet.boostPercent}% more profit on the first 100 chips`],
+          bet.boostPercent > 0 && [
+            'Boost',
+            `${bet.boostPercent}% added to winnings on the first ${BOOST_STAKE_LIMIT} chips`,
+          ],
           bet.isPractice && ['Practice', 'Tracked, never counted'],
           bet.status === 'rejected' && ['Not placed', 'The line closed while you waited. Your stake came back.'],
         ].filter((fact): fact is string[] => Array.isArray(fact))
@@ -57,16 +64,11 @@
 
 {#if bet}
   <div class="ticketSheet">
-    <Ticket print={printOfBet(bet)} />
-    {#if bet.status === 'pending'}
-      <HoldClock
-        {endsAt}
-        lasts={Math.max(1, endsAt - bet.placedAt)}
-        label="Waiting on the book"
-        overLabel="Checking the latest price"
-      />
-    {:else if bet.status === 'oddsChanged'}
-      <OddsOffer {bet} />
+    {#if heldState}
+      <HeldBet {bet} state={heldState} now={ticker.now} />
+    {:else}
+      <Ticket print={printOfBet(bet)} />
+      {#if bet.status === 'open'}<p class="needs">{betInWords(bet.legs)}</p>{/if}
     {/if}
     <div class="legs">
       {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} withPrice={isParlay} />{/each}
@@ -95,6 +97,10 @@
   .ticketSheet {
     display: grid;
     gap: var(--space-4);
+  }
+  .needs {
+    font: var(--font-callout);
+    text-wrap: pretty;
   }
   .legs {
     margin-block: calc(var(--space-2) * -1);

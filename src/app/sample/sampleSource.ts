@@ -21,6 +21,7 @@ const TICK_MS = 2500;
 const CALL_MS = 400;
 /** the sample's live hold, shorter than the real one */
 const HOLD_MS = 6000;
+const NAME_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function createSampleSource(parameters: URLSearchParams): HubSource {
   const asked = parameters.get('scenario') as Scenario;
@@ -124,6 +125,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       afterPaced(CALL_MS, () => (state.session.isOffline ? reject(new CallError('offline')) : resolve())),
     );
 
+  let nameChangedAt: number | null = null;
   const me = () => state.members.find((one) => one.id === ME);
   function claim(username: string) {
     const problem = usernameProblem(username);
@@ -177,7 +179,9 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       ),
     watchSeason: (seasonId, next) =>
       watch(() => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}), next),
+    watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
+    watchClock: () => () => {},
     watching: () => () => {},
     openGame: async () => {},
 
@@ -201,7 +205,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
           const selection = world.markets.get(marketId)?.selections.find((one) => one.side === side);
           return selection ? [{marketId, side, line: selection.line, price: selection.price}] : [];
         });
-        throw new CallError(decision.code, undefined, decision.code === 'oddsChanged' ? fresh : []);
+        throw new CallError(decision.code, {legs: decision.code === 'oddsChanged' ? fresh : []});
       }
       const before = state.myBets.find((bet) => bet.id === decision.bet.id);
       if (before) return structuredClone(before);
@@ -239,6 +243,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       state.members = [...state.members.filter((one) => one.id !== ME), member];
       // someone new: no bets yet, and the whole weekly bankroll
       state.myBets = [];
+      delete state.histories[ME];
       ledger.length = 0;
       state.chips[ME] = WEEKLY_BANKROLL;
       state.session = {...state.session, state: 'ready', memberId: ME};
@@ -250,6 +255,8 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       claim(username);
       const member = me();
       if (!member) throw new CallError('notAMember');
+      if (nameChangedAt) throw new CallError('usernameChangedRecently', {retryAt: nameChangedAt + NAME_CHANGE_MS});
+      nameChangedAt = Date.now();
       member.username = username;
       publish();
       return structuredClone(member);

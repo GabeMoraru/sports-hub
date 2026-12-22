@@ -6,7 +6,9 @@
     acceptChanges,
     answerOffer,
     clearSlip,
+    declineChanges,
     placeSlip,
+    removePick,
     setAllIn,
     setBoost,
     setStake,
@@ -17,15 +19,18 @@
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
-  import {popIn, popOut} from '../../kit/transitions.ts';
-  import {GAME_LIMIT, isBroke, MIN_STAKE} from '../../model/limits.ts';
-  import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
+  import {popIn, popOut, rise, slideOnResize} from '../../kit/transitions.ts';
+  import {GAME_LIMIT, isBroke, isUnsettled, MIN_STAKE} from '../../model/limits.ts';
+  import {BOOST_PERCENT, BOOST_STAKE_LIMIT, formatPrice} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import HeldBet from '../parts/HeldBet.svelte';
+  import {heldStateOf} from '../parts/heldBets.ts';
   import {reprint} from '../parts/reprint.ts';
   import StakeLane from '../parts/StakeLane.svelte';
   import Ticket from '../parts/Ticket.svelte';
-  import {printOfSlip} from '../parts/ticketPrint.ts';
-  import {openPicks} from '../sheets/index.ts';
+  import {createTicker} from '../parts/ticker.svelte.ts';
+  import {numbersOf, printOfSlip} from '../parts/ticketPrint.ts';
+  import {openExactStake, openPicks} from '../sheets/index.ts';
 
   const QUICK_STAKES = [25, 50, 100];
 
@@ -51,9 +56,19 @@
     if (isEditing) counter = {bankroll: chips, stake: Math.min(stake, chips)};
   });
 
-  /** a live bet held on a worse price: its new terms, waiting for an answer */
-  const heldTicket = $derived(slip.tickets.find((ticket) => ticket.phase === 'oddsChanged' && ticket.betId));
-  const heldPrice = $derived(hub.myBets?.find((bet) => bet.id === heldTicket?.betId)?.offeredPrice ?? null);
+  /** a live bet of this slip the book has not placed yet: it stands here in the ticket's place until it is */
+  const ticker = createTicker(1000);
+  const heldBet = $derived(
+    hub.myBets?.find(
+      (bet) => isUnsettled(bet) && bet.status !== 'open' && slip.tickets.some((ticket) => ticket.betId === bet.id),
+    ),
+  );
+  const heldState = $derived(heldBet ? heldStateOf(heldBet, false, ticker.now) : null);
+  const isOffered = $derived(heldState === 'offered');
+  /** a pick whose line is locked or gone */
+  const stuckPick = $derived(isEditing ? view.picks.find((pick) => pick.problem) : undefined);
+  const room = $derived(view.room && !slip.isAllIn ? view.room : null);
+  const mostNow = $derived(Math.min(chips, room?.chips ?? chips));
 
   function push(next: number) {
     if (next >= chips && chips > 0 && view.canAllIn) {
@@ -61,26 +76,45 @@
     } else setStake(next || null);
   }
 
+  const boostWords = $derived(
+    view.picks[0]?.hasGameBoost ? 'This game has a boost of its own.' : `${view.boostsLeft} left this week.`,
+  );
+  const isBoosted = $derived(view.picks.length === 1 && !!view.picks[0].isBoosted);
+  const limitWords = ({chips: most, isLive}: {chips: number; isLive: boolean}) =>
+    most < MIN_STAKE
+      ? `You’re at the ${isLive ? 'live ' : ''}limit for this game.`
+      : `Up to ${number(most)} ${isLive ? 'live ' : ''}chips on this game.`;
+  /** what accepting takes: the price, with the line when that moved too */
+  const newOdds = $derived.by(() => {
+    if (view.parlayPrice !== null) return formatPrice(view.parlayPrice);
+    const [pick, ...others] = view.picks;
+    if (!pick || others.length) return null;
+    const hasNewLine = !!pick.change && pick.change.line !== pick.line;
+    const kind = marketById(pick.marketId)?.kind ?? 'moneyline';
+    return numbersOf(kind, hasNewLine ? pick.line : null, pick.price);
+  });
+
   const status = $derived.by(() => {
     if (view.phase === 'accepted') return 'Good luck. It’s in My bets.';
-    if (view.phase === 'pending') return 'The book is holding your live bet for a moment. The answer shows here.';
-    if (heldTicket)
-      return `The price moved${heldPrice === null ? '' : ` to ${formatPrice(heldPrice)}`}. Still want it?`;
     if (view.message) return view.message;
+    if (view.phase === 'pending') return 'You can leave: the answer shows in My bets too.';
+    if (isOffered) return '';
     if (isPractice) return 'You’re out of chips this week. This is a practice bet: it won’t count.';
     if (isShort) return 'The smallest bet is 25 chips. Wait for your open bets to settle.';
-    if (slip.isAllIn) return 'That’s your whole bankroll, once a week.';
-    return `${number(chips - view.totalStake)} chips stay in your bankroll.`;
+    if (slip.isAllIn) return 'If it loses, you’re out until next week. One per week.';
+    if (isBoosted) return `Adds ${BOOST_PERCENT}% to winnings on your first ${BOOST_STAKE_LIMIT} chips. ${boostWords}`;
+    const limit = room && room.chips < chips ? limitWords(room) : '';
+    return view.totalStake ? `${number(chips - view.totalStake)} chips stay in your bankroll.` : limit;
   });
-  const isProblem = $derived(!!heldTicket || (!!view.message && view.phase !== 'accepted'));
+  const isProblem = $derived(!!view.message && view.phase !== 'accepted');
 
   const action = $derived.by((): {label: string; run?: () => void} => {
-    if (view.phase === 'placing') return {label: 'Placing your bet'};
+    if (view.phase === 'placing') return {label: 'Sending your bet…'};
     if (view.phase === 'accepted') return {label: 'Done', run: finish};
     if (view.phase === 'pending') return {label: 'See my bets', run: leaveForBets};
-    if (heldTicket) return {label: 'Take the new price', run: () => void answerOffer(true)};
-    if (view.phase === 'oddsChanged' || view.needsAccept) return {label: 'Accept the new odds', run: acceptChanges};
-    if (!view.totalStake) return {label: 'Push chips to set a stake'};
+    if (view.phase === 'oddsChanged' || view.needsAccept)
+      return {label: `Accept ${newOdds ?? 'the new odds'}`, run: acceptChanges};
+    if (!view.totalStake) return {label: 'Set a stake'};
     const label = slip.isAllIn
       ? `Go all in: ${number(view.totalStake)}`
       : `Place ${number(view.totalStake)} ${isPractice ? 'practice ' : ''}chips`;
@@ -106,7 +140,8 @@
     clearSlip();
   });
 
-  const hasBoost = $derived(view.canBoost && view.picks.length === 1 && isEditing);
+  const isAsked = $derived(view.phase === 'oddsChanged' || view.needsAccept);
+  const hasBoost = $derived(view.canBoost && view.picks.length === 1 && isEditing && !stuckPick && !isAsked);
 </script>
 
 <Screen id="slip" title="Bet slip" immersive onback={() => navigator.pop()}>
@@ -120,7 +155,7 @@
     {/snippet}
   </TopBar>
   {#if !print}
-    <div class="empty">
+    <div class="empty" in:rise>
       <EmptyState title="Nothing on your slip" text="Tap a price on the board to put it here.">
         {#snippet action()}
           <button class="button primary" id="backToOdds" onclick={() => openTab('odds')}>See the odds</button>
@@ -129,8 +164,13 @@
     </div>
   {:else}
     <div class="slip">
-      <Ticket {print} />
-      <div class="counter">
+      {#if heldBet && heldState}
+        <div in:rise><HeldBet bet={heldBet} state={heldState} now={ticker.now} onanswer={answerOffer} /></div>
+      {:else}
+        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} />
+        <p class="needs" {@attach reprint(view.words)}>{view.words}</p>
+      {/if}
+      <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />
       </div>
       <div class="controls">
@@ -140,7 +180,7 @@
             {#each QUICK_STAKES as amount (amount)}
               <button
                 class="button"
-                disabled={stake + amount > chips || slip.isAllIn}
+                disabled={stake + amount > mostNow || slip.isAllIn}
                 aria-label="Add {amount} chips"
                 onclick={() => setStake(stake + amount)}
               >
@@ -166,18 +206,36 @@
               in:popIn
               out:popOut
               aria-pressed={!!slip.boostOn}
-              aria-label="{BOOST_PERCENT}% boost, {view.boostsLeft} left this week"
+              aria-label="{BOOST_PERCENT}% boost, {boostWords}"
               onclick={() => setBoost(!slip.boostOn)}
             >
               {BOOST_PERCENT}% boost
             </button>
           {/if}
-          {#if heldTicket}
-            <button class="button" id="declineOffer" onclick={() => void answerOffer(false)}>No thanks</button>
+          {#if stuckPick}
+            <button
+              class="button"
+              id="removePick"
+              aria-label="Remove {stuckPick.label}"
+              onclick={() => removePick(stuckPick.key)}
+            >
+              Remove pick
+            </button>
+          {:else if isAsked && isEditing}
+            <button class="button" id="declineOdds" onclick={declineChanges}>Decline</button>
           {/if}
-          <button class="button primary" id="placeBet" disabled={!action.run} onclick={() => action.run?.()}>
-            <span {@attach reprint(`${action.label} ${hasBoost}`)}>{action.label}</span>
-          </button>
+          {#if !isOffered}
+            <!-- only said to be disabled while the bet is sent: a disabled button would lose the focus -->
+            <button
+              class="button primary"
+              id="placeBet"
+              disabled={!action.run && view.phase !== 'placing'}
+              aria-disabled={view.phase === 'placing' || undefined}
+              onclick={() => action.run?.()}
+            >
+              <span {@attach reprint(`${action.label} ${hasBoost}`)}>{action.label}</span>
+            </button>
+          {/if}
         </div>
       </div>
     </div>
@@ -198,12 +256,23 @@
     min-height: 0;
     margin-inline: calc(var(--page-gutter) * -1);
   }
+  .needs {
+    /* two lines, said or not: the counter keeps its place */
+    min-height: calc(var(--space-3) + 2.7em);
+    padding: var(--space-3) 2px 0;
+    font: var(--font-callout);
+    text-align: center;
+    text-wrap: balance;
+  }
   .controls {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
   .status {
-    min-height: 20px;
+    display: grid;
+    align-items: end;
+    min-height: 2.7em;
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;
@@ -251,6 +320,7 @@
   }
   .actions .primary {
     flex: 1;
+    min-width: 0;
   }
   .boost {
     font-stretch: var(--width-figure);

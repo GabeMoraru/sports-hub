@@ -14,7 +14,8 @@
 
   const MOST_SHOWN = 4;
   const isLiveLeg = (leg: BetLeg) => leg.result === 'open' && gameById(leg.gameId)?.state === 'live';
-  const isLive = (bet: Bet) => bet.legs.some(isLiveLeg);
+  /** a held bet's game is on, but the bet is not */
+  const isLive = (bet: Bet) => bet.status === 'open' && bet.legs.some(isLiveLeg);
   const needsAnswer = (bet: Bet) => bet.status === 'oddsChanged';
   const sorted = $derived(
     [...bets].sort(
@@ -47,7 +48,7 @@
     <div class="ticket" animate:reorder out:fold>
       <TicketRow print={printOfBet(bet)} onclick={() => open(bet)} />
       {#if needsAnswer(bet)}
-        <p class="problem">The odds changed. Take the new price or walk away in My bets.</p>
+        <p class="problem">The odds changed. Accept or decline in My bets.</p>
       {/if}
       {#each bet.legs.filter(isLiveLeg) as leg (leg.marketId)}
         <LiveLeg {leg} isNamed={bet.legs.length > 1} />

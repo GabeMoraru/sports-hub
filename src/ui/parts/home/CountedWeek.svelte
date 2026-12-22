@@ -1,58 +1,62 @@
-<!-- What the week still needs to count, as two rows of lamps with their exact numbers: settled bets, and the chips on
-     them. Both have to be full. -->
+<!-- What the week still needs to count, and what it is worth if it doesn't: settled bets and the chips on them, both full
+     or neither helps. One line once it counts, or once it no longer can. Only Home says it. -->
 <script lang="ts">
-  import type {MyWeek} from '../../../app/homeWeek.ts';
+  import type {MyWeek} from '../../../app/mySeason.ts';
+  import {fold} from '../../../kit/transitions.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../../model/limits.ts';
+  import {FORFEIT_SHARE} from '../../../model/season.ts';
   import Icon from '../Icon.svelte';
+  import LampCounts from '../LampCounts.svelte';
 
-  let {week}: {week: MyWeek} = $props();
+  let {week, isPlayoffs}: {week: MyWeek; isPlayoffs: boolean} = $props();
 
   const CHIPS_PER_LAMP = 50;
-  const rows = $derived([
+  const number = (value: number) => value.toLocaleString('en-US');
+  const conditions = $derived([
     {
-      id: 'bets',
       name: 'Settled bets',
-      done: week.settledBets,
-      needed: BETS_FOR_A_COUNTED_WEEK,
-      lamps: BETS_FOR_A_COUNTED_WEEK,
       lit: week.settledBets,
+      lamps: BETS_FOR_A_COUNTED_WEEK,
+      done: number(week.settledBets),
+      rest: `of ${BETS_FOR_A_COUNTED_WEEK}`,
     },
     {
-      id: 'chips',
       name: 'Chips on them',
-      done: week.settledChips,
-      needed: CHIPS_FOR_A_COUNTED_WEEK,
-      lamps: CHIPS_FOR_A_COUNTED_WEEK / CHIPS_PER_LAMP,
       lit: Math.floor(week.settledChips / CHIPS_PER_LAMP),
+      lamps: CHIPS_FOR_A_COUNTED_WEEK / CHIPS_PER_LAMP,
+      done: number(week.settledChips),
+      rest: `of ${CHIPS_FOR_A_COUNTED_WEEK}`,
     },
   ]);
+  const worth = $derived.by(() => {
+    if (isPlayoffs) return 'loses to one that counts, whatever the profit';
+    const forfeit = `goes down as a ${FORFEIT_SHARE * 100}% record`;
+    return week.settledBets ? forfeit + ', or worse if your profit earned less' : forfeit;
+  });
 </script>
 
-{#if week.isCounted}
-  <p class="counted">
-    <Icon name="check" />Your week counts: {week.settledBets} settled bets, {week.settledChips} chips on them.
-  </p>
-{:else}
-  <div class="counting">
-    <p>To count, this week needs both:</p>
-    {#each rows as { id, name, done, needed, lamps, lit } (id)}
-      <div class="condition">
-        <span class="name">{name}</span>
-        <span class="lamps" aria-hidden="true">
-          {#each {length: lamps}, place (place)}<i class={[place < lit && 'lit']}></i>{/each}
-        </span>
-        <span class="numbers"><strong>{done}</strong> of {needed}</span>
-      </div>
-    {/each}
-  </div>
-{/if}
+<div class="countedWeek">
+  {#if week.isCounted}
+    <p class="counted">
+      <Icon name="check" />Your week counts: {week.settledBets} settled bets, {number(week.settledChips)} chips on them.
+    </p>
+  {:else if !week.canCount}
+    <p><strong>This week won’t count.</strong> It {worth}.</p>
+  {:else}
+    <div out:fold>
+      <p>To count, this week needs both:</p>
+      <LampCounts rows={conditions} />
+      <p class="otherwise">A week that doesn’t count {worth}.</p>
+    </div>
+  {/if}
+</div>
 
 <style>
-  .counting,
-  .counted {
+  .countedWeek {
     margin-top: var(--space-4);
     font: var(--font-callout);
     color: var(--color-text-muted);
+    text-wrap: pretty;
   }
   .counted {
     display: flex;
@@ -64,37 +68,12 @@
     height: 18px;
     color: var(--color-success);
   }
-  .condition {
-    display: grid;
-    grid-template-columns: 104px 1fr auto;
-    align-items: center;
-    gap: var(--space-2);
+  .otherwise {
     margin-top: var(--space-2);
-  }
-  .name {
-    color: var(--color-text);
-  }
-  .lamps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-  }
-  i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-lamp-off);
-    box-shadow: var(--shadow-recess);
-    transition: background-color var(--duration-slow) var(--ease-out);
-  }
-  .lit {
-    background: var(--color-lamp);
-  }
-  .numbers {
-    text-align: right;
+    font: var(--font-caption);
   }
   strong {
-    font-weight: 700;
+    font-weight: 650;
     color: var(--color-text);
   }
 </style>

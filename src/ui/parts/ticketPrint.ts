@@ -42,6 +42,18 @@ export const stateOfBet = (bet: Pick<Bet, 'status'>): TicketState => {
   return bet.status === 'rejected' ? 'void' : bet.status;
 };
 
+/** the one name of a live bet the book has not placed yet, wherever it shows */
+export const HELD_WORDS = 'Held, not placed yet';
+
+/** what a ticket's money says on one line: "150 to win 132" while it can win, then what became of it */
+export function moneyOf({state, stake, figure}: Pick<TicketPrint, 'state' | 'stake' | 'figure'>): string {
+  const chips = (count: number) => count.toLocaleString('en-US');
+  if (state === 'won') return `Paid ${chips(figure)}`;
+  if (state === 'lost') return `${chips(stake)} bet`;
+  if (state === 'push' || state === 'void') return `${chips(stake)} returned`;
+  return `${chips(stake)} to win ${chips(figure)}`;
+}
+
 const FIGURE_LABELS: Record<TicketState, string> = {
   draft: 'To win',
   pending: 'To win',
@@ -101,12 +113,12 @@ export function printOfSlip(view: SlipView, kindOf: (marketId: string) => Market
     price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
     detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),
     previousPrice: isMoved ? numbersOf(kind, first.change!.line, first.change!.price) : undefined,
-    serial: view.phase === 'accepted' ? 'Placed' : view.phase === 'pending' ? 'On hold' : 'Not placed',
+    serial: view.phase === 'accepted' ? 'Placed' : 'Not placed',
     code: isSingle ? codeOf(kind, first.side) : String(view.picks.length),
     stake: view.totalStake,
     figure: view.toWin,
     figureLabel: 'To win',
-    state: view.phase === 'pending' ? 'pending' : 'draft',
+    state: 'draft',
     stamp: view.phase === 'accepted' ? 'PLACED' : undefined,
   };
 }

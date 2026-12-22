@@ -7,7 +7,7 @@
 // In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
 import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness, oneAtATime} from './support/app.js';
-import {SCENES, showScene} from './support/scenes.js';
+import {HOLD_STILL, SCENES, showScene} from './support/scenes.js';
 
 const STATUS_BAR_CLEARANCE_PX = 20;
 const HOME_INDICATOR_MIN_CLEARANCE_PX = 12;
@@ -17,6 +17,7 @@ try {
   const problems = [];
   await oneAtATime(Object.entries({...IPHONES, desktop: DESKTOP}), async ([phoneName, phone]) => {
     const page = await newPhonePage(browser, {phone});
+    await page.addInitScript(HOLD_STILL);
     await open(page);
     for (const scene of SCENES) {
       await page.evaluate(showScene, scene);

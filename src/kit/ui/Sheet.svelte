@@ -4,6 +4,7 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import {draggable} from '../gesture.ts';
+  import {focusHeading} from '../screenFocus.ts';
   import {animate, arrive, DURATION, EASE, reducedMotion, REDUCED_FADE_MS} from '../motion.ts';
   import {spring} from '../spring.ts';
   import {slideOnResize} from '../transitions.ts';
@@ -65,6 +66,7 @@
     return () => {
       for (const sibling of madeInert) sibling.inert = false;
       if (opener?.isConnected) opener.focus({preventScroll: true});
+      else focusHeading();
     };
   }
 

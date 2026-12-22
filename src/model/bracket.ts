@@ -1,6 +1,5 @@
 /* Reading a playoff bracket: seeds, the round being played, who leads it, and the bracket if the season ended today.
    season.ts makes and plays it. */
-import {WEEKLY_BANKROLL} from './limits.ts';
 import {createBracket, playRound} from './season.ts';
 import type {WeekRow} from './table.ts';
 import type {PlayoffMatch, Standing} from './types.ts';
@@ -37,24 +36,26 @@ export function projectedBracket(standings: readonly Standing[]): PlayoffMatch[]
   return seeds.length ? createBracket('projected', seeds) : [];
 }
 
-/** The live round as it stands: each match with its profits so far and, as its winner, whoever leads. By the same
-    rule that will decide it. Only once bankrolls are public. */
+/** The live round as it stands: each match with its profits so far and, as its winner, whoever leads: nobody
+    until both profits are known. By the same rule that will decide it. Only once bankrolls are public. */
 export function roundAsItStands(bracket: readonly PlayoffMatch[], rows: readonly WeekRow[]): PlayoffMatch[] {
   const round = liveRound(bracket);
   if (round === null) return [];
-  const results = rows
-    .filter((row) => row.chips !== null)
-    .map((row) => ({
-      memberId: row.memberId,
-      weekId: '',
-      profit: row.chips! - WEEKLY_BANKROLL,
-      settledBets: 0,
-      isCounted: row.canCount,
-      wins: 0,
-      losses: 0,
-      ties: 0,
-    }));
-  return playRound(bracket, seedsOf(bracket), round, results).filter((match) => match.round === round);
+  const known = rows.filter((row) => row.profit !== null);
+  const isKnown = (memberId: string | null) => known.some((row) => row.memberId === memberId);
+  const results = known.map((row) => ({
+    memberId: row.memberId,
+    weekId: '',
+    profit: row.profit!,
+    settledBets: 0,
+    isCounted: row.canCount,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+  }));
+  return playRound(bracket, seedsOf(bracket), round, results)
+    .filter((match) => match.round === round)
+    .map((match) => (isKnown(match.higherSeedId) && isKnown(match.lowerSeedId) ? match : {...match, winnerId: null}));
 }
 
 export const isInMatch = (match: PlayoffMatch, memberId: string | null) =>

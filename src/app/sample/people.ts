@@ -23,6 +23,13 @@ const ROWS: [string, Tier, number, number, number, number, number][] = [
 export const idOf = (username: string) => 'sample-' + username.toLowerCase();
 export const ME = idOf('CouchCommish');
 
+/** a bet's id: whose it is, a name to find it by, and an end as random as a real one's, which its ticket prints */
+export function betIdOf(memberId: string, name: string): string {
+  let hash = 7;
+  for (const letter of `${memberId}.${name}`) hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193) >>> 0;
+  return `${memberId}.${name}.${(hash + 36 ** 6).toString(36).slice(-6)}`;
+}
+
 export const members = (now: number): Member[] =>
   ROWS.map(([username, tier], index) => ({
     id: idOf(username),

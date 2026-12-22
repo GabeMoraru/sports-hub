@@ -88,13 +88,20 @@ export interface Place {
   width: number;
   height: number;
 }
+/** how many places this season has, and how many past seasons stand under it */
+export interface CaseCounts {
+  season: number;
+  past: number;
+}
 export interface CaseLayout {
   height: number;
   ticket: Place;
-  /** three to a shelf */
+  /** three to a shelf: this season's, then the past seasons' */
   places: Place[];
   /** where each shelf's edge runs, under what stands on it */
   shelves: number[];
+  /** the top of the line that says the past seasons start; null without any */
+  pastHeading: number | null;
 }
 
 /** a trophy held up: how wide, and how far down the case its middle is. Its story starts under it (HELD_FOOT). */
@@ -105,8 +112,9 @@ const PADDING = 12;
 const SHELF_GAP = 18;
 /** two or three lines under each place */
 const LABEL_HEIGHT = 72;
+const PAST_HEADING_HEIGHT = 40;
 
-export function layoutCase(width: number, places: number): CaseLayout {
+export function layoutCase(width: number, {season, past}: CaseCounts): CaseLayout {
   const inner = Math.max(1, width - PADDING * 2);
   const ticketShape = OUTLINES.seasonTicket;
   const ticketHeight = (inner * ticketShape.height) / ticketShape.width;
@@ -115,16 +123,24 @@ export function layoutCase(width: number, places: number): CaseLayout {
   const pieceHeight = pieceWidth * 1.1;
   const rowHeight = SHELF_GAP + pieceHeight + LABEL_HEIGHT;
   const firstRow = PADDING + ticketHeight;
-  const rows = Math.ceil(places / 3);
+  const seasonRows = Math.ceil(season / 3);
+  const rows = seasonRows + Math.ceil(past / 3);
+  /** the top of a shelf's space: past seasons start a new shelf, under their heading */
+  const rowTop = (row: number) => firstRow + row * rowHeight + (row < seasonRows ? 0 : PAST_HEADING_HEIGHT);
+  const placeAt = (row: number, index: number): Place => ({
+    x: PADDING + column * (index + 0.5),
+    y: rowTop(row) + SHELF_GAP + pieceHeight / 2,
+    width: pieceWidth,
+    height: pieceHeight,
+  });
   return {
-    height: firstRow + rows * rowHeight,
+    height: rowTop(rows - 1) + rowHeight,
     ticket: {x: width / 2, y: PADDING + ticketHeight / 2, width: inner, height: ticketHeight},
-    places: Array.from({length: places}, (_, index) => ({
-      x: PADDING + column * ((index % 3) + 0.5),
-      y: firstRow + Math.floor(index / 3) * rowHeight + SHELF_GAP + pieceHeight / 2,
-      width: pieceWidth,
-      height: pieceHeight,
-    })),
-    shelves: Array.from({length: rows}, (_, row) => firstRow + row * rowHeight + SHELF_GAP + pieceHeight + 5),
+    places: [
+      ...Array.from({length: season}, (_, index) => placeAt(Math.floor(index / 3), index % 3)),
+      ...Array.from({length: past}, (_, index) => placeAt(seasonRows + Math.floor(index / 3), index % 3)),
+    ],
+    shelves: Array.from({length: rows}, (_, row) => rowTop(row) + SHELF_GAP + pieceHeight + 5),
+    pastHeading: past ? firstRow + seasonRows * rowHeight : null,
   };
 }

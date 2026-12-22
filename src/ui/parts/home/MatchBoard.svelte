@@ -4,13 +4,12 @@
   import {navigator} from '../../../app/navigation.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {signed} from './times.ts';
+  import {signed} from '../figures.ts';
 
-  let {match, isMineHeld, isPosting}: {match: MyMatch; isMineHeld: boolean; isPosting: boolean} = $props();
+  let {match, isPosting}: {match: MyMatch; isPosting: boolean} = $props();
 
   const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
-  const profitOf = (player: MyMatch['players'][number]) =>
-    player.profit === null || (player.isMe && isMineHeld) ? null : signed(player.profit);
+  const profitOf = (player: MyMatch['players'][number]) => (player.profit === null ? null : signed(player.profit));
   const delayOf = (index: number) => (isPosting ? 260 + index * 140 : undefined);
 </script>
 

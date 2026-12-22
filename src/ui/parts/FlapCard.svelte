@@ -19,6 +19,10 @@
     postDelay?: number;
   } = $props();
 
+  /** a long figure steps down a size rather than lose its end: "+999,000", "1,000,000" */
+  const fitOf = ({upper, lower}: FlapFace) =>
+    upper === null && (lower.length > 7 ? 'longest' : lower.length > (size === 'final' ? 5 : 6) && 'long');
+
   let card = $state<HTMLElement>();
   let shown = $state.raw<FlapFace>(untrack(() => (postDelay === undefined ? face : BLANK_FACE)));
   let turn = $state.raw<{from: FlapFace; to: FlapFace; isLast: boolean; delay: number; id: number} | null>(null);
@@ -61,7 +65,7 @@
 </script>
 
 {#snippet printed(value: FlapFace)}
-  <span class={['face', value.isPicked && 'picked', value.upper === null && 'single']}>
+  <span class={['face', value.isPicked && 'picked', value.upper === null && 'single', fitOf(value)]}>
     {#if value.upper !== null}
       <span class="upper">
         {#if value.prefix}<span class="prefix">{value.prefix}</span>{/if}{value.upper}
@@ -219,6 +223,22 @@
   .final .single .lower {
     font: var(--font-flap-final);
     font-stretch: var(--width-figure);
+  }
+  .long.single .lower {
+    font: var(--font-flap-price);
+    font-stretch: var(--width-figure);
+  }
+  .longest.single .lower {
+    font: var(--font-flap-price);
+    font-stretch: var(--width-tight);
+  }
+  .final .long.single .lower {
+    font: var(--font-title);
+    font-stretch: var(--width-condensed);
+  }
+  .final .longest.single .lower {
+    font: var(--font-flap-line);
+    font-stretch: var(--width-tight);
   }
   .picked {
     background: linear-gradient(var(--color-flap-picked-top) 50%, var(--color-flap-picked) 50%);

@@ -24,6 +24,8 @@ export interface Ticket {
   phase: TicketPhase;
   betId: string | null;
   code: CallCode | null;
+  /** of the bet as the server answered it: an older copy still on its way here says nothing new */
+  placedAt?: number;
 }
 
 export interface Slip {
@@ -50,6 +52,8 @@ export interface PickView {
   /** "Chiefs -3.5" and "BUF @ KC" */
   label: string;
   gameLabel: string;
+  /** what it needs, in a sentence; null once its line is gone */
+  words: string | null;
   isLive: boolean;
   /** what it takes right now */
   line: number | null;
@@ -61,7 +65,10 @@ export interface PickView {
   stake: number | null;
   payout: number;
   toWin: number;
+  /** a boost can go on it: the price is short enough and one is left for this game */
   canBoost: boolean;
+  /** it is the week's boosted game, whose own boost is still there: it goes first */
+  hasGameBoost: boolean;
   isBoosted: boolean;
 }
 
@@ -78,8 +85,13 @@ export interface SlipView {
   toWin: number;
   payout: number;
   canBoost: boolean;
+  /** of the three that go on any game */
   boostsLeft: number;
   canAllIn: boolean;
+  /** what the ticket needs to win, in words; null when it can't be said */
+  words: string | null;
+  /** chips the slip's games still take, for a single or a parlay: the tightest game decides */
+  room: {chips: number; isLive: boolean} | null;
   /** one sentence to show by the button, null when there is nothing to say */
   message: string | null;
   /** the Place button works */

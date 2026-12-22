@@ -2,26 +2,28 @@
      holding stands between the lines and the tabs, whatever tab is open. Scrolled past, the score moves into the bar. -->
 <script lang="ts">
   import {gameById, hub, showGame} from '../../app/hub.svelte.ts';
+  import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {fold, reveal} from '../../kit/transitions.ts';
   import {gameLabel} from '../../model/labels.ts';
+  import {BOOST_PERCENT} from '../../model/odds.ts';
   import type {Game} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Arena from '../parts/game/Arena.svelte';
   import FinalLines from '../parts/game/FinalLines.svelte';
   import GameLines from '../parts/game/GameLines.svelte';
   import GameTicket from '../parts/game/GameTicket.svelte';
-  import HeldBet from '../parts/game/HeldBet.svelte';
+  import HeldBet from '../parts/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
   import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
-  import {heldStateOf, type HeldState} from '../parts/game/heldBets.ts';
+  import {heldStateOf, type HeldState} from '../parts/heldBets.ts';
   import {offeredProps} from '../parts/game/propsView.ts';
-  import {createTicker} from '../parts/game/ticker.svelte.ts';
+  import {createTicker} from '../parts/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
   let {gameId}: {gameId: string} = $props();
 
@@ -80,6 +82,9 @@
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
+      {#if hasOwnBoost(gameId)}
+        <p class="news" transition:fold>Boosted game: an extra {BOOST_PERCENT}% boost, only here.</p>
+      {/if}
       {#if situation}<p class="news" aria-hidden="true" transition:fold>{situation}</p>{/if}
       <div class="offline"><OfflineLine /></div>
       {#if game.state === 'final'}
@@ -88,13 +93,21 @@
         <GameLines {game} />
       {/if}
 
-      {#each held as { bet, state } (bet.id)}<HeldBet {bet} {state} now={ticker.now} />{/each}
+      {#each held as { bet, state } (bet.id)}
+        <div class="held" transition:fold><HeldBet {bet} {state} now={ticker.now} /></div>
+      {/each}
 
       <div class="tabs">
-        <TabStrip label="Bets on this game" options={tabs} value={tab} onchange={(next) => (chosenTab = next)} />
+        <TabStrip
+          label="Bets on this game"
+          panel="gameBets"
+          options={tabs}
+          value={tab}
+          onchange={(next) => (chosenTab = next)}
+        />
       </div>
       {#key tab}
-        <div class="panel" {@attach reveal}>
+        <div class="panel" {...tabPanel('gameBets', tab)} {@attach reveal}>
           {#if tab === 'props'}
             <PropsBrowser {game} props={offered} />
           {:else if tab === 'mine'}
@@ -132,6 +145,9 @@
 {/key}
 
 <style>
+  .held {
+    padding-top: var(--space-3);
+  }
   .news {
     padding-top: var(--space-3);
     font: var(--font-callout);
