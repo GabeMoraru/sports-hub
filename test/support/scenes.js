@@ -123,14 +123,18 @@ export function showScene(name) {
     hub.feed = window.openedWith.feed;
     T.standingsView.tab = 'week';
   }
+  const SEASON_OVER = [
+    ...['homeCrown', 'crowning', 'crowningMine', 'crowningTheirs', 'trophyCrown'],
+    ...['homePlateWaiting', 'plateWon', 'plateWonMine', 'plateWonTheirs', 'trophyPlate'],
+  ];
   /** the season is over and the next has opened, and nobody has watched its crowning */
   function loadSeasonOver(scenario) {
     loadSample(scenario);
-    // another season each time: two scenes in a row are two screens
-    globalThis.crownsShown = (globalThis.crownsShown ?? 2) + 1;
-    const seasonId = 's' + globalThis.crownsShown;
+    // a season for each scene, so two in a row are two screens; always the same one, since buttons say its number
+    const season = 3 + SEASON_OVER.indexOf(name);
+    const seasonId = 's' + season;
     const {finishedSeasons, histories} = T.buildState(scenario, 1, Date.now());
-    hub.week = {...hub.week, id: 'next-w1', seasonId: `s${globalThis.crownsShown + 1}`};
+    hub.week = {...hub.week, id: 'next-w1', seasonId: `s${season + 1}`};
     hub.finishedSeasons = {s1: unknown, s2: unknown, [seasonId]: finishedSeasons.s3};
     for (const {seasons} of Object.values(histories)) {
       const {s3} = seasons;
