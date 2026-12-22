@@ -108,6 +108,7 @@ const SHARED_DOCUMENTS = [
   'feed/f1',
   'history/bob',
   'publicBets/b1',
+  'config/push',
   'weeks/open',
 ];
 for (const path of SHARED_DOCUMENTS.slice(0, -1)) await write('server', path, {text: 'x'});
@@ -150,11 +151,26 @@ for (const path of [
   'server/sgoBudget',
   'settlements/401',
   'identities/abc',
+  'pushDevices/alice/devices/phone-1',
+  'pushQueue/alice',
+  'config/other',
 ]) {
   await check(REFUSED, write('alice', path, {chips: 9999}), 'a member can not write ' + path);
   await check(REFUSED, remove('alice', path), 'a member can not delete ' + path);
 }
-for (const path of ['server/sgoBudget', 'settlements/401', 'usernames/bob', 'identities/abc'])
+await write('server', 'pushDevices/alice/devices/phone-1', {memberId: 'alice', endpoint: 'x'});
+await write('server', 'pushQueue/alice', {memberId: 'alice', lookAt: 0});
+for (const uid of ['alice', 'bob'])
+  await check(REFUSED, list(uid, 'devices', {parent: '/pushDevices/alice'}), `${uid} can not list alice's devices`);
+for (const path of [
+  'server/sgoBudget',
+  'settlements/401',
+  'usernames/bob',
+  'identities/abc',
+  'pushDevices/alice/devices/phone-1',
+  'pushQueue/alice',
+  'config/other',
+])
   await check(REFUSED, read('alice', path), "the server's own documents stay private: " + path);
 
 // ---- stakes and bankrolls stay secret until betting closes

@@ -36,8 +36,19 @@
   "fieldOverrides": [
     {"collectionGroup": "boards", "fieldPath": "games", "indexes": []},
     {"collectionGroup": "boards", "fieldPath": "markets", "indexes": []},
+    {
+      "collectionGroup": "devices",
+      "fieldPath": "endpoint",
+      "indexes": [
+        {"order": "ASCENDING", "queryScope": "COLLECTION"},
+        {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
+      ]
+    },
     {"collectionGroup": "history", "fieldPath": "seasons", "indexes": []},
     {"collectionGroup": "props", "fieldPath": "markets", "indexes": []},
+    {"collectionGroup": "pushQueue", "fieldPath": "devices", "indexes": []},
+    {"collectionGroup": "pushQueue", "fieldPath": "news", "indexes": []},
+    {"collectionGroup": "pushQueue", "fieldPath": "results", "indexes": []},
     {"collectionGroup": "seasons", "fieldPath": "headToHead", "indexes": []},
     {"collectionGroup": "weeks", "fieldPath": "results", "indexes": []}
   ]

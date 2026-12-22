@@ -6,6 +6,7 @@ import {isUnsettled} from '../../../src/model/limits.ts';
 import {ledgerFor, weeklyBankrollEntry, type GameFacts} from '../../../src/model/settlement.ts';
 import type {Bet, FeedItem, FeedKind, Game, LedgerEntry} from '../../../src/model/types.ts';
 import {publicCopy} from '../../../src/model/visibility.ts';
+import {queueResult} from '../push/queue.ts';
 import {isCalledOff} from './settlementDue.ts';
 import {HOUR, MINUTE, NEVER, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 
@@ -143,5 +144,6 @@ export async function writeBet(server: Server, transaction: Transaction, change:
   // a corrected result takes back what it said before
   if (isRegraded)
     for (const old of posted) if (old.exists && !items.some((item) => item.id === old.id)) transaction.delete(old.ref);
+  queueResult(server, transaction, before, stored);
   return stored;
 }

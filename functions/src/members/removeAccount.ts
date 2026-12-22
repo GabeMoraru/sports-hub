@@ -3,6 +3,8 @@
 import type {Auth} from 'firebase-admin/auth';
 import type {Member} from '../../../src/model/types.ts';
 import {usernameKey} from '../../../src/model/username.ts';
+import {devicesOf} from '../push/devices.ts';
+import {queueOf} from '../push/queue.ts';
 import {serverNote, writeInBatches, type Server} from '../server.ts';
 import {memberCountNote} from './profile.ts';
 
@@ -43,6 +45,8 @@ export async function removeAccount(
     ...(await Promise.all(own)).flatMap(({docs}) => docs.map(({ref}) => ref)),
     ...weeks.docs.map(({ref}) => ref.collection('bankrolls').doc(memberId)),
     ...(await firestore.collection(`users/${memberId}/docs`).listDocuments()),
+    ...(await devicesOf(server, memberId).listDocuments()),
+    queueOf(server, memberId),
     firestore.doc('history/' + memberId),
     serverNote(server, 'username-' + memberId),
   ];

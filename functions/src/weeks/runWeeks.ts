@@ -17,6 +17,7 @@ import {
   type StoredBet,
   type StoredWeek,
 } from '../server.ts';
+import {queueRevealed} from '../push/queue.ts';
 import {finalizeWeek} from './finalizeWeek.ts';
 import {newSeason, type StoredSeason} from './season.ts';
 
@@ -126,6 +127,7 @@ async function closeBetting(server: Server, week: StoredWeek): Promise<void> {
   const secret = bets.where('weekId', '==', week.id).where('isStakePublic', '==', false);
   // a bet still in its hold stays unseen and is shown whole once it stands
   await forEachBet(await readAll<StoredBet>(secret), ({id}) => changeBet(server, id, (bet) => bet));
+  await queueRevealed(server, week);
   await server.firestore.doc('weeks/' + week.id).update({status: 'bettingClosed'});
 }
 
