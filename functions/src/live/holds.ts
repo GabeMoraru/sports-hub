@@ -3,7 +3,7 @@ import {answerOffer, decideHold, holdEndsAt} from '../../../src/model/liveHold.t
 import type {BetLeg, Market} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {AUDIT_AFTER} from '../bets/settle.ts';
-import {propsForBet} from '../lines/props.ts';
+import {propsForHold} from '../lines/props.ts';
 import {MINUTE, readGames, runAll, type Server, type StoredBet} from '../server.ts';
 import type {LiveNode} from './poll.ts';
 
@@ -18,7 +18,7 @@ async function readPregameMarkets(server: Server, bet: StoredBet): Promise<Marke
     legs.map(async ({gameId, league, marketKind}) => {
       const game = games.find(({id}) => id === gameId);
       if (marketKind !== 'playerProp') return server.feeds.gameOdds(league, gameId);
-      return (game && (await propsForBet(server, game, bet.memberId))) ?? [];
+      return (game && (await propsForHold(server, game, bet.memberId))) ?? [];
     }),
   );
   return read.flat();

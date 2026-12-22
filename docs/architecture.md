@@ -44,7 +44,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 
 | Path                                  | Holds                                                                                                                         | Who reads                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `usernames/{lowercaseUsername}`       | who holds it, so two people never share one                                                                                   | nobody                                    |
+| `usernames/{lowercaseUsername}`       | who holds it: no two that look the same (I, l, 1)                                                                             | nobody                                    |
 | `members/{memberId}`                  | `Member`                                                                                                                      | members                                   |
 | `games/{gameId}`                      | `Game`                                                                                                                        | members                                   |
 | `boards/{league}`                     | today's games and their pregame game lines, one small document                                                                | members                                   |
@@ -60,7 +60,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 
 The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, the spending limit, when each
 game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
-Google account became, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
+Google account became, or that the owner keeps it out, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
 changes when a game's state, start or final score does; the running score is on the board and in `live/`.
 
@@ -120,7 +120,8 @@ and takes a call that has no answer after 15 seconds, or only the SDK's `interna
 
 The rules engine does not look at a price's age; the server does. A pregame game line is read from ESPN for every bet and must
 be under 12 seconds old when the bet is stored, or it is read again. An ESPN prop may be 30 seconds old, a SportsGameOdds one 3
-minutes. When the source does not answer, or the budget is spent, the bet is refused (`marketSuspended`).
+minutes. When the source does not answer, or the budget is spent, the bet is refused (`marketSuspended`). At the end of a live
+parlay's hold a prop copy of up to 10 minutes will do when the budget is spent: the bet was placed on it.
 
 SportsGameOdds events: 300 a day and 2,100 a month for opening games, 2,400 a month with bets. Opening games may use 30% of
 their month at once and the rest day by day. One member sets off at most 8 reads a day by opening games, and then sees the stored
