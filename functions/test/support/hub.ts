@@ -9,12 +9,15 @@ import type {Play} from '../../src/feeds/index.ts';
 import type {FeedSource, PropsRequest} from '../../src/feedSource.ts';
 import type {Refusal} from '../../src/refusal.ts';
 import {HOUR, type Server, type StoredBet, type StoredWeek} from '../../src/server.ts';
+import './crowding.ts';
 
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const databaseHost = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 if (!firestoreHost || !databaseHost) throw new Error('The emulators are not running: use npm run test:server');
-const projectId = process.env.GCLOUD_PROJECT ?? 'demo-sports-hub';
-if (!projectId.startsWith('demo-')) throw new Error('Tests only ever run in a demo- project');
+const emulatorProject = process.env.GCLOUD_PROJECT ?? 'demo-sports-hub';
+if (!emulatorProject.startsWith('demo-')) throw new Error('Tests only ever run in a demo- project');
+// test files run side by side on the same emulators, each in a project of its own
+const projectId = `${emulatorProject}-${process.pid}`;
 const app = initializeApp({projectId, databaseURL: `http://${databaseHost}?ns=${projectId}-default-rtdb`});
 const firestore = getFirestore(app);
 const realtime = getDatabase(app);

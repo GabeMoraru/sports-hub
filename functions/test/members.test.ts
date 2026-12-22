@@ -21,6 +21,7 @@ import {
   setSpread,
   slip,
 } from './support/hub.ts';
+import {atOnce} from './support/crowding.ts';
 
 const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/x';
 const join = (
@@ -31,7 +32,7 @@ const join = (
 
 test('signing up makes a member with chips, once', async () => {
   await addWeek();
-  const [member] = await Promise.all([join('u1', 'Casey'), join('u1', 'Casey')]);
+  const [member] = await atOnce(() => Promise.all([join('u1', 'Casey'), join('u1', 'Casey')]));
   assert.deepEqual([member.username, member.photoUrl, member.tier], ['Casey', GOOGLE_PHOTO, 'bronze']);
   assert.equal((await join('u1', 'Another')).username, 'Casey');
   assert.equal(await chipsOf('u1'), 1000);
@@ -42,7 +43,7 @@ test('signing up makes a member with chips, once', async () => {
 });
 
 test('two people never share a name, whatever its case', async () => {
-  const outcomes = await Promise.all([codeOf(join('u1', 'Casey')), codeOf(join('u2', 'cASEY'))]);
+  const outcomes = await atOnce(() => Promise.all([codeOf(join('u1', 'Casey')), codeOf(join('u2', 'cASEY'))]));
   assert.deepEqual(outcomes.sort(), ['accepted', 'usernameTaken']);
   for (const bad of ['ab', 'a b c', '../x', 'admin', undefined, 7, 'x'.repeat(17)])
     assert.equal(await codeOf(join('u3', bad)), 'usernameNotAllowed', String(bad));
@@ -57,7 +58,9 @@ test('a Google account that deletes its sign-in and comes back gets no second st
   const {docs} = await server.firestore.collection('identities').get();
   assert.match(docs[0].id, /^[0-9a-f]{64}$/);
   assert.ok(!JSON.stringify(docs[0].data()).includes('1234567890'));
-  const both = await Promise.all(['u3', 'u4'].map((uid) => codeOf(join(uid, 'new_' + uid, {googleId: '77'}))));
+  const both = await atOnce(() =>
+    Promise.all(['u3', 'u4'].map((uid) => codeOf(join(uid, 'new_' + uid, {googleId: '77'})))),
+  );
   assert.deepEqual(both.sort(), ['accepted', 'alreadySignedUp']);
   assert.equal(await codeOf(join('u5', 'Sasha', {googleId: ''})), 'invalid-argument', 'only Google sign-ins');
   // the owner lets them back in
@@ -79,7 +82,9 @@ test('a photo is Google’s or none', async () => {
 });
 
 test('sign-ups stop at the limit, even at once', async () => {
-  const outcomes = await Promise.all([1, 2, 3].map((n) => codeOf(join('u' + n, 'name' + n, {maximum: 2}))));
+  const outcomes = await atOnce(() =>
+    Promise.all([1, 2, 3].map((n) => codeOf(join('u' + n, 'name' + n, {maximum: 2})))),
+  );
   assert.deepEqual(outcomes.sort(), ['accepted', 'accepted', 'signUpsFull']);
 });
 
@@ -125,7 +130,7 @@ test('one reaction each, changed and taken back', async () => {
   const item = {id: 'f1', kind: 'bigWin', memberId: 'ann', betId: null, text: '', at: 1, reactions: {}};
   await server.firestore.doc('feed/f1').set(item);
   const reactions = async () => (await read<FeedItem>('feed/f1'))?.reactions;
-  await Promise.all(['ann', 'ben'].map((id) => react(server, id, {feedItemId: 'f1', reaction: 'fire'})));
+  await atOnce(() => Promise.all(['ann', 'ben'].map((id) => react(server, id, {feedItemId: 'f1', reaction: 'fire'}))));
   assert.deepEqual((await reactions())?.fire?.toSorted(), ['ann', 'ben']);
   await react(server, 'ann', {feedItemId: 'f1', reaction: 'skull'});
   assert.deepEqual(await reactions(), {fire: ['ben'], skull: ['ann']});

@@ -25,6 +25,7 @@ import {
   storedBet,
   THURSDAY,
 } from './support/hub.ts';
+import {atOnce} from './support/crowding.ts';
 
 const finish = (id: string, homeScore: number, awayScore: number, change: Partial<Game> = {}) =>
   feeds.games.set(id, {...(feeds.games.get(id) as Game), state: 'final', homeScore, awayScore, ...change});
@@ -54,7 +55,7 @@ test('a finished game is found by the board, graded once, and corrected', async 
   finish('401', 110, 100);
   await refreshBoards(server, memory);
 
-  await Promise.all([settleDueGames(server), settleDueGames(server)]);
+  await atOnce(() => Promise.all([settleDueGames(server), settleDueGames(server)]));
   await settleDueGames(server);
   assert.equal((await storedBet(bet.id)).status, 'won');
   assert.equal(await chipsOf('ann'), 1090);

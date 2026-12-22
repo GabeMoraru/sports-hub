@@ -143,9 +143,3 @@ export const waitForStillness = (page, timeout = 15000) =>
     null,
     {timeout, polling: 50},
   );
-
-/** Runs `run` on each item in turn. Pages that render 3D in software (CI has no GPU) starve each other when run side
-    by side, and a starved page fails on time, not on behavior: heavy per-phone loops go one at a time. */
-export async function oneAtATime(items, run) {
-  for (const item of items) await run(item);
-}

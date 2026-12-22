@@ -1,30 +1,16 @@
 // The tap crawler shared by taps.js (every change animates) and motion.js (reduced motion moves nothing).
-// From each scene (test/support/scenes.js) it taps every visible control a finger can reach, once (a click event from
-// page JS, so a button's own :active press never counts), on a fresh copy of the scene each time, and reports what
-// changed and what animated. TAPS_VERBOSE=1 prints every tap.
+// It looks at every scene (test/support/scenes.js) for the visible controls a finger can reach, and taps each kind of
+// control once (a click event from page JS, so a button's own :active press never counts), on a fresh copy of the scene,
+// and reports what changed and what animated. Two controls are of one kind when the same markup, in the same state and
+// place on the same screen or sheet, draws them: fifty prices on a board are one tap, not fifty. The first scene that
+// has a kind is where it is tapped. TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
 import {availableParallelism} from 'node:os';
-import open, {newPhonePage} from './app.js';
-import {HOLD_STILL, SCENES, showScene} from './scenes.js';
+import open, {launch, newPhonePage} from './app.js';
+import {HOLD_STILL, SCENES, showScene, WEBGL_SCENES} from './scenes.js';
 
-// pages crawling at once: CRAWL_PAGES (CI gives each crawler a runner of its own), else half the cores (other test
-// files run beside this one)
-const WORKERS = process.env.CRAWL_PAGES
-  ? Number(process.env.CRAWL_PAGES)
-  : Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
-if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('CRAWL_PAGES must be a positive whole number');
-
-/** CRAWL_SHARD=k/n: this run taps every nth control, starting at the kth (CI splits each crawler over n runners) */
-export const SHARD = (() => {
-  const value = process.env.CRAWL_SHARD;
-  if (!value) return {index: 1, count: 1};
-  const [, index, count] = value.match(/^(\d+)\/(\d+)$/) ?? [];
-  if (!index || Number(index) < 1 || Number(index) > Number(count))
-    throw new Error('CRAWL_SHARD must look like 2/3, got ' + value);
-  return {index: Number(index), count: Number(count)};
-})();
-/** this run is the first (or only) shard: work done once per crawler goes here */
-export const firstShard = SHARD.index === 1;
+// pages crawling at once: more than the cores, since a page mostly waits for its scene to come to rest
+const WORKERS = Math.min(8, Math.ceil(availableParallelism() * 1.5));
 const verbose = !!process.env.TAPS_VERBOSE;
 
 /** In the page, before the app: records every animation that starts and tells when the page is quiet. */
@@ -132,8 +118,20 @@ export function pageTools() {
       look: [ownText(el), cs.transform, cs.opacity, cs.color, cs.backgroundColor, cs.fill].join('|'),
     };
   };
-  // a canvas draws every frame without changing the DOM: never a "change" to cover
-  const isCanvas = (el) => el.tagName === 'CANVAS';
+  // what makes two controls the same to the crawler (the top of this file)
+  const kindOf = (el, label) => {
+    const place = [];
+    for (let node = el; node; node = node.parentElement)
+      place.push(node.tagName + '.' + [...node.classList].sort().join('.'));
+    const state = ['pressed', 'selected', 'checked', 'expanded', 'disabled'].map((name) =>
+      el.getAttribute('aria-' + name),
+    );
+    const screen = document.querySelector('[data-screen]')?.dataset.screen;
+    // one of its own (it has an id) may say another thing in another state: Skip, then Done
+    return JSON.stringify([screen, el.id && el.id + label.replace(/[\d,.+-]+/g, '#'), state, place]);
+  };
+  // a canvas draws every frame without changing the DOM: never a "change" to cover, nor is what stands in for one here
+  const isCanvas = (el) => el.tagName === 'CANVAS' || !!el.closest('.stageFallback');
   const quietFor = (ms) =>
     performance.now() - lastMutation > ms &&
     framesSinceMutation >= 3 &&
@@ -165,7 +163,7 @@ export function pageTools() {
         .map((el, index) => {
           el.dataset.tapIndex = String(index);
           const label = el.getAttribute('aria-label') || el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
-          return {index, label: (el.id ? '#' + el.id + ' ' : '') + label};
+          return {index, label: (el.id ? '#' + el.id + ' ' : '') + label, kind: kindOf(el, label)};
         });
     },
     async tap(index) {
@@ -241,52 +239,70 @@ export function pageTools() {
   };
 }
 
-/**
- * Taps every control of every scene and calls `check(tap)` with {scene, label, result}; returns the count of taps.
- * Page errors fail the crawl.
- */
-export async function crawlEveryTap(browser, {reducedMotion = 'no-preference', check}) {
-  const jobs = [];
-  const first = await newPhonePage(browser, {reducedMotion});
-  await first.addInitScript(pageTools);
-  await first.addInitScript(HOLD_STILL);
-  await open(first);
-  for (const scene of SCENES) {
-    await first.evaluate(showScene, scene);
-    await first.evaluate(() => window.__taps.settle());
-    const controls = await first.evaluate(() => window.__taps.controls());
-    assert(controls.length, 'scene ' + scene + ' has nothing to tap');
-    for (const control of controls) jobs.push({scene, control});
-  }
-  await first.context().close();
-  const mine = jobs.filter((_, i) => i % SHARD.count === SHARD.index - 1);
-
-  const errors = [];
-  let taps = 0;
+/** Runs `work(page, item)` for every item, on up to WORKERS pages side by side. Page errors fail it. */
+async function onPages(browser, items, reducedMotion, work) {
+  const waiting = [...items],
+    errors = [];
   await Promise.all(
-    Array.from({length: WORKERS}, async () => {
+    Array.from({length: Math.min(WORKERS, waiting.length)}, async () => {
       const page = await newPhonePage(browser, {reducedMotion});
       await page.addInitScript(pageTools);
       await page.addInitScript(HOLD_STILL);
-      while (mine.length) {
-        const {scene, control} = mine.shift();
-        // the scene resets the app's state itself: no need to clear storage and load twice
-        await open(page, {settleMs: 0, keepSaved: true});
-        await page.evaluate(showScene, scene);
-        if (!(await page.evaluate(() => window.__taps.settle())))
-          throw new Error(`${scene}: the page never settled (an animation that never ends?)`);
-        const controls = await page.evaluate(() => window.__taps.controls());
+      while (waiting.length) await work(page, waiting.shift());
+      errors.push(...page.errors);
+      await page.context().close();
+    }),
+  );
+  assert.deepEqual(errors, [], 'page errors');
+}
+/** a fresh copy of the scene, at rest: its controls */
+async function controlsOf(page, scene) {
+  // the scene resets the app's state itself: no need to clear storage and load twice
+  await open(page, {settleMs: 0, keepSaved: true});
+  await page.evaluate(showScene, scene);
+  if (!(await page.evaluate(() => window.__taps.settle())))
+    throw new Error(`${scene}: the page never settled (an animation that never ends?)`);
+  return page.evaluate(() => window.__taps.controls());
+}
+
+/**
+ * Taps every kind of control there is and calls `check(tap)` with {scene, label, result}; returns the count of taps.
+ * Page errors fail the crawl.
+ */
+export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
+  const seenKinds = new Set();
+  let taps = 0;
+  for (const [scenes, webgl] of [
+    [SCENES, false],
+    [WEBGL_SCENES, true],
+  ]) {
+    const browser = await launch({webgl});
+    try {
+      const found = new Map();
+      await onPages(browser, scenes, reducedMotion, async (page, scene) => {
+        const controls = await controlsOf(page, scene);
+        assert(controls.length, 'scene ' + scene + ' has nothing to tap');
+        found.set(scene, controls);
+      });
+      // in the scenes' own order, whichever page was done first: every run taps the same
+      const jobs = scenes.flatMap((scene) =>
+        found
+          .get(scene)
+          .filter(({kind}) => !seenKinds.has(kind) && seenKinds.add(kind))
+          .map((control) => ({scene, control})),
+      );
+      await onPages(browser, jobs, reducedMotion, async (page, {scene, control}) => {
+        const controls = await controlsOf(page, scene);
         if (!controls.some((c) => c.index === control.index && c.label === control.label))
           throw new Error(`${scene}: control "${control.label}" is not there on a fresh copy of the scene`);
         const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
         taps++;
         if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
         check({scene, label: control.label, result});
-      }
-      errors.push(...page.errors);
-      await page.context().close();
-    }),
-  );
-  assert.deepEqual(errors, [], 'page errors');
+      });
+    } finally {
+      await browser.close();
+    }
+  }
   return taps;
 }

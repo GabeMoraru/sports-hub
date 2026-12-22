@@ -31,6 +31,7 @@ import {
   THURSDAY,
   wonBet,
 } from './support/hub.ts';
+import {atOnce} from './support/crowding.ts';
 import {createPushService} from './support/pushService.ts';
 
 const TUESDAY_NINE = NEXT_TUESDAY + 3 * HOUR;
@@ -225,7 +226,7 @@ test('one message for the whole batch, once the last game is graded, and once ho
   passTime(20 * MINUTE);
   await finish(hub, '402');
   // two instances at once, neither of which knows of the other
-  await Promise.all([hub, service.connect(server), service.connect(server)].map(sendWaiting));
+  await atOnce(() => Promise.all([hub, service.connect(server), service.connect(server)].map(sendWaiting)));
   await sendWaiting(service.connect(server));
   assert.deepEqual(service.bodies(), ['2 bets settled. See how they went.']);
   // looked at again for corrected scores: nothing new to tell

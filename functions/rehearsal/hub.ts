@@ -4,7 +4,8 @@ import {createBoardMemory, refreshBoards} from '../src/lines/boards.ts';
 import {pollLive} from '../src/live/poll.ts';
 import {MINUTE, type Server} from '../src/server.ts';
 import {createSeasonMemory, runSeasonMinute} from '../src/weeks/seasonMinute.ts';
-import {crowding, doomedFirestore, firestore, isKilled, killAfter, realtime, revive} from './emulators.ts';
+import {doomedFirestore, firestore, isKilled, killAfter, realtime, revive} from './emulators.ts';
+import {crowding} from '../test/support/crowding.ts';
 import type {World} from './world.ts';
 
 /** what the server complained about: the rehearsal decides which of it was to be expected */
