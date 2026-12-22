@@ -1,18 +1,20 @@
 <!-- One of my bets in full: the ticket itself, every leg, what was special about it, and sharing it to the feed. -->
 <script lang="ts">
-  import {callMessage, hub, shareBet} from '../../app/hub.svelte.ts';
+  import {callMessage, gameById, hub, me, shareBet} from '../../app/hub.svelte.ts';
   import {isUnseen} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {rise} from '../../kit/transitions.ts';
   import {betInWords} from '../../model/betWords.ts';
   import {BOOST_STAKE_LIMIT} from '../../model/odds.ts';
+  import {betReason} from '../../model/reasons.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import Icon from '../parts/Icon.svelte';
   import LegLine from '../parts/mine/LegLine.svelte';
   import ResultsLink from '../parts/ResultsLink.svelte';
+  import SharePictureButton from '../parts/share/SharePictureButton.svelte';
   import Ticket from '../parts/Ticket.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {printOfBet} from '../parts/ticketPrint.ts';
@@ -86,6 +88,16 @@
       {#each facts as [name, value] (name)}<dt>{name}</dt>
         <dd>{value}</dd>{/each}
     </dl>
+    {#if bet.status === 'won' && !isWaiting && !bet.isPractice}
+      <SharePictureButton
+        subject={{
+          kind: 'ticket',
+          print: printOfBet(bet),
+          reason: betReason(bet, gameById),
+          username: me()?.username ?? '',
+        }}
+      />
+    {/if}
     {#if canShare}
       <div class="share">
         <button class="button" disabled={isSharing || hub.isOffline} onclick={share}>

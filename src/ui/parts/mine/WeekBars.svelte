@@ -1,10 +1,15 @@
 <!-- Profit by week: a bar up or down from the even line, its number at its end. A week that did not count is hollow; one
-     still being played says so; one with results to see first is a blank flap; one not played yet, or not known, is only its place. -->
+     still being played says so; one with results to see first is a blank flap; one not played yet, or not known, is only its place.
+     `openable`: the weeks that open when tapped, by number. -->
 <script lang="ts">
   import type {SeasonWeek} from '../../../model/honours.ts';
   import {signed} from '../figures.ts';
 
-  let {weeks}: {weeks: SeasonWeek[]} = $props();
+  let {
+    weeks,
+    openable = [],
+    onopen,
+  }: {weeks: SeasonWeek[]; openable?: readonly number[]; onopen?: (number: number) => void} = $props();
 
   const PLOT_HEIGHT = 108;
   const SHORTEST = 3;
@@ -29,6 +34,7 @@
 <ol class="weeks" style:--above="{above}px" style:--below="{below}px">
   {#each weeks as week (week.number)}
     {const {profit, when} = $derived(week)}
+    {const isOpenable = $derived(openable.includes(week.number))}
     {const isPlayed = $derived(week.settledBets > 0 || when === 'now')}
     <li>
       <span class="srOnly">{spoken(week)}</span>
@@ -49,7 +55,12 @@
           </span>
         {/if}
       </span>
-      <span class={['name', when === 'now' && 'now']} aria-hidden="true">{when === 'now' ? 'Now' : week.number}</span>
+      <span class={['name', when === 'now' && 'now', isOpenable && 'opens']} aria-hidden="true">
+        {when === 'now' ? 'Now' : week.number}
+      </span>
+      {#if isOpenable}
+        <button aria-label="Week {week.number} recap" onclick={() => onopen?.(week.number)}></button>
+      {/if}
     </li>
   {/each}
 </ol>
@@ -60,10 +71,26 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    margin: 0;
+    /* into the gutter, so that a week is wide enough to tap on the narrowest phone */
+    margin: 0 calc(var(--space-3) * -1);
     padding: 0;
     list-style: none;
     text-align: center;
+  }
+  li {
+    position: relative;
+  }
+  button {
+    position: absolute;
+    inset: 0 0 -8px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-flap);
+    background: none;
+  }
+  button:active {
+    background: var(--color-flap-edge);
   }
   .plot {
     position: relative;
@@ -116,6 +143,15 @@
   .name {
     font: var(--font-caption);
     color: var(--color-text-muted);
+  }
+  /* a flap of its own: there is a week behind it */
+  .opens {
+    display: inline-block;
+    min-width: 24px;
+    padding: 3px 5px;
+    border-radius: var(--radius-flap);
+    background: linear-gradient(var(--color-flap-top) 50%, var(--color-flap) 50%);
+    color: var(--color-text);
   }
   .now {
     font-weight: 750;

@@ -53,7 +53,7 @@ export function feed(now: number, otherBets: readonly Bet[], chips: Readonly<Rec
       respect: ['Underdog_Deluxe1'],
     }),
     item(26 * 60, 'rankChange', 'CouchCommish', 'climbed from 6th to 4th'),
-    item(52 * 60, 'weeklyWinner', 'ParlayPenguin', 'won week 5 with +640', {
+    item(52 * 60, 'weeklyWinner', 'ParlayPenguin', 'won week 5 with +430', {
       respect: ['ChalkWitch', 'moose', 'SnackSpread'],
     }),
     item(80 * 60, 'memberJoined', 'HalftimeHero', 'joined'),

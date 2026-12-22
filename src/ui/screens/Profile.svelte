@@ -3,6 +3,8 @@
 <script lang="ts">
   import {hub, me, memberById, showHistory} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
+  import {navigator} from '../../app/navigation.ts';
+  import {weeksWithRecap} from '../../app/recap.svelte.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
@@ -26,6 +28,9 @@
   const total = $derived(hub.standings?.length ?? 0);
   const playedWeeks = $derived(!!season?.weeks.some((week) => week.settledBets > 0 || week.isHeld));
   const isTotalHeld = $derived(!!season?.weeks.some((week) => week.isHeld && week.when === 'past'));
+  const recaps = $derived(weeksWithRecap(season?.weeks ?? []));
+  const openRecap = (number: number) =>
+    hub.week && navigator.push({screen: 'recap', seasonId: hub.week.seasonId, number});
   const isOnPhone = (betId: string) => !!hub.myBets?.some((bet) => bet.id === betId);
   const nameOf = (memberId: string) => memberById(memberId)?.username ?? null;
   const betsSettled = $derived.by(() => {
@@ -62,8 +67,8 @@
           : ''}{/snippet}
     </SectionHeading>
     {#if playedWeeks}
-      <WeekBars weeks={season.weeks} />
-      <p class="note">{betsSettled}</p>
+      <WeekBars weeks={season.weeks} openable={recaps} onopen={openRecap} />
+      <p class="note">{betsSettled}{recaps.length ? ' Tap a week’s number for its recap.' : ''}</p>
       {#if !season.isWhole}
         <p class="note">Weeks from before Sports Hub kept them aren’t shown.</p>
       {/if}

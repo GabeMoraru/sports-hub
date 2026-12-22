@@ -108,6 +108,8 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
   Tuesday. Following players for prop bets reads a watched game's bets two or three times as it starts: a few hundred reads
   a day at most.
+  The week's recap goes in that same write; working it out reads the games bet on, about 100, once a week, and
+  Home reads a member's own history until they have opened it, for three days at most.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each. The
   situation and the players' numbers fit in that: a poll sends only what changed.
 - Box scores and the NBA's fouls add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends

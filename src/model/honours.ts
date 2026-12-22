@@ -5,6 +5,7 @@ import {isUnsettled} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
+import type {WeekRecap} from './recap.ts';
 import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
 /** a win at this price or longer is a longshot */
@@ -85,6 +86,8 @@ export interface WeekRecord {
   losses: number;
   pushes: number;
   kept: KeptBet[];
+  /** the week told to them (recap.ts); weeks from before recaps were kept have none */
+  recap?: WeekRecap;
 }
 /** how a finished season went for one member */
 export interface SeasonEnd {
