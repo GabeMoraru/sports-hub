@@ -9,8 +9,12 @@ export interface PlayerLine {
   played: boolean;
   /** a stat left out is not known (never read as zero): the leg waits for it */
   stats: PlayerStats;
+  /** baseball: in the starting lineup, or pitched first. Left out when the box score doesn't hold together. */
+  isStarter?: boolean;
+  /** baseball: taken out of the game, which nobody returns to: his numbers were final before it ended */
+  isOut?: boolean;
 }
-export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore'> {
+export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore' | 'isShortened'> {
   /** the final box score, by ESPN athlete id; null until it is in */
   players: Record<string, PlayerLine> | null;
   /**
@@ -20,10 +24,18 @@ export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeS
   didNotPlay?: readonly string[] | null;
 }
 
-/** a player's final number, `didNotPlay`, or null while it is not known */
-function propValue({playerId, stat}: PropSubject, facts: GameFacts): number | 'didNotPlay' | null {
+/** a leg without its phase was bet before the start */
+type GradedLeg = Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'> & Partial<Pick<BetLeg, 'phase'>>;
+
+/** a player's final number, `didNotPlay` (or, bet before a baseball game, did not start it), or null while it is not known */
+function propValue(
+  {playerId, stat}: PropSubject,
+  phase: BetLeg['phase'] | undefined,
+  facts: GameFacts,
+): number | 'didNotPlay' | null {
   if (facts.state !== 'final' || !facts.players) return null;
   const player = facts.players[playerId];
+  if (player?.isStarter === false && phase !== 'live') return 'didNotPlay';
   if (player) return player.played ? (player.stats[stat] ?? null) : 'didNotPlay';
   if (facts.league !== 'nfl' && facts.league !== 'ncaaf') return 'didNotPlay';
   if (!facts.didNotPlay) return null;
@@ -41,11 +53,11 @@ export function propMargin({side, line}: Pick<BetLeg, 'side' | 'line'>, value: n
  * How far a leg won (positive) or lost (negative) by, in points or in the stat; 0 is a push. Null when there is nothing
  * to measure: not final, the statistic is not known, or the player did not play.
  */
-export function legMargin(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>, facts: GameFacts): number | null {
+export function legMargin(leg: GradedLeg, facts: GameFacts): number | null {
   if (facts.state !== 'final') return null;
   const {side, line} = leg;
   if (leg.marketKind === 'playerProp') {
-    const value = leg.prop && propValue(leg.prop, facts);
+    const value = leg.prop && propValue(leg.prop, leg.phase, facts);
     return value === null || value === 'didNotPlay' ? null : propMargin(leg, value);
   }
   const {homeScore, awayScore} = facts;
@@ -58,12 +70,25 @@ export function legMargin(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'pr
   return leg.marketKind === 'spread' ? lead + (line ?? 0) : lead;
 }
 
+/**
+ * DraftKings' rule for a baseball game that ends short of nine innings: the moneyline stands, and anything else only if
+ * nothing in the innings not played could have changed it. Runs, hits and strikeouts only go up, so a number that was
+ * passed is decided, and so is one of a player who had left the game. A lead never is.
+ */
+function isDecidedEarly(leg: GradedLeg, margin: number, facts: GameFacts): boolean {
+  if (leg.marketKind === 'moneyline') return true;
+  if (leg.marketKind === 'spread') return false;
+  const isPassed = leg.side === 'under' ? margin < 0 : margin > 0;
+  return isPassed || (!!leg.prop && !!facts.players?.[leg.prop.playerId]?.isOut);
+}
+
 /** `open` when the facts cannot tell yet */
-export function gradeLeg(leg: Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop'>, facts: GameFacts): LegResult {
+export function gradeLeg(leg: GradedLeg, facts: GameFacts): LegResult {
   if (facts.state === 'canceled' || facts.state === 'postponed') return 'void';
   const margin = legMargin(leg, facts);
+  if (margin !== null && facts.isShortened && !isDecidedEarly(leg, margin, facts)) return 'void';
   if (margin !== null) return margin > 0 ? 'won' : margin < 0 ? 'lost' : 'push';
-  const isVoid = leg.marketKind === 'playerProp' && leg.prop && propValue(leg.prop, facts) === 'didNotPlay';
+  const isVoid = leg.marketKind === 'playerProp' && leg.prop && propValue(leg.prop, leg.phase, facts) === 'didNotPlay';
   return isVoid ? 'void' : 'open';
 }
 
@@ -111,7 +136,8 @@ export function settleBet(bet: Bet, facts: readonly GameFacts[], at: number): Be
     if (!game || leg.result === 'void') return leg;
     const result = gradeLeg(leg, game);
     if (result === 'open') return leg;
-    const value = leg.marketKind === 'playerProp' && leg.prop ? propValue(leg.prop, game) : null;
+    if (result === 'void') return {result};
+    const value = leg.marketKind === 'playerProp' && leg.prop ? propValue(leg.prop, leg.phase, game) : null;
     return typeof value === 'number' ? {result, statValue: value} : {result};
   });
   return withOutcomes(bet, outcomes, at);

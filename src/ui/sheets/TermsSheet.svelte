@@ -31,6 +31,10 @@
       [
         ['Push', 'It landed exactly on the number. Your stake comes back.'],
         ['Void', 'Called off, as when a game is canceled or a player sits out. Your stake comes back.'],
+        [
+          'Baseball',
+          'If a game ends before nine innings, all but the moneyline is void unless already decided. A prop is void if its player didn’t start.',
+        ],
       ],
     ],
     [

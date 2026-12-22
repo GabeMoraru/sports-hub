@@ -3,7 +3,7 @@
 <script lang="ts">
   import {marketsOfGame} from '../../../app/hub.svelte.ts';
   import {selectionLabel} from '../../../model/labels.ts';
-  import {legMarginNow} from '../../../model/standing.ts';
+  import {gradeLeg} from '../../../model/settlement.ts';
   import type {Game, Market} from '../../../model/types.ts';
 
   let {game}: {game: Game} = $props();
@@ -17,11 +17,15 @@
     const [first] = market.selections;
     const graded = market.selections.map((selection) => ({
       label: selectionLabel({kind: market.kind, side: selection.side, line: selection.line, prop: null}, game),
-      margin: legMarginNow({marketKind: market.kind, side: selection.side, line: selection.line, prop: null}, game),
+      result: gradeLeg(
+        {marketKind: market.kind, side: selection.side, line: selection.line, prop: null},
+        {...game, players: null},
+      ),
     }));
-    const winner = graded.find((one) => (one.margin ?? 0) > 0);
+    const winner = graded.find((one) => one.result === 'won');
     if (winner) return winner.label.replace(/ to win$/, ' won');
-    return first && graded[0].margin === 0 ? `Push on ${Math.abs(first.line ?? 0)}` : '';
+    if (first && graded[0].result === 'void') return 'Void';
+    return first && graded[0].result === 'push' ? `Push on ${Math.abs(first.line ?? 0)}` : '';
   }
   const rows = $derived(
     KINDS.flatMap(([kind, name]) => {

@@ -191,6 +191,18 @@ Postponed or canceled: the game takes no bets as soon as the server sees it (`ma
 in their hold are turned away. Its bets are void only once ESPN has said the same for 60 minutes without a break, looked at every
 10 minutes; another state, or 20 minutes without a look, starts the hour again. A void is final.
 
+## A baseball game cut short, and who started
+
+DraftKings' rules, whose prices these are. A game that is officially over before nine innings (`isShortened`: ESPN's inning
+and its "Final/6" agree, five to eight) keeps its moneyline. Totals and props stand only if they were decided: the number
+was passed, or the player had been taken out. Everything else is void, spreads always. The feed must say so for the same
+60 minutes as a game called off. A prop bet before the start is void if its player was not in the starting lineup, as the
+box score marks it, and only when that team's nine batters and one pitcher add up.
+
+Not covered: a game stopped during the ninth inning reads "Final" like any other and is graded in full. A suspended game is
+a game called off, though DraftKings waits two days for it. Seven-inning doubleheaders are gone since 2022; ESPN never
+marked them, so they would read as cut short.
+
 ## House limits
 
 Weekly bankroll 1,000. Stake 25 or more. 250 per game across every bet and parlay touching it, 100 of it live. One All In a

@@ -35,7 +35,7 @@ function wordsFor(leg: BetLeg, margin: number): string {
 /** null when there is nothing to measure: called off, a touchdown or a home run, a number that is not known */
 export function legCover(
   leg: BetLeg,
-  game: Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore'> | null,
+  game: Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore' | 'isShortened'> | null,
 ): LegCover | null {
   const {marketKind, side, line, result} = leg;
   if (result === 'open' || result === 'void') return null;

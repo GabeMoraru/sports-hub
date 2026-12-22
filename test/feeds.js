@@ -222,6 +222,65 @@ const mlb = parseBoxScore('mlb', mlbSample).players;
 assert.deepEqual(mlb['4917869'].stats, {hits: 2, homeRuns: 0, totalBases: 3});
 assert.deepEqual(mlb['40937'].stats, {strikeouts: 3});
 assert.ok(!('totalBases' in parseBoxScore('mlb', {...mlbSample, plays: []}).players['4917869'].stats));
+// a baseball game over early: only when the inning and the words agree
+function finalOf(league, period, shortDetail, state = 'post') {
+  const event = structuredClone(liveEvent);
+  const {status} = event.competitions[0];
+  status.period = period;
+  Object.assign(status.type, {
+    state,
+    completed: state === 'post',
+    name: 'STATUS_FINAL',
+    shortDetail,
+    detail: shortDetail,
+  });
+  return parseScoreboard(league, {events: [event]})[0];
+}
+assert.equal(finalOf('mlb', 6, 'Final/6').state, 'final');
+assert.deepEqual(
+  [5, 6, 7, 8].map((inning) => finalOf('mlb', inning, 'Final/' + inning).isShortened),
+  Array(4).fill(true),
+);
+for (const [league, period, words, state] of [
+  ['mlb', 9, 'Final'],
+  ['mlb', 11, 'Final/11'],
+  ['mlb', 7, 'Final'],
+  ['mlb', 9, 'Final/7'],
+  ['mlb', undefined, 'Final/7'],
+  ['mlb', 6, 'Bot 6th', 'in'],
+  ['nba', 5, 'Final/5'],
+])
+  assert.ok(!('isShortened' in finalOf(league, period, words, state)), `${league} ${period} ${words}`);
+
+// who started a baseball game, and who had left it: a made-up team that adds up, then ones that don't
+function lineupOf(change = {}) {
+  const man = (id, starter, active) => ({athlete: {id}, starter, active, stats: ['1']});
+  const batters = Array.from({length: 9}, (_, index) => man('b' + index, true, index !== 0));
+  const group = (type, athletes) => ({type, keys: [type === 'batting' ? 'hits' : 'strikeouts'], athletes});
+  const teams = {
+    batting: [...batters, man('pinchHitter', false, true)],
+    pitching: [man('ace', true, false), man('reliever', false, true)],
+    ...change,
+  };
+  const statistics = [group('batting', teams.batting), group('pitching', teams.pitching)];
+  const {players} = parseBoxScore('mlb', {boxscore: {players: [{statistics}]}});
+  return (id) => [players[id]?.isStarter, players[id]?.isOut];
+}
+const lineup = lineupOf();
+assert.deepEqual(['b0', 'b1', 'pinchHitter', 'ace', 'reliever'].map(lineup), [
+  [true, true],
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, false],
+]);
+const noStarter = lineupOf({pitching: [{athlete: {id: 'reliever'}, starter: false, active: true, stats: ['1']}]});
+assert.deepEqual(noStarter('pinchHitter'), [undefined, false], 'nobody pitched first: who started is not known');
+const twoWay = {athlete: {id: 'b1'}, starter: true, active: false, stats: ['1']};
+const both = lineupOf({pitching: [twoWay, {athlete: {id: 'reliever'}, starter: false, active: true, stats: ['1']}]});
+assert.deepEqual(both('b1'), [true, false], 'done pitching, still batting');
+assert.ok(!('isStarter' in mlb['4917869']), 'a box score that says nothing');
+
 // so far: who has not come on yet is left out, except in football, where it means nothing yet
 const soFar = (league, name, ids) => statsSoFar(league, parseBoxScore(league, fixture(name)), ids);
 assert.equal(soFar('nba', 'espn-summary-nba', ['6583', '2581184'])['6583'].points, 23);

@@ -32,6 +32,8 @@ export interface Game {
   awayScore: number | null;
   /** as fans say it: "Q3 4:12", "Halftime", "Final/OT"; empty before the start */
   clockLabel: string;
+  /** baseball only: officially over after five to eight innings. Left out unless the feed is sure. */
+  isShortened?: true;
   /** only while it is played, and only when the feed says; stored copies without one are normal */
   situation?: GameSituation;
 }

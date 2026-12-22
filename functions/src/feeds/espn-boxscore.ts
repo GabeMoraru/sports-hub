@@ -1,11 +1,8 @@
 /* ESPN's event summary (and, for football, the event roster) to what props are settled on. */
+import type {PlayerLine} from '../../../src/model/settlement.ts';
 import type {League, PlayerStats, PropStat} from '../../../src/model/types.ts';
 
-export interface PlayerBoxScore {
-  /** false: listed but did not play, so his props are void */
-  played: boolean;
-  stats: PlayerStats;
-}
+export type PlayerBoxScore = PlayerLine;
 export interface BoxScore {
   isFinal: boolean;
   /** by ESPN athlete id. A football player with no statistic at all is not listed: see parsePlayed. */
@@ -15,7 +12,14 @@ export interface BoxScore {
 interface RawStatGroup {
   type?: string;
   keys?: string[];
-  athletes?: {athlete?: {id?: string}; didNotPlay?: boolean; stats?: string[]}[];
+  athletes?: {
+    athlete?: {id?: string};
+    didNotPlay?: boolean;
+    stats?: string[];
+    /** baseball: in the lineup at the first pitch, and still in the game */
+    starter?: boolean;
+    active?: boolean;
+  }[];
 }
 interface RawSummary {
   header?: {competitions?: {status?: {type?: {completed?: boolean}}}[]};
@@ -85,10 +89,36 @@ function hitsFromPlays(summary: RawSummary): Map<string, {hits: number; bases: n
   return batters;
 }
 
+type Lineup = Pick<PlayerLine, 'isStarter' | 'isOut'>;
+/** Who started a baseball game and who was taken out of it. A void is final, so a team is only believed when it adds up:
+    nine batters and one pitcher who started, nine batters and a pitcher left at the end. */
+function readLineups(summary: RawSummary): Map<string, Lineup> {
+  const lineups = new Map<string, Lineup>();
+  for (const {statistics = []} of summary.boxscore?.players ?? []) {
+    const batters = statistics.find(({type}) => type === 'batting')?.athletes ?? [];
+    const pitchers = statistics.find(({type}) => type === 'pitching')?.athletes ?? [];
+    const starting = (some: typeof batters) => some.filter(({starter}) => starter === true).length;
+    const staying = (some: typeof batters) => some.filter(({active}) => active === true).length;
+    const knowsStarters = starting(batters) === 9 && starting(pitchers) === 1;
+    const knowsWhoLeft = staying(batters) === 9 && staying(pitchers) > 0;
+    // someone who both bats and pitches is in both lists: once is enough to have started, or to be still in the game
+    for (const {athlete, starter, active} of [...batters, ...pitchers]) {
+      if (!athlete?.id) continue;
+      const known = lineups.get(athlete.id);
+      lineups.set(athlete.id, {
+        ...(knowsStarters ? {isStarter: starter === true || !!known?.isStarter} : {}),
+        ...(knowsWhoLeft ? {isOut: active === false && known?.isOut !== false} : {}),
+      });
+    }
+  }
+  return lineups;
+}
+
 export function parseBoxScore(league: League, json: unknown): BoxScore {
   const summary = json as RawSummary | null;
   if (!summary?.boxscore) throw new Error(`ESPN ${league} summary: no boxscore`);
   const fromPlays = league === 'mlb' ? hitsFromPlays(summary) : null;
+  const lineups = league === 'mlb' ? readLineups(summary) : null;
   const players: BoxScore['players'] = {};
   for (const [id, {played, columns}] of athleteColumns(summary)) {
     const stats: PlayerBoxScore['stats'] = {};
@@ -125,7 +155,7 @@ export function parseBoxScore(league: League, json: unknown): BoxScore {
       // only when the plays account for every hit the box score shows
       if (hits !== null && counted.hits === hits) set('totalBases', counted.bases);
     }
-    players[id] = {played, stats};
+    players[id] = {played, stats, ...lineups?.get(id)};
   }
   const isFinal = summary.header?.competitions?.[0]?.status?.type?.completed === true;
   return {isFinal, players};

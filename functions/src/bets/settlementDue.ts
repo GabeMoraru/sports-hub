@@ -12,7 +12,7 @@ export interface Settlement {
   checks: number;
   /** when the feed last said that the game is not over */
   unfinishedAt?: number;
-  /** postponed or canceled: since when it has been seen so, look after look, and the last look */
+  /** postponed, canceled, or final after a few innings: since when it has been seen so, look after look, and the last look */
   calledOff?: {state: GameState; since: number; seenAt: number} | null;
 }
 
