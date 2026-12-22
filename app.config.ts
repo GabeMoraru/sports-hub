@@ -44,7 +44,13 @@ const config: AppConfig = {
   backgroundColor: '#20254a',
   accentColor: '#ffc928',
   notificationPlaces: ['result', 'bets', 'standings', 'bracket'],
-  firebase: {apiKey: '', authDomain: '', projectId: '', appId: ''},
+  firebase: {
+    apiKey: 'AIzaSyD3xEjSknelmhqkv9Ifo_YZkBaLchAiVTM',
+    authDomain: 'sports-hub-club.web.app',
+    projectId: 'sports-hub-club',
+    appId: '1:592142560957:web:08ed02eec2fe2342de51d4',
+    databaseURL: 'https://sports-hub-club-default-rtdb.firebaseio.com',
+  },
 };
 
 export default config;

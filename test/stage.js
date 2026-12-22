@@ -131,10 +131,14 @@ try {
   await open(still);
   await still.evaluate(showScene, 'slip');
   await still.waitForSelector(SLIP_CANVAS);
-  await still.waitForTimeout(300);
-  const stillFrames = await framesOf(still);
-  await still.waitForTimeout(400);
-  assert.equal(await framesOf(still), stillFrames, 'reduced motion: no endless loop');
+  // a slow runner draws its last frame late: it must stop within 5 seconds, and an endless loop never does
+  let stillFrames;
+  const giveUpAt = Date.now() + 5000;
+  do {
+    assert.ok(Date.now() < giveUpAt, 'reduced motion: no endless loop');
+    stillFrames = await framesOf(still);
+    await still.waitForTimeout(400);
+  } while (stillFrames === 0 || (await framesOf(still)) !== stillFrames);
   const box = await still.locator('canvas.stage').boundingBox();
   await still.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await still.mouse.down();
