@@ -1,0 +1,28 @@
+# What the server's tests need: Java, the server's packages, the Firebase CLI (npx keeps it under ~/.npm) and the emulators
+# it downloads, cached under the CLI's version (package.json names it, and the CLI the emulators') and the server's lockfile.
+# PR runs can only read main's caches: warm-caches.yml saves this one there too.
+name: Firebase emulators
+description: Java, the server's packages and Firebase's emulators, from cache when it can
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+    - id: version
+      shell: bash
+      run: echo "version=$(grep -o -m1 'firebase-tools@[0-9.]*' package.json)" >> "$GITHUB_OUTPUT"
+    - id: emulators
+      uses: actions/cache@v4
+      with:
+        path: |
+          functions/node_modules
+          ~/.npm
+          ~/.cache/firebase/emulators
+        key: emulators-${{ runner.os }}-${{ steps.version.outputs.version }}-${{ hashFiles('functions/package-lock.json') }}
+    - if: steps.emulators.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        npm --prefix functions ci
+        npm run emulators -- true

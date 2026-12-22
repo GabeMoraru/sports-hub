@@ -22,7 +22,7 @@ npm ci && npm run test:install   # dependencies + Playwright's Chromium
 npm run dev                      # dev server (?fresh forgets this app's saves); on an iPhone: http://<mac>.local:5173
 npm run check                    # ESLint, Prettier, svelte-check, production build, at once
 npm test                         # every test/*.js; one: node test/taps.js
-npm run test:quick               # all but the two tap crawlers
+npm run test:quick               # all but the three that visit every scene
 npm run assets                   # icons, launch screens and the link's picture from brand/ and app.config.ts
 ```
 

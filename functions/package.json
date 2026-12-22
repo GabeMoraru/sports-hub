@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
+    "test": "node --test --test-concurrency=4 \"test/*.test.ts\"",
     "rehearse:season": "node --test rehearsal/season.test.ts",
     "rehearse:cost": "node rehearsal/cost.ts"
   },
