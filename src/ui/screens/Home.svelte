@@ -98,8 +98,10 @@
     untrack(() => markBeatWatched(next));
   });
 
+  /** out of the playoffs: bets are for fun from here, and Home does not ask for one */
+  const isKnockedOut = $derived(!!playoffs && !playoffs.match);
   /** no news, and still in it: only then does Home put a bet forward */
-  const isQuiet = $derived(isNewsWaiting() === false && !beat && !(playoffs && !playoffs.match));
+  const isQuiet = $derived(isNewsWaiting() === false && !beat && !isKnockedOut);
 
   const boardSays = $derived(rows && mine ? JSON.stringify([week?.id, rows, playoffs]) : '');
   const isPosting = $derived(!!boardSays && untrack(() => postedBoard) !== boardSays);
@@ -166,7 +168,7 @@
     {/if}
     {#if openBets.length}
       {#if !doBetsLead}<MyTickets bets={openBets} />{/if}
-    {:else if hub.myBets && canBet && !waiting}
+    {:else if hub.myBets && canBet && !waiting && !isKnockedOut}
       <EmptyState
         title={weekBets.length
           ? 'Nothing riding right now'
@@ -189,7 +191,7 @@
       </EmptyState>
     {/if}
 
-    {#if mine && !(playoffs && !playoffs.match)}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
+    {#if mine && !isKnockedOut}<CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} />{/if}
 
     {#if boosted}
       {#snippet boostNote()}{mine?.isGameBoostLeft

@@ -129,7 +129,7 @@ try {
     await page.evaluate(() => T.markAllSeen());
     await page.locator('#seeRecap').waitFor();
     assert.ok((await top(page, '.beat')) < (await top(page, '#seeRecap')), 'what happened, then its story');
-    assert.equal(await page.locator('#goToOdds.primary').count(), 0, 'going out puts no bet forward');
+    assert.equal(await page.locator('#goToOdds').count(), 0, 'going out asks for no bet');
     const round = /in\s+the (\w+)/;
     const [, told] = (await page.locator('.beat h2').innerText()).match(round);
     // left and come back to: the same round, in the words that stay
