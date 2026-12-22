@@ -11,6 +11,7 @@
   import {TEAR} from './tear.ts';
   import TicketStamp from './TicketStamp.svelte';
   import type {TicketPrint, TicketState} from './ticketPrint.ts';
+  import {unfoldOnResize} from './unfold.ts';
 
   let {
     print,
@@ -25,7 +26,6 @@
     isStakeLocked?: boolean;
     words?: string | null;
   } = $props();
-
   const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
   const stamp = $derived(print.stamp ?? STAMPS[print.state]);
   const isLost = $derived(print.state === 'lost');
@@ -35,7 +35,6 @@
   const figuresLength = $derived(
     `${print.stake.toLocaleString('en-US')}${print.figure.toLocaleString('en-US')}`.length,
   );
-
   let lastState: string | undefined;
   /** plays an ending when it happens (or is revealed), not when an old ticket is drawn again */
   const plays = (run: (element: HTMLElement) => void) => (element: HTMLElement) => {
@@ -105,7 +104,7 @@
     <div class="torn left" {@attach ripApart}>{@render printed()}</div>
     <div class="torn right" aria-hidden="true" {@attach ripApart}>{@render printed()}</div>
   {:else}
-    <div class="whole">{@render printed()}</div>
+    <div class="whole" {@attach unfoldOnResize}>{@render printed()}</div>
     {#if stamp}
       <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
     {/if}
@@ -132,6 +131,7 @@
     position: relative;
     mask: var(--notch-left), var(--notch-right);
     mask-composite: intersect;
+    mask-clip: no-clip; /* longer than its box while it runs back (unfold.ts) */
   }
   /* paid: the corner is torn off so it can't be paid twice */
   .won .whole {
@@ -213,6 +213,7 @@
     color: var(--color-paper-ink-soft);
   }
   .pick {
+    text-wrap: balance;
     min-height: calc(42 * var(--pt));
     align-items: center;
     font: var(--font-ticket-pick);
@@ -234,9 +235,6 @@
   .small {
     font-size: 1.2em;
     font-weight: 750;
-  }
-  .small .name {
-    text-wrap: balance;
   }
   .detail {
     align-items: baseline;

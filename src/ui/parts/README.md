@@ -25,6 +25,7 @@ materials mean is in DESIGN.md.
 - `TicketRow`: a bet in a list.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
+- `unfold.ts`: an attachment for a ticket whose words change its length: the paper runs out or back in one motion.
 - `Paper`: the bare ticket stock, to print something else on.
 - `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
 - `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
