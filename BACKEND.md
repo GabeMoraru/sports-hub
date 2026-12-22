@@ -33,6 +33,17 @@ The script (`scripts/deploy-server.js`) turns on the Google services, makes both
 key, makes the key for notifications, creates a $5 budget wired to the kill switch and Google's spend caps, filters the logs, builds, and deploys rules, indexes, functions and the site. Every step
 looks first, so running it again is safe, and is also how a new version of the server goes out: paste the same line.
 
+## The site goes out by itself
+
+Each merge publishes the site (`.github/workflows/deploy-site.yml`), and phones have it at the next opening. The server never
+goes out that way: when a merge changed it, or the rules, that workflow fails and the site waits until `npm run deploy:server`
+has put out both. `scripts/server-version.js` tells: the site carries the fingerprint of the server it was published with.
+
+GitHub holds no key. Google trusts that one workflow file on this repository's `main` (Workload Identity Federation: pool
+`github`, provider `sports-hub`), and only to act as `site-deployer`, whose one role is Firebase Hosting Admin. To stop it,
+switch the provider off under
+[Workload Identity Federation](https://console.cloud.google.com/iam-admin/workload-identity-pools?project=sports-hub-club).
+
 ## Later
 
 - **A new SportsGameOdds key:** in Cloud Shell,
