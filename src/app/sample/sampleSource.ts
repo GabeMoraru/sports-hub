@@ -25,7 +25,7 @@ const NAME_CHANGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** a test showing a season of its own (test/support/scenes.js): what the sample says of members, bets and tables is not
     delivered, or a later tick or call would write over it */
-export const sampleHold = {isHeld: false};
+export const sampleHold = {isHeld: false, isHistoryHeld: false};
 
 export function createSampleSource(parameters: URLSearchParams): HubSource {
   const asked = parameters.get('scenario') as Scenario;
@@ -38,10 +38,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
 
   // ---- watching: every watcher reads the state again after a change, and hears only what differs
   const watchers = new Set<() => void>();
-  function watch<Value>(read: () => Value, next: (value: Value) => void, isSeason = false): Stop {
+  function watch<Value>(read: () => Value, next: (value: Value) => void, isSeason = false, isHistory = false): Stop {
     let last: string | undefined;
     const check = () => {
-      if (isSeason && sampleHold.isHeld) return;
+      if ((isSeason && sampleHold.isHeld) || (isHistory && sampleHold.isHistoryHeld)) return;
       const value = read();
       const now = JSON.stringify(value) ?? 'null';
       if (now === last) return;
@@ -186,11 +186,14 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       ),
     watchSeason: (seasonId, next) =>
       watch(
-        () => ({seasonId, standings: state.standings, bracket: state.bracket, headToHead: state.headToHead}),
+        () => {
+          const {standings, bracket} = state.finishedSeasons[seasonId] ?? state;
+          return {seasonId, standings, bracket, headToHead: state.headToHead};
+        },
         next,
         true,
       ),
-    watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next),
+    watchHistory: (memberId, next) => watch(() => state.histories[memberId] ?? null, next, false, true),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
     watchClock: () => () => {},
     watching: () => () => {},

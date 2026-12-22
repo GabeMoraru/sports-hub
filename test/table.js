@@ -5,7 +5,7 @@ import {buildState} from '../src/app/sample/state.ts';
 import * as bracketModel from '../src/model/bracket.ts';
 import {createBracket, playRound} from '../src/model/season.ts';
 import {profitAsItStands, reachOfOneWeek, seasonTable, weekTable} from '../src/model/table.ts';
-import {wallLines} from '../src/ui/parts/table/wallLines.ts';
+import {wallLines} from '../src/ui/scenes/nameLines.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
 
 const same = (actual, expected, what) => assert.deepEqual(actual, expected, what);

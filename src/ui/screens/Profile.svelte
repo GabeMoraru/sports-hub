@@ -1,12 +1,14 @@
 <!-- Profile: my season, worth being proud of, and the ones before it. The trophy case with my season ticket, profit by week,
      and my record against everyone. What waits in the results says nothing here. Settings opens from the bar. -->
 <script lang="ts">
-  import {hub, me, memberById, showHistory} from '../../app/hub.svelte.ts';
+  import {seasonNumber, winningRun, usernameOf} from '../../app/crowning.ts';
+  import {hub, me, memberById, showHistory, showSeason} from '../../app/hub.svelte.ts';
   import {mySeason, standingOf} from '../../app/mySeason.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';
   import Rivals from '../parts/mine/Rivals.svelte';
+  import {engravedRun} from '../parts/crowning/crownWords.ts';
   import {casePieces, pastPlaces, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
   import TrophyCase from '../parts/mine/TrophyCase.svelte';
   import WeekBars from '../parts/mine/WeekBars.svelte';
@@ -17,9 +19,34 @@
 
   $effect(() => (hub.memberId ? showHistory(hub.memberId) : undefined));
   // the case is built once: with the past seasons in it, unless the server can't be asked
-  const isHistoryIn = $derived(hub.isOffline || hub.isStale || hub.history[hub.memberId ?? ''] !== undefined);
   const member = $derived(me());
   const season = $derived(mySeason());
+  /** the seasons I won, for the run on the back of each cup */
+  const wonKey = $derived(
+    season?.past
+      .filter(({end}) => end.championId === hub.memberId)
+      .map(({seasonId}) => seasonId)
+      .join(' ') ?? '',
+  );
+  $effect(() => {
+    const stops = wonKey ? wonKey.split(' ').map((seasonId) => showSeason(seasonId)) : [];
+    return () => stops.forEach((stop) => stop());
+  });
+  const isHistoryIn = $derived(
+    hub.isOffline ||
+      hub.isStale ||
+      (hub.history[hub.memberId ?? ''] !== undefined &&
+        (!wonKey || wonKey.split(' ').every((seasonId) => hub.finishedSeasons[seasonId]))),
+  );
+  function cupOf(seasonId = hub.week?.seasonId) {
+    if (!seasonId || !member) return undefined;
+    const won = winningRun(seasonId, member.id);
+    return {
+      username: member.username,
+      season: `Season ${seasonNumber(seasonId)}`,
+      run: won ? engravedRun(won.seed, won.run, usernameOf) : [],
+    };
+  }
   // my place and record would give away a week I have not watched
   const isHeld = $derived(isMySeasonHeld());
   const standing = $derived(isHeld ? null : standingOf(hub.memberId));
@@ -49,7 +76,7 @@
 
   {#if member && season && hub.standings && isHistoryIn}
     <TrophyCase
-      pieces={casePieces(season.honours, member, standing, total, season.past, isHeld)}
+      pieces={casePieces(season.honours, member, standing, total, season.past, isHeld, cupOf)}
       places={[...trophyPlaces(season.honours, isOnPhone), ...pastPlaces(season.past, member.id, nameOf)]}
       {ticketLabel}
     >

@@ -13,7 +13,7 @@ import type {
   Standing,
   Week,
 } from '../model/types.ts';
-import type {Board, PublicBet, SessionState} from './hubSource.ts';
+import type {Board, PublicBet, Season, SessionState} from './hubSource.ts';
 
 export interface HubState {
   status: SessionState;
@@ -44,6 +44,9 @@ export interface HubState {
   feed: FeedItem[] | null;
   /** by member, while `showHistory` asks for it; missing while it loads */
   history: Record<string, MemberHistory | null>;
+  /** seasons gone by, by id, while `showSeason` asks for one; missing while it loads. The next season opens within moments
+      of a final, so this is where a champion is read (crowning.ts) */
+  finishedSeasons: Record<string, Pick<Season, 'standings' | 'bracket'>>;
 }
 
 export const emptyHub = () => ({
@@ -69,4 +72,5 @@ export const emptyHub = () => ({
   headToHead: null,
   feed: null,
   history: {},
+  finishedSeasons: {},
 });

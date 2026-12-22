@@ -1,0 +1,113 @@
+/* The season that has just been decided, as the member may hear of it: whether the crowning still waits for them, who won
+   it and how, and what the last round of the playoffs did to them. Each is told once. The next season opens in the same
+   moment a final is settled, so the champion is looked for in the season before this one too. */
+import {
+  beatId,
+  decidingBet,
+  finishOf,
+  keptInRound,
+  lastBeat,
+  runOf,
+  seasonBefore,
+  seasonNumberOf,
+  seedOf,
+  type PlayoffBeat,
+} from '../model/crowning.ts';
+import {championOf} from '../model/season.ts';
+import type {FeedItem} from '../model/types.ts';
+import {hub, memberById, showSeason} from './hub.svelte.ts';
+import {hasWatched, markWatched} from './table.svelte.ts';
+import {isMySeasonHeld, shownFeed} from './unseenResults.svelte.ts';
+
+/** the sample's seasons gone by are the first and the second */
+const SAMPLE_SEASON = 3;
+export const seasonNumber = (seasonId: string) => seasonNumberOf(seasonId) ?? SAMPLE_SEASON;
+
+/** a season's table and bracket: this one's, or one gone by that is loaded */
+const seasonData = (seasonId: string) =>
+  seasonId === hub.week?.seasonId && hub.standings && hub.bracket
+    ? {standings: hub.standings, bracket: hub.bracket}
+    : (hub.finishedSeasons[seasonId] ?? null);
+
+/** the newest season that may have a champion */
+function decidedSeasonId(): string | null {
+  const {week, bracket} = hub;
+  if (!week) return null;
+  return championOf(bracket ?? []) ? week.seasonId : seasonBefore(week.seasonId);
+}
+
+export const championId = () => championOf(hub.bracket ?? []);
+const crownId = (seasonId: string) => 'crown ' + seasonId;
+export const markCrownWatched = (seasonId: string) => markWatched(crownId(seasonId));
+export const hasWatchedCrown = (seasonId: string) => hasWatched(crownId(seasonId));
+
+/** Reads last season while its crowning waits to be watched, and only then: run in an $effect by the app's shell. */
+export function followLastSeason() {
+  const seasonId = decidedSeasonId();
+  if (!seasonId || seasonId === hub.week?.seasonId || hasWatchedCrown(seasonId)) return undefined;
+  return showSeason(seasonId);
+}
+
+/** The season whose champion nothing may give away: decided and not watched, or not known yet. */
+export function crownHidden(): string | null {
+  const seasonId = decidedSeasonId();
+  if (!seasonId || !hub.memberId || hasWatchedCrown(seasonId)) return null;
+  const season = seasonData(seasonId);
+  if (!season) return hub.isOffline ? null : seasonId;
+  const {bracket, standings} = season;
+  return championOf(bracket) && finishOf(bracket, standings, hub.memberId) ? seasonId : null;
+}
+/** The season whose crowning waits for me. My own results come first. */
+export function crownWaiting(): string | null {
+  const seasonId = crownHidden();
+  return seasonId && seasonData(seasonId) && !isMySeasonHeld() ? seasonId : null;
+}
+
+/** everything the crowning says; null while it loads, or when nobody won */
+export function crowningOf(seasonId: string) {
+  const season = seasonData(seasonId);
+  const winnerId = season && championOf(season.bracket);
+  if (!winnerId || !hub.members) return null;
+  const {bracket, standings} = season;
+  const run = runOf(bracket, winnerId);
+  const final = run.at(-1)!;
+  const history = hub.history[winnerId];
+  return {
+    number: seasonNumber(seasonId),
+    championId: winnerId,
+    isMine: winnerId === hub.memberId,
+    seed: seedOf(bracket, winnerId)!,
+    members: standings.length,
+    run,
+    /** undefined: still loading */
+    deciding: history === undefined ? undefined : decidingBet(keptInRound(history, seasonId, final.round), final),
+    finish: hub.memberId ? finishOf(bracket, standings, hub.memberId) : null,
+  };
+}
+/** the run cut into the back of a cup a member has won; null for another's, or while the season is not loaded */
+export function winningRun(seasonId: string, memberId: string) {
+  const bracket = seasonData(seasonId)?.bracket;
+  if (!bracket || championOf(bracket) !== memberId) return null;
+  return {seed: seedOf(bracket, memberId)!, run: runOf(bracket, memberId)};
+}
+export type Crowning = NonNullable<ReturnType<typeof crowningOf>>;
+
+export const usernameOf = (memberId: string) => memberById(memberId)?.username ?? 'Former member';
+
+/** the news, less the line that gives the champion away before the crowning has */
+export function feedBeforeCrowning(): FeedItem[] | null {
+  const feed = shownFeed();
+  return crownHidden() && feed ? feed.filter((item) => !item.id.endsWith(':champion')) : feed;
+}
+
+// ---- the rounds on the way
+
+const beatMark = (beat: PlayoffBeat) => `beat ${hub.week?.seasonId} ${beatId(beat)}`;
+/** What the playoffs have just done to me, if I have not been told yet. */
+export function beatWaiting(): PlayoffBeat | null {
+  const {week, bracket, memberId} = hub;
+  if (week?.stage !== 'playoffs' || !bracket?.length || !memberId || isMySeasonHeld()) return null;
+  const beat = lastBeat(bracket, memberId);
+  return beat && !hasWatched(beatMark(beat)) ? beat : null;
+}
+export const markBeatWatched = (beat: PlayoffBeat) => markWatched(beatMark(beat));

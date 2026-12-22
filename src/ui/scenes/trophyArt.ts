@@ -45,7 +45,7 @@ const STAMPS: Record<TrophyShape, Stamp[]> = {
     {x: 100, y: 146, width: 96, size: 46},
   ],
   playoffs: [{x: 84, y: 122, width: 104, size: 34}],
-  champion: [{x: 100, y: 94, width: 84, size: 66}],
+  champion: [{x: 100, y: 72, width: 84, size: 58}],
 };
 const INKS: Record<TrophyShape, string> = {
   seasonTicket: '--color-stamp',

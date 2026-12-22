@@ -1,7 +1,6 @@
-/* The standings and the bracket, as the signed-in member may see them now, and which of their two reveals (everyone's
-   profit when betting closes, a season's champion) that member has already watched. */
+/* The standings and the bracket, as the signed-in member may see them now, and which reveals (everyone's profit when
+   betting closes, a round of the playoffs, a season's champion) that member has already watched. */
 import {persisted} from '../kit/persisted.svelte.ts';
-import {championOf} from '../model/season.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
 import type {PublicBet} from '../model/visibility.ts';
 import {hub} from './hub.svelte.ts';
@@ -14,8 +13,8 @@ const watched = persisted('watchedReveals', 1, (saved) => {
 });
 /** one per member: two people can share a phone */
 const revealId = (what: string) => `${hub.memberId ?? ''}|${what}`;
-const hasWatched = (what: string) => watched.value.ids.includes(revealId(what));
-function markWatched(what: string) {
+export const hasWatched = (what: string) => watched.value.ids.includes(revealId(what));
+export function markWatched(what: string) {
   if (!hasWatched(what)) watched.value.ids = [...watched.value.ids, revealId(what)].slice(-REMEMBERED);
 }
 
@@ -50,10 +49,6 @@ export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);
-
-export const championId = () => championOf(hub.bracket ?? []);
-export const isCrownWaiting = () => !!championId() && !hasWatched('crown ' + hub.week?.seasonId);
-export const markCrownWatched = () => markWatched('crown ' + hub.week?.seasonId);
 
 /** which of the two tables is open, kept while another screen covers it */
 export const standingsView = $state({tab: 'week' as 'week' | 'season'});

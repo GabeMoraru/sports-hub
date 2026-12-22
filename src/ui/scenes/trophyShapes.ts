@@ -23,6 +23,13 @@ function pleatedCircle(centerX: number, centerY: number, radius: number, pleats:
 const circle = (x: number, y: number, r: number) =>
   `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
 
+/** something turned on a lathe, seen from the side: how far out, and how far down, from the top */
+function turned(profile: [number, number][]): string {
+  const right = profile.map(([out, down]) => at(100 + out, down));
+  const left = profile.toReversed().map(([out, down]) => at(100 - out, down));
+  return `M${[...right, ...left].join('L')}Z`;
+}
+
 /** a small ticket with a bite out of each side, turned about the foot of the fan */
 function fannedTicket(degrees: number): string {
   const [footX, footY] = [100, 250];
@@ -68,15 +75,43 @@ export const OUTLINES: Record<TrophyShape, TrophyOutline> = {
   parlay: {width: 200, height: 220, layers: [fannedTicket(-17), fannedTicket(17), fannedTicket(0)]},
   allIn: {width: 200, height: 220, layers: [circle(100, 110, 94)]},
   playoffs: {width: 200, height: 220, layers: ['M20 48L196 110L20 172Z', 'M4 34H22V186H4Z']},
+  // the cup of cupShape.ts, flat: its empty place on the shelf, and its print where there is no WebGL
   champion: {
     width: 200,
     height: 220,
     layers: [
-      'M46 34C16 34 8 56 14 82C20 108 42 122 64 122L62 104C46 102 34 92 31 78C28 62 34 52 50 52Z' +
-        'M154 34C184 34 192 56 186 82C180 108 158 122 136 122L138 104C154 102 166 92 169 78C172 62 166 52 150 52Z',
-      'M84 132H116V170H84Z',
-      'M42 16H158C160 78 150 146 100 146C50 146 40 78 42 16Z',
-      'M56 168H144V186H156V212H44V186H56Z',
+      'M151 32C160 26 164 17 177 17C190 18 198 28 197.6 40C197 62 178 78 148 97L147 90C168 76 186 60 186.4 42C186 32 182 28' +
+        ' 176 28C168 28 162 35 151 40ZM49 32C40 26 36 17 23 17C10 18 2 28 2.4 40C3 62 22 78 52 97L53 90C32 76 14 60 13.6 42' +
+        'C14 32 18 28 24 28C32 28 38 35 49 40Z',
+      turned([
+        [37.6, 176],
+        [44.6, 178],
+        [45, 203],
+        [50.6, 205],
+        [50.8, 211],
+      ]),
+      turned([
+        [55, 8],
+        [58, 11],
+        [54.6, 15],
+        [52.4, 52],
+        [50.6, 85],
+        [52.4, 87.6],
+        [50, 90],
+        [47.4, 99],
+        [41, 108],
+        [31, 115.4],
+        [11, 123.6],
+        [12, 127],
+        [6.8, 131],
+        [13.4, 140.4],
+        [6.2, 150],
+        [11, 160.6],
+        [25, 166.4],
+        [37.4, 170],
+        [39.8, 173],
+        [37.6, 176],
+      ]),
     ],
   },
 };
