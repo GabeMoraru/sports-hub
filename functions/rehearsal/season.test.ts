@@ -174,7 +174,7 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
     await playWeek(1);
   });
   await t.test('someone joins in the third, in the middle of the week', async () => {
-    await playWeek(2, [{at: slates[2][2].startsAt, act: () => crowd.join(PEOPLE[10])}]);
+    await playWeek(2, [{at: slates[2][2].startsAt, act: () => crowd.join(PEOPLE[10])}], isTheirOwnWay);
     assert.equal((await members()).length, 12);
     await playPlainWeek(3);
   });
