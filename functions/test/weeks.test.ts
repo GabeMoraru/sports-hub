@@ -253,6 +253,37 @@ test('a week close that crashes at any step ends the same when run again', async
   assert.fail('the close never got through');
 });
 
+test('a run overtaken by another while it closes a week does not open a second one', async () => {
+  await playedWeek();
+  setClock(NEXT_TUESDAY + MINUTE);
+  const {firestore} = server;
+  let isOvertaken = false;
+  const slow: Server = {
+    ...server,
+    firestore: Object.create(firestore, {
+      batch: {
+        value: () => {
+          const batch = firestore.batch();
+          const commit = batch.commit.bind(batch);
+          batch.commit = async () => {
+            // the results are worked out: meanwhile the next minute's run writes them and opens the next week
+            if (!isOvertaken) {
+              isOvertaken = true;
+              await run();
+            }
+            return commit();
+          };
+          return batch;
+        },
+      },
+    }) as Server['firestore'],
+  };
+  await run(slow);
+  assert.ok(isOvertaken);
+  assert.equal((await week('s1-w2'))?.status, 'open');
+  assert.equal(await week('s1-w3'), undefined, 'no week number is skipped');
+});
+
 test('results wait a while for a finished game that could not be graded', async () => {
   await addWeek();
   await addMember('ann');

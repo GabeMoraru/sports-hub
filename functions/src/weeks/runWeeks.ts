@@ -142,6 +142,8 @@ export async function runWeeks(server: Server, memory: WeekMemory): Promise<void
     if (server.now() < week.finalizesAt) return;
     if (!(await finalizeWeek(server, week.id))) return;
     week = await readNewestWeek(server);
+    // another run, at the same time, has opened the next one already: opening one more would skip a week of the season
+    if (week?.status !== 'final') return;
   }
   await openWeek(server, week);
   memory.mondayReadAt = 0;
