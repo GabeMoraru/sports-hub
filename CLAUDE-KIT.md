@@ -168,10 +168,11 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
   `npm ci` in a fresh one). Open a PR to `main`; never push to `main` directly. Edited files are Prettier-formatted by a
   hook (`.claude/hooks/`); the gate commands run without asking (`.claude/settings.json`).
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
-  exactly the commit CI tested, deletes the branch, then runs `warm-caches.yml`). Keep a PR a draft to hold it. A conflict
+  exactly the commit CI tested, deletes the branch, then runs `warm-caches.yml` and `deploy-site.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
 - CI (`ci.yml`): `check` lints and builds; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs
   `test:emulators` (the server's tests, the rules and a rehearsed season, at once on one start of the emulators).
-  `warm-caches.yml` keeps the `node_modules`, Chromium and emulator caches warm on `main`. Nothing deploys by itself:
-  `npm run deploy:server` publishes the site to Firebase Hosting (BACKEND.md).
+  `warm-caches.yml` keeps the `node_modules`, Chromium and emulator caches warm on `main`. `deploy-site.yml` publishes the
+  site after each merge, unless the server or the rules changed: then it fails, and `npm run deploy:server` puts out both
+  (BACKEND.md).
 - Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

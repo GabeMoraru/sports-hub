@@ -40,5 +40,6 @@ npm run assets                   # icons, launch screens and the link's picture 
 | `test/`                         | Playwright and Node suites; `support/` harness, scenes, CI groups           |
 
 Changes land through pull requests: CI runs `npm run check` and the tests in parallel jobs; a passing PR by the owner
-merges itself. A merge publishes nothing: `npm run deploy:server` puts the site and server on Firebase (BACKEND.md).
+merges itself, and the site goes out with it. A change to the server waits for `npm run deploy:server`, which puts out both
+(BACKEND.md).
 Agents: CLAUDE.md (and CLAUDE-KIT.md, which it imports).

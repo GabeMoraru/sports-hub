@@ -1,0 +1,36 @@
+# Publishes the site (Firebase Hosting) from main after each merge. The server and the rules never go out from here: when
+# main's server is not the live one, this fails, and `npm run deploy:server` puts out both (scripts/server-version.js).
+# No key is stored: Google trusts this file on this repository's main, for an account that can publish the site and
+# nothing else (BACKEND.md).
+# A merge made with GITHUB_TOKEN starts no push workflows, so auto-merge.yml calls this one.
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+  id-token: write
+# one at a time, and the last one publishes the newest main
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./.github/actions/node
+      - run: npm --prefix functions ci
+      - run: node scripts/server-version.js check
+      - run: npm run build
+      - run: node scripts/server-version.js stamp
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/592142560957/locations/global/workloadIdentityPools/github/providers/sports-hub
+          service_account: site-deployer@sports-hub-club.iam.gserviceaccount.com
+      - run: npx --yes "$(grep -o -m1 'firebase-tools@[0-9.]*' package.json)" deploy --only hosting --project sports-hub-club --non-interactive

@@ -37,6 +37,7 @@ test-results/
 
 # Firebase server build and emulator logs
 functions/lib/
+.firebase/
 functions/node_modules/
 functions/.secret.local
 functions/.env*

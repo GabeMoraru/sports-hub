@@ -115,6 +115,7 @@ if (!existsSync(environment)) writeFileSync(environment, 'MAX_MEMBERS=100\n');
 if (!existsSync(root + 'node_modules')) run('npm', ['ci']);
 run('npm', ['ci', '--prefix', 'functions']);
 run('npm', ['run', 'build']);
+run('node', ['scripts/server-version.js', 'stamp']);
 
 step('The billing limit');
 if (!has('pubsub', 'topics', 'describe', TOPIC)) gcloud('pubsub', 'topics', 'create', TOPIC);
