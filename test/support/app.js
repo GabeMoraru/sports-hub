@@ -119,6 +119,13 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   await page.waitForFunction(
     () => window.T && (!T.hub?.isSample || (T.notifications.support && T.notifications.publicKey !== undefined)),
   );
+  // every screen but Home comes a moment after it: a scene that clicks inside one must not get there first
+  await page.evaluate(() =>
+    window.T.loadLaterScreens?.().then(
+      () => {},
+      () => {},
+    ),
+  );
   await page.waitForTimeout(settleMs);
 }
 
