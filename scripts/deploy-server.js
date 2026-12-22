@@ -157,11 +157,28 @@ if (!budgets.split('\n').includes(BUDGET))
     '--threshold-rule=percent=1.0',
     `--notifications-rule-pubsub-topic=projects/${PROJECT}/topics/${TOPIC}`,
   );
+// gcloud has no words for a spend cap yet. https://docs.cloud.google.com/billing/docs/how-to/budget-api-spend-cap
+const budgetsAddress = `https://billingbudgets.googleapis.com/v1/billingAccounts/${billingAccount}/budgets`;
+// a list Google refuses to show leaves none known: making one then says why
+const {budgets: storedBudgets = []} = await (await fetch(budgetsAddress + '?pageSize=100', {headers})).json();
 for (const [service, id] of Object.entries(SPEND_CAPS)) {
+  // whoever made it: the Firebase console makes its own, and Google takes one cap for each service
+  const known = storedBudgets.find(
+    ({spendCap, budgetFilter}) =>
+      spendCap &&
+      budgetFilter.projects?.includes('projects/' + projectNumber) &&
+      budgetFilter.services?.includes('services/' + id),
+  );
+  if (known) {
+    const dollars = Number(known.amount.specifiedAmount?.units ?? 0);
+    if (dollars < SPEND_CAP_AMOUNT)
+      warnings.push(
+        `The spend cap on ${service} is $${dollars}: under $${SPEND_CAP_AMOUNT} it can act before the limit.`,
+      );
+    continue;
+  }
   const displayName = `${BUDGET}: ${service} cap`;
-  if (budgets.split('\n').includes(displayName)) continue;
-  // gcloud has no words for a spend cap yet. https://docs.cloud.google.com/billing/docs/how-to/budget-api-spend-cap
-  const created = await fetch(`https://billingbudgets.googleapis.com/v1/billingAccounts/${billingAccount}/budgets`, {
+  const created = await fetch(budgetsAddress, {
     method: 'POST',
     headers,
     body: JSON.stringify({
