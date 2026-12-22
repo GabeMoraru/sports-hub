@@ -220,7 +220,13 @@ export function showScene(name) {
     case 'stretchReplay':
     case 'stretchFinish': {
       loadSample({stretchFifty: 'mondayNightFifty', stretchDuel: 'mondayNightPlayoffs'}[name] ?? 'mondayNight');
-      if (name !== 'stretchReplay') T.markReplayWatched();
+      if (name === 'stretchReplay') {
+        // a week nobody has watched yet, however often the scene is shown
+        const weekId = 'week-' + Math.random();
+        const moved = (bets) => bets.map((bet) => ({...bet, weekId}));
+        Object.assign(hub, {myBets: moved(hub.myBets), otherBets: moved(hub.otherBets)});
+        hub.week = {...hub.week, id: weekId};
+      } else T.markReplayWatched();
       if (name === 'stretchFinish') {
         // every game over, every bet settled; its chips have been thrown before
         const facts = Object.values(hub.games).map((game) => ({

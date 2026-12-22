@@ -152,11 +152,15 @@ export function drawRunner(drawn: Drawn) {
 /** from its lane to the middle of the screen, twice about its long axis on the way */
 function winnersPose({values, view, size, finish}: Drawn, from: Pose, width: number): Pose {
   const {rise, joltNow} = finish!.state;
-  const grown = Math.min(2.1, (size.half * 2 - 44) / width);
+  const grown = Math.min(2.1, (size.half * 2 - 84) / width);
   const closer = 150;
   const [x, y, z] = view.pointAt(0, values.winnerY, closer);
-  const [pileX, pileY, pileZ] = view.pointAt(0, values.winnerY + size.plaque * grown * 0.5 + 84, closer * 0.6);
-  finish!.place(pileX, pileY, pileZ, view.pitch);
+  const [pileX, pileY, pileZ] = view.pointAt(
+    0,
+    values.winnerY + size.plaque * grown * 0.5 + 84 * Math.min(1, (values.bottom - values.top) / 340),
+    closer * 0.6,
+  );
+  finish!.place([pileX, pileY, pileZ], view.pitch, Math.min(1, (values.bottom - values.top) / 340));
   const to = (a: number, b: number) => a + (b - a) * rise;
   return {
     x: to(from.x, x),

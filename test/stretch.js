@@ -131,7 +131,7 @@ await page.context().close();
 // to the end by itself: the last game, the last bets, the winner
 const night = await openNight('mondayNight', 0.03);
 await night.locator('#openStretch').click();
-await headline(night, 'ChalkWitch wins week');
+await headline(night, 'ChalkWitch wins');
 await night.getByText('See the standings').waitFor();
 assert.match(await night.locator('.finish').textContent(), /2nd\s*You\s*\+403/);
 same(night.errors, []);

@@ -29,7 +29,7 @@
           <li>
             <span class="pick">{bet.legs.length > 1 ? `${bet.legs.length}-leg parlay` : bet.legs[0].label}</span>
             <span class="money">{chips(bet.stake)} to win {chips((bet.payout ?? 0) - (bet.stake ?? 0))}</span>
-            <span class={['state', now.state]}>
+            <span class={['state', now.state]} {@attach reprint(stateWords(now.state, !!changed))}>
               <svg viewBox="0 0 10 10" aria-hidden="true">
                 {#if now.state === 'winning'}<circle cx="5" cy="5" r="5" />
                 {:else}<circle class="ring" cx="5" cy="5" r="3.8" />{/if}

@@ -22,6 +22,7 @@
   import RunnerPanel from '../parts/stretch/RunnerPanel.svelte';
   import {createShow} from '../parts/stretch/show.svelte.ts';
   import {headline, nameOf} from '../parts/stretch/stretchWords.ts';
+  import {reprint} from '../parts/reprint.ts';
   import {textScale} from '../parts/textScale.ts';
   import type {StretchRunner, StretchValues} from '../scenes/stretch.ts';
   import {createSceneLink, type SceneLink} from '../scenes/sceneLink.ts';
@@ -129,6 +130,7 @@
   );
 
   const ask = (play: Play) => tile && show.ask(tile.game, play);
+  const fadeIn = (element: HTMLElement) => void arrive(element, [{opacity: 0}, {}], DURATION.slow);
   const turn = (value: string) => (element: HTMLElement) => {
     void value;
     arrive(element, [{opacity: 0, transform: 'translateY(9px)'}, {}], DURATION.base);
@@ -139,7 +141,7 @@
   <div class="screen" bind:clientHeight={screenHeight}>
     {#if isMeasured && !isHeld}
       {#key cast}
-        <div class="track">
+        <div class="track" {@attach fadeIn}>
           <Stage scene={trackScene} label={spokenTrack}>
             {#snippet fallback()}<span {@attach () => void (isFlat = true)}></span>{/snippet}
           </Stage>
@@ -160,7 +162,7 @@
         {/key}
       </div>
       {#if matches && matches.length > 1}
-        <button class="other" id="nextMatch" onclick={() => (matchIndex += 1)}>
+        <button class="other" id="nextMatch" onclick={() => (matchIndex += 1)} {@attach reprint(matchIndex)}>
           Match {(matchIndex % matches.length) + 1} of {matches.length}
         </button>
       {:else if !matches && !show.winner && !isHeld && isStretchReady()}
@@ -197,7 +199,7 @@
 
       <div class="area" bind:this={area} bind:clientHeight={areaHeight}>
         {#if !show.winner}
-          <div class="window" style:top="{inset}px" style:height="{lanes}px">
+          <div class="window" {@attach reprint(cast + show.isReplaying)} style:top="{inset}px" style:height="{lanes}px">
             <Field
               {runners}
               {rowHeight}
@@ -212,7 +214,7 @@
         {/if}
       </div>
 
-      <div class="panel">
+      <div class="panel" {@attach reprint(`${show.isReplaying} ${show.winner?.memberId}`)}>
         {#if show.isReplaying}
           <button class="button" id="skipReplay" onclick={show.endReplay}>Skip to now</button>
         {:else if show.winner}
@@ -240,7 +242,7 @@
         {/if}
       </div>
       {#if show.isReplaying}
-        <button class="skip" aria-hidden="true" tabindex="-1" onclick={show.endReplay}></button>
+        <button class="skip" aria-hidden="true" tabindex="-1" onclick={show.endReplay} {@attach fadeIn}></button>
       {/if}
     {/if}
   </div>

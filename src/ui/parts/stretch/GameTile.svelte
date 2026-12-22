@@ -6,6 +6,7 @@
   import {count} from '../figures.ts';
   import {spokenGame} from '../game/arenaView.ts';
   import LampDigits from '../LampDigits.svelte';
+  import {reprint} from '../reprint.ts';
 
   let {on, isSelected, onselect}: {on: StretchGame; isSelected: boolean; onselect: () => void} = $props();
 
@@ -29,7 +30,7 @@
       <LampDigits value={game[`${side}Score`]} label="" figures={2} />
     {/each}
     <span class="clock">{clock}</span>
-    <span class="chips">{on.chips.toLocaleString('en-US')} riding</span>
+    <span class="chips" {@attach reprint(on.chips)}>{on.chips.toLocaleString('en-US')} riding</span>
   </button>
 </div>
 

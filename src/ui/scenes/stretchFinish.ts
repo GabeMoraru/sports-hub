@@ -60,11 +60,11 @@ export async function createFinish(scene: Scene, chips: number) {
       state.joltNow = jolt * Math.sin(seconds * 70);
       return seconds < endsAt;
     },
-    /** the pile lies below and in front of the winner */
-    place(x: number, y: number, z: number, pitch: number) {
-      group.position.set(x, y, z);
+    /** the pile lies below and in front of the winner; `scale`: smaller where there is little room */
+    place(at: [x: number, y: number, z: number], pitch: number, scale: number) {
+      group.position.set(...at);
       group.rotation.x = -pitch + PILE_TILT;
-      group.scale.setScalar(CHIP_SCALE);
+      group.scale.setScalar(CHIP_SCALE * scale);
       group.visible = seconds > CHIPS_AT + 0.3;
       meshes.draw(toss.bodies);
     },

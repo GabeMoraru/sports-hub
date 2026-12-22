@@ -55,5 +55,7 @@ materials mean is in DESIGN.md.
 
 **One screen's own**
 
+- `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
+  over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
 - `home/`: the week's clock, the three-row board, my tickets with live scores, the feed.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up.

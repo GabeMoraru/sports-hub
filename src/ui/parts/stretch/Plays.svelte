@@ -35,7 +35,7 @@
     asked?.game.id === game.id && asked.side === side && asked.points === points;
 </script>
 
-<div class="plays" role="group" aria-label="If the next play is">
+<div class="plays" role="group" aria-label="If the next play is" {@attach reprint(game.id)}>
   {#each plays as { play, place } (play.side + play.points)}
     {const team = $derived(game[play.side])}
     {const isUp = $derived(place !== null && who.place !== null && place < who.place)}

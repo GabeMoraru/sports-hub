@@ -56,6 +56,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   nothing that invites the next bet.
 - A result is revealed on a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs, twice
   the size for a big win. For a loss it stays dark.
+- The home stretch (`Stretch.svelte`): the week's last games as a race of flaps on a track. A score paints the lanes in its
+  team's color, the flaps run, then jump over whoever they pass; between scores nothing moves. It ends with the winner's flap
+  in a ring of lamps.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
@@ -84,6 +87,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
   shows in the bar and on a member's page; tables, places and matches go by profit.
+- The home stretch alone also says what the profit would be if the games ended now. It stays apart from what is settled:
+  the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
+  and the number under each profit says "live". A play only asked about is headed "What if".
 - Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers, and what
   the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.

@@ -103,9 +103,9 @@ export function headline(show: Show, games: readonly StretchGame[]): {title: str
   }
   if (winner) {
     const [who, verb] = isMe(winner.memberId) ? ['You', 'win'] : [nameOf(winner.memberId), 'wins'];
-    const what = hub.week?.stage === 'playoffs' ? 'the match' : `week ${hub.week?.number}`;
-    const line = winner.isTied ? 'Level on profit at the top' : `Finished ${signed(winner.now)}`;
-    return {title: `${who} ${verb} ${what}`, line, isNews: true};
+    const what = hub.week?.stage === 'playoffs' ? 'The match' : `Week ${hub.week?.number}`;
+    const line = winner.isTied ? `${what}, level at the top` : `${what}, finished ${signed(winner.now)}`;
+    return {title: `${who} ${verb}`, line, isNews: true};
   }
   if (asked) {
     const line = changeWords(placeChanges(live, show.runners), show.runners);
