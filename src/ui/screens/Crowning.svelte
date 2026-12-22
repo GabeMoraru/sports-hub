@@ -20,6 +20,7 @@
   import FlatCup from '../parts/crowning/FlatCup.svelte';
   import {engravedRun} from '../parts/crowning/crownWords.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import SharePictureButton from '../parts/share/SharePictureButton.svelte';
   import {handOver} from '../parts/mine/handedOver.ts';
   import type {CrowningControls} from '../scenes/crowning.ts';
 
@@ -167,6 +168,16 @@
     {#if isLanded}
       <footer in:rise|global={{y: 24, delay: shouldPlay ? 500 : 0}}>
         {#if isMine}
+          <SharePictureButton
+            label="Share"
+            subject={{
+              kind: 'trophy',
+              piece: {id: 'champion', shape: 'champion', finish: 'gold', words: [`S${crowning.number}`]},
+              title: 'Champion',
+              note: `Won season ${crowning.number}.`,
+              username,
+            }}
+          />
           <button class="button primary" id="takeCupHome" onclick={takeHome}>Put it in your trophy case</button>
         {:else}
           <button class="button primary" id="leaveCrowning" onclick={() => navigator.pop()}>Done</button>
@@ -267,6 +278,9 @@
     inset: auto 0 0;
     padding: var(--space-6) var(--page-gutter) var(--bottom-clear);
     background: linear-gradient(transparent, var(--color-background) var(--space-6));
+  }
+  footer :global(.sharePicture) {
+    margin-bottom: var(--space-2);
   }
   footer .button {
     width: 100%;

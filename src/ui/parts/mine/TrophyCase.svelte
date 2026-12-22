@@ -5,6 +5,7 @@
 <script lang="ts">
   import {tick, untrack, type Snippet} from 'svelte';
   import {fade, fly} from 'svelte/transition';
+  import {me} from '../../../app/hub.svelte.ts';
   import {draggable} from '../../../kit/gesture.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
@@ -12,6 +13,7 @@
   import {afterPaced} from '../../../kit/pace.svelte.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
+  import SharePictureButton from '../share/SharePictureButton.svelte';
   import {textScale} from '../textScale.ts';
   import {HELD_FOOT, layoutCase, OUTLINES, type CaseCounts} from '../../scenes/trophyShapes.ts';
   import {openTicket} from '../../sheets/index.ts';
@@ -40,7 +42,8 @@
   const counts = $derived({season: places.length - pastCount, past: pastCount, textScale: scale});
   const layout = $derived(layoutCase(width || 1, counts));
   let heldId = $state<string | null>(null);
-  const held = $derived(places.find((place) => place.id === heldId) ?? null);
+  /** a new season empties the shelves, also from under a hand */
+  const held = $derived(places.find((place) => place.id === heldId && place.isEarned) ?? null);
   const label = $derived(`Trophy case: ${ticketLabel}`);
   /** new words mean new art: the case is built again */
   const artKey = $derived(JSON.stringify(pieces));
@@ -111,7 +114,8 @@
     const {left, top, height} = box.getBoundingClientRect();
     controls?.lean(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
   }
-  const heldCup = $derived(isStill ? undefined : pieces.find(({id}) => id === heldId)?.cup);
+  const heldPiece = $derived(pieces.find(({id}) => id === heldId));
+  const heldCup = $derived(isStill ? undefined : heldPiece?.cup);
   const isCupHeld = $derived(!!heldCup);
   let lastX = 0;
   /** a turn is not a tap: it must not put the cup back */
@@ -228,6 +232,20 @@
       <div class="actions">
         {#if held.betId}
           <button class="button" onclick={() => held?.betId && openTicket(held.betId)}>Open the ticket</button>
+        {:else if heldPiece}
+          <!-- one with a ticket is shared from the ticket -->
+          <div class="share">
+            <SharePictureButton
+              label="Share"
+              subject={{
+                kind: 'trophy',
+                piece: heldPiece,
+                title: held.title,
+                note: held.note,
+                username: me()?.username ?? '',
+              }}
+            />
+          </div>
         {/if}
         <button class="button" onclick={() => hold(null)}>Put it back</button>
       </div>
@@ -349,8 +367,10 @@
     gap: var(--space-2);
     margin-top: var(--space-3);
   }
-  .actions .button {
+  .actions > * {
     flex: 1;
+  }
+  .actions :global(.button) {
     padding-inline: var(--space-2);
   }
   .under {
