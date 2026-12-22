@@ -64,4 +64,5 @@ Sample members in demos and tests are made up.
 ## Accessibility & Inclusion
 
 Reduced motion is respected everywhere with a still version. Status never rests on color alone (odds moves, wins and losses
-carry a sign, word or shape). Every betting term has a one-line explanation. Touch targets are at least 44 px.
+carry a sign, word or shape). Every betting term has a one-line explanation, one tap from
+the odds board, and every pick says in words what it needs to win. Touch targets are at least 44 px.

@@ -47,7 +47,7 @@
     flex: none;
     width: 52px;
     padding: 3px;
-    border-radius: 16px;
+    border-radius: var(--radius-large);
     background: var(--color-flap);
     box-shadow: var(--shadow-recess);
     transition: background-color var(--duration-fast) var(--ease-out);

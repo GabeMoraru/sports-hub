@@ -62,9 +62,12 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   ticket inside one still means what it means outside. One main action, at the foot, named by what it does ("Place 100
   chips"). The bet slip is a screen, not a sheet: it holds a 3D scene, and the stage rests under an open sheet.
 - **Errors** are said where they happened, in the interface's words, with what to do next: `.problem` (warm) when the
-  person can fix it here ("The price moved. Accept +115 to place it."), `.problem.blocking` (danger) when it is stopped.
+  person can fix it here ("This line is closed", with Remove pick beside it), `.problem.blocking` (danger) when it is stopped.
   Never a toast, never a stamp: stamps are results.
 - **A price that moved** flips on its flap and shows a direction mark; the slip repeats old and new price in words.
+- **Odds changed** always offers the same two buttons, Decline and "Accept -118", with the new "to win" above them.
+- **A held live bet** is not a ticket yet: an open dashed frame, never paper, and always the words "Held, not placed yet"
+  (`HeldBet.svelte`).
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
 - **Loading** is blank flaps in place (`Flap.svelte` with no price), never a spinner over the board.
@@ -73,10 +76,22 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 ## Honesty
 
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
-- Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers.
+- Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
+  shows in the bar and on a member's page; tables, places and matches go by profit.
+- Progress to a counted week shows both conditions (settled bets, and chips on them) with their real numbers, and what
+  the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.
 - Results not seen yet leave my own lamps dark, won or lost alike. The bet slip still says the true amount.
 - Real team logos sit in a shield holder (`TeamShield.svelte`); without one, the abbreviation in the team's colors.
+
+## Words and numbers
+
+- One name for one thing, a real sportsbook's where there is one. Each term is explained in a line in the Betting terms
+  sheet (`TermsSheet.svelte`), opened from the odds board and Settings; a pick also says what it needs, "Eagles must win by
+  5 or more." (`pickInWords`).
+- A bet's line keeps every number in its place: the odds beside the pick, the money on the right, "150 to win 132"
+  (`TicketLine.svelte`).
+- A limit is said before it is hit, and what is at risk before it is bet.
 
 ## Limits
 

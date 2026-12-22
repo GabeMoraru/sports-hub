@@ -20,8 +20,10 @@ materials mean is in DESIGN.md.
 
 **Paper: your bet**
 
-- `Ticket`: a bet as a full ticket: draft, pending, open, won, lost, push, void.
+- `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void.
 - `TicketRow`: a bet in a list.
+- `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
+- `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
 - `Paper`: the bare ticket stock, to print something else on.
 - `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
 - `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
@@ -36,6 +38,9 @@ materials mean is in DESIGN.md.
 - `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
+- `figures.ts`: how a profit, a place, a record and a count are written.
+- `ticker.svelte.ts`: the time, for what counts down.
+- `Switch`: a setting that is on or off, with what on means.
 - `TabStrip`: tabs inside a screen (leagues, open and settled).
 - `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
