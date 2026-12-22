@@ -31,7 +31,7 @@ const RESTING = /halftime|^end |^mid |delay|suspended/i;
 
 /** the down and the spot, or the count and the outs, as the wall writes them: the longest that fits */
 function middleOf({situation, home, away}: Game): ArenaView['middle'] {
-  if (!situation) return null;
+  if (!situation || situation.kind === 'basketball') return null;
   if (situation.kind === 'baseball')
     return [[`${situation.balls}-${situation.strikes}`], [`${situation.outs} out`, `${situation.outs}`]];
   const words = downWords(situation);
@@ -41,13 +41,20 @@ function middleOf({situation, home, away}: Game): ArenaView['middle'] {
   ];
 }
 
-/** the situation as a line of words: who has the ball, or who is at bat */
+/** the situation as a line of words: who has the ball, who is at bat, or who is in the bonus */
 export function situationWords({situation, home, away}: Game): string | null {
   if (!situation) return null;
   if (situation.kind === 'football') {
     const team = situation.possession === 'home' ? home : away;
     const where = `${downWords(situation)} at the ${spotWords(situation, {home, away})}`;
     return `${team.name} ball, ${where}${isInRedZone(situation) ? ', in the red zone' : ''}`;
+  }
+  if (situation.kind === 'basketball') {
+    const {homeFouls, awayFouls, isHomeInBonus, isAwayInBonus} = situation;
+    const fouls = `Fouls: ${away.name} ${awayFouls}, ${home.name} ${homeFouls}`;
+    if (isHomeInBonus && isAwayInBonus) return `${fouls}. Both in the bonus`;
+    const team = isHomeInBonus ? home : isAwayInBonus ? away : null;
+    return team ? `${fouls}. ${team.name} in the bonus` : fouls;
   }
   const {batter, pitcher} = situation;
   return [batter && `${batter} at bat`, pitcher && `${pitcher} pitching`].filter(Boolean).join(', ') || null;
@@ -56,7 +63,7 @@ function spokenSituation(game: Game): string {
   const {situation} = game;
   if (!situation) return '';
   const words = situationWords(game);
-  if (situation.kind === 'football') return `. ${words?.replace('&', 'and')}`;
+  if (situation.kind !== 'baseball') return `. ${words?.replace('&', 'and')}`;
   const {onFirst, onSecond, onThird, balls, strikes, outs} = situation;
   const on = [onFirst && 'first', onSecond && 'second', onThird && 'third'].filter(Boolean);
   const bases = on.length ? `runners on: ${on.join(', ')}` : 'nobody on';

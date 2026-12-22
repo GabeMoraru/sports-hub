@@ -1,5 +1,5 @@
 /* The ESPN reads. No key. Every address gets a changing query parameter: the plain one may be 15 minutes old. */
-import type {Game, League, Market} from '../../../src/model/types.ts';
+import type {BasketballSituation, Game, League, Market} from '../../../src/model/types.ts';
 import {parseBoxScore, parseDidNotPlay} from './espn-boxscore.ts';
 import type {BoxScore} from './espn-boxscore.ts';
 import {parseGameOdds} from './espn-odds.ts';
@@ -8,6 +8,7 @@ import type {Play} from './espn-plays.ts';
 import {parseProps, parseRoster} from './espn-props.ts';
 import type {RosterPlayer} from './espn-props.ts';
 import {parseScoreboard} from './espn-scoreboard.ts';
+import {parseBasketballSituation} from './espn-situation.ts';
 import {fetchJson} from './http.ts';
 import type {FetchLike} from './http.ts';
 
@@ -50,6 +51,10 @@ export function createEspn({fetch, now = Date.now}: EspnOptions) {
       // a slow answer may be as old as its question
       const checkedAt = now();
       return parseGameOdds(league, gameId, await read(`${competition(league, gameId)}/odds`), checkedAt);
+    },
+    /** fouls and timeouts; football's and baseball's situation comes with the scoreboard */
+    async basketballSituation(gameId: string): Promise<BasketballSituation | null> {
+      return parseBasketballSituation(await read(`${competition('nba', gameId)}/situation`));
     },
     async roster(league: League, teamId: string): Promise<RosterPlayer[]> {
       // without a limit a college football roster stops at 100

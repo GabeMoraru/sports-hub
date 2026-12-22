@@ -4,7 +4,7 @@ import type {PlayerLine} from '../../model/settlement.ts';
 import type {Game, League, Market} from '../../model/types.ts';
 import {labelOf, readClock, stepClock} from './clock.ts';
 import type {Clock} from './clock.ts';
-import {addToStats, afterScore, newInning, playOn, threat} from './play.ts';
+import {addToStats, afterScore, newPeriod, playOn, threat} from './play.ts';
 import type {Random} from './random.ts';
 import {LADDER} from './world.ts';
 import type {SampleWorld} from './world.ts';
@@ -83,7 +83,9 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
     game.clockLabel = labelOf(game.league, clock);
     if (clock.break) delete game.situation;
     else {
-      if (game.league === 'mlb' && clock.period !== before.period) game.situation = newInning(random);
+      const isFresh = clock.period !== before.period || !!before.break;
+      const fresh = isFresh ? newPeriod(game, random) : undefined;
+      if (fresh) game.situation = fresh;
       else playOn(game, random);
       addToStats(world, game.id, random);
     }

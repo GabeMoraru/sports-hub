@@ -4,7 +4,7 @@ import {getDatabase} from 'firebase-admin/database';
 import {getFirestore} from 'firebase-admin/firestore';
 import {after, beforeEach} from 'node:test';
 import type {PlayerLine} from '../../../src/model/settlement.ts';
-import type {Bet, Game, Market, PlayerStats, SelectionSide} from '../../../src/model/types.ts';
+import type {Bet, Game, GameSituation, Market, PlayerStats, SelectionSide} from '../../../src/model/types.ts';
 import type {Play} from '../../src/feeds/index.ts';
 import type {FeedSource, PropsRequest} from '../../src/feedSource.ts';
 import type {Refusal} from '../../src/refusal.ts';
@@ -34,6 +34,8 @@ export const feeds = {
   boxScores: new Map<string, Record<string, PlayerLine>>(),
   /** the numbers so far, by game and player */
   playerStats: new Map<string, Record<string, PlayerStats>>(),
+  /** NBA games' fouls and timeouts */
+  situations: new Map<string, GameSituation>(),
   /** games whose play-by-play cannot be read */
   brokenPlays: new Set<string>(),
   /** SportsGameOdds events used */
@@ -75,6 +77,10 @@ const source: FeedSource = {
     if (feeds.brokenPlays.has(gameId)) throw new Error('no plays');
     return feeds.plays.get(gameId) ?? [];
   },
+  async situation({id}) {
+    if (feeds.isDown) throw new Error('the feed is down');
+    return feeds.situations.get(id) ?? null;
+  },
   async playerStats({id}) {
     feeds.reads.playerStats++;
     if (feeds.isDown) throw new Error('the feed is down');
@@ -102,6 +108,7 @@ beforeEach(async () => {
     feeds.props,
     feeds.plays,
     feeds.playerStats,
+    feeds.situations,
     feeds.boxScores,
     feeds.brokenPlays,
   ])

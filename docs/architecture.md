@@ -22,7 +22,7 @@ Each market has one owner, so the feeds never disagree on a price.
 | Data                                       | Owner                                                                                   |
 | ------------------------------------------ | --------------------------------------------------------------------------------------- |
 | Games, scores, box scores                  | ESPN                                                                                    |
-| Situation (football and baseball)          | ESPN's scoreboard, with the score: no read of its own                                   |
+| Situation: football, baseball; the NBA     | ESPN's scoreboard, with the score; its core API                                         |
 | Spread, total, moneyline, pregame and live | ESPN, provider "DraftKings" (id 100) pregame and "DraftKings - Live Odds" (id 200) live |
 | NBA and MLB player props                   | ESPN                                                                                    |
 | NFL and college player props               | SportsGameOdds, its `draftkings` price only                                             |
@@ -30,7 +30,9 @@ Each market has one owner, so the feeds never disagree on a price.
 - ESPN's plain odds address may serve a copy up to 15 minutes old. Add a changing query parameter to every read.
 - A missing value on either side of an ESPN live market means it is suspended.
 - ESPN's situation is shown only when it holds together (`parseSituation`): out of range, against its own words, or left
-  over from before a break means none. Basketball has none: ESPN's fields for the bonus and timeouts stay at zero.
+  over from before a break means none. The NBA's
+  fouls, bonus and timeouts have an address of their own, read every 15 seconds for a watched game. College basketball has
+  none: ESPN's fields for it stay at zero.
 - SportsGameOdds: 2,500 games every 30 days, 10 requests a minute. Header `x-api-key`, on the server only.
 - Measured on one college football game (December 21, 2026): the live line reacted to a score in 14 to 19 seconds; the
   play-by-play showed plays a median of 35 seconds late, and once over 4 minutes.

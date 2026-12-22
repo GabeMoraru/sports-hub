@@ -1,10 +1,11 @@
 /* The one live poller. A run every minute leaves at once when nobody is watching and no live bet is out; otherwise it
    reads every such game about every 10 seconds, writes what changed to the Realtime Database, ends the holds that are
-   over and follows the players bet on (propProgress.ts), until the next run takes over. */
+   over and follows an NBA game's fouls (bonus.ts) and the players bet on (propProgress.ts), until the next run takes over. */
 import type {Game, League, Market} from '../../../src/model/types.ts';
 import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
 import {carryOver} from '../feeds/index.ts';
 import {isGameId, readAll, readGames, runAll, SECOND, type Server, type StoredBet} from '../server.ts';
+import {followBonus, withBonus, type BonusMemory} from './bonus.ts';
 import {endHolds} from './holds.ts';
 import {holdLease, releaseLease} from './lease.ts';
 import {createPropMemory, followProps, type PropMemory} from './propProgress.ts';
@@ -51,6 +52,7 @@ export interface PollMemory {
   /** games asked for that are not being played */
   idle: Set<string>;
   props: PropMemory;
+  bonus: BonusMemory;
 }
 
 /** the games to read: of those asked for, the ones being played */
@@ -101,7 +103,7 @@ async function readGame(
 ): Promise<LiveNode> {
   const before = memory.nodes.get(game.id) as LiveNode;
   const [games, odds] = await Promise.all([scoreboard, server.feeds.gameOdds(game.league, game.id)]);
-  const current = games.find(({id}) => id === game.id) ?? game;
+  const current = withBonus(games.find(({id}) => id === game.id) ?? game, memory.bonus, server.now());
   const isPlaying = current.state === 'live';
   const fresh = odds.filter(({phase}) => phase === 'live');
   const markets = fresh.map((market) =>
@@ -167,6 +169,7 @@ async function pollRound(server: Server, openBetGameIds: readonly string[], memo
   );
   if (waiting.length) await endHolds(server, waiting, nodes);
   const read = [...nodes.values()].map(({game}) => game);
+  await followBonus(server, read, memory.bonus);
   await followProps(server, read, memory.props);
   return waiting.length > 0 || watched.some((id) => memory.nodes.has(id));
 }
@@ -186,7 +189,7 @@ export async function pollLive(server: Server, holder: string): Promise<'idle' |
     if (server.now() - startedAt >= TAKEOVER) return 'busy';
     await server.sleep(SECOND);
   }
-  const memory: PollMemory = {nodes: new Map(), idle: new Set(), props: createPropMemory()};
+  const memory: PollMemory = {nodes: new Map(), idle: new Set(), props: createPropMemory(), bonus: new Map()};
   try {
     for (;;) {
       const roundAt = server.now();

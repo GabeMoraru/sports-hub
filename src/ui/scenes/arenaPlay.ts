@@ -1,6 +1,6 @@
 /* The play on the arena's floor, in 3D (its shapes and places: arenaSituation.ts). Football: a ball over its spot, the
    scrimmage line, and the ground still to gain in the offense's color; a play throws the ball to its next spot with a
-   streak behind it. Baseball: runners who go from base to base. The end zone, or the way home, lights up as a score
+   streak behind it. Basketball: the lane of a team in the bonus. Baseball: runners who go from base to base. The end zone, or the way home, lights up as a score
    gets close. Nothing moves between plays. */
 import {
   AdditiveBlending,
@@ -17,11 +17,23 @@ import {
   SphereGeometry,
 } from 'three';
 import {isInRedZone, isInScoringPosition, runnersBetween} from '../../model/situation.ts';
-import type {BaseballSituation, FootballSituation} from '../../model/types.ts';
+import type {BaseballSituation, BasketballSituation, FootballSituation} from '../../model/types.ts';
 import {litTeamColor} from './arenaBoard.ts';
 import type {ArenaView} from './arenaBoard.ts';
-import {END_ZONE_DEPTH, SURFACES} from './arenaField.ts';
-import {actingColor, BALL, basePath, basesOf, BATTER_AT, FIELD, footballSpot, PAWN, wayHome} from './arenaSituation.ts';
+import {END_ZONE_DEPTH, LANE, SURFACES} from './arenaField.ts';
+import {
+  actingColor,
+  BALL,
+  basePath,
+  basesOf,
+  BATTER_AT,
+  bonusSides,
+  FIELD,
+  footballSpot,
+  laneX,
+  PAWN,
+  wayHome,
+} from './arenaSituation.ts';
 import {cssColor} from './colors.ts';
 
 /** seconds */
@@ -68,6 +80,21 @@ function shaded(color: string, laces = 0) {
   });
 }
 const flat = (color: string) => new MeshBasicMaterial({color, transparent: true, depthWrite: false, toneMapped: false});
+
+interface FloorLight {
+  mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  level: number;
+  to: number;
+}
+/** lights on the floor go where they are going; true until all are there */
+function approach(lights: readonly FloorLight[], delta: number, presence: number): boolean {
+  for (const light of lights) {
+    const gap = light.to - light.level;
+    light.level = Math.abs(gap) < 0.01 ? light.to : light.level + gap * (1 - Math.exp(-delta * 6));
+    light.mesh.material.opacity = presence * light.level;
+  }
+  return lights.some(({level, to}) => level !== to);
+}
 
 /** something the scene can fade in and out, and let go of */
 interface Play {
@@ -197,6 +224,28 @@ function footballPlay(group: Group, plane: PlaneGeometry): Play {
   };
 }
 
+function basketballPlay(group: Group, plane: PlaneGeometry): Play {
+  const lanes = (['away', 'home'] as const).map((side) => {
+    const mesh = new Mesh(plane, flat(cssColor('--color-text')));
+    mesh.position.set(laneX(side), 0.02, LANE.middle);
+    mesh.scale.set(LANE.length, 1, LANE.width);
+    group.add(mesh);
+    return {side, mesh, level: 0, to: 0};
+  });
+  return {
+    set(view, _before, isStill) {
+      const sides = bonusSides(view.situation as BasketballSituation);
+      for (const lane of lanes) {
+        lane.mesh.material.color.set(litTeamColor(view[lane.side]));
+        lane.to = sides.includes(lane.side) ? 0.85 : 0;
+        if (isStill) lane.level = lane.to;
+      }
+    },
+    advance: (delta, presence) => approach(lanes, delta, presence),
+    resize() {},
+  };
+}
+
 interface Runner {
   pawn: Mesh<CapsuleGeometry, ShaderMaterial>;
   from: number;
@@ -301,13 +350,7 @@ function baseballPlay(group: Group, plane: PlaneGeometry): Play {
         return !isLeaving;
       });
       batter.material.uniforms.opacity.value = presence;
-      for (const light of [...lights, ...ways]) {
-        const gap = light.to - light.level;
-        light.level = Math.abs(gap) < 0.01 ? light.to : light.level + gap * (1 - Math.exp(-delta * 6));
-        if (light.level !== light.to) isMoving = true;
-        light.mesh.material.opacity = presence * light.level;
-      }
-      return isMoving;
+      return approach([...lights, ...ways], delta, presence) || isMoving;
     },
     resize() {},
   };
@@ -315,18 +358,26 @@ function baseballPlay(group: Group, plane: PlaneGeometry): Play {
 
 /** a score is close: the red zone, or a runner in scoring position */
 export const isThreat = ({situation}: ArenaView) =>
-  situation?.kind === 'football' ? isInRedZone(situation) : !!situation && isInScoringPosition(situation);
+  situation?.kind === 'football'
+    ? isInRedZone(situation)
+    : situation?.kind === 'baseball' && isInScoringPosition(situation);
 /** the end of the floor where it would happen */
 export const threatSide = ({situation, batting}: ArenaView) =>
   situation?.kind === 'football' ? footballSpot(situation).attacked : batting;
 
-/** `sport`'s play, hidden until a view has a situation; null for a sport that has none */
+const PLAYS = {football: footballPlay, baseball: baseballPlay, basketball: basketballPlay};
+const KINDS: Partial<Record<ArenaView['league'], keyof typeof PLAYS>> = {
+  nfl: 'football',
+  ncaaf: 'football',
+  mlb: 'baseball',
+  nba: 'basketball',
+};
+/** the game's play, hidden until a view has a situation */
 export function createPlay(first: ArenaView) {
-  const kind =
-    first.league === 'mlb' ? 'baseball' : first.league === 'nfl' || first.league === 'ncaaf' ? 'football' : null;
+  const kind = KINDS[first.league];
   const group = new Group();
   const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const play = kind && (kind === 'football' ? footballPlay : baseballPlay)(group, plane);
+  const play = kind ? PLAYS[kind](group, plane) : null;
   let shown: ArenaView | null = null;
   let presence = 0;
   group.visible = false;

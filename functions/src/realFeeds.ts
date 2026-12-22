@@ -90,6 +90,7 @@ export function createRealFeeds({fetch, now, sgoApiKey}: RealFeedsOptions): Feed
       return {games: [{gameId: game.id, sgoEventId: null, markets}], events: 0};
     },
     plays: (league, gameId) => espn.plays(league, gameId),
+    situation: async ({league, id}) => (league === 'nba' ? espn.basketballSituation(id) : null),
     playerStats: async ({league, id}, playerIds) => statsSoFar(league, await espn.boxScore(league, id), playerIds),
     async boxScore(game, playerIds) {
       const {isFinal, players} = await espn.boxScore(game.league, game.id);

@@ -60,7 +60,19 @@ export interface BaseballSituation {
   batter?: string;
   pitcher?: string;
 }
-export type GameSituation = FootballSituation | BaseballSituation;
+/** NBA only: ESPN's college numbers stay at zero */
+export interface BasketballSituation {
+  kind: 'basketball';
+  /** this quarter's */
+  homeFouls: number;
+  awayFouls: number;
+  /** shoots free throws at every foul: the other side has used up its own */
+  isHomeInBonus: boolean;
+  isAwayInBonus: boolean;
+  homeTimeouts?: number;
+  awayTimeouts?: number;
+}
+export type GameSituation = FootballSituation | BaseballSituation | BasketballSituation;
 
 export type MarketKind = 'moneyline' | 'spread' | 'total' | 'playerProp';
 export type MarketPhase = 'pregame' | 'live';

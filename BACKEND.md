@@ -77,7 +77,7 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   a few hundred reads a day at most.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each. The situation and the players' numbers fit
   in that: a poll sends only what changed.
-- Box scores add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends waiting.
+- Box scores and the NBA's fouls add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends waiting.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
   Cloud Run › Metrics.
 

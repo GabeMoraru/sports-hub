@@ -131,6 +131,29 @@ test('the last numbers are read as the game ends', async () => {
   assert.equal((await server.realtime.ref('server/propSubjects/401').get()).val(), null);
 });
 
+test('an NBA game’s fouls come with the next round, and go with the quarter', async () => {
+  await setUp(30);
+  const bonus: GameSituation = {
+    kind: 'basketball',
+    homeFouls: 5,
+    awayFouls: 2,
+    isHomeInBonus: false,
+    isAwayInBonus: true,
+    homeTimeouts: 4,
+  };
+  feeds.situations.set('401', bonus);
+  await pollLive(server, 'a');
+  assert.deepEqual((await node()).game.situation, bonus);
+  change({clockLabel: 'End of Q2'});
+  await pollLive(server, 'b');
+  assert.equal((await node()).game.situation, undefined);
+  change({clockLabel: 'Q3 11:40'});
+  const broken = {...server, feeds: {...server.feeds, situation: () => Promise.reject(new Error('nothing there'))}};
+  assert.equal(await pollLive(broken, 'c'), 'done');
+  assert.equal((await node()).game.situation, undefined);
+  assert.equal((await node()).markets[0].status, 'open');
+});
+
 test('the situation follows the play, goes when it is over, and never reaches the board', async () => {
   await setUp(30, 'nfl');
   change({situation: secondAndSeven});

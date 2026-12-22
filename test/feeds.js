@@ -7,6 +7,7 @@ import {
   carryOver,
   createEspn,
   parseAmericanPrice,
+  parseBasketballSituation,
   parseBoxScore,
   parseDidNotPlay,
   parseGameOdds,
@@ -100,6 +101,31 @@ assert.equal(situationOf('mlb', pitch, inning).batter, undefined);
 assert.equal(situationOf('mlb', {...pitch, outs: 3}, inning), undefined, 'the sides are changing');
 assert.equal(situationOf('mlb', pitch, {shortDetail: 'Mid 6th', detail: 'Middle 6th'}), undefined);
 assert.equal(situationOf('nba', drive), undefined);
+// the NBA's has its own address
+const fouls = (teamFoulsCurrent, foulsToGive, bonusState) => ({
+  teamFouls: 9,
+  teamFoulsCurrent,
+  foulsToGive,
+  bonusState,
+});
+const court = {
+  homeTimeouts: {timeoutsCurrent: 1, timeoutsRemainingCurrent: 6},
+  awayTimeouts: {timeoutsCurrent: 0, timeoutsRemainingCurrent: 7},
+  homeFouls: fouls(3, 1, 'DOUBLE'),
+  awayFouls: fouls(4, 0, 'NONE'),
+};
+assert.deepEqual(parseBasketballSituation(court), {
+  kind: 'basketball',
+  homeFouls: 3,
+  awayFouls: 4,
+  isHomeInBonus: true,
+  isAwayInBonus: false,
+  homeTimeouts: 6,
+  awayTimeouts: 7,
+});
+assert.ok(parseBasketballSituation({...court, homeFouls: fouls(3, 1)}).isHomeInBonus, 'without the word');
+for (const odd of [null, {}, {...court, homeFouls: null}, {...court, awayFouls: fouls(0, 0)}])
+  assert.equal(parseBasketballSituation(odd), null);
 
 // game lines
 const oddsSample = fixture('espn-odds-live');
