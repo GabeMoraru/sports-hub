@@ -1,15 +1,18 @@
-<!-- Settings: the account (when the backend is on), my username, an invitation, Add to Home Screen (its demo, again), and how it all works. -->
+<!-- Settings: the account (when the backend is on), my username, notifications, an invitation, Add to Home Screen (its demo, again), and how it all works. -->
 <script lang="ts">
   import {account, signInWithGoogle, signOut, signOutAnyway} from '../../app/account.ts';
   import {me} from '../../app/hub.svelte.ts';
   import {inviteAFriend, type InviteOutcome} from '../../app/invite.ts';
+  import {notificationsState} from '../../app/notifications.svelte.ts';
   import {addThisApp, installPrompt} from '../../kit/installPrompt.svelte.ts';
   import {canAddToHomeScreen, isAndroid, isHomeScreenApp} from '../../kit/platform.ts';
   import {pulse, rise} from '../../kit/transitions.ts';
   import Icon from '../parts/Icon.svelte';
   import InviteResult from '../parts/invite/InviteResult.svelte';
-  import {openHomeScreenGuide, openScoring, openTerms, openUsername} from './index.ts';
+  import {openHomeScreenGuide, openNotifications, openScoring, openTerms, openUsername} from './index.ts';
 
+  // a server that sends none yet has nothing to offer
+  const areNotificationsOffered = $derived(!['unknown', 'notYet'].includes(notificationsState()));
   let invited = $state<InviteOutcome | null>(null);
   const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
@@ -54,6 +57,15 @@
     <li>
       <button class="groupRow" id="openUsername" onclick={openUsername}>
         <Icon name="pencil" />Username<span class="detail name">{me()?.username}</span>
+      </button>
+    </li>
+  {/if}
+  {#if me() && areNotificationsOffered}
+    <li in:rise>
+      <button class="groupRow" id="openNotifications" onclick={openNotifications}>
+        <Icon name="bell" />Notifications<span class="detail" {@attach pulse(notificationsState())}>
+          {notificationsState() === 'on' ? 'On' : 'Off'}
+        </span>
       </button>
     </li>
   {/if}

@@ -30,7 +30,15 @@ export default ts.config(
   },
   {
     files: ['public/sw.js'],
-    languageOptions: {globals: {...globals.serviceworker, CACHE_NAME: 'readonly', PRECACHE_FILES: 'readonly'}},
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+        CACHE_NAME: 'readonly',
+        PRECACHE_FILES: 'readonly',
+        APP_NAME: 'readonly',
+        NOTIFICATION_PLACES: 'readonly',
+      },
+    },
   },
   js.configs.recommended,
   ...ts.configs.recommended,

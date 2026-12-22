@@ -141,8 +141,8 @@ try {
   await page.context().addInitScript(fakeFirebase);
   const {errors} = page;
   page.on('requestfailed', (request) => {
-    // a navigation the test itself abandons is not the app's failure
-    if (request.url().endsWith(BASE)) return;
+    // whatever a reload cuts off while it loads is not the app's failure (a missing file is a 404, never this)
+    if (request.url().endsWith(BASE) || request.failure()?.errorText === 'net::ERR_ABORTED') return;
     // the tab icon: the browser asks for it whenever it likes, so going offline can cut it off (assets.js checks the file)
     if (request.url().endsWith('/icons/icon-192.png')) return;
     errors.push('failed ' + request.url());
@@ -166,7 +166,8 @@ try {
   await page.reload();
   await page.waitForSelector(HOME, {timeout: 15000});
   await page.click('#tab-odds');
-  await page.locator('.flap:enabled').first().click();
+  // a game still to come: a live line may lock under the finger, and the tap is rightly ignored
+  await page.locator('[data-screen=odds] .flap[aria-label^="Cowboys"]').first().click();
   await page.click('#openSlip');
   await page.waitForSelector('[data-screen=slip] canvas.stage[data-ready]', {timeout: 15000});
   await page.click('#back');
@@ -278,12 +279,12 @@ try {
   // launch check reloads onto the deploy
   pageDelayMs = 3500;
   servedDir = currentDir;
-  await page.goto(appUrl);
+  // not until it has loaded: on a busy machine the reload comes before that
+  await page.goto(appUrl, {waitUntil: 'commit'});
   assert.match(await entryScript(page), /-next-/, 'a slow launch shows the saved page');
-  await page.waitForEvent('load', {timeout: 15000});
+  await eventually(async () => !/-next-/.test(await entryScript(page)), 'the launch check reloads onto the deploy');
   pageDelayMs = 0;
   await page.waitForSelector(HOME);
-  assert.doesNotMatch(await entryScript(page), /-next-/, 'the launch check reloads onto the deploy');
   console.log('Passed a slow launch that showed the saved page reloads onto the new deploy');
 
   // left open and untouched: a deploy still arrives (the idle check), with no return from the background

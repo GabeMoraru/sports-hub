@@ -39,7 +39,8 @@ materials mean is in DESIGN.md.
 
 - `invite/`: `InviteFriends`, Home's board with flaps held for the next friend; `InviteResult`, what came of a tap;
   `inviteWords.ts`, what a season of one, two or three is like.
-- `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
+- `notifications/KnowResults`: the one line after a bet that offers notifications.
+- `TabScreen`: a tab's screen: title, bankroll, offline line, and the line of a notification that came too late. Pushed screens use the kit's `Screen` with `onback`.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
 - `figures.ts`: how a profit, a place, a record and a count are written.

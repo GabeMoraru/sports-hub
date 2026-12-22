@@ -4,8 +4,10 @@ import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
-import {navigator} from './app/navigation.ts';
+import {hubStarted} from './app/hub.svelte.ts';
+import {navigator as screens} from './app/navigation.ts';
 import {isNewsWaiting} from './app/news.ts';
+import {hearNotifications} from './app/notifications.svelte.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import './kit/installPrompt.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
@@ -22,6 +24,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
   history.replaceState(null, '', location.pathname);
 }
 
+// before anything can reload the page: the place a tapped notification asks for is taken out of the address
+hearNotifications();
+// the rest of notifications, once the first screen has its data
+void hubStarted
+  .catch(() => {})
+  .then(() => import('./app/push/start.ts'))
+  .then(({startNotifications}) => startNotifications())
+  .catch((error: unknown) => console.warn('Notifications could not start', error));
+
 installPressFeedback();
 trackKeyboardInset();
 mount(App, {target: document.body});
@@ -37,7 +48,7 @@ function offerHomeScreenGuide() {
   if (welcomeStep() === 'waiting') return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
   if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
-  if (navigator.current.screen !== 'home') return;
+  if (screens.current.screen !== 'home') return;
   const isWaiting = isNewsWaiting();
   if (isWaiting === null) return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (isWaiting) return;

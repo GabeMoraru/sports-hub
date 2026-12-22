@@ -40,6 +40,12 @@ export const account = $state({
 export const backendConfig = () =>
   EMULATOR_HOST ? {...appConfig.firebase, projectId: 'demo-' + appConfig.slug} : appConfig.firebase;
 
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- callbacks, never rendered
+const beforeSignOut = new Set<() => Promise<unknown>>();
+/** Runs `prepare` just before a sign-out, while the account can still be reached (this device's notifications stop). It
+    gets SIGN_OUT_SEND_WAIT_MS, and cannot stop the sign-out. */
+export const onBeforeSignOut = (prepare: () => Promise<unknown>) => void beforeSignOut.add(prepare);
+
 let backend: SyncBackend | null = null;
 let backendLoading: Promise<SyncBackend> | null = null;
 function loadBackend(): Promise<SyncBackend> {
@@ -209,6 +215,11 @@ async function signOutOfAccount({evenIfUnsent}: {evenIfUnsent: boolean}) {
         return;
       }
     }
+    if (beforeSignOut.size)
+      await Promise.race([
+        Promise.allSettled([...beforeSignOut].map((prepare) => prepare())),
+        new Promise((done) => setTimeout(done, SIGN_OUT_SEND_WAIT_MS)),
+      ]);
     try {
       await sync.signOut();
     } catch (error) {
