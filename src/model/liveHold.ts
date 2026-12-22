@@ -5,15 +5,17 @@ import {BOOST_LONGEST_PRICE, isSameOrBetterPrice, isValidPrice, parlayPrice, pay
 import type {AmericanPrice, Bet, BetLeg, League, Market, Week} from './types.ts';
 
 const SECOND = 1000;
-/** the first hold, until each league's delay is measured */
+/** The first hold: longer than the live line takes to move after a score, as measured on December 21, 2026 (the numbers are
+    in docs/architecture.md). Baseball waits for its season. A line slower than this once in a while is caught by the
+    play-by-play afterwards (settlement.ts, past posting). */
 export const LIVE_HOLD_MS: Record<League, number> = {
   nfl: 30 * SECOND,
-  nba: 30 * SECOND,
+  nba: 20 * SECOND,
   ncaaf: 30 * SECOND,
   ncaab: 30 * SECOND,
   mlb: 30 * SECOND,
 };
-/** after accepting changed odds: shorter, but still longer than the slowest line reaction measured (19 seconds) */
+/** after accepting changed odds: shorter, but still longer than the line usually takes in any league measured */
 export const SECOND_HOLD_MS = 20 * SECOND;
 /** how long changed odds wait for an answer */
 export const OFFER_MS = 30 * SECOND;

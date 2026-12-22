@@ -139,7 +139,11 @@ or a refusal.
 ## A live bet
 
 1. The server takes the stake and stores the bet as `pending` with the price the bettor saw.
-2. It waits the league's hold (30 seconds until each league is measured), then reads a fresh price.
+2. It waits the league's hold (20 seconds for the NBA, 30 for the others), then reads a fresh price. Measured on
+   December 21, 2026, from a score to the first move of the live line towards the team that scored: NBA 48 scores, half within
+   7 seconds, the slowest 11; NCAAB 17 scores, half within 6 seconds, three took 16, 22 and 77; NFL 3 scores, 13 to 18
+   seconds. NCAAF had too few to say, and MLB is out of season. The play-by-play comes much later, 34 to 47 seconds at the
+   median, so it can only check afterwards.
 3. Same line and the same or a better price: `open`, at the new price. A worse price or another line: `oddsChanged`; the new terms
    are in `offer` for 30 seconds, and accepting starts a second hold of 20 seconds. Suspended: `rejected`, stake returned.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet

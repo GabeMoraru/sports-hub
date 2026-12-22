@@ -5,7 +5,7 @@
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT} from '../../model/odds.ts';
 
   const seconds = (milliseconds: number) => Math.round(milliseconds / 1000);
-  const longestHold = seconds(Math.max(...Object.values(LIVE_HOLD_MS)));
+  const holds = Object.values(LIVE_HOLD_MS).map(seconds);
   const GROUPS: [title: string, terms: [name: string, meaning: string][]][] = [
     [
       'Reading the odds',
@@ -31,7 +31,7 @@
         ['Suspended', 'The line is locked for a moment, often after a score. It usually comes back.'],
         [
           'Live hold',
-          `A live bet waits ${longestHold} seconds before it is placed, so nobody bets on a play already seen.`,
+          `A live bet waits ${Math.min(...holds)} to ${Math.max(...holds)} seconds before it is placed, so nobody bets on a play already seen.`,
         ],
         [
           'Odds changed',
