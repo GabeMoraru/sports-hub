@@ -3,6 +3,10 @@
 // (T.pace.scale), so what a tap changes is the tap's own doing. Used by taps.js, motion.js and mobile.js: a new
 // screen, sheet or state worth tapping through gets a scene, or the crawlers never see it.
 
+/** an init script: the sample holds still from the first moment. One tick before a scene is up changes its prices (so its
+    controls' names) and leaves a flap turning */
+export const HOLD_STILL = 'globalThis.paceScaleAtLoad = 500';
+
 /** Runs in the page: builds and shows scene `name`. Returns a short description. */
 export function showScene(name) {
   const {

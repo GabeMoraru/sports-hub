@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {availableParallelism} from 'node:os';
 import open, {newPhonePage} from './app.js';
-import {SCENES, showScene} from './scenes.js';
+import {HOLD_STILL, SCENES, showScene} from './scenes.js';
 
 // pages crawling at once: CRAWL_PAGES (CI gives each crawler a runner of its own), else half the cores (other test
 // files run beside this one)
@@ -240,9 +240,6 @@ export function pageTools() {
     },
   };
 }
-
-/** from the first moment: a sample game that ticks before its scene is up changes the prices, so the controls' names */
-const HOLD_STILL = 'globalThis.paceScaleAtLoad = 500';
 
 /**
  * Taps every control of every scene and calls `check(tap)` with {scene, label, result}; returns the count of taps.
