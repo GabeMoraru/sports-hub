@@ -18,7 +18,7 @@ try {
   const unreadable = [];
   let count = 0;
   for (const league of ['nfl', 'ncaaf', 'mlb', 'nba', 'ncaab']) {
-    await page.evaluate((shown) => (T.openTab('odds'), T.chooseLeague(shown)), league);
+    await page.evaluate((shown) => (T.openTab('odds'), T.chooseBoardTab(shown)), league);
     await page.locator('[data-screen="odds"] .shield text').first().waitFor();
     await waitForStillness(page);
     const shields = await page.evaluate(() =>

@@ -86,6 +86,12 @@ won the Plate, or what the playoffs did to me with the recap of that week under 
 where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
+## What Odds opens on
+
+Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
+five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card.
+
 ## Sheets, errors, waiting
 
 - **Sheets** are for a detail or a short choice, on `--color-surface` with no material of their own: a flap, lamp or

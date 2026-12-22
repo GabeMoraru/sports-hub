@@ -1,11 +1,13 @@
 <!-- One game on the odds board: when it is (or its clock), both teams, and three columns of flaps. The line at the top
      opens the game and its props. A live game is followed while its row shows. No `game`: a blank row, loading.
-     `postDelay`: when its first flap turns, if the board is being posted. -->
+     `postDelay`: when its first flap turns, if the board is being posted. `showsLeagueAndDay`: on a board that mixes them. -->
 <script lang="ts">
   import {showLive} from '../../app/hub.svelte.ts';
+  import {serverNow} from '../../app/clock.svelte.ts';
+  import {dayKey} from '../../app/days.ts';
   import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
-  import {boardMarket} from '../../app/oddsBoard.svelte.ts';
+  import {boardMarket, LEAGUE_NAMES} from '../../app/oddsBoard.svelte.ts';
   import {selectionLabel} from '../../model/labels.ts';
   import {BOOST_PERCENT} from '../../model/odds.ts';
   import type {Game, SelectionSide} from '../../model/types.ts';
@@ -14,8 +16,13 @@
   import LampDigits from './LampDigits.svelte';
   import TeamShield from './TeamShield.svelte';
 
-  let {game, postDelay}: {game: Game | null; postDelay?: number} = $props();
+  let {
+    game,
+    postDelay,
+    showsLeagueAndDay = false,
+  }: {game: Game | null; postDelay?: number; showsLeagueAndDay?: boolean} = $props();
 
+  const uid = $props.id();
   const COLUMNS = [
     {kind: 'spread', sides: ['away', 'home']},
     {kind: 'total', sides: ['over', 'under']},
@@ -31,7 +38,13 @@
   });
 
   const scoreOf = (one: Game, side: 'home' | 'away') => (side === 'home' ? one.homeScore : one.awayScore);
-  const startTime = (at: number) => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  /** "7:30 PM", or "Sun 7:30 PM" where the day is not over the row */
+  const startTime = (at: number) =>
+    new Date(at).toLocaleString([], {
+      weekday: showsLeagueAndDay && dayKey(at) !== dayKey(serverNow()) ? 'short' : undefined,
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   function labelOf(kind: (typeof COLUMNS)[number]['kind'], side: SelectionSide) {
     if (!game) return 'Loading';
     const line = boardMarket(game, kind)?.selections.find((selection) => selection.side === side)?.line ?? null;
@@ -45,15 +58,17 @@
   {#if game}
     <button
       class="opener"
-      aria-label="{game.away.name} at {game.home.name}{isBoosted
-        ? `, one extra ${BOOST_PERCENT}% boost`
-        : ''}: props and more"
+      aria-label="{game.away.name} at {game.home.name}{showsLeagueAndDay
+        ? `, ${LEAGUE_NAMES[game.league]}`
+        : ''}{isBoosted ? `, one extra ${BOOST_PERCENT}% boost` : ''}: props and more"
+      aria-describedby="{uid}-when"
       onclick={() => navigator.push({screen: 'game', gameId: game.id})}
     >
+      {#if showsLeagueAndDay}<span class="league">{LEAGUE_NAMES[game.league]}</span>{/if}
       {#if isLive}
-        <span class="live"><i></i><span class="srOnly">Live, </span>{game.clockLabel}</span>
+        <span class="live" id="{uid}-when"><i></i><span class="srOnly">Live, </span>{game.clockLabel}</span>
       {:else}
-        <span class="clock">{startTime(game.startsAt)}</span>
+        <span class="clock" id="{uid}-when">{startTime(game.startsAt)}</span>
       {/if}
       {#if isBoosted}<span class="boost">Extra {BOOST_PERCENT}% boost</span>{/if}
       <span class="props">Props<Icon name="chevron" /></span>
@@ -114,6 +129,9 @@
   button.opener:active {
     color: var(--color-text);
   }
+  .clock {
+    white-space: nowrap;
+  }
   .live {
     display: inline-flex;
     align-items: center;
@@ -127,6 +145,7 @@
     border-radius: 50%;
     background: var(--color-danger);
   }
+  .league,
   .boost {
     font-weight: 650;
     color: var(--color-text);

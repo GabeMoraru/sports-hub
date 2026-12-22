@@ -1,17 +1,24 @@
-<!-- The odds board: a league at a time, live games first, then by day. Flaps carry the prices; a tap puts one on the bet
-     slip. A league turned to for the first time is posted: its flaps turn over from blank, top to bottom. -->
+<!-- The odds board: Featured (the boosted game and the closest ones), then a league at a time, live games first, then by
+     day. Flaps carry the prices; a tap puts one on the bet slip. A tab turned to for the first time is posted: its flaps
+     turn over from blank, top to bottom. -->
 <script lang="ts" module>
-  import type {League} from '../../model/types.ts';
+  import type {BoardTab} from '../../app/oddsBoard.svelte.ts';
 
-  /** the league whose board was last posted, so coming back to it doesn't post it again */
-  let postedLeague: League | null = null;
+  /** the tab whose board was last posted, so coming back to it doesn't post it again */
+  let postedTab: BoardTab | null = null;
 </script>
 
 <script lang="ts">
   import {hub} from '../../app/hub.svelte.ts';
-  import {boardLeague, boardSections, chooseLeague, LEAGUE_NAMES} from '../../app/oddsBoard.svelte.ts';
+  import {
+    BOARD_TAB_NAMES,
+    BOARD_TABS,
+    boardSections,
+    boardTab,
+    chooseBoardTab,
+    extrasLeft,
+  } from '../../app/oddsBoard.svelte.ts';
   import {reorder, reveal} from '../../kit/transitions.ts';
-  import {LEAGUES} from '../../model/types.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
@@ -23,11 +30,12 @@
   const ROW_DELAY_MS = 70;
   const LOADING_ROWS = 4;
 
-  const league = $derived(boardLeague());
-  const sections = $derived(boardSections(league));
-  const isPosting = $derived(!!sections && postedLeague !== league);
+  const tab = $derived(boardTab());
+  const isFeatured = $derived(tab === 'featured');
+  const sections = $derived(boardSections(tab));
+  const isPosting = $derived(!!sections && postedTab !== tab);
   $effect(() => {
-    if (sections) postedLeague = league;
+    if (sections) postedTab = tab;
   });
   const isClosed = $derived(!!hub.week && hub.week.status !== 'open');
   /** rows above this section, so the board posts from top to bottom across days */
@@ -43,11 +51,11 @@
   {/snippet}
   <div class="stickyHead">
     <TabStrip
-      label="League"
+      label="Board"
       panel="board"
-      options={LEAGUES.map((one) => [one, LEAGUE_NAMES[one]] as const)}
-      value={league}
-      onchange={chooseLeague}
+      options={BOARD_TABS.map((one) => [one, BOARD_TAB_NAMES[one]] as const)}
+      value={tab}
+      onchange={chooseBoardTab}
     />
     <div class="columns" aria-hidden="true">
       <span></span><span>Spread</span><span>Total</span><span>Moneyline</span>
@@ -58,27 +66,39 @@
     <p class="closed" role="status">Betting is closed for week {hub.week?.number}. It reopens with the next one.</p>
   {/if}
 
-  {#key league}
-    <div class="board" {...tabPanel('board', league)} {@attach reveal}>
+  {#key tab}
+    <div class="board" {...tabPanel('board', tab)} {@attach reveal}>
       {#if sections === null && hub.isOffline}
         <ErrorState title="No prices saved" text="Connect once and this board stays readable offline." />
       {:else if sections === null}
         {#each {length: LOADING_ROWS}, row (row)}<BoardGame game={null} />{/each}
       {:else}
+        {#if isFeatured && !isClosed && extrasLeft()}<p class="extras">{extrasLeft()}</p>{/if}
         {#each sections as section, index (section.id)}
           <section aria-labelledby="day-{index}">
-            <h2 id="day-{index}">{section.title}</h2>
+            <div class="heading">
+              <h2 id="day-{index}">{section.title}</h2>
+              {#if section.note}<p>{section.note}</p>{/if}
+            </div>
             {#each section.games as game, row (game.id)}
               <div animate:reorder>
-                <BoardGame {game} postDelay={isPosting ? (rowsBefore(index) + row) * ROW_DELAY_MS : undefined} />
+                <BoardGame
+                  {game}
+                  showsLeagueAndDay={isFeatured}
+                  postDelay={isPosting ? (rowsBefore(index) + row) * ROW_DELAY_MS : undefined}
+                />
               </div>
             {/each}
           </section>
         {:else}
-          <EmptyState
-            title="No {LEAGUE_NAMES[league]} games on the board"
-            text="They go up here as soon as there are lines to bet."
-          />
+          {#if isFeatured}
+            <EmptyState title="No close games right now" text="Every game on offer is under its league." />
+          {:else}
+            <EmptyState
+              title="No {BOARD_TAB_NAMES[tab]} games on the board"
+              text="They go up here as soon as there are lines to bet."
+            />
+          {/if}
         {/each}
       {/if}
     </div>
@@ -111,13 +131,31 @@
   .board {
     --flap-column: clamp(66px, 18.5vw, 76px);
   }
-  h2 {
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: var(--space-3);
     padding: var(--space-2) 2px;
+  }
+  section + section .heading {
+    padding-top: var(--space-4);
+  }
+  h2 {
     font: var(--font-headline);
   }
-  .closed {
+  .heading p {
+    font: var(--font-caption);
+    color: var(--color-text-muted);
+  }
+  .closed,
+  .extras {
     padding: var(--space-2) 0 var(--space-3);
     font: var(--font-callout);
     color: var(--color-text-muted);
+  }
+  .extras {
+    padding: var(--space-2) 2px;
   }
 </style>

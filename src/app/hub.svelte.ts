@@ -83,17 +83,24 @@ export const gameById = (id: string): Game | null => hub.games[id] ?? null;
 export const statsOf = ({gameId, prop}: Pick<BetLeg, 'gameId' | 'prop'>): PlayerStats | null =>
   (prop && hub.livePlayers[gameId]?.[prop.playerId]) ?? null;
 
+/** the boards' markets by game, sorted out once a change: a board asks for each of its games many times over */
+const boardMarkets = $derived(
+  Map.groupBy(
+    Object.values(hub.boards).flatMap((one) => one.markets),
+    (market) => market.gameId,
+  ),
+);
 /** a game's markets: live ones first, then the pregame lines and props */
 export function marketsOfGame(gameId: string): Market[] {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch for one lookup, never state
   const found = new Map<string, Market>();
-  const board = Object.values(hub.boards).flatMap((one) => one.markets.filter((market) => market.gameId === gameId));
   const live = hub.liveMarkets[gameId] ?? [];
   const onOffer = hub.quietLive[gameId]
     ? live.map((market): Market => (market.status === 'open' ? {...market, status: 'suspended'} : market))
     : live;
   // the later copy of the same market wins
-  for (const market of [...board, ...(hub.props[gameId] ?? []), ...onOffer]) found.set(market.id, market);
+  for (const market of [...(boardMarkets.get(gameId) ?? []), ...(hub.props[gameId] ?? []), ...onOffer])
+    found.set(market.id, market);
   return [...found.values()].sort((a, b) => Number(b.phase === 'live') - Number(a.phase === 'live'));
 }
 /** market ids start with their game's id */

@@ -1,6 +1,7 @@
 // Odds, bet slips, live holds and settlement, case by case, in plain Node. Random play is in model-adversary.js.
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
+import {closestGames} from '../src/model/featured.ts';
 import {canPost, feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
 import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
@@ -42,6 +43,29 @@ same(odds.isSameOrBetterPrice(-105, -110) && odds.isSameOrBetterPrice(100, -105)
 same(odds.isSameOrBetterPrice(-115, -110), false);
 same([99, 0, -50, NaN, 110.5, '110', 1e9].map(odds.isValidPrice), Array(7).fill(false));
 same(odds.fairChance(-110, -110), 0.5);
+// ---- the closest games: near even, soon, not started, in the order they start
+{
+  const slate = [
+    ['tomorrow', 24, -110, -110],
+    ['tonight', 3, -130, 110],
+    ['runaway', 2, -300, 240],
+    ['nextWeek', 72, -110, -110],
+    ['underway', -1, -110, -110],
+    ['noPrice', 4],
+  ];
+  const games = slate.map(([id, hours]) => makeGame(id, {startsAt: NOW + hours * HOUR}));
+  const markets = slate
+    .filter(([, , home]) => home)
+    .map(([id, , home, away]) => makeMarket(id, 'moneyline', null, {home, away}));
+  const ids = (someMarkets, someGames = games) => closestGames(someGames, someMarkets, NOW).map(({id}) => id);
+  same(ids(markets), ['tonight', 'tomorrow'], 'near even and soon');
+  same(ids(markets.map((market) => ({...market, status: 'closed'}))), [], 'a closed line features nothing');
+  // more than fit: the least even one goes, though it starts first
+  const prices = [-125, -110, -112, -114, -116, -118];
+  const many = prices.map((_, index) => makeGame(`g${index}`, {startsAt: NOW + (index + 1) * HOUR}));
+  const manyMarkets = prices.map((home, index) => makeMarket(`g${index}`, 'moneyline', null, {home, away: -110}));
+  same(ids(manyMarkets, many), ['g1', 'g2', 'g3', 'g4', 'g5'], 'the closest five');
+}
 for (const bad of [-1, 2.5, NaN, Infinity]) assert.throws(() => odds.payoutOf(bad, [100]));
 
 // ---- slips
