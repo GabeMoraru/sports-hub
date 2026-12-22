@@ -32,6 +32,7 @@
   import {dayAndTime} from '../parts/home/times.ts';
   import InviteFriends from '../parts/invite/InviteFriends.svelte';
   import {isFewMembers} from '../parts/invite/inviteWords.ts';
+  import StretchLink from '../parts/stretch/StretchLink.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
 
@@ -92,6 +93,7 @@
     {/if}
   {:else}
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
+    <StretchLink />
 
     {#if playoffs?.match}
       <MatchBoard match={playoffs.match} {isPosting} />

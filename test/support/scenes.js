@@ -81,7 +81,10 @@ export function showScene(name) {
       const mine = chips[hub.memberId];
       const bankrolls = isClosed ? chips : {[hub.memberId]: mine};
       shown = {members, week, chips: mine, bankrolls, myBets, otherBets, standings, bracket, headToHead};
+      // these nights are decided by games on a score of their own
+      if (scenario.startsWith('monday')) shown.games = Object.fromEntries(games.map((game) => [game.id, game]));
     }
+    hub.games = shown.games ?? window.openedWith.games;
     for (const key of [
       'members',
       'week',
@@ -105,9 +108,8 @@ export function showScene(name) {
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
-  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|Late|^home.|^bracket|champion|^result|^recap|Offer|Held/.test(
-    name,
-  );
+  T.sampleHold.isHeld =
+    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|^result|^recap|Offer|Held/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
     loaded.myBets
@@ -279,6 +281,52 @@ export function showScene(name) {
       loadSample(name === 'standingsClosed' ? 'bettingClosed' : 'fiftyMembers');
       T.markBankrollsWatched();
       navigator.resetTo(home, {screen: 'standings'});
+      break;
+    case 'stretch':
+    case 'stretchFifty':
+    case 'stretchDuel':
+    case 'stretchReplay':
+    case 'stretchFinish': {
+      loadSample({stretchFifty: 'mondayNightFifty', stretchDuel: 'mondayNightPlayoffs'}[name] ?? 'mondayNight');
+      if (name === 'stretchReplay') {
+        // a week nobody has watched yet, however often the scene is shown
+        const weekId = 'week-' + Math.random();
+        const moved = (bets) => bets.map((bet) => ({...bet, weekId}));
+        Object.assign(hub, {myBets: moved(hub.myBets), otherBets: moved(hub.otherBets)});
+        hub.week = {...hub.week, id: weekId};
+      } else T.markReplayWatched();
+      if (name === 'stretchFinish') {
+        // every game over, every bet settled; its chips have been thrown before
+        const facts = Object.values(hub.games).map((game) => ({
+          ...game,
+          state: game.state === 'live' ? 'final' : game.state,
+          players: null,
+        }));
+        const bankrolls = {...hub.bankrolls};
+        const settled = (bets) =>
+          bets.map((bet) => {
+            if (bet.status !== 'open') return bet;
+            const graded = T.settleBet(bet, facts, Date.now());
+            // a player's number is not in these facts: called off
+            const after = graded.status === 'open' ? {...bet, status: 'push'} : graded;
+            bankrolls[bet.memberId] += {won: after.payout, push: bet.stake}[after.status] ?? 0;
+            return after;
+          });
+        hub.games = Object.fromEntries(facts.map((game) => [game.id, game]));
+        hub.myBets = settled(hub.myBets);
+        hub.otherBets = settled(hub.otherBets);
+        hub.bankrolls = bankrolls;
+        hub.chips = bankrolls[hub.memberId];
+        T.markAllSeen();
+        T.markFinishWatched();
+      }
+      navigator.resetTo(home, {screen: 'stretch'});
+      break;
+    }
+    case 'homeStretch':
+      loadSample('mondayNight');
+      T.markBankrollsWatched();
+      navigator.resetTo(home);
       break;
     case 'bracketProjected':
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
@@ -577,6 +625,12 @@ const ALL_SCENES = [
   'standingsFifty',
   'standingsFortune',
   'memberFortune',
+  'stretch',
+  'stretchFifty',
+  'stretchDuel',
+  'stretchReplay',
+  'stretchFinish',
+  'homeStretch',
   'bracketProjected',
   'bracket',
   'bracketClosed',

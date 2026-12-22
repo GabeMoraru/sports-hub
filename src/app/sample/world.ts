@@ -23,6 +23,8 @@ export interface SampleWorld {
   markets: Map<string, Market>;
   /** the numbers so far of the players with props, in the games being played: by game, then by player */
   players: Record<string, Record<string, PlayerStats>>;
+  /** the scores of a game that is not left to chance: at which of its ticks, whose, how many (a scenario's) */
+  script?: Record<string, {tick: number; side: 'home' | 'away'; points: number}[]>;
 }
 
 const team = (league: string, [abbreviation, name, color, alternateColor]: TeamRow): Team => ({

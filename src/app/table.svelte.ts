@@ -21,20 +21,26 @@ function markWatched(what: string) {
 
 export const isBettingClosed = () => !!hub.week && hub.week.status !== 'open';
 
-/** the week's table. `isClosed` false: as it stood while bankrolls were hidden */
-export function weekRows(isClosed = isBettingClosed()): WeekRow[] {
+/** every bet of everyone's I may see; null while loading. `isWatching`: my unseen results count as in, not as running */
+export function visibleBets(isWatching = false): PublicBet[] | null {
+  const waiting = isWatching ? [] : unseenResults().map((bet) => bet.id);
+  // a result I have not seen yet is still running, as far as a table tells
+  const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
+  return hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
+}
+
+/** The week's table. `isClosed` false: as it stood while bankrolls were hidden. `isWatching`: for someone who is watching
+    the games decide it (stretch.svelte.ts), with my results as they come in */
+export function weekRows(isClosed = isBettingClosed(), isWatching = false): WeekRow[] {
   if (!hub.week || !hub.members) return [];
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch for one pass, never state
   const ranks = new Map((hub.standings ?? []).map((row) => [row.memberId, row.rank]));
   const memberIds = hub.members
     .map((member) => member.id)
     .sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) || (a < b ? -1 : 1));
-  const waiting = unseenResults().map((bet) => bet.id);
-  // a result I have not seen yet is still running, as far as this table tells
-  const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
-  const bets: PublicBet[] | null = hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
+  const bets = visibleBets(isWatching);
   const bankrolls: Record<string, number> = isClosed ? {...hub.bankrolls} : {};
-  const chips = shownChips();
+  const chips = isWatching ? hub.chips : shownChips();
   if (hub.memberId) {
     if (chips === null) delete bankrolls[hub.memberId];
     else bankrolls[hub.memberId] = chips;
@@ -50,6 +56,12 @@ export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);
+
+/** the home stretch's two: the week run from level, once, and its winner */
+export const isReplayWaiting = () => !hasWatched('stretch ' + hub.week?.id);
+export const markReplayWatched = () => markWatched('stretch ' + hub.week?.id);
+export const isFinishWaiting = () => !hasWatched('finish ' + hub.week?.id);
+export const markFinishWatched = () => markWatched('finish ' + hub.week?.id);
 
 export const championId = () => championOf(hub.bracket ?? []);
 export const isCrownWaiting = () => !!championId() && !hasWatched('crown ' + hub.week?.seasonId);

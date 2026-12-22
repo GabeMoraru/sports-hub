@@ -8,6 +8,7 @@ import {feed} from './feed.ts';
 import {earlierBets} from './history.ts';
 import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
+import {mondayNight} from './mondayNight.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
 import {closeBetting, decideSeason, playoffs, resizeTable} from './table.ts';
@@ -33,6 +34,10 @@ export const SCENARIOS = [
   'championshipLost',
   'fourMembers',
   'fiftyMembers',
+  'mondayNight',
+  'mondayNightTwo',
+  'mondayNightFifty',
+  'mondayNightPlayoffs',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -176,6 +181,21 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
   fiftyMembers(state) {
     resizeTable(state, 50, 5);
     closeBetting(state);
+  },
+  mondayNight,
+  mondayNightTwo(state) {
+    const me = state.members.find((one) => one.id === ME)!;
+    state.members = [me, ...state.members.filter((one) => one !== me)];
+    resizeTable(state, 2, 5);
+    mondayNight(state);
+  },
+  mondayNightFifty(state) {
+    resizeTable(state, 50, 5);
+    mondayNight(state);
+  },
+  mondayNightPlayoffs(state) {
+    state.bracket = playoffs(state, 1);
+    mondayNight(state);
   },
   signedOut(state) {
     state.session = {state: 'signedOut', memberId: null, isOffline: false};

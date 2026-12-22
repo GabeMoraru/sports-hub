@@ -142,6 +142,14 @@ Nothing others can read may hint at a stake, a payout or a bankroll. `publicBets
 chip left) and `isPractice` (no chips left). In the feed, a big win is a price of +300 or longer, whatever the amount; shared
 bets, big wins and bad beats of practice bets look like anyone's; "went all in" and "is out of chips" are posted when betting closes.
 
+## The home stretch
+
+From closing to the last settled bet, `src/app/stretch.svelte.ts` works out everyone's profit if the games ended now, from what
+the phone already holds: the league boards, the week's public bets, the bankrolls. It starts no watch, so it costs no read. A
+board's score can be a minute old. A player prop counts as still riding unless its game is one the phone follows for a bet of
+its own. The rules are in `src/model/stretch.ts`. My results that come in while it is open count at once there and stay unseen
+everywhere else; results already waiting are seen first.
+
 ## A game called off
 
 Postponed or canceled: the game takes no bets as soon as the server sees it (`marketSuspended`: it may be back on), and live bets

@@ -27,5 +27,6 @@ export const ICON_PATHS = {
   respect:
     'M7 10.5V21H4.5A1.5 1.5 0 0 1 3 19.5V12a1.5 1.5 0 0 1 1.5-1.5ZM7 10.5 11 3a2.7 2.7 0 0 1 2.7 3.3L13 9.5h5.600a2 2 0 0 1 1.900 2.5l-1.900 7.5A2 2 0 0 1 16.7 21H7',
   pencil: 'M4.5 19.5 5.5 15 16 4.5l3.5 3.5L9 18.5ZM13.5 7l3.5 3.5',
+  replay: 'M4.5 12a7.5 7.5 0 1 0 2.6-5.7M7.5 2.8 6.8 6.7l3.900.7',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;

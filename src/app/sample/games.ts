@@ -34,8 +34,10 @@ export interface Running {
   clocks: Map<string, Clock>;
   /** ticks left locked, by game */
   locked: Map<string, number>;
+  /** ticks played, by game */
+  played: Map<string, number>;
 }
-export const newRunning = (): Running => ({clocks: new Map(), locked: new Map()});
+export const newRunning = (): Running => ({clocks: new Map(), locked: new Map(), played: new Map()});
 
 const liveMarketsOf = (world: SampleWorld, gameId: string) =>
   [...world.markets.values()].filter((market) => market.gameId === gameId && market.phase === 'live');
@@ -69,6 +71,8 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
   const ended: Game[] = [];
   for (const game of world.games.values()) {
     if (game.state !== 'live') continue;
+    const tick = (running.played.get(game.id) ?? 0) + 1;
+    running.played.set(game.id, tick);
     const before = running.clocks.get(game.id) ?? readClock(game.league, game.clockLabel);
     const clock = stepClock(game.league, before);
     const markets = liveMarketsOf(world, game.id);
@@ -101,9 +105,11 @@ export function playTick(world: SampleWorld, running: Running, random: Random, n
       continue;
     }
     const {chance, points} = SCORES[game.league];
-    if (!clock.break && random.chance(chance)) {
-      const scored = random.pick(points);
-      const scorer = threat(game) ?? (random.chance(0.5) ? 'home' : 'away');
+    const script = world.script?.[game.id];
+    const written = script?.find((one) => one.tick === tick);
+    if (written || (!script && !clock.break && random.chance(chance))) {
+      const scored = written?.points ?? random.pick(points);
+      const scorer = written?.side ?? threat(game) ?? (random.chance(0.5) ? 'home' : 'away');
       if (scorer === 'home') game.homeScore = (game.homeScore ?? 0) + scored;
       else game.awayScore = (game.awayScore ?? 0) + scored;
       afterScore(game, scorer, random);

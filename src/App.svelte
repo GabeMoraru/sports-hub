@@ -3,6 +3,7 @@
      when it fades away the screen beneath is already there. -->
 <script lang="ts">
   import {welcomeStep} from './app/firstRun.svelte.ts';
+  import {hub} from './app/hub.svelte.ts';
   import {isFullScreen, navigator} from './app/navigation.ts';
   import {slip} from './app/betSlip.svelte.ts';
   import SheetHost from './kit/ui/SheetHost.svelte';
@@ -20,6 +21,7 @@
   import Recap from './ui/screens/Recap.svelte';
   import Results from './ui/screens/Results.svelte';
   import Standings from './ui/screens/Standings.svelte';
+  import Stretch from './ui/screens/Stretch.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
 
   const route = $derived(navigator.current);
@@ -55,6 +57,9 @@
     <MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}
     <Bracket />
+  {:else if route.screen === 'stretch'}
+    <!-- a new week is another race -->
+    {#key hub.week?.id}<Stretch />{/key}
   {/if}
   {#if hasFoot}
     <div class="foot">
