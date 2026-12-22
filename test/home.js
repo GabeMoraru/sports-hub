@@ -1,7 +1,8 @@
 // Run with Playwright. Home and Results as they are used: results are shown once, in order, and never again; skipping
 // loses none of them; ten work like one; a reaction and a tail from the feed do what they say.
 import assert from 'node:assert/strict';
-import {appUrl, launch, newPhonePage, setAnimationSpeed} from './support/app.js';
+import {appUrl, IPHONES, launch, newPhonePage, setAnimationSpeed} from './support/app.js';
+import {showScene} from './support/scenes.js';
 
 const browser = await launch({webgl: false});
 /** the sample's `scenario` in a fresh page; `run` gets the page once its data is in */
@@ -114,6 +115,90 @@ try {
     assert.equal(await page.getByText('You’re out of chips for this week').count(), 1);
     assert.equal(await page.locator('#goToOdds, .boosted, .tail').count(), 0, 'nothing invites another bet');
   });
+  // ---- the parts together: what comes first, and that no two of them disagree
+  const top = (page, selector) =>
+    page.evaluate((one) => document.querySelector(one)?.getBoundingClientRect().top ?? null, selector);
+  await scenario('midSeason', async (page) => {
+    // a live game I have a bet on: my bets before the places. Decided as Home opens
+    assert.ok((await top(page, '.tickets')) < (await top(page, '#screen-home .board')), 'live bets lead');
+
+    // Tuesday in the playoffs, everything at once: one thing asks for a tap, and nothing gives another away
+    await page.evaluate(showScene, 'homeTuesdayOut');
+    await page.locator('#seeResults').waitFor();
+    assert.equal(await page.locator('#seeRecap, #seeBracket, #goToOdds, .beat').count(), 0, 'results come alone');
+    await page.evaluate(() => T.markAllSeen());
+    await page.locator('#seeRecap').waitFor();
+    assert.ok((await top(page, '.beat')) < (await top(page, '#seeRecap')), 'what happened, then its story');
+    assert.equal(await page.locator('#goToOdds.primary').count(), 0, 'going out puts no bet forward');
+    const round = /in\s+the (\w+)/;
+    const [, told] = (await page.locator('.beat h2').innerText()).match(round);
+    // left and come back to: the same round, in the words that stay
+    await page.evaluate(() => T.openTab('standings'));
+    await page.locator('#screen-standings').waitFor();
+    await page.evaluate(() => T.openTab('home'));
+    await page.locator('#screen-home').waitFor();
+    const [, stays] = (await page.getByText(/^Out in the/).innerText()).match(round);
+    assert.equal(stays, told);
+  });
+
+  // a live price is still there on the slip of someone with no bet on that game: the board has let go of it by then
+  await scenario('firstWeek', async (page) => {
+    await page.evaluate(() => {
+      T.pace.scale = 1000;
+      T.openTab('odds');
+    });
+    const live = await page
+      .waitForFunction(
+        () =>
+          Object.values(T.hub.liveMarkets)
+            .flat()
+            .find((market) => market.status === 'open')?.id,
+      )
+      .then((found) => found.jsonValue());
+    await page.evaluate((id) => T.toggleSelection(id, T.marketById(id).selections[0].side), live);
+    await page.click('#openSlip');
+    await page.locator('#screen-odds').waitFor({state: 'detached'});
+    assert.notEqual(await page.evaluate((id) => T.marketById(id), live), null, 'the slip holds it');
+    assert.equal(await page.getByText('Line closed').count(), 0);
+
+    // placed: the ticket keeps the numbers the book took, whatever the price does next
+    await page.evaluate(() => {
+      T.clearSlip();
+      T.pace.scale = 0.01;
+      const market = T.hub.boards.nfl.markets.find(
+        (one) => one.kind === 'spread' && one.status === 'open' && T.gameById(one.gameId).state === 'scheduled',
+      );
+      T.toggleSelection(market.id, 'home');
+      T.setStake(50);
+      globalThis.betOn = market.id;
+    });
+    await page.locator('#placeBet:not([disabled])').click();
+    await page.getByText('PLACED').waitFor();
+    const says = () => page.locator('#screen-slip .ticket').innerText();
+    const before = await says();
+    await page.evaluate(
+      () => (T.marketById(globalThis.betOn).selections.find((one) => one.side === 'home').price = 400),
+    );
+    await page.waitForTimeout(200);
+    assert.equal(await says(), before);
+  });
+
+  // the Home Screen guide waits for a visit with no news in it
+  for (const [name, isOffered] of [
+    ['bigWinWaiting', false],
+    ['midSeason', true],
+  ]) {
+    const page = await newPhonePage(browser, {
+      phone: IPHONES.pro,
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+    });
+    await page.goto(`${await appUrl()}?scenario=${name}`);
+    await page.waitForFunction(() => window.T?.hub?.myBets);
+    await page.waitForTimeout(3500);
+    assert.equal(await page.locator('[role=dialog]').count(), Number(isOffered), `the guide in ${name}`);
+    await page.context().close();
+  }
   console.log('Passed home: results shown once each, skipped without loss; reactions and tails land');
 } finally {
   await browser.close();

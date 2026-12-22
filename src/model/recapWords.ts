@@ -171,7 +171,7 @@ function seasonWords(recap: WeekRecap): Words | null {
   return {headline, detail: was + playoffs + tierWords(recap), figure: now.toUpperCase()};
 }
 
-const roundName = (left: number) => (left === 0 ? 'the final' : left === 1 ? 'the semifinal' : 'the first round');
+const roundName = (left: number) => (left === 0 ? 'the final' : left === 1 ? 'the semifinal' : 'the quarterfinal');
 function matchWords(recap: WeekRecap, match: RecapMatch, nameOf: (memberId: string) => string): Words {
   const {isWon, profit, opponentProfit, roundsLeft} = match;
   const them = nameOf(match.opponentId);
