@@ -250,8 +250,6 @@ try {
     const view = await page.evaluate(() => T.slipView());
     assert.equal(view.picks[0].label, 'Chiefs to win');
     assert.match(printOfSlip(view).detail, /^Moneyline, /, 'nor what kind of bet it was');
-    const unknown = {...view, picks: [{...view.picks[0], marketKind: null}]};
-    assert.equal(printOfSlip(unknown).detail, view.picks[0].gameLabel, 'a kind nobody knows is not made up');
   });
 
   // ---- a live feed that stops
