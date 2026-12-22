@@ -174,6 +174,11 @@
         <p class={['status', isProblem && 'problem']} role="status" {@attach reprint(status)}>{status}</p>
       </div>
       <div class="controls">
+        {#if view.phase === 'accepted'}
+          {#await import('../parts/notifications/KnowResults.svelte') then { default: KnowResults }}
+            <KnowResults />
+          {/await}
+        {/if}
         {#if isEditing}
           <div class="quick">
             {#each QUICK_STAKES as amount (amount)}

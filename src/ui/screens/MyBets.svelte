@@ -24,6 +24,10 @@
 
   let tab = $state<'open' | 'settled'>('open');
   const open = $derived(myOpenBets());
+  // new odds stand for seconds: they are never behind the other tab
+  $effect(() => {
+    if (open.offers.length) tab = 'open';
+  });
   const settled = $derived(mySettledWeeks());
   /** out of chips with nothing in play: no way to bet, so nothing asks for one */
   const isOut = $derived(!!myWeek()?.isOut);

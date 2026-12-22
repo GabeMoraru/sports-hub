@@ -17,6 +17,7 @@ import type {
   Standing,
   Week,
 } from '../model/types.ts';
+import type {PushDevice} from '../model/push.ts';
 import type {PublicBet} from '../model/visibility.ts';
 
 /** how many of my newest bets the store holds */
@@ -167,6 +168,9 @@ export interface HubSource {
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
 
+  /** the public half of the key notifications are sent with; null: the server does not send any yet */
+  watchPushKey: Watch<string | null>;
+
   /** the server's clock less this phone's, in ms */
   watchClock: Watch<number>;
 
@@ -184,4 +188,8 @@ export interface HubSource {
   changeUsername(username: string): Promise<Member>;
   react(feedItemId: string, reaction: Reaction | null): Promise<void>;
   shareBet(betId: string): Promise<void>;
+  /** where to send this device's notifications, and which; the same `deviceId` again replaces it */
+  savePushDevice(device: PushDevice): Promise<void>;
+  removePushDevice(deviceId: string): Promise<void>;
+  sendTestPush(deviceId: string): Promise<void>;
 }

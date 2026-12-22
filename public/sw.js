@@ -8,7 +8,8 @@
      NAVIGATION_TIMEOUT_MS (it still refreshes the copy)
    - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are
      dropped, unless the cached page still uses them
-   - everything else here (icons, launch screens, manifest): the cached copy at once, refreshed in the background */
+   - everything else here (icons, launch screens, manifest): the cached copy at once, refreshed in the background
+   Notifications are at the end of the file; the page's side is src/kit/push.ts. */
 // CACHE_NAME (one cache per app: every GitHub Pages project of an account shares one origin's Cache Storage) and
 // PRECACHE_FILES (every file of the build, lazy chunks too, so a part never opened online still opens offline) come
 // from sw-config.js, which scripts/app-shell.js writes from app.config.ts at build time.
@@ -44,6 +45,8 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   const urls = event.data?.cache;
   if (Array.isArray(urls)) event.waitUntil(cacheLoaded(urls));
+  const places = event.data?.closeNotifications;
+  if (Array.isArray(places)) event.waitUntil(closeNotifications(places));
 });
 async function cacheLoaded(urls) {
   const cache = await caches.open(CACHE_NAME);
@@ -156,4 +159,77 @@ async function fileNamesTheCachedPagesUse(cache) {
       if (response) textsToScan.push(await response.text());
     }
   return used;
+}
+
+/* ---- notifications. An iPhone from iOS 18.4 on shows a push by itself and opens its address on a tap (Declarative Web
+   Push): neither handler below runs there. Everywhere else they do the same: a push is JSON {title, body, tag,
+   path: {screen}, badge?}, and a tap opens `?open=<screen>`. Every push shows something, whatever it holds: iOS ends the
+   subscription of an app that stays silent. The screen is one this app knows by name (NOTIFICATION_PLACES); an address in
+   the message is never opened. */
+self.addEventListener('push', (event) => event.waitUntil(showPush(event.data)));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openFromNotification(placeOf(event.notification)));
+});
+
+const TITLE_LENGTH = 80,
+  BODY_LENGTH = 200;
+const knownPlace = (screen) => (NOTIFICATION_PLACES.includes(screen) ? screen : null);
+const wordsOf = (value, length) => (typeof value === 'string' ? value.trim().slice(0, length) : '');
+
+function readPush(data) {
+  let sent = null;
+  try {
+    sent = data?.json();
+  } catch {}
+  const title = wordsOf(sent?.title, TITLE_LENGTH);
+  // unreadable, or from a server newer than this worker
+  if (!title) return {title: APP_NAME, body: 'Open the app to see what’s new.', tag: 'news', place: null, badge: null};
+  return {
+    title,
+    body: wordsOf(sent.body, BODY_LENGTH),
+    tag: wordsOf(sent.tag, TITLE_LENGTH) || 'news',
+    place: knownPlace(sent.path?.screen),
+    badge: Number.isInteger(sent.badge) && sent.badge >= 0 ? sent.badge : null,
+  };
+}
+
+async function showPush(data) {
+  const {title, body, tag, place, badge} = readPush(data);
+  const icon = new URL('icons/icon-192.png', self.registration.scope).href;
+  await self.registration
+    .showNotification(title, {body, tag, icon, silent: true, data: {place}})
+    // an option this browser will not take: the words alone
+    .catch(() => self.registration.showNotification(title, {body}));
+  try {
+    if (badge !== null) await (badge ? self.navigator.setAppBadge?.(badge) : self.navigator.clearAppBadge?.());
+  } catch {}
+}
+
+/** where a notification leads: one this worker showed says so, one the phone showed by itself has it in its address */
+function placeOf(notification) {
+  if (notification.data?.place) return knownPlace(notification.data.place);
+  try {
+    return knownPlace(new URL(notification.navigate).searchParams.get('open'));
+  } catch {
+    return null;
+  }
+}
+
+async function openFromNotification(place) {
+  const windows = (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).filter(({url}) =>
+    isInsideAppScope(new URL(url)),
+  );
+  const open = windows.find((one) => one.focused) ?? windows.find((one) => one.visibilityState === 'visible') ?? windows[0];
+  // refused when the window is gone after all: open the app instead
+  if (open && (await open.focus().then(Boolean, () => false))) return open.postMessage({openPlace: place});
+  const address = new URL(self.registration.scope);
+  if (place) address.searchParams.set('open', place);
+  await self.clients.openWindow(address.href);
+}
+
+/** the page has shown what these were about */
+async function closeNotifications(places) {
+  for (const notification of await self.registration.getNotifications())
+    if (places.includes(placeOf(notification))) notification.close();
 }

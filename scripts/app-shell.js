@@ -4,7 +4,8 @@
 // - the card a chat shows for the shared link: the only absolute URLs in the build, from app.config.ts siteUrl (chats
 //   ignore relative ones). The same build on another address still points its card at siteUrl.
 // - manifest.webmanifest
-// - the service worker's cache name (public/sw.js reads `self.CACHE_NAME` from sw-config.js)
+// - the service worker's cache name, the app's name and the screens a notification may open (public/sw.js reads them from
+//   sw-config.js)
 // IPHONE_SCREENS is shared with scripts/assets.js, which renders the launch screens these tags name.
 // preloadFontsPlugin: the built page preloads the app's own font files (nothing for an app on system fonts).
 // preloadBackendPlugin: with Firebase set up, the page also preloads its code.
@@ -142,7 +143,14 @@ export function appShellPlugin(appConfig) {
   if (appConfig.shortName.length > 12)
     throw new Error('app.config.ts shortName: 12 characters at most (iOS truncates)');
   const workerConfig = (precacheFiles) =>
-    `self.CACHE_NAME = ${JSON.stringify(appConfig.slug)};\nself.PRECACHE_FILES = ${JSON.stringify(precacheFiles)};\n`;
+    Object.entries({
+      CACHE_NAME: appConfig.slug,
+      PRECACHE_FILES: precacheFiles,
+      APP_NAME: appConfig.name,
+      NOTIFICATION_PLACES: appConfig.notificationPlaces,
+    })
+      .map(([name, value]) => `self.${name} = ${JSON.stringify(value)};\n`)
+      .join('');
   const generatedFiles = {
     'manifest.webmanifest': JSON.stringify(manifestOf(appConfig), null, 2),
     // the dev server registers no worker; this copy only keeps the URL answering

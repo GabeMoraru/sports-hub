@@ -4,6 +4,8 @@ import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
+import {hubStarted} from './app/hub.svelte.ts';
+import {hearNotifications} from './app/notifications.svelte.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import './kit/installPrompt.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
@@ -19,6 +21,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
   forgetEverythingSaved();
   history.replaceState(null, '', location.pathname);
 }
+
+// before anything can reload the page: the place a tapped notification asks for is taken out of the address
+hearNotifications();
+// the rest of notifications, once the first screen has its data
+void hubStarted
+  .catch(() => {})
+  .then(() => import('./app/push/start.ts'))
+  .then(({startNotifications}) => startNotifications())
+  .catch((error: unknown) => console.warn('Notifications could not start', error));
 
 installPressFeedback();
 trackKeyboardInset();

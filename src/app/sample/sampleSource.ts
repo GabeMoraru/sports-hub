@@ -205,6 +205,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next, false, true),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
     watchClock: () => () => {},
+    watchPushKey: (next) => watch(() => (parameters.get('push') === 'notYet' ? null : 'sample'), next),
     watching: () => () => {},
     openGame: async () => {},
 
@@ -293,6 +294,9 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       if (reaction) item.reactions[reaction] = [...(item.reactions[reaction] ?? []), ME];
       publish();
     },
+    savePushDevice: answer,
+    removePushDevice: answer,
+    sendTestPush: answer,
     async shareBet(betId) {
       await answer();
       const bet = state.myBets.find((one) => one.id === betId);

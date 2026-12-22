@@ -12,6 +12,8 @@ export const openSettings = () => openSheet('Settings', SettingsSheet, {});
 /** the Add to Home Screen guide: a miniature iPhone acting out each tap (lazy: only Safari visitors see it) */
 export const openHomeScreenGuide = () =>
   openSheet('Add to Home Screen', () => import('./HomeScreenGuideSheet.svelte'), {});
+/** what the phone may tell me, and turning it on (lazy) */
+export const openNotifications = () => openSheet('Notifications', () => import('./NotificationsSheet.svelte'), {});
 /** the bet slip's picks, bet type, exact stake and sharing */
 export const openPicks = () => openSheet('Your picks', PicksSheet, {isForStake: false});
 /** the same, with the exact stake ready to type */

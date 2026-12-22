@@ -65,6 +65,16 @@ export function clearSlip() {
   Object.assign(slip, emptySlip());
 }
 
+/** The slip as it can be taken up again after the page was loaded anew under it: a tapped notification does that on an
+    iPhone (push/leftOff.ts). A bet still in the air goes back to being looked for among mine. */
+export const slipToKeep = () => $state.snapshot({slip, awaited});
+export function takeUpSlip(kept: ReturnType<typeof slipToKeep>) {
+  if (slip.picks.length) return;
+  Object.assign(slip, emptySlip(), kept.slip);
+  if (slip.tickets.some((ticket) => ticket.phase === 'placing')) slip.tickets = [];
+  Object.assign(awaited, kept.awaited);
+}
+
 const sharesNoGame = () => new Set(slip.picks.map((pick) => pick.marketId.split(':')[0])).size === slip.picks.length;
 
 function pickFor(market: Market, side: SelectionSide): SlipPick | null {
