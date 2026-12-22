@@ -1,0 +1,54 @@
+/* The screens and sheets Home does without (screens/later.ts), fetched once the first screen is up, so a launch waits for less
+   and a tap still finds them there. A tap that comes sooner (a first visit on a slow connection) slides in
+   parts/ComingScreen.svelte, which the real screen then replaces. */
+import {viewTransitionRunning} from '../kit/motion.ts';
+import {swapScreen} from '../kit/navigation.svelte.ts';
+
+type LaterScreens = typeof import('./screens/later.ts');
+
+let screens = $state.raw<LaterScreens | null>(null);
+let hasFailed = $state(false);
+/** screens on the page that wait for them */
+let waitingScreens = 0;
+let loading: Promise<LaterScreens> | null = null;
+
+export const later = {
+  /** null until they are here */
+  get screens() {
+    return screens;
+  },
+  /** they could not be fetched: no connection, on a first visit */
+  get hasFailed() {
+    return hasFailed;
+  },
+};
+
+export function loadLaterScreens(): Promise<LaterScreens> {
+  loading ??= import('./screens/later.ts').then(
+    (loaded) => {
+      const show = () => void ((screens = loaded), (hasFailed = false));
+      // a slide under way takes the real screen along; one already waiting at rest fades over to it
+      if (waitingScreens && !viewTransitionRunning()) swapScreen('fade', show);
+      else show();
+      return loaded;
+    },
+    (error: unknown) => {
+      loading = null;
+      hasFailed = true;
+      addEventListener('online', () => void loadLaterScreens().catch(() => {}), {once: true});
+      throw error;
+    },
+  );
+  return loading;
+}
+
+/** a screen is up that cannot be shown yet; returns its release */
+export function awaitLaterScreens() {
+  waitingScreens++;
+  loadLaterScreens().catch((error: unknown) => console.warn('A screen could not load', error));
+  return () => void waitingScreens--;
+}
+
+/** a sheet of theirs for `openSheet`: the component once it is here, a loader before */
+export const laterSheet = <Name extends keyof LaterScreens>(name: Name) =>
+  screens?.[name] ?? (async () => ({default: (await loadLaterScreens())[name]}));

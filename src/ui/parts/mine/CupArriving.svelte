@@ -3,8 +3,7 @@
 <script lang="ts">
   import {fade} from 'svelte/transition';
   import {arrive, EASE} from '../../../kit/motion.ts';
-  import {CUP_HEIGHT} from '../../scenes/cupShape.ts';
-  import {HELD, OUTLINES} from '../../scenes/trophyShapes.ts';
+  import {CUP_HEIGHT, HELD, OUTLINES} from '../../scenes/trophyShapes.ts';
   import type {HandedOver} from './handedOver.ts';
 
   let {cup, width, oncomedown}: {cup: HandedOver; width: number; oncomedown: () => void} = $props();

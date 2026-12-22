@@ -5,25 +5,14 @@
   import {followLastSeason} from './app/crowning.ts';
   import {welcomeStep} from './app/firstRun.svelte.ts';
   import {hub} from './app/hub.svelte.ts';
-  import {isFullScreen, navigator} from './app/navigation.ts';
+  import {isFullScreen, isTab, navigator} from './app/navigation.ts';
   import {slip} from './app/betSlip.svelte.ts';
   import SheetHost from './kit/ui/SheetHost.svelte';
+  import {later, loadLaterScreens} from './ui/laterScreens.svelte.ts';
+  import ComingScreen from './ui/parts/ComingScreen.svelte';
   import SlipDock from './ui/parts/SlipDock.svelte';
   import TabBar from './ui/parts/TabBar.svelte';
-  import AllIn from './ui/screens/AllIn.svelte';
-  import BetSlip from './ui/screens/BetSlip.svelte';
-  import Bracket from './ui/screens/Bracket.svelte';
-  import Crowning from './ui/screens/Crowning.svelte';
-  import GameDetail from './ui/screens/GameDetail.svelte';
   import Home from './ui/screens/Home.svelte';
-  import MemberDetail from './ui/screens/MemberDetail.svelte';
-  import MyBets from './ui/screens/MyBets.svelte';
-  import Odds from './ui/screens/Odds.svelte';
-  import Profile from './ui/screens/Profile.svelte';
-  import Recap from './ui/screens/Recap.svelte';
-  import Results from './ui/screens/Results.svelte';
-  import Standings from './ui/screens/Standings.svelte';
-  import Stretch from './ui/screens/Stretch.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
 
   // whether the last season's champion still has to be told
@@ -33,6 +22,14 @@
   const isWelcoming = $derived(welcomeStep() !== null);
   const hasFoot = $derived(!isWelcoming && !isFullScreen(route));
   const hasDock = $derived(hasFoot && slip.picks.length > 0);
+
+  // the other screens' code, once the first screen has been painted
+  $effect(() => {
+    if (welcomeStep() === 'waiting') return;
+    const afterPaint = () => requestAnimationFrame(() => void loadLaterScreens().catch(() => {}));
+    const frame = requestAnimationFrame(afterPaint);
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
 <div class={['shell', hasFoot && 'withFoot', hasDock && 'withDock']}>
@@ -40,33 +37,35 @@
     <div class="beneath"></div>
   {:else if route.screen === 'home'}
     <Home />
+  {:else if !later.screens}
+    <ComingScreen onback={isTab(route.screen) ? undefined : () => navigator.pop()} />
   {:else if route.screen === 'odds'}
-    <Odds />
+    <later.screens.Odds />
   {:else if route.screen === 'bets'}
-    <MyBets />
+    <later.screens.MyBets />
   {:else if route.screen === 'standings'}
-    <Standings />
+    <later.screens.Standings />
   {:else if route.screen === 'profile'}
-    <Profile />
+    <later.screens.Profile />
   {:else if route.screen === 'game'}
-    <GameDetail gameId={route.gameId} />
+    <later.screens.GameDetail gameId={route.gameId} />
   {:else if route.screen === 'slip'}
-    <BetSlip />
+    <later.screens.BetSlip />
   {:else if route.screen === 'allIn'}
-    <AllIn betId={route.betId} />
+    <later.screens.AllIn betId={route.betId} />
   {:else if route.screen === 'result'}
-    <Results betId={route.betId} />
+    <later.screens.Results betId={route.betId} />
   {:else if route.screen === 'recap'}
-    <Recap seasonId={route.seasonId} number={route.number} />
+    <later.screens.Recap seasonId={route.seasonId} number={route.number} />
   {:else if route.screen === 'member'}
-    <MemberDetail memberId={route.memberId} />
+    <later.screens.MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}
-    <Bracket />
+    <later.screens.Bracket />
   {:else if route.screen === 'stretch'}
     <!-- a new week is another race -->
-    {#key hub.week?.id}<Stretch />{/key}
+    {#key hub.week?.id}<later.screens.Stretch />{/key}
   {:else if route.screen === 'crowning'}
-    {#key route.seasonId}<Crowning seasonId={route.seasonId} />{/key}
+    {#key route.seasonId}<later.screens.Crowning seasonId={route.seasonId} />{/key}
   {/if}
   {#if hasFoot}
     <div class="foot">

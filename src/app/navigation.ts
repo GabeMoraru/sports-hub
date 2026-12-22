@@ -31,7 +31,7 @@ export const isFullScreen = (route: AppRoute) => FULL_SCREENS.includes(route.scr
 
 export const navigator = createNavigator<AppRoute>({screen: 'home'});
 
-const isTab = (screen: AppRoute['screen']): screen is Tab => (TABS as readonly string[]).includes(screen);
+export const isTab = (screen: AppRoute['screen']): screen is Tab => (TABS as readonly string[]).includes(screen);
 /** the tab the current screen belongs to */
 export const currentTab = (): Tab => {
   const screen = navigator.stack.findLast((route) => isTab(route.screen))?.screen;

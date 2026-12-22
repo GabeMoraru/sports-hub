@@ -140,6 +140,8 @@ export interface CaseLayout {
   pastHeading: number | null;
 }
 
+/** the solid cup (cupShape.ts), in the units of its outline. Kept here, away from three.js: the page asks for it too */
+export const CUP_HEIGHT = 203;
 /** a trophy held up: how wide, and how far down the case its middle is. Its story starts under it (HELD_FOOT). */
 export const HELD = {width: 210, middle: 142};
 export const HELD_FOOT = HELD.middle + HELD.width * 0.55 + 14;
