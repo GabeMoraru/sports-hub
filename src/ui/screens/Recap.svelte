@@ -128,7 +128,7 @@
           </button>
         </header>
         <div class="panel" bind:offsetHeight={panelHeight}>
-          <div class="said">
+          <div class="said" aria-busy={!isTold}>
             <!-- as tall as the longest of them, so the wall never moves -->
             {#each beats as said (said.kind)}
               <div class="words sizer" aria-hidden="true" inert>
@@ -228,6 +228,7 @@
   }
   .said {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     overflow-y: auto;
   }
@@ -247,6 +248,8 @@
     font: var(--font-large-title);
     font-stretch: var(--width-poster);
     text-wrap: balance;
+    /* a name as long as they come, in the largest text */
+    overflow-wrap: anywhere;
   }
   p {
     margin-top: var(--space-2);

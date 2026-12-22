@@ -5,7 +5,7 @@
 // The scene is the bet slip's counter (src/ui/scenes/).
 import assert from 'node:assert/strict';
 import open, {launch, newPhonePage, waitForStillness} from './support/app.js';
-import {showScene} from './support/scenes.js';
+import {HOLD_STILL, showScene} from './support/scenes.js';
 
 // never just `canvas`: the lamps are canvases too
 const SLIP_CANVAS = '[data-screen=slip] canvas.stage[data-ready]';
@@ -146,6 +146,7 @@ try {
   // the GPU's memory taken back while the app was away (iOS does this), then returned: every scene is drawn again as it was,
   // also one that had come to rest. Two pictures of one still scene differ by nothing but noise
   const lost = await newPhonePage(browser);
+  await lost.addInitScript(HOLD_STILL);
   await lost.addInitScript(countTextureBytes);
   await open(lost);
   const looksOf = async (canvas) => {
