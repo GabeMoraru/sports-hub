@@ -174,6 +174,25 @@ const meetings = [
 ];
 same(season.headToHead('a', 'b', meetings), {memberId: 'a', opponentId: 'b', wins: 1, losses: 1, ties: 1});
 
+// ---- joining on the way: the weeks gone, and whether four are left to count
+const joinedIn = (number, {after = 1, stage = 'regular'} = {}) =>
+  season.seasonLeftFor(1000 + after, {number, stage, opensAt: 1000, bettingClosesAt: 2000});
+same(joinedIn(3, {after: -1}), null, 'a member from before this week');
+same(joinedIn(1), {missedWeeks: 0, weeksLeft: 7, canMakePlayoffs: true});
+same(joinedIn(4), {missedWeeks: 3, weeksLeft: 4, canMakePlayoffs: true});
+same(joinedIn(4, {after: 1000}), {missedWeeks: 4, weeksLeft: 3, canMakePlayoffs: false}, 'once betting has closed');
+same(joinedIn(8, {stage: 'playoffs'}), {missedWeeks: 7, weeksLeft: 0, canMakePlayoffs: false});
+// the ranking agrees: winning every week from the fourth on makes the playoffs, from the fifth it does not
+const isInAfterJoiningIn = (number) => {
+  const results = Array.from({length: season.REGULAR_WEEKS}, (_, index) => {
+    const isHere = index + 1 >= number;
+    return playWeek(`j${index + 1}`, [summary('a', 5), summary('b', 1), ...(isHere ? [summary('late', 99)] : [])]);
+  }).flat();
+  const standing = rankStandings(['a', 'b', 'late'], results).find((one) => one.memberId === 'late');
+  return standing.isInPlayoffPosition;
+};
+same([isInAfterJoiningIn(4), isInAfterJoiningIn(5)], [true, false]);
+
 // ---- usernames
 const good = ['Sam', 'big_dog_42', 'x_1', 'badminton', 'Sixteen_letters_', 'housecat', 'ownerless'];
 const bad = [

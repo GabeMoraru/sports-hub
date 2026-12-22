@@ -1,5 +1,5 @@
 // Run with Playwright. The way in (src/ui/screens/Welcome.svelte): iPhone Safari is told to add the app first and can
-// still sign in, another app's browser is sent to Safari, a closed or refused sign-in says so, a lost session is told
+// still sign in, another app's browser is sent to a real one, a closed or refused sign-in says so, a lost session is told
 // apart from a first visit, waiting has words; a username is checked as typed and every refusal is said beside it; the
 // name goes up, the practice ticket is offered once, places nothing, and leads to the odds. The first frame matches
 // the launch screen.
@@ -72,6 +72,38 @@ try {
   await page.locator('#copyLink').waitFor();
   assert.equal(await page.locator('#signInWithGoogle, #signInHere').count(), 0, 'no sign-in Google would refuse');
   await done(page);
+
+  // ---- every browser gets its own way: out of an app with no name for itself, out of Android's, from Chrome on an
+  // iPhone (which can sign in), and none of it in the Home Screen app, whose name lacks Safari too
+  const IPHONE_VIEW = SAFARI.replace(' Version/26.0', '').replace(' Safari/604.1', '');
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36';
+  const isStandalone = () => Object.defineProperty(navigator, 'standalone', {value: true});
+  const host = new URL(url).host;
+  for (const [userAgent, link, hasSignIn, before] of [
+    [IPHONE_VIEW, `x-safari-http://${host}/`, false],
+    [ANDROID.replace('Pixel 9)', 'Pixel 9; wv)'), `intent://${host}/#Intent;scheme=http;`, false],
+    [IPHONE_VIEW + ' CriOS/140.0 Safari/604.1', `x-safari-http://${host}/`, true],
+    [ANDROID, null, true],
+    [IPHONE_VIEW, null, true, isStandalone],
+  ]) {
+    page = await visit('?scenario=signedOut', {userAgent, before});
+    await step(page, 'opening');
+    const out = page.locator('#openInRealBrowser');
+    assert.equal(await out.count(), link ? 1 : 0, `a way out only where there is somewhere to go (${userAgent})`);
+    if (link) assert.ok((await out.getAttribute('href')).startsWith(link), await out.getAttribute('href'));
+    assert.equal(await page.locator('#signInWithGoogle, #signInHere').count(), hasSignIn ? 1 : 0, userAgent);
+    if (before) await says(page, '.why', 'The same Google account brings it back');
+    // the app around the page may take no notice of the link: then it says what else to do
+    if (link && !hasSignIn) {
+      await out.evaluate((anchor) => anchor.addEventListener('click', (event) => event.preventDefault()));
+      await out.tap();
+      await says(page, '.why', 'Still here?');
+      await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))));
+      await page.locator('#copyLink').tap();
+      await says(page, '.why', 'Couldn’t copy it');
+    }
+    await done(page);
+  }
 
   // ---- sign-in closed, refused, then the session's word for it
   page = await visit('', {seed: {uid: null}});
@@ -159,7 +191,36 @@ try {
   }));
   assert.deepEqual(after, {calls: callsBefore, chips: 1000, picks: 0, screen: 'odds', isOfferedAgain: false});
   await done(page);
-  console.log('Passed welcome: first frame, ways in, failures, username, practice ticket');
+
+  // ---- inviting: the share sheet gets the message and the app's own address; without one, the clipboard; and the
+  // flaps held for a friend turn over to whoever comes
+  page = await visit('', {seed: smallHub()});
+  await page.evaluate(() => {
+    navigator.share = async (what) => void (window.shared = what);
+    window.copied = [];
+    navigator.clipboard.writeText = async (text) => void window.copied.push(text);
+  });
+  await page.locator('#inviteAFriend').tap();
+  const shared = await page.evaluate(() => window.shared);
+  assert.equal(shared.url, 'https://sports-hub-club.web.app/');
+  assert.match(shared.text, /no money.*1,000 chips a week/);
+  await page.evaluate(() => {
+    navigator.share = () => Promise.reject(new DOMException('', 'AbortError'));
+  });
+  await page.locator('#inviteAFriend').tap();
+  assert.equal(await page.evaluate(() => window.copied.length), 0, 'a closed share sheet is left alone');
+  await page.evaluate(() => {
+    navigator.share = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+  });
+  await page.locator('#inviteAFriend').tap();
+  await says(page, '.invite [role=status]', 'copied');
+  assert.match(await page.evaluate(() => window.copied[0]), /week\. https:\/\/sports-hub-club\.web\.app\/$/);
+  await page.evaluate(() =>
+    standIn.set('members/u8', {id: 'u8', username: 'NewFriend', photoUrl: '', tier: 'bronze', joinedAt: Date.now()}),
+  );
+  await page.locator('.invite [role=img][aria-label*="NewFriend. YOUR FRIEND HERE"]').waitFor();
+  await done(page);
+  console.log('Passed welcome: first frame, ways in, failures, username, practice ticket, inviting');
 } finally {
   await browser.close();
 }

@@ -1,12 +1,16 @@
 <!-- The name is up: my chips count up in lamps, and what comes next. -->
 <script lang="ts">
   import {canPractice, finishFirstRun, startPractice} from '../../../app/firstRun.svelte.ts';
-  import {hub} from '../../../app/hub.svelte.ts';
+  import {hub, me} from '../../../app/hub.svelte.ts';
+  import {rise} from '../../../kit/transitions.ts';
   import {WEEKLY_BANKROLL} from '../../../model/limits.ts';
+  import {joiningWords} from '../home/joiningWords.ts';
+  import {dayAndTime} from '../home/times.ts';
   import LampDigits from '../LampDigits.svelte';
   import {takeFocus} from './takeFocus.ts';
 
   const allowance = WEEKLY_BANKROLL.toLocaleString('en-US');
+  const joined = $derived(hub.week ? joiningWords(hub.week, me()?.joinedAt, {isJustNow: true}) : null);
   const hasChips = $derived(hub.week?.status === 'open' && hub.chips !== null);
 </script>
 
@@ -19,8 +23,12 @@
         <p>chips to bet this week. Every Tuesday, everyone starts over with {allowance}.</p>
       </div>
     {:else}
-      <p>You get {allowance} chips when the next week opens. So does everyone else.</p>
+      <p>
+        You get {allowance} chips when the next week opens{hub.week ? `, ${dayAndTime(hub.week.finalizesAt)}` : ''}. So
+        does everyone else.
+      </p>
     {/if}
+    {#if joined}<p class="joined" in:rise>{joined}</p>{/if}
   </div>
   <div class="actions">
     {#if canPractice()}
@@ -53,6 +61,7 @@
     align-items: center;
     gap: var(--space-4);
   }
+  .joined,
   .bankroll p {
     font: var(--font-callout);
   }

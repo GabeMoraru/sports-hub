@@ -23,7 +23,7 @@ npm run dev                      # dev server (?fresh forgets this app's saves);
 npm run check                    # ESLint, Prettier, svelte-check, production build, at once
 npm test                         # every test/*.js; one: node test/taps.js
 npm run test:quick               # all but the two tap crawlers
-npm run assets                   # icons and launch screens from brand/ and app.config.ts
+npm run assets                   # icons, launch screens and the link's picture from brand/ and app.config.ts
 ```
 
 | Path                            | What                                                                        |

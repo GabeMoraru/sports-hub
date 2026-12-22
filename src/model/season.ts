@@ -1,7 +1,7 @@
 /* The season: seven all-play weeks, standings, head-to-head records, playoffs and tiers. */
 import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from './limits.ts';
 import type {WeekSummary} from './settlement.ts';
-import type {HeadToHead, PlayoffMatch, Standing, Tier, WeekResult} from './types.ts';
+import type {HeadToHead, PlayoffMatch, Standing, Tier, Week, WeekResult} from './types.ts';
 
 export const REGULAR_WEEKS = 7;
 /** what a missed week is worth, and the most a short one can be */
@@ -76,6 +76,22 @@ export function playoffSize(members: number): number {
 
 /** counted weeks a member needs by the end of the regular season to be in the playoffs */
 export const COUNTED_WEEKS_FOR_PLAYOFFS = 4;
+
+/**
+ * What is left of the season for someone who joined during this week: the weeks already gone (each a missed one), and
+ * whether enough are left to make the playoffs. Null for a member from before it. Once betting has closed, the week they
+ * joined in is gone too.
+ */
+export function seasonLeftFor(
+  joinedAt: number,
+  week: Pick<Week, 'number' | 'stage' | 'opensAt' | 'bettingClosesAt'>,
+): {missedWeeks: number; weeksLeft: number; canMakePlayoffs: boolean} | null {
+  if (joinedAt < week.opensAt) return null;
+  const isWeekGone = joinedAt >= week.bettingClosesAt;
+  const missedWeeks = week.stage === 'playoffs' ? REGULAR_WEEKS : week.number - 1 + Number(isWeekGone);
+  const weeksLeft = REGULAR_WEEKS - missedWeeks;
+  return {missedWeeks, weeksLeft, canMakePlayoffs: weeksLeft >= COUNTED_WEEKS_FOR_PLAYOFFS};
+}
 
 /**
  * Ranks members on the finished regular weeks: average weekly win share, then total profit, then best single week, then

@@ -83,14 +83,18 @@ the column like a phone.
   account's copy catches up after the reload, and the reload lands on the same screen (`onReloadForNewBuild`). State
   that must survive one lives in `persisted()`, never only in memory.
 - Add to Home Screen: a first visit in iPhone Safari opens `HomeScreenGuide.svelte` once (a miniature iPhone acting out
-  each tap with the app's own icon and name); Settings reopens it anywhere, the Home Screen app included. Give it a
+  each tap with the app's own icon and name); Settings reopens it anywhere but on Android, where
+  `addThisApp` opens Chrome's own question. `platform.ts` tells a page inside another app (`isInAppBrowser`: Google
+  signs nobody in there) from a real browser. Give it a
   `preview` of the app's first screen.
 - Icon and launch screens: `brand/icon.svg` is the art (full bleed, square; iOS rounds it). `npm run assets` renders
   `public/icons/` and a launch screen per iPhone into `public/splash/`; `test/assets.js` fails when they are stale or
   missing, or when the config breaks a rule (short name over 12 characters, a light background under white status text).
   Art beyond an SVG (CSS, filters, the app's fonts): an optional brand/icon.html replaces `icon.svg` (a full-bleed
   square page) and an optional brand/splash.html the default launch screen (laid out in `vw`/`vh`, rendered at every
-  iPhone's size). They open from their file, so `../node_modules/@fontsource/…woff2` and
+  iPhone's size). brand/link-preview.html is the picture a chat shows for the shared link (1200×630, rendered beside the
+  icons); its title and line are `linkPreview` in `app.config.ts`, and `siteUrl` there makes the card's addresses, the
+  only absolute ones in the build (`linkPreviewTags` in `scripts/app-shell.js`). They open from their file, so `../node_modules/@fontsource/…woff2` and
   `../public/icons/icon-512.png` work; a font that fails to load fails the run (`scripts/assets.js`).
 - Fonts: system fonts by default. A custom one: `npm i @fontsource/<family>`, then one `@font-face` per weight in the
   app's CSS with only the latin woff2, e.g. `src: url('@fontsource/x/files/x-latin-400-normal.woff2') format('woff2')`

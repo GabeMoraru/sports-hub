@@ -7,6 +7,7 @@
 // - launch screens: one per iPhone in scripts/app-shell.js IPHONE_SCREENS, the background color with the icon and
 //   the name centered, as iOS shows while the app starts; or brand/splash.html when there is one, rendered at each
 //   screen's size in points (lay it out in vw/vh) and pixel ratio
+// - the picture a chat shows for a shared link: brand/link-preview.html, laid out at LINK_PREVIEW's size
 // brand/*.html pages open from their file, so relative URLs work: fonts as ../node_modules/@fontsource/<family>/files/
 // <file>.woff2, the rendered icon as ../public/icons/icon-512.png (icons render first). A font that fails to load fails
 // the run.
@@ -17,7 +18,7 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 import appConfig from '../app.config.ts';
-import {IPHONE_SCREENS, splashFileNameOf} from './app-shell.js';
+import {IPHONE_SCREENS, LINK_PREVIEW, splashFileNameOf} from './app-shell.js';
 
 const PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BRAND_DIRECTORY = join(PROJECT_ROOT, 'brand');
@@ -25,6 +26,7 @@ export const ICON_SOURCE_PATH = join(BRAND_DIRECTORY, 'icon.svg');
 /** optional: replace icon.svg as the art, and the default launch screen */
 export const ICON_PAGE_PATH = join(BRAND_DIRECTORY, 'icon.html');
 export const SPLASH_PAGE_PATH = join(BRAND_DIRECTORY, 'splash.html');
+export const LINK_PREVIEW_PAGE_PATH = join(BRAND_DIRECTORY, 'link-preview.html');
 export const ICONS_DIRECTORY = join(PROJECT_ROOT, 'public/icons');
 export const SPLASH_DIRECTORY = join(PROJECT_ROOT, 'public/splash');
 export const SOURCE_HASH_PATH = join(ICONS_DIRECTORY, 'source-hash.txt');
@@ -38,6 +40,8 @@ export const ICON_OUTPUTS = [
 ];
 /** Launch screens are JPEG: gradients band less and weigh a tenth of PNG; iOS takes any image Safari decodes */
 const SPLASH_JPEG_QUALITY = 88;
+/** chats scale it down and compress it again */
+const LINK_PREVIEW_JPEG_QUALITY = 90;
 /** the icon on the launch screen, as a fraction of the screen's width */
 const SPLASH_ICON_WIDTH_FRACTION = 0.26;
 /** brand/icon.html is laid out at this many CSS pixels square, rendered at twice that */
@@ -139,6 +143,16 @@ async function renderAssets() {
       });
       await page.close();
     }
+    const preview = await browser.newPage({
+      viewport: {width: LINK_PREVIEW.widthPixels, height: LINK_PREVIEW.heightPixels},
+    });
+    await openBrandPage(preview, LINK_PREVIEW_PAGE_PATH);
+    await preview.screenshot({
+      path: join(ICONS_DIRECTORY, LINK_PREVIEW.fileName),
+      type: 'jpeg',
+      quality: LINK_PREVIEW_JPEG_QUALITY,
+    });
+    await preview.close();
   } finally {
     await browser.close();
   }

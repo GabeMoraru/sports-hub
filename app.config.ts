@@ -11,6 +11,11 @@ export interface AppConfig {
   shortName: string;
   /** one sentence: the page description and the manifest */
   description: string;
+  /** where the app lives, ending in a slash: the link members share and its card in a chat. Everything else in the build
+      is relative, so it still runs at any address */
+  siteUrl: string;
+  /** the card a chat shows for the link: iMessage shows only the title, under the picture (brand/link-preview.html) */
+  linkPreview: {title: string; description: string; imageAlt: string};
   /** lowercase letters, digits and dashes: the GitHub repository, the Pages path (/<slug>/), storage keys, caches */
   slug: string;
   /** the screen behind everything from the first paint: the launch screen, the manifest, the html background. The
@@ -27,6 +32,12 @@ const config: AppConfig = {
   name: 'Sports Hub',
   shortName: 'Sports Hub',
   description: 'A no-money sportsbook for friends and family.',
+  siteUrl: 'https://sports-hub-club.web.app/',
+  linkPreview: {
+    title: 'Sports Hub: real odds, no money',
+    description: 'A sportsbook for friends and family. Everyone gets 1,000 chips a week.',
+    imageAlt: 'A split-flap odds board that reads “You vs everyone”',
+  },
   slug: 'sports-hub',
   backgroundColor: '#20254a',
   accentColor: '#ffc928',

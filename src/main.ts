@@ -5,6 +5,7 @@ import {mount} from 'svelte';
 import App from './App.svelte';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
+import './kit/installPrompt.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
 import {canAddToHomeScreen} from './kit/platform.ts';
 import {anySheetOpen} from './kit/sheets.svelte.ts';
