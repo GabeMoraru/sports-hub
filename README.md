@@ -36,7 +36,7 @@ npm run assets                   # icons and launch screens from brand/ and app.
 | `src/kit/`                      | the base: navigation, sheets, motion, stage, saves, backend, offline, guide |
 | `src/styles/`                   | the look: `theme.css` tokens, `components.css`                              |
 | `brand/`, `public/`             | icon art; generated icons, launch screens, the service worker               |
-| `scripts/`                      | shell plugin, assets, parallel check                                        |
+| `scripts/`                      | shell plugin, assets, parallel check, rehearsal with tonight's games        |
 | `test/`                         | Playwright and Node suites; `support/` harness, scenes, CI groups           |
 
 Changes land through pull requests: CI runs `npm run check` and the tests in parallel jobs; a passing PR by the owner

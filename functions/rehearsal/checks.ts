@@ -35,7 +35,9 @@ export function checkChips({bets, ledger, bankrolls}: WeekNow, when: string) {
       items.filter((item) => item.memberId === memberId);
     assert.equal(chips, sum(own(ledger).map((entry) => entry.chips)), `${memberId}'s ledger, ${when}`);
     assert.equal(chips, 1000 + sum(own(bets).map(chipsMoved)), `${memberId}'s bets, ${when}`);
-    assert.ok(chips >= 0, `${memberId} has ${chips} chips, ${when}`);
+    // a correction takes back chips that may already be on another bet
+    const isCorrected = own(ledger).some(({kind}) => kind === 'correction');
+    assert.ok(chips >= 0 || isCorrected, `${memberId} has ${chips} chips, ${when}`);
   }
 }
 
