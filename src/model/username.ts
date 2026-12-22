@@ -16,6 +16,11 @@ export function usernameKey(username: string): string {
   return username.toLowerCase();
 }
 
+/** Two names with the same look are hard to tell apart on a screen: a capital i, an l and a 1, or an o and a zero. */
+export function usernameLook(username: string): string {
+  return usernameKey(username).replace(/[i1]/g, 'l').replaceAll('0', 'o');
+}
+
 /** Null when the username is fine. Whether it is taken only the server can say (`usernameTaken`). */
 export function usernameProblem(username: string): 'usernameNotAllowed' | null {
   if (!/^[A-Za-z0-9_]{3,16}$/.test(username) || !/[A-Za-z0-9]/.test(username)) return 'usernameNotAllowed';
