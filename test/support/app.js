@@ -109,6 +109,8 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
     const hadSaves = await page.evaluate(() => {
       const count = localStorage.length;
       localStorage.clear();
+      // the page being left must not save once more before the reload (a slow machine gives it the time)
+      if (count) Storage.prototype.setItem = () => {};
       return count > 0;
     });
     if (hadSaves) await page.reload();

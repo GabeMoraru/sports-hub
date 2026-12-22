@@ -29,13 +29,16 @@ startCloudSync();
 // Screen, once. Someone new meets it as a step of the welcome screen instead (ui/parts/welcome/Opening.svelte)
 const HOME_SCREEN_GUIDE_OFFERED_KEY = storageKey('homeScreenGuideOffered', 1);
 const HOME_SCREEN_GUIDE_DELAY_MS = 1200;
-setTimeout(() => {
+function offerHomeScreenGuide() {
+  // not known yet who this is (a slow connection): ask again once it may be
+  if (welcomeStep() === 'waiting') return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (!canAddToHomeScreen() || loadSaved<boolean>(HOME_SCREEN_GUIDE_OFFERED_KEY) || anySheetOpen()) return;
   if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
   // saved first: a reload mid-guide doesn't bring it back
   save(HOME_SCREEN_GUIDE_OFFERED_KEY, true);
   void openHomeScreenGuide();
-}, HOME_SCREEN_GUIDE_DELAY_MS);
+}
+setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
 
 // production bundles (the test build too): a deploy while the app is open reloads into it, never under an open sheet
 // or a focused field (the app's state is saved, and the screen comes back as it was)
