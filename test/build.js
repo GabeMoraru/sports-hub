@@ -166,7 +166,8 @@ try {
   await page.reload();
   await page.waitForSelector(HOME, {timeout: 15000});
   await page.click('#tab-odds');
-  await page.locator('.flap:enabled').first().click();
+  // a game still to come: a live line may lock under the finger, and the tap is rightly ignored
+  await page.locator('[data-screen=odds] .flap[aria-label^="Cowboys"]').first().click();
   await page.click('#openSlip');
   await page.waitForSelector('[data-screen=slip] canvas.stage[data-ready]', {timeout: 15000});
   await page.click('#back');
