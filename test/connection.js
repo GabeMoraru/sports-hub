@@ -305,6 +305,20 @@ try {
     assert.equal(await page.evaluate(clock), 'Q3 7:55', 'while it comes, the live copy is the newer one');
   });
 
+  await check('the first to open a live game is told why its lines are locked', async (page) => {
+    await page.evaluate(() => {
+      const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));
+      const game = {...board.games[0], state: 'live', clockLabel: 'Q3 8:42'};
+      standIn.set('boards/nfl', {...board, checkedAt: Date.now(), games: [game]});
+      window.sayLive = () => standIn.setValue('live/401', {checkedAt: Date.now(), game, markets: []});
+      T.navigator.push({screen: 'game', gameId: '401'});
+    });
+    const words = page.getByText('Waiting for live prices, up to a minute.');
+    await words.waitFor();
+    await page.evaluate(() => window.sayLive());
+    await words.waitFor({state: 'detached'});
+  });
+
   // ---- a phone whose clock is a day ahead
   const DAY = 24 * HOUR;
   const wrongClock = smallHub(Date.now() - DAY);

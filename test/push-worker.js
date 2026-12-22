@@ -11,6 +11,13 @@ import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
 import appConfig from '../app.config.ts';
+import {
+  newsMessage,
+  oddsChangedMessage,
+  payloadOf,
+  resultsMessage,
+  TEST_MESSAGE,
+} from '../functions/src/push/messages.ts';
 import {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 
@@ -167,6 +174,33 @@ try {
   await tap();
   await page.waitForSelector('[data-screen=standings]');
   assert.deepEqual(await worker.evaluate(() => [self.done.focused, self.done.opened.length]), [1, 0]);
+  // everything the server can say, in its own words (functions/src/push/messages.ts), from its push to the screen it is about
+  const matchup = newsMessage({kind: 'playoffs', what: 'matchups', rival: 'Casey'}, false);
+  for (const message of [
+    TEST_MESSAGE,
+    oddsChangedMessage({id: 'one', legs: [{label: 'Chiefs -3.5'}]}, 30),
+    newsMessage({kind: 'betsRevealed'}, false),
+    newsMessage({kind: 'playoffs', what: 'champion'}, false),
+    matchup,
+    resultsMessage(3, matchup, 3),
+  ]) {
+    const {title, body, tag, path, badge} = message;
+    await clear();
+    await page.goto(appUrl + '?scenario=bigWinWaiting');
+    await page.waitForSelector('[data-screen=home]');
+    const badges = await worker.evaluate(() => self.done.badges.length);
+    await deliver(payloadOf(message));
+    assert.deepEqual(await shows(title), [{title, body, tag, silent: true, place: path.screen}]);
+    if (badge !== undefined)
+      await eventually(
+        () => worker.evaluate((from) => self.done.badges.slice(from), badges),
+        (list) => list.includes(badge),
+        'the number on the icon',
+      );
+    await tap();
+    await page.waitForSelector(`[data-screen=${path.screen}]`);
+  }
+  console.log('Passed every message of the server, shown and followed');
   // no window to bring forward: a new one, at the app's own address
   await worker.evaluate(() => (self.done.refusesFocus = true));
   for (const [screen, address] of [
