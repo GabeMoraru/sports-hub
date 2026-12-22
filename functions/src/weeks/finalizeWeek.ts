@@ -6,6 +6,7 @@ import {closeOutBet, summarizeWeek} from '../../../src/model/settlement.ts';
 import type {Game, LedgerEntry, Member, WeekResult} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {forEachBet, HOUR, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {queuePlayoffs} from '../push/queue.ts';
 import {OVERDUE_AFTER} from '../bets/settle.ts';
 import {isOver, type Settlement} from '../bets/settlementDue.ts';
 import {
@@ -94,6 +95,7 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
   for (const item of weekNews(week, season, before, results, server.now()))
     batch.set(firestore.doc('feed/' + item.id), item);
   writeHistory(server, batch, {week, bets, results, members, recaps, endOf: seasonEnds(season, seasonResults)});
+  queuePlayoffs(server, batch, {week, season, members, seasonResults});
   if (season.isFinished) for (const {id, tier} of nextTiers) batch.update(firestore.doc('members/' + id), {tier});
   batch.update(weekReference, {status: 'final', isFinalizing: false, results});
   await batch.commit();

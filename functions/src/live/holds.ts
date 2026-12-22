@@ -4,6 +4,7 @@ import type {BetLeg, Market} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {AUDIT_AFTER} from '../bets/settle.ts';
 import {propsForHold} from '../lines/props.ts';
+import {tellOddsChanged} from '../push/oddsChanged.ts';
 import {MINUTE, readGames, runAll, type Server, type StoredBet} from '../server.ts';
 import type {LiveNode} from './poll.ts';
 
@@ -24,7 +25,12 @@ async function readPregameMarkets(server: Server, bet: StoredBet): Promise<Marke
   return read.flat();
 }
 
-async function endHold(server: Server, waiting: StoredBet, nodes: ReadonlyMap<string, LiveNode>): Promise<void> {
+async function endHold(
+  server: Server,
+  waiting: StoredBet,
+  nodes: ReadonlyMap<string, LiveNode>,
+  present: ReadonlySet<string>,
+): Promise<void> {
   const now = server.now();
   if (waiting.status === 'oddsChanged') {
     if (now < (waiting.offer?.expiresAt ?? 0)) return;
@@ -58,17 +64,31 @@ async function endHold(server: Server, waiting: StoredBet, nodes: ReadonlyMap<st
     const isAsQuoted = !!quoted && now?.line === quoted.line && now.price === quoted.price;
     return !isSeen && isAsQuoted ? Math.min(market.movedAt, waiting.quote?.at ?? 0) : market.movedAt;
   };
-  await changeBet(server, waiting.id, (bet, situation) => decideHold(bet, markets, situation.now), {
+  // set by the run of the transaction that counts, so that two pollers never both say it
+  const offer = {isMade: false};
+  const decide = (bet: StoredBet, at: number) => {
+    const next = decideHold(bet, markets, at);
+    offer.isMade = bet.status === 'pending' && next.status === 'oddsChanged';
+    return next;
+  };
+  const decided = await changeBet(server, waiting.id, (bet, situation) => decide(bet, situation.now), {
     notes: (next) =>
       next.status === 'open' && next.acceptedAt !== null
         ? {lineMovedAt: next.legs.map(movedAt), auditAt: next.acceptedAt + AUDIT_AFTER}
         : undefined,
   });
+  if (decided && offer.isMade) tellOddsChanged(server, decided, present);
 }
 
-export async function endHolds(server: Server, waiting: readonly StoredBet[], nodes: ReadonlyMap<string, LiveNode>) {
+/** `present`: the members with a live board on screen */
+export async function endHolds(
+  server: Server,
+  waiting: readonly StoredBet[],
+  nodes: ReadonlyMap<string, LiveNode>,
+  present: ReadonlySet<string>,
+) {
   await runAll(
     'Ending a hold',
-    waiting.map((bet) => endHold(server, bet, nodes)),
+    waiting.map((bet) => endHold(server, bet, nodes, present)),
   );
 }

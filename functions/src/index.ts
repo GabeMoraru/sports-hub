@@ -17,6 +17,9 @@ import {openGame as open} from './lines/props.ts';
 import {pollLive as poll} from './live/poll.ts';
 import {changeUsername as rename, createProfile as join} from './members/profile.ts';
 import {react as reactTo} from './members/react.ts';
+import {removePushDevice, savePushDevice, sendTestPush} from './push/devices.ts';
+import {sendWaiting} from './push/queue.ts';
+import {createPush} from './push/sender.ts';
 import {createRealFeeds} from './realFeeds.ts';
 import {HOUR, runAll, type Server} from './server.ts';
 import {noteBillingCut, readSpendingLimit} from './spending/limit.ts';
@@ -25,6 +28,8 @@ import {createUsageBreaker, reviewUsage, type UsageBreaker} from './spending/usa
 import {createWeekMemory, runWeeks} from './weeks/runWeeks.ts';
 
 const sgoApiKey = defineSecret('SGO_API_KEY');
+/** made by scripts/deploy-server.js, never replaced. Only the functions that name it below can send. */
+const pushPrivateKey = defineSecret('PUSH_PRIVATE_KEY');
 const maximumMembers = defineInt('MAX_MEMBERS', {
   default: 100,
   description: 'Sign-ups stop at this many members (open to anyone, so this bounds the bill).',
@@ -42,6 +47,7 @@ const theServer = (): Server =>
     feeds: createRealFeeds({fetch, now: Date.now, sgoApiKey: () => sgoApiKey.value()}),
     now: Date.now,
     sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    push: createPush(process.env[pushPrivateKey.name], fetch),
   });
 
 // ---- what the phone asks
@@ -59,12 +65,15 @@ const CALLS = {
     return join(hub, {uid, photoUrl: picture, googleId: googleId ?? ''}, input, maximumMembers.value());
   }),
   changeUsername: allowed(5, 50, rename),
+  savePushDevice: allowed(10, 60, savePushDevice),
+  removePushDevice: allowed(10, 60, removePushDevice),
+  sendTestPush: allowed(3, 20, sendTestPush),
 };
 /** all of them, by name. A whole CPU, so that a tap is answered quickly; one instance, so that a flood is held down
     (BACKEND.md). Its name is in the log filter of scripts/deploy-server.js. */
 export const call = holdBackFloods(
   onCall(
-    {cpu: 1, concurrency: 40, maxInstances: 1, timeoutSeconds: 60, secrets: [sgoApiKey]},
+    {cpu: 1, concurrency: 40, maxInstances: 1, timeoutSeconds: 60, secrets: [sgoApiKey, pushPrivateKey]},
     answerCalls(theServer, CALLS),
   ),
 );
@@ -91,7 +100,7 @@ export const refreshBoards = onSchedule({...EVERY_MINUTE, timeoutSeconds: 120}, 
 
 // two instances, so that a run can take the lease over from the one that is finishing
 export const pollLive = onSchedule(
-  {...EVERY_MINUTE, maxInstances: 2, timeoutSeconds: 120, secrets: [sgoApiKey]},
+  {...EVERY_MINUTE, maxInstances: 2, timeoutSeconds: 120, secrets: [sgoApiKey, pushPrivateKey]},
   async ({jobName, scheduleTime}) => {
     await poll(theServer(), `${jobName ?? 'run'}@${scheduleTime}-${Math.random().toString(36).slice(2)}`);
   },
@@ -99,7 +108,7 @@ export const pollLive = onSchedule(
 
 const weekMemory = createWeekMemory();
 let overdueAt = 0;
-export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300}, async () => {
+export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300, secrets: [pushPrivateKey]}, async () => {
   const hub = theServer();
   // grading comes before the week's clock, so that a week never closes over a game graded in the same minute
   await runAll('Grading', [settleDueGames(hub), auditLiveBets(hub), revealBets(hub)]);
@@ -107,7 +116,12 @@ export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300}, asyn
     await runAll('Finding overdue games', [findOverdueGames(hub)]);
     overdueAt = Date.now();
   }
-  await runWeeks(hub, weekMemory);
+  try {
+    await runWeeks(hub, weekMemory);
+  } finally {
+    // last, so that it can hold up nothing
+    await sendWaiting(hub);
+  }
 });
 
 // ---- the slow billing kill switch (billing.ts): the budget's notifications arrive on this topic

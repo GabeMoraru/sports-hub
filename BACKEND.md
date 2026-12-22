@@ -32,13 +32,15 @@ Database, Cloud Functions (`functions/`) and Hosting. What each part stores and 
    there: iOS keeps the Home Screen app's sign-in apart from Safari's, so whoever signs in in Safari signs in once more.
 
 The script (`scripts/deploy-server.js`) turns on the Google services, makes both databases and the web app, asks for the
-key, creates a $5 budget wired to the kill switch and Google's spend caps, filters the logs, builds, and deploys rules, indexes, functions and the site. Every step
+key, makes the key for notifications, creates a $5 budget wired to the kill switch and Google's spend caps, filters the logs, builds, and deploys rules, indexes, functions and the site. Every step
 looks first, so running it again is safe, and is also how a new version of the server goes out: paste the same line.
 
 ## Later
 
 - **A new SportsGameOdds key:** in Cloud Shell,
   `npx firebase-tools functions:secrets:set SGO_API_KEY --project sports-hub-club`, then the line from step 2.
+- **Notifications** need nothing from you. The first run makes their key (`PUSH_PRIVATE_KEY` in Google Secret Manager) and later runs
+  leave it alone. Never delete or replace it: every phone would go silent until its owner turns notifications off and on again.
 - **Remove an account:** in Cloud Shell, in the `sports-hub` folder: `npm run remove-account -- theirusername`. It asks
   before it deletes their sign-in, profile, bets and settings. The same Google account can then sign up again; without this
   it cannot, even after deleting its own sign-in. To keep them out, add `--keep-out` after the name.
@@ -110,6 +112,11 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   a day at most.
   The week's recap goes in that same write; working it out reads the games bet on, about 100, once a week, and
   Home reads a member's own history until they have opened it, for three days at most.
+- Notifications, for 30 people with one phone each: about 1,000 reads and 300 writes on an ordinary day, 2,000 reads on a big
+  Sunday. That is 6 to 9 reads and one write each time a member's bets are looked at, one write for each graded bet, one read each
+  time the app is opened, and about 75 a day when nothing happens: in a minute without news they read nothing. Sending takes a second or two in the minutes that
+  have news (about 1,200 billed seconds and 200 CPU-seconds a month) and 25 seconds at most. The push services charge nothing. For an
+  hour after a kill switch has cut the billing, nothing is sent.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each. The
   situation and the players' numbers fit in that: a poll sends only what changed.
 - Box scores and the NBA's fouls add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends

@@ -4,6 +4,7 @@ import type {Database} from 'firebase-admin/database';
 import type {DocumentReference, Firestore, Query, QueryDocumentSnapshot, WriteBatch} from 'firebase-admin/firestore';
 import type {Bet, Game, League, Market, Week, WeekResult} from '../../src/model/types.ts';
 import type {FeedSource} from './feedSource.ts';
+import type {Push} from './push/sender.ts';
 
 export interface Server {
   firestore: Firestore;
@@ -11,6 +12,8 @@ export interface Server {
   feeds: FeedSource;
   now(): number;
   sleep(milliseconds: number): Promise<void>;
+  /** notifications; left out where nothing is sent: no key, most tests, the owner's scripts */
+  push?: Push;
 }
 
 export const SECOND = 1000;

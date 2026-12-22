@@ -6,6 +6,7 @@ import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
 import {carryOver} from '../feeds/index.ts';
 import {isGameId, readAll, readGames, runAll, SECOND, type Server, type StoredBet} from '../server.ts';
 import {followBonus, withBonus, type BonusMemory} from './bonus.ts';
+import {finishSending} from '../push/sender.ts';
 import {endHolds} from './holds.ts';
 import {holdLease, releaseLease} from './lease.ts';
 import {createPropMemory, followProps, type PropMemory} from './propProgress.ts';
@@ -34,16 +35,16 @@ const liveBets = (server: Server) => server.firestore.collection('bets');
 const waitingBets = (server: Server) =>
   readAll<StoredBet>(liveBets(server).where('status', 'in', ['pending', 'oddsChanged']));
 
-/** Asked game by game, and only of games being played: a phone may write any number of made-up ones under watching/. */
-async function readWatched(server: Server): Promise<string[]> {
+/** Which games are watched, and by whom. Asked game by game, and only of games being played: a phone may write any number of made-up ones under watching/. */
+async function readWatched(server: Server): Promise<{watched: string[]; present: Set<string>}> {
   const playing = (await server.realtime.ref('playing').get()).val() as Record<string, Record<string, true>> | null;
   const gameIds = Object.values(playing ?? {})
     .flatMap((games) => Object.keys(games))
     .filter(isGameId);
-  const isWatched = await Promise.all(
-    gameIds.map(async (id) => (await server.realtime.ref('watching/' + id).get()).exists()),
+  const watchers = await Promise.all(
+    gameIds.map(async (id) => Object.keys((await server.realtime.ref('watching/' + id).get()).val() ?? {})),
   );
-  return gameIds.filter((_, index) => isWatched[index]);
+  return {watched: gameIds.filter((_, index) => watchers[index].length), present: new Set(watchers.flat())};
 }
 
 export interface PollMemory {
@@ -153,7 +154,7 @@ async function readGame(
 
 /** one round over every game; says whether anyone needs another one soon */
 async function pollRound(server: Server, openBetGameIds: readonly string[], memory: PollMemory): Promise<boolean> {
-  const [watched, waiting] = await Promise.all([readWatched(server), waitingBets(server)]);
+  const [{watched, present}, waiting] = await Promise.all([readWatched(server), waitingBets(server)]);
   const liveGameIdsOf = (bet: StoredBet) => bet.legs.filter(({phase}) => phase === 'live').map(({gameId}) => gameId);
   const gameIds = new Set([...watched, ...waiting.flatMap(liveGameIdsOf), ...openBetGameIds]);
   const games = await findLiveGames(server, gameIds, memory);
@@ -167,7 +168,7 @@ async function pollRound(server: Server, openBetGameIds: readonly string[], memo
       nodes.set(game.id, await readGame(server, game, scoreboard, memory));
     }),
   );
-  if (waiting.length) await endHolds(server, waiting, nodes);
+  if (waiting.length) await endHolds(server, waiting, nodes, present);
   const read = [...nodes.values()].map(({game}) => game);
   await followBonus(server, read, memory.bonus);
   await followProps(server, read, memory.props);
@@ -176,7 +177,7 @@ async function pollRound(server: Server, openBetGameIds: readonly string[], memo
 
 export async function pollLive(server: Server, holder: string): Promise<'idle' | 'busy' | 'done'> {
   const startedAt = server.now();
-  const [watched, waiting, openLive] = await Promise.all([
+  const [{watched}, waiting, openLive] = await Promise.all([
     readWatched(server),
     waitingBets(server),
     readAll<StoredBet>(liveBets(server).where('isUnsettled', '==', true).where('hasLiveLeg', '==', true)),
@@ -202,5 +203,6 @@ export async function pollLive(server: Server, holder: string): Promise<'idle' |
     }
   } finally {
     await releaseLease(server, holder);
+    await finishSending(server.push);
   }
 }

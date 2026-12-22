@@ -22,6 +22,11 @@ service cloud.firestore {
       allow get: if isSelf(memberId) || isMember();
       allow list: if isMember();
     }
+    // the public half of the key notifications are signed with. Who gets them (pushDevices) and what waits to be said
+    // (pushQueue) is the server's alone: no rule opens either
+    match /config/push {
+      allow get: if isMember();
+    }
     match /games/{gameId} {
       allow read: if isMember();
     }
