@@ -100,9 +100,11 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   many people or games. 360 hours would cost about $1.50.
 - The usage breaker: about 180,000 of 1 million free Cloud Monitoring reads.
 - Calls: about 140,000 of 2 million. Schedules: 3, all free.
-- Firestore: about 41,000 of 50,000 reads and 4,000 of 20,000 writes on an ordinary day. The server's own checks are 9,000
-  of the reads; the rest is people opening the app (about 200 reads each time). A big Sunday goes over, at about $0.03
-  for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
+- Firestore, counted by `npm run rehearse:cost` with five openings a person a day (what arrives while the app stays open is
+  not in it): 12 people read 15,000 on an ordinary Wednesday and 20,000 on a big Sunday; 50 people 51,000 and 99,000, of 50,000
+  free. Writes stay under 3,000 of 20,000. The server's own checks are 12,000 to 17,000 of the reads; the rest is people opening the
+  app: 60 to 110 reads each time with 12 people, 150 to 320 with 50, since each opening reads everyone's bets of the week.
+  Over the allowance costs about $0.03 for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
   Tuesday.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
@@ -146,6 +148,13 @@ the app could use (the number of names is not limited); SportsGameOdds is never 
   (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both.
 - `npm run check` includes the server's types. `firebase emulators:start` plus the dev server over Wi-Fi
   (`http://<mac>.local:5173`) runs the app against the emulators.
+- `npm run rehearse:season` plays a season of twelve people and ten weeks through the real server at speed, with
+  `functions/rehearsal/` as the sports world: feeds down, games called off or stopped, corrections, runs killed halfway, twice
+  at once and out of order, clocks changing. After every step it adds up everyone's chips and looks through another member's
+  phone for anything secret. `REHEARSAL_SEED` plays another season. CI runs it.
+- `npm run rehearse:cost` counts a day's Firestore reads and writes for 12 and 50 people.
+- `npm run rehearse:tonight -- ana ben` is a dress rehearsal with tonight's real games: the server in the emulators, the
+  built app, a phone window for each name (`scripts/rehearsal/tonight.js` says more). It reaches ESPN and nothing else.
 - Only `src/kit/backend/firebase.ts` and `src/kit/backend/firebaseLive.ts` import Firebase on the phone (`eslint.config.js` enforces it). Sign-in goes by
   redirect through the site's own address, which Hosting serves at `/__/auth/`; that is why the app must be opened from
   `sports-hub-club.web.app` and not from GitHub Pages.

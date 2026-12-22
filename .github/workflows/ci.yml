@@ -73,3 +73,5 @@ jobs:
           key: server-${{ runner.os }}-${{ hashFiles('package.json', 'functions/package-lock.json') }}
       - run: npm run test:server
       - run: npm run test:rules
+      # a season at speed with everything going wrong
+      - run: npm run rehearse:season
