@@ -200,8 +200,13 @@ try {
       extension.restoreContext();
       await isBack;
     });
-    await lost.waitForTimeout(700);
-    const change = difference(before, await looksOf(canvas));
+    // software rendering takes its time on a busy machine; a scene that isn't drawn again never gets there
+    const giveUpAt = Date.now() + 10000;
+    let change;
+    do {
+      await lost.waitForTimeout(300);
+      change = difference(before, await looksOf(canvas));
+    } while (change > 2 && Date.now() < giveUpAt);
     if (change > 2) blank.push(`${scene} (${change.toFixed(1)})`);
   }
   assert.deepEqual(blank, [], 'drawn again after the GPU came back');
