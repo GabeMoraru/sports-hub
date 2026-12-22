@@ -283,6 +283,30 @@ try {
     await until(page, () => T.marketById('401:moneyline:live')?.status === 'open');
   });
 
+  await check('an old live copy does not hide what the board has read since', async (page) => {
+    await page.evaluate(() => {
+      const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));
+      const asOf = (clockLabel) => ({...board.games[0], state: 'live', clockLabel});
+      standIn.set('boards/nfl', {...board, checkedAt: Date.now() - 60_000, games: [asOf('Q3 8:42')]});
+      window.sayLive = (checkedAt, clockLabel) =>
+        standIn.setValue('live/401', {checkedAt, game: asOf(clockLabel), markets: []});
+      window.sayBoard = (clockLabel) =>
+        standIn.set('boards/nfl', {...board, checkedAt: Date.now(), games: [asOf(clockLabel)]});
+      window.sayLive(Date.now() - 3_600_000, 'Q1 6:40');
+      T.showLive('401');
+    });
+    const clock = () => T.hub.games['401'].clockLabel;
+    await until(page, () => T.hub.quietLive['401']);
+    assert.equal(await page.evaluate(clock), 'Q3 8:42');
+    await page.evaluate(() => window.sayBoard('Q3 8:00'));
+    await until(page, () => T.hub.games['401'].clockLabel === 'Q3 8:00');
+    await page.evaluate(() => window.sayLive(Date.now(), 'Q3 7:55'));
+    await until(page, () => T.hub.games['401'].clockLabel === 'Q3 7:55');
+    await page.evaluate(() => window.sayBoard('Q3 7:59'));
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(clock), 'Q3 7:55', 'while it comes, the live copy is the newer one');
+  });
+
   // ---- a phone whose clock is a day ahead
   const DAY = 24 * HOUR;
   const wrongClock = smallHub(Date.now() - DAY);
