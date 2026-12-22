@@ -56,6 +56,7 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets:
     label,
     words: isKnown ? pickInWords({marketKind, side: pick.side, line, prop, league: game.league, label}) : null,
     gameLabel: game ? gameLabel(game) : '',
+    marketKind: marketKind ?? null,
     isLive: (pick.placed ?? market)?.phase === 'live',
     line,
     price,

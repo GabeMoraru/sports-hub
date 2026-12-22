@@ -2,6 +2,7 @@
 // source against a stand-in (test/support/store.js). A lost answer is thrown as the Functions SDK throws it.
 /* global standIn, firebaseStandIn -- the stand-ins in the page (test/support/store.js, firebase.js) */
 import assert from 'node:assert/strict';
+import {printOfSlip} from '../src/ui/parts/ticketPrint.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import fakeData, {smallHub} from './support/store.js';
@@ -246,7 +247,11 @@ try {
     await page.evaluate(() => window.sayLive(null));
     await until(page, () => !T.marketById('401:moneyline:live'));
     assert.deepEqual(await read(), ['accepted', -140, 35], 'nor when the line is gone');
-    assert.equal(await page.evaluate(() => T.slipView().picks[0].label), 'Chiefs to win');
+    const view = await page.evaluate(() => T.slipView());
+    assert.equal(view.picks[0].label, 'Chiefs to win');
+    assert.match(printOfSlip(view).detail, /^Moneyline, /, 'nor what kind of bet it was');
+    const unknown = {...view, picks: [{...view.picks[0], marketKind: null}]};
+    assert.equal(printOfSlip(unknown).detail, view.picks[0].gameLabel, 'a kind nobody knows is not made up');
   });
 
   // ---- a live feed that stops

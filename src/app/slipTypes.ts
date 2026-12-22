@@ -1,5 +1,5 @@
 /* The bet slip's shapes (betSlip.svelte.ts). */
-import type {BetLeg, SelectionSide} from '../model/types.ts';
+import type {BetLeg, MarketKind, SelectionSide} from '../model/types.ts';
 import type {CallCode} from './hubSource.ts';
 
 export interface SlipPick {
@@ -54,6 +54,8 @@ export interface PickView {
   /** "Chiefs -3.5" and "BUF @ KC" */
   label: string;
   gameLabel: string;
+  /** null once its line is gone and nothing was placed on it */
+  marketKind: MarketKind | null;
   /** what it needs, in a sentence; null once its line is gone */
   words: string | null;
   isLive: boolean;

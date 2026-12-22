@@ -15,7 +15,7 @@
     slip,
     slipView,
   } from '../../app/betSlip.svelte.ts';
-  import {hub, marketById} from '../../app/hub.svelte.ts';
+  import {hub} from '../../app/hub.svelte.ts';
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
@@ -35,7 +35,7 @@
   const QUICK_STAKES = [25, 50, 100];
 
   const view = $derived(slipView());
-  const print = $derived(printOfSlip(view, (marketId) => marketById(marketId)?.kind ?? null));
+  const print = $derived(printOfSlip(view));
   // out for the week: from here every bet is a practice bet, on chips that count for nothing
   const isPractice = $derived(
     hub.chips !== null &&
@@ -90,8 +90,7 @@
     const [pick, ...others] = view.picks;
     if (!pick || others.length) return null;
     const hasNewLine = !!pick.change && pick.change.line !== pick.line;
-    const kind = marketById(pick.marketId)?.kind ?? 'moneyline';
-    return numbersOf(kind, hasNewLine ? pick.line : null, pick.price);
+    return numbersOf(pick.marketKind, hasNewLine ? pick.line : null, pick.price);
   });
 
   const status = $derived.by(() => {

@@ -95,26 +95,26 @@ export function printOfBet(bet: Pick<Bet, 'id' | 'legs' | 'stake' | 'payout' | '
 }
 
 /** "-3.5 -110": a pick's numbers as one line, for "was …" */
-export const numbersOf = (kind: MarketKind, line: number | null, price: number) =>
+export const numbersOf = (kind: MarketKind | null, line: number | null, price: number) =>
   [line === null ? '' : kind === 'spread' ? formatSpread(line) : String(line), formatPrice(price)]
     .filter(Boolean)
     .join(' ');
 
-/** the slip as the ticket it would print; `kindOf` finds a pick's market kind */
-export function printOfSlip(view: SlipView, kindOf: (marketId: string) => MarketKind | null): TicketPrint | null {
+/** the slip as the ticket it would print; a pick whose line is gone names only its game */
+export function printOfSlip(view: SlipView): TicketPrint | null {
   const [first] = view.picks;
   if (!first) return null;
-  const kind = kindOf(first.marketId) ?? 'moneyline';
+  const {marketKind: kind, gameLabel} = first;
   const isParlay = view.mode === 'parlay';
   const isSingle = view.picks.length === 1;
   const isMoved = isSingle && !!first.change;
   return {
     pick: isSingle ? first.label : isParlay ? `${view.picks.length}-leg parlay` : `${view.picks.length} single bets`,
     price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
-    detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),
+    detail: isSingle ? (kind ? detailOf(kind, gameLabel) : gameLabel) : view.picks.map((pick) => pick.label).join(', '),
     previousPrice: isMoved ? numbersOf(kind, first.change!.line, first.change!.price) : undefined,
     serial: view.phase === 'accepted' ? 'Placed' : 'Not placed',
-    code: isSingle ? codeOf(kind, first.side) : String(view.picks.length),
+    code: isSingle ? (kind ? codeOf(kind, first.side) : '') : String(view.picks.length),
     stake: view.totalStake,
     figure: view.toWin,
     figureLabel: 'To win',
