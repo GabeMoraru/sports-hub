@@ -276,6 +276,16 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     // a server that does not keep histories yet refuses: the phone's own bets still say something
     watchHistory: (memberId, next) => document<MemberHistory>('history/' + memberId, next, () => next(null)),
     watchFeed: (next) => documents<FeedItem>('feed', {orderBy: ['at', 'desc'], limit: FEED_LIMIT}, next),
+    watchPushKey: (next) =>
+      document<{publicKey?: unknown}>(
+        'config/push',
+        (stored, isSaved) => {
+          // nothing saved is not "the server sends none"
+          if (stored || !isSaved) next(typeof stored?.publicKey === 'string' ? stored.publicKey : null);
+        },
+        // a server without notifications refuses
+        () => next(null),
+      ),
     watching: (gameId) => (user ? backend.setWhileConnected(`watching/${gameId}/${user.uid}`) : () => {}),
     openGame: async (gameId) => void (await call('openGame', {gameId})),
     placeBet: async (input) => (await call('placeBet', input)) as Bet,
@@ -285,6 +295,9 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     changeUsername: async (username) => (await call('changeUsername', {username})) as Member,
     react: async (feedItemId, reaction) => void (await call('react', {feedItemId, reaction})),
     shareBet: async (betId) => void (await call('shareBet', {betId})),
+    savePushDevice: async (device) => void (await call('savePushDevice', device)),
+    removePushDevice: async (deviceId) => void (await call('removePushDevice', {deviceId})),
+    sendTestPush: async (deviceId) => void (await call('sendTestPush', {deviceId})),
   };
 
   function watchGames(gameIds: string[], next: (games: Game[]) => void): Stop {

@@ -97,6 +97,9 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
   Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
+- **Notifications** are offered in one quiet line under a placed ticket, once on a device, and never while results, a
+  crowning or a recap wait. We say what they are before the phone asks (`NotificationsSheet.svelte`). They never say how a
+  bet went, never ask for a bet, and make no sound. One that came too late says so in a line on its tab.
 - **Loading** is blank flaps in place (`Flap.svelte` with no price), never a spinner over the board.
 - **Empty** says why in one sentence and offers the next step only when there is one (`EmptyState.svelte`).
 

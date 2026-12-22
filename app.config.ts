@@ -23,6 +23,8 @@ export interface AppConfig {
   backgroundColor: string;
   /** the launch screen's name and the accent the theme starts from (src/styles/theme.css reads its own copy) */
   accentColor: string;
+  /** the screens a notification may open, by name: public/sw.js opens no others (src/model/push.ts `PushPath`) */
+  notificationPlaces: string[];
   /** Firebase web config (not a secret: firestore.rules decide who reads what). Empty apiKey = no sign-in, saves stay
       on the device. See BACKEND.md. */
   firebase: {apiKey: string; authDomain: string; projectId: string; appId: string; databaseURL?: string};
@@ -41,6 +43,7 @@ const config: AppConfig = {
   slug: 'sports-hub',
   backgroundColor: '#20254a',
   accentColor: '#ffc928',
+  notificationPlaces: ['result', 'bets', 'standings', 'bracket'],
   firebase: {apiKey: '', authDomain: '', projectId: '', appId: ''},
 };
 

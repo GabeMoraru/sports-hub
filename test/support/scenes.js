@@ -72,6 +72,21 @@ export function showScene(name) {
         .map((one) => ({...one, wins: 0, losses: 0, ties: 0, previousRank: null})),
     };
   };
+  // notifications as they are for someone who has never been asked, and never offered in passing
+  hub.isOffline = false;
+  Object.assign(T.notifications, {
+    support: 'ready',
+    permission: 'default',
+    publicKey: 'sample',
+    memberId: null,
+    choices: {...T.ALL_PUSH_KINDS},
+    step: null,
+    problem: '',
+    test: 'idle',
+    offer: 'over',
+    asked: null,
+    note: null,
+  });
   loadSample(null);
   /** puts another sample scenario's season (T.buildState) on screen; null: back to the one the page opened with */
   function loadSample(scenario) {
@@ -584,6 +599,59 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
       break;
+    // the line after a bet, and the sheet in each state notifications can be in, on an iPhone and once on another phone
+    case 'slipKnowResults':
+      T.notifications.offer = 'waiting';
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setStake(50);
+      T.slip.tickets = [{key: T.slip.picks[0].key, phase: 'accepted', betId: null, code: null}];
+      break;
+    case 'notificationsOff':
+    case 'notificationsAsking':
+    case 'notificationsProblem':
+    case 'notificationsOn':
+    case 'notificationsSent':
+    case 'notificationsBlocked':
+    case 'notificationsBlockedElsewhere':
+    case 'notificationsNotOnHomeScreen':
+    case 'notificationsTooOld':
+    case 'notificationsUnsupported':
+    case 'notificationsOffline':
+    case 'notificationsNotYet': {
+      const state = name.slice('notifications'.length);
+      if (state !== 'BlockedElsewhere') pretendToBe(IPHONE + ' Version/26.0 Mobile/15E148 Safari/604.1');
+      const isOn = {permission: 'granted', memberId: hub.memberId};
+      const changes = {
+        Asking: {step: 'question'},
+        Problem: {problem: 'Couldn’t turn on notifications. No connection. Try again once you’re back online.'},
+        On: {...isOn, choices: {...T.ALL_PUSH_KINDS, betsRevealed: false}},
+        Sent: {...isOn, test: 'sent'},
+        Blocked: {permission: 'denied'},
+        BlockedElsewhere: {permission: 'denied'},
+        NotOnHomeScreen: {support: 'notOnHomeScreen'},
+        TooOld: {support: 'tooOld'},
+        Unsupported: {support: 'unsupported'},
+        NotYet: {publicKey: null},
+      };
+      Object.assign(T.notifications, changes[state]);
+      hub.isOffline = state === 'Offline';
+      navigator.resetTo(home, {screen: 'profile'});
+      void T.openNotifications();
+      break;
+    }
+    // a tapped notification that came too late
+    case 'betsOfferOver':
+    case 'betsResultsSeen':
+    case 'standingsWeekOver': {
+      const place = {betsOfferOver: 'bets', betsResultsSeen: 'result', standingsWeekOver: 'standings'}[name];
+      const {tab, text} = T.ARRIVALS[place].passed;
+      navigator.resetTo(home, {screen: tab});
+      if (place === 'bets') hub.myBets = hub.myBets.filter((bet) => bet.status !== 'pending');
+      // once the screen is there: leaving the last one takes its line away
+      requestAnimationFrame(() => (T.notifications.note = {tab, text}));
+      break;
+    }
     case 'welcome':
     case 'signedOut':
       hub.status = 'signedOut';
@@ -730,6 +798,22 @@ const ALL_SCENES = [
   'picks',
   'allIn',
   'settings',
+  'slipKnowResults',
+  'notificationsOff',
+  'notificationsAsking',
+  'notificationsProblem',
+  'notificationsOn',
+  'notificationsSent',
+  'notificationsBlocked',
+  'notificationsBlockedElsewhere',
+  'notificationsNotOnHomeScreen',
+  'notificationsTooOld',
+  'notificationsUnsupported',
+  'notificationsOffline',
+  'notificationsNotYet',
+  'betsOfferOver',
+  'betsResultsSeen',
+  'standingsWeekOver',
   'welcome',
   'signedOut',
   'welcomeSafari',

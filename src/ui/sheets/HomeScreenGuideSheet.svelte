@@ -3,6 +3,7 @@
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import appConfig from '../../../app.config.ts';
   import {me} from '../../app/hub.svelte.ts';
+  import {notifications} from '../../app/notifications.svelte.ts';
   import {canAddToHomeScreen} from '../../kit/platform.ts';
   import HomeScreenGuide from '../../kit/ui/HomeScreenGuide.svelte';
   import BrandFlap from '../parts/welcome/BrandFlap.svelte';
@@ -13,7 +14,7 @@
   // signed in here already: the Home Screen app will ask again, which would look like a lost account
   const why =
     canAddToHomeScreen() && me()
-      ? 'It opens full screen, like an app. Sign in once more there, with the same Google account.'
+      ? `It opens full screen, like an app${notifications.publicKey ? ', and can tell you when your results are in' : ''}. Sign in once more there, with the same Google account.`
       : undefined;
 </script>
 

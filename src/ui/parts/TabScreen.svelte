@@ -3,6 +3,8 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import type {Tab} from '../../app/navigation.ts';
+  import {notifications} from '../../app/notifications.svelte.ts';
+  import {fold} from '../../kit/transitions.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import Bankroll from './Bankroll.svelte';
   import OfflineLine from './OfflineLine.svelte';
@@ -22,6 +24,9 @@
     {@render extraActions?.()}
   {/snippet}
   <OfflineLine />
+  {#if notifications.note?.tab === tab}
+    <p class="note" role="status" transition:fold>{notifications.note.text}</p>
+  {/if}
   {@render children()}
 </Screen>
 
@@ -31,6 +36,13 @@
     font: var(--font-title);
     letter-spacing: -0.01em;
     white-space: nowrap;
+  }
+  /* what a tapped notification was about is over */
+  .note {
+    padding: var(--space-1) var(--space-1) var(--space-3);
+    font: var(--font-callout);
+    color: var(--color-text-muted);
+    text-wrap: pretty;
   }
   .logotype {
     font: var(--font-logotype);
