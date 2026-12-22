@@ -135,6 +135,8 @@ export function pageTools() {
   const quietFor = (ms) =>
     performance.now() - lastMutation > ms &&
     framesSinceMutation >= 3 &&
+    // a stage whose scene is on its way will still change: it starts, or gives way to its fallback
+    !document.querySelector('canvas.stage:not([data-ready])') &&
     !document
       .getAnimations()
       .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);

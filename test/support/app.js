@@ -135,6 +135,8 @@ export const waitForStillness = (page, timeout = 15000) =>
     () =>
       // a lazy sheet still loading has not started its entrance: nothing runs yet, but it is not still
       !(window.T?.sheets?.open ?? []).some((sheet) => sheet.load && !sheet.component) &&
+      // a stage whose scene is on its way: it starts, or gives way to its fallback, which may move in
+      !document.querySelector('canvas.stage:not([data-ready])') &&
       // something still on its way (a recap's words, after its picture)
       !document.querySelector('[data-screen] [aria-busy="true"]') &&
       !document
