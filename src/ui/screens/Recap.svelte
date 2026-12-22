@@ -12,7 +12,6 @@
   import {rise} from '../../kit/transitions.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {addReloadGuard} from '../../kit/update.ts';
-  import {WEEKLY_BANKROLL} from '../../model/limits.ts';
   import type {KeptRecap} from '../../model/recap.ts';
   import {recapBeats, type RecapBeat} from '../../model/recapWords.ts';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -32,14 +31,13 @@
   $effect(() => (hub.memberId ? showHistory(hub.memberId) : undefined));
   const found = $derived(recapOf(seasonId, number));
   /** fixed once it is known: a name that changes meanwhile starts nothing over */
-  let shown = $state.raw<{kept: KeptRecap; beats: RecapBeat[]; isNewest: boolean} | null>(null);
+  let shown = $state.raw<{kept: KeptRecap; beats: RecapBeat[]} | null>(null);
   $effect(() => {
     if (!found) return;
     untrack(() => {
       if (shown) return;
-      const isNewest = found.number === recapWaiting()?.number;
-      shown = {kept: found, beats: recapBeats(found.recap, nameInRecap), isNewest};
-      if (isNewest) markRecapSeen();
+      shown = {kept: found, beats: recapBeats(found.recap, nameInRecap)};
+      if (found.number === recapWaiting()?.number) markRecapSeen();
     });
   });
 
@@ -48,11 +46,6 @@
   const beats = $derived(shown?.beats ?? []);
   const beat = $derived(beats[index]);
   const isLast = $derived(index === beats.length - 1);
-  const next = $derived(
-    shown?.isNewest && hub.week
-      ? `Week ${hub.week.number} is open. Everyone starts level again, at ${WEEKLY_BANKROLL.toLocaleString('en-US')}.`
-      : '',
-  );
 
   let [headerHeight, panelHeight] = $state([0, 0]);
   /** the wall ends where the words begin */
@@ -105,10 +98,9 @@
   const username = $derived(me()?.username ?? '');
 </script>
 
-{#snippet words(said: RecapBeat, isEnd: boolean)}
+{#snippet words(said: RecapBeat)}
   <h2>{said.headline}</h2>
   <p>{said.detail}</p>
-  {#if isEnd && next}<p class="next">{next}</p>{/if}
 {/snippet}
 
 {#if found === null && !shown}
@@ -138,15 +130,15 @@
         <div class="panel" bind:offsetHeight={panelHeight}>
           <div class="said">
             <!-- as tall as the longest of them, so the wall never moves -->
-            {#each beats as said, at (said.kind)}
+            {#each beats as said (said.kind)}
               <div class="words sizer" aria-hidden="true" inert>
-                <span class="lead">{said.lead}</span>{@render words(said, at === beats.length - 1)}
+                <span class="lead">{said.lead}</span>{@render words(said)}
               </div>
             {/each}
             {#key index}
               <div class="words" role="status">
                 <span class="lead" in:rise={{y: 8}}>{beat.lead}</span>
-                {#if isTold}<div class="told" in:rise={{y: 14}}>{@render words(beat, isLast)}</div>{/if}
+                {#if isTold}<div class="told" in:rise={{y: 14}}>{@render words(beat)}</div>{/if}
               </div>
             {/key}
           </div>
@@ -260,9 +252,6 @@
     margin-top: var(--space-2);
     font: var(--font-callout);
     text-wrap: pretty;
-  }
-  .next {
-    color: var(--color-text-muted);
   }
   footer {
     display: flex;
