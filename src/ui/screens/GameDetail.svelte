@@ -23,7 +23,7 @@
   import {offeredProps} from '../parts/game/propsView.ts';
   import {createTicker} from '../parts/game/ticker.svelte.ts';
   import OfflineLine from '../parts/OfflineLine.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
 
   let {gameId}: {gameId: string} = $props();
 
@@ -96,10 +96,16 @@
       {#each held as { bet, state } (bet.id)}<HeldBet {bet} {state} now={ticker.now} />{/each}
 
       <div class="tabs">
-        <TabStrip label="Bets on this game" options={tabs} value={tab} onchange={(next) => (chosenTab = next)} />
+        <TabStrip
+          label="Bets on this game"
+          panel="gameBets"
+          options={tabs}
+          value={tab}
+          onchange={(next) => (chosenTab = next)}
+        />
       </div>
       {#key tab}
-        <div class="panel" {@attach reveal}>
+        <div class="panel" {...tabPanel('gameBets', tab)} {@attach reveal}>
           {#if tab === 'props'}
             <PropsBrowser {game} props={offered} />
           {:else if tab === 'mine'}

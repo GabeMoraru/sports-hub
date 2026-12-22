@@ -14,7 +14,7 @@
   import WeekPanel from '../parts/mine/WeekPanel.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
-  import TabStrip from '../parts/TabStrip.svelte';
+  import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
   import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {openTicket} from '../sheets/index.ts';
@@ -63,6 +63,7 @@
   <WeekPanel />
   <TabStrip
     label="My bets"
+    panel="tickets"
     options={[
       ['open', openCount ? `Open, ${openCount}` : 'Open'],
       ['settled', 'Settled'],
@@ -77,9 +78,11 @@
   {/if}
 
   {#if hub.myBets === null}
-    <div class="blanks" aria-busy="true" aria-label="Loading your bets"><i></i><i></i><i></i></div>
+    <div class="blanks" {...tabPanel('tickets', tab)} aria-busy="true" aria-label="Loading your bets">
+      <i></i><i></i><i></i>
+    </div>
   {:else if tab === 'open'}
-    <div class="panel" in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
       {#each sections as { title, bets } (title)}
         <section transition:fold>
           <SectionHeading {title} />
@@ -102,7 +105,7 @@
       {/each}
     </div>
   {:else}
-    <div class="panel" in:rise>
+    <div class="panel" {...tabPanel('tickets', tab)} in:rise>
       {#each settled as { weekId, title, profit, bets } (weekId)}
         <section>
           <SectionHeading {title}>{#snippet aside()}{profit === null ? '' : signed(profit)}{/snippet}</SectionHeading>

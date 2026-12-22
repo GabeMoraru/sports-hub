@@ -1,19 +1,48 @@
 <!-- A row of tabs with one underline that slides to the open one: leagues, open and settled. `options` are [value, label]
-     pairs; five league names fit an SE. -->
+     pairs; five league names fit an SE. What the open tab shows is an element with `{...tabPanel(panel, value)}`. One stop
+     for the Tab key; the arrows, Home and End move between the tabs and open them. -->
+<script lang="ts" module>
+  /** the attributes of the element a tab strip changes */
+  export const tabPanel = (panel: string, value: string) => ({
+    id: panel,
+    role: 'tabpanel',
+    'aria-labelledby': `${panel}-${value}`,
+  });
+</script>
+
 <script lang="ts" generics="Value extends string">
   import {animate, DURATION} from '../../kit/motion.ts';
 
   let {
     label,
+    panel,
     options,
     value,
     onchange,
   }: {
     label: string;
+    /** the id of the element that shows the open tab */
+    panel: string;
     options: readonly (readonly [Value, string])[];
     value: Value;
     onchange: (value: Value) => void;
   } = $props();
+
+  function moveByKey(event: KeyboardEvent) {
+    const open = options.findIndex(([option]) => option === value);
+    const last = options.length - 1;
+    const to = {
+      ArrowRight: open === last ? 0 : open + 1,
+      ArrowLeft: open <= 0 ? last : open - 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const strip = event.currentTarget as HTMLElement;
+    strip.querySelectorAll<HTMLElement>('[role=tab]')[to].focus();
+    if (to !== open) onchange(options[to][0]);
+  }
 
   // the underline belongs to the open tab; it starts from where the last one was
   let lastLeft: number | undefined;
@@ -30,9 +59,16 @@
   };
 </script>
 
-<div class="tabStrip" role="tablist" aria-label={label}>
+<div class="tabStrip" role="tablist" tabindex="-1" aria-label={label} onkeydown={moveByKey}>
   {#each options as [option, name] (option)}
-    <button role="tab" aria-selected={option === value} onclick={() => option !== value && onchange(option)}>
+    <button
+      role="tab"
+      id="{panel}-{option}"
+      aria-selected={option === value}
+      aria-controls={option === value ? panel : undefined}
+      tabindex={option === value ? 0 : -1}
+      onclick={() => option !== value && onchange(option)}
+    >
       {name}
       {#if option === value}<span class="underline" {@attach slideHere}></span>{/if}
     </button>

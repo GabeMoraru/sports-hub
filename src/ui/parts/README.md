@@ -36,7 +36,7 @@ materials mean is in DESIGN.md.
 - `TabScreen`: a tab's screen: title, bankroll, offline line. Pushed screens use the kit's `Screen` with `onback`.
 - `TabBar`, `SlipDock`: the foot, mounted once by `src/App.svelte`.
 - `TeamShield`: a team's logo or abbreviation.
-- `TabStrip`: tabs inside a screen (leagues, open and settled).
+- `TabStrip`: tabs inside a screen (leagues, open and settled); `tabPanel()` marks what the open one shows.
 - `reprint.ts`: an attachment for text that changes on a tap (every change must animate).
 - `SectionHeading`, `EmptyState`, `ErrorState`, `OfflineLine`, `Icon`.
 - `BoardGame`: one game on the odds board, its two teams and their prices.
