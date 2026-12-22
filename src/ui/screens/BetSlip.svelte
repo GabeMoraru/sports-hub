@@ -19,7 +19,7 @@
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
-  import {popIn, popOut, rise} from '../../kit/transitions.ts';
+  import {popIn, popOut, rise, slideOnResize} from '../../kit/transitions.ts';
   import {GAME_LIMIT, isBroke, isUnsettled, MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT, formatPrice} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -155,7 +155,7 @@
     {/snippet}
   </TopBar>
   {#if !print}
-    <div class="empty">
+    <div class="empty" in:rise>
       <EmptyState title="Nothing on your slip" text="Tap a price on the board to put it here.">
         {#snippet action()}
           <button class="button primary" id="backToOdds" onclick={() => openTab('odds')}>See the odds</button>
@@ -167,10 +167,10 @@
       {#if heldBet && heldState}
         <div in:rise><HeldBet bet={heldBet} state={heldState} now={ticker.now} onanswer={answerOffer} /></div>
       {:else}
-        <Ticket {print} onstake={isEditing && view.room ? () => void openExactStake() : undefined} />
-        {#if view.words && isEditing}<p class="needs" {@attach reprint(view.words)}>{view.words}</p>{/if}
+        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} />
+        <p class="needs" {@attach reprint(view.words)}>{view.words}</p>
       {/if}
-      <div class="counter">
+      <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />
       </div>
       <div class="controls">
@@ -253,6 +253,8 @@
     margin-inline: calc(var(--page-gutter) * -1);
   }
   .needs {
+    /* two lines, said or not: the counter keeps its place */
+    min-height: calc(var(--space-3) + 2.7em);
     padding: var(--space-3) 2px 0;
     font: var(--font-callout);
     text-align: center;
@@ -264,7 +266,9 @@
     gap: var(--space-2);
   }
   .status {
-    min-height: 20px;
+    display: grid;
+    align-items: end;
+    min-height: 2.7em;
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;

@@ -221,7 +221,14 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     canBoost: units.length > 0 && !isParlay && picks.some((pick) => pick.canBoost),
     boostsLeft: boostsLeft(weekBets, hub.week?.boostedGameId ?? null),
     canAllIn: units.length === 1 && (hub.chips ?? 0) > 0 && allInsLeft(weekBets) > 0,
-    words: units.length !== 1 ? null : isParlay ? parlayInWords(picks.length) : picks[0].words,
+    words:
+      units.length > 1
+        ? 'Each pick is a bet of its own.'
+        : !units.length
+          ? null
+          : isParlay
+            ? parlayInWords(picks.length)
+            : picks[0].words,
     room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
     message,
     canPlace: isOpen && hasStakes && blocker === null && hub.status === 'ready',

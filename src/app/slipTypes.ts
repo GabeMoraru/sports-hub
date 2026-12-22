@@ -86,7 +86,7 @@ export interface SlipView {
   /** of the three that go on any game */
   boostsLeft: number;
   canAllIn: boolean;
-  /** what the ticket needs to win, in words; null when it can't be said, or for several singles */
+  /** what the ticket needs to win, in words; null when it can't be said */
   words: string | null;
   /** chips the slip's games still take, for a single or a parlay: the tightest game decides */
   room: {chips: number; isLive: boolean} | null;

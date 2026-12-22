@@ -13,7 +13,13 @@
     print,
     isRevealed = false,
     onstake,
-  }: {print: TicketPrint; isRevealed?: boolean; /** makes the stake a control */ onstake?: () => void} = $props();
+    isStakeLocked = false,
+  }: {
+    print: TicketPrint;
+    isRevealed?: boolean;
+    /** makes the stake a control */ onstake?: () => void;
+    isStakeLocked?: boolean;
+  } = $props();
 
   const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
   const stamp = $derived(print.stamp ?? STAMPS[print.state]);
@@ -71,6 +77,7 @@
       class="figure"
       role={onstake ? 'button' : undefined}
       aria-label={onstake ? `Stake ${print.stake.toLocaleString('en-US')}, type an exact stake` : undefined}
+      disabled={onstake ? isStakeLocked : undefined}
       onclick={onstake}
     >
       <span class="name">
@@ -235,6 +242,9 @@
     background: none;
     text-align: left;
   }
+  .figure:disabled :global(svg) {
+    opacity: 0;
+  }
   button.figure:active {
     opacity: 0.6;
   }
@@ -243,6 +253,7 @@
     width: 15px;
     height: 15px;
     margin-left: 5px;
+    transition: opacity var(--duration-fast) var(--ease-out);
     vertical-align: -2px;
   }
   .figure + .figure {

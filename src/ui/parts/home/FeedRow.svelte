@@ -7,7 +7,7 @@
   import {callMessage, hub, memberById, react} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
-  import {fold, popIn, pulse, reorder} from '../../../kit/transitions.ts';
+  import {fold, popIn, popOut, pulse, reorder} from '../../../kit/transitions.ts';
   import type {FeedItem, Reaction} from '../../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {timeAgo} from './times.ts';
@@ -91,6 +91,7 @@
           aria-pressed={mine === reaction}
           onclick={() => choose(reaction)}
           in:popIn
+          out:popOut
           animate:reorder
           {@attach pulse(mine === reaction)}
         >
