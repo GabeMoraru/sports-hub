@@ -29,8 +29,11 @@ export function weekRows(isClosed = isBettingClosed()): WeekRow[] {
   const memberIds = hub.members
     .map((member) => member.id)
     .sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) || (a < b ? -1 : 1));
-  const waiting = unseenResults().map((bet) => bet.id);
-  // a result I have not seen yet is still running, as far as this table tells
+  // a result I have not seen yet is still running, as far as this table tells. A bet turned away is not held back: its
+  // chips are in the bankroll again, and counting them as running too would show them twice.
+  const waiting = unseenResults()
+    .filter((bet) => bet.status !== 'rejected')
+    .map((bet) => bet.id);
   const myBets = hub.myBets?.map((bet) => (waiting.includes(bet.id) ? {...bet, status: 'open' as const} : bet));
   const bets: PublicBet[] | null = hub.otherBets && myBets ? [...myBets, ...hub.otherBets] : null;
   const bankrolls: Record<string, number> = isClosed ? {...hub.bankrolls} : {};
