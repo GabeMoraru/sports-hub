@@ -34,6 +34,8 @@ export const GROUPS = [
     'test/install.js',
     'test/store.js',
     'test/connection.js',
+    'test/focus.js',
+    'test/contrast.js',
     'test/welcome.js',
     'test/table.js',
     'test/home.js',

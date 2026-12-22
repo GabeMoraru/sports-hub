@@ -1,6 +1,7 @@
 /* The arena drawn flat, in the same place and the same colors: what shows until the 3D one is ready, and all there is
    without WebGL. Nothing in it moves. */
-import {BOARD_COLUMNS, BOARD_ROWS, boardCells, boardColors, cellAt, loadBoardFont, mixed} from './arenaBoard.ts';
+import {mixed} from '../../kit/contrast.ts';
+import {BOARD_COLUMNS, BOARD_ROWS, boardCells, boardColors, cellAt, loadBoardFont} from './arenaBoard.ts';
 import type {ArenaView} from './arenaBoard.ts';
 import {CAMERA_DISTANCE, fixturesOf, FLOOR_WIDTH, frameArena, paintFloor, sportOf} from './arenaField.ts';
 import type {Point} from './arenaField.ts';
