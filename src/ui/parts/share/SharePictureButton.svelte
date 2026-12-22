@@ -63,13 +63,21 @@
 </script>
 
 <button class="button sharePicture" aria-busy={isBusy} onclick={share}>
-  <Icon name="share" />{#key said}<span in:rise={{y: 6, duration: 200}} role={said ? 'status' : undefined}>
-      {said || label}
-    </span>{/key}
+  <!-- the icon comes in with the words: a longer line would push it aside at once -->
+  {#key said}
+    <span class="face" in:rise={{y: 6, duration: 200}} role={said ? 'status' : undefined}>
+      <Icon name="share" />{said || label}
+    </span>
+  {/key}
 </button>
 
 <style>
   .sharePicture {
     width: 100%;
+  }
+  .face {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>
