@@ -9,7 +9,7 @@ Started from a copy of base-ios-web-app; standalone since. Published to Firebase
 - **Home Screen first**: safe areas at both edges (status bar blur, home indicator, keyboard), the WebKit full-height
   fix, launch screens for every iPhone, an icon pipeline, offline launch, and reload onto a new deploy.
 - **Add to Home Screen guide**: a miniature iPhone acting out each tap with the app's own icon and name, offered once.
-- **Screens and sheets**, iOS style: a navigation stack with View Transitions and edge-swipe back, large titles that
+- **Screens and sheets**, iOS style: a navigation stack with View Transitions and swipes back and between tabs, large titles that
   move into a frosted bar, stacking bottom sheets you can flick away, haptics.
 - **2D and 3D scenes**: a `Stage` that runs a canvas 2D or three.js scene, sizes it, pauses it, and frees it.
 - **Saves**: device saves per app, synced to a Google account when Firebase is configured (BACKEND.md).

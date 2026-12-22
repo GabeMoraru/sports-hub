@@ -231,6 +231,7 @@
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     overflow-y: auto;
+    touch-action: var(--screen-touch-action);
   }
   .words {
     grid-area: 1 / 1;

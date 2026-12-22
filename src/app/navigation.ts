@@ -1,6 +1,7 @@
 /* The app's screens and the one navigator that moves between them (kit/navigation.svelte.ts). App.svelte renders
    `navigator.current`; components move with `openTab`, `navigator.push` and `navigator.pop`, never by writing the stack.
    The stack is always Home, then the open tab (unless that is Home), then whatever was pushed from it. */
+import type {NavigationDirection} from '../kit/motion.ts';
 import {createNavigator, swapScreen} from '../kit/navigation.svelte.ts';
 
 export const TABS = ['home', 'odds', 'bets', 'standings', 'profile'] as const;
@@ -51,11 +52,15 @@ export const currentTab = (): Tab => {
 };
 
 /** shows a tab from its top; tapping the open tab goes back to its first screen */
-export function openTab(tab: Tab) {
+export function openTab(tab: Tab, direction: NavigationDirection = currentTab() === tab ? 'pop' : 'fade') {
   if (navigator.current.screen === tab) return;
-  swapScreen(currentTab() === tab ? 'pop' : 'fade', () =>
-    navigator.resetTo({screen: 'home'}, ...(tab === 'home' ? [] : [{screen: tab}])),
-  );
+  swapScreen(direction, () => navigator.resetTo({screen: 'home'}, ...(tab === 'home' ? [] : [{screen: tab}])));
+}
+
+/** what a swipe on a tab does: the tab to its right slides in, or the one to its left (undefined past either end) */
+export function swipeToTabBeside(tab: Tab, side: 'left' | 'right') {
+  const beside = TABS[TABS.indexOf(tab) + (side === 'right' ? 1 : -1)];
+  return beside && (() => openTab(beside, side === 'right' ? 'push' : 'pop'));
 }
 
 /** shows a screen in place of the current one, so back skips the one it replaced */
