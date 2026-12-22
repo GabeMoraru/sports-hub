@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import * as season from '../src/model/season.ts';
 import * as crowning from '../src/model/crowning.ts';
-import {usernameKey, usernameProblem} from '../src/model/username.ts';
+import {usernameKey, usernameLook, usernameProblem} from '../src/model/username.ts';
 import {bettingClosesAt, createWeek, weekBoundsAt, weekStatusAt} from '../src/model/week.ts';
 
 const {playWeek, rankStandings} = season;
@@ -256,5 +256,7 @@ bad.push('SportsHub', 'Sp0rts_Hub_1', 'DraftKings', 'moderator_x', 'null', 'sam\
 for (const name of good) same(usernameProblem(name), null, name);
 for (const name of bad) same(usernameProblem(name), 'usernameNotAllowed', name);
 same(usernameKey('Big_Dog'), usernameKey('big_dog'));
+for (const name of ['BiIly', 'bil1y', 'BILIY']) same(usernameLook(name), usernameLook('Billy'), name);
+assert.notEqual(usernameLook('Billy'), usernameLook('Bobby'));
 
 console.log(`Passed model-season: ${cases} cases`);

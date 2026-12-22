@@ -96,11 +96,14 @@ export function createRealFeeds({fetch, now, sgoApiKey}: RealFeedsOptions): Feed
       const {isFinal, players} = await espn.boxScore(game.league, game.id);
       if (!isFinal) return null;
       const isFootball = game.league === 'nfl' || game.league === 'ncaaf';
-      // football lists only players with a statistic: who sat out is in the game's roster
+      // football lists only players with a statistic: who else played is in the game's rosters
       if (!isFootball || playerIds.every((id) => players[id])) return {players};
       const teams = [game.home.id, game.away.id];
-      const absent = await Promise.all(teams.map((teamId) => espn.didNotPlay(game.league, game.id, teamId)));
-      return {players, didNotPlay: absent.flat()};
+      const played = await Promise.all(teams.map((teamId) => espn.played(game.league, game.id, teamId)));
+      // a void is final: a roster that is not filled in yet must not make one
+      if (played.some((ids) => !ids.length)) return {players, didNotPlay: null};
+      const hasPlayed = new Set([...Object.keys(players), ...played.flat()]);
+      return {players, didNotPlay: playerIds.filter((id) => !hasPlayed.has(id))};
     },
   };
 }

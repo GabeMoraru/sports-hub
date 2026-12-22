@@ -8,7 +8,7 @@ export interface PlayerBoxScore {
 }
 export interface BoxScore {
   isFinal: boolean;
-  /** by ESPN athlete id. A football player with no statistic at all is not listed: see parseDidNotPlay. */
+  /** by ESPN athlete id. A football player with no statistic at all is not listed: see parsePlayed. */
   players: Record<string, PlayerBoxScore>;
 }
 
@@ -149,9 +149,19 @@ export function statsSoFar(
   return found;
 }
 
-/** the core API's event roster for one team: athlete ids who did not play */
-export function parseDidNotPlay(json: unknown): string[] {
-  const entries = (json as {entries?: {playerId?: number; didNotPlay?: boolean}[]} | null)?.entries;
+interface RawRosterEntry {
+  playerId?: number;
+  didNotPlay?: boolean;
+  valid?: boolean;
+  statistics?: unknown;
+}
+/** The core API's event roster for one team: athlete ids who played. College rosters list the whole squad and never say
+    `didNotPlay`, and the NFL's leave out whoever was not with the team, so only a sign of having played counts: `valid`
+    (college: a starter) or statistics. */
+export function parsePlayed(json: unknown): string[] {
+  const entries = (json as {entries?: RawRosterEntry[]} | null)?.entries;
   if (!Array.isArray(entries)) throw new Error('ESPN event roster: no entries array');
-  return entries.flatMap((entry) => (entry.didNotPlay && entry.playerId ? [String(entry.playerId)] : []));
+  return entries.flatMap(({playerId, didNotPlay, valid, statistics}) =>
+    playerId && !didNotPlay && (valid || statistics) ? [String(playerId)] : [],
+  );
 }

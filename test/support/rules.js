@@ -4,6 +4,7 @@
 // Run: npm run test:rules (starts the emulators; needs Java and downloads the Firebase CLI).
 // Not part of npm test; CI runs it in its server job.
 import assert from 'node:assert/strict';
+import {readdirSync, readFileSync} from 'node:fs';
 
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const databaseHost = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -183,25 +184,36 @@ await check(REFUSED, write('alice', own, {updatedAt: 10, j: '{"same":1}'}), 'nor
 await check(ALLOWED, write('alice', own, {updatedAt: 11, j: '{"new":1}'}), 'a newer copy does');
 await check(
   REFUSED,
-  write('alice', 'users/alice/docs/sports-hub.xxx.v1', {updatedAt: 1, j: '{}', extra: 'no'}),
+  write('alice', 'users/alice/docs/sports-hub.firstRun.v1', {updatedAt: 1, j: '{}', extra: 'no'}),
   'only the shape',
 );
 await check(
   REFUSED,
-  write('alice', 'users/alice/docs/sports-hub.yxx.v1', {updatedAt: '1', j: '{}'}),
+  write('alice', 'users/alice/docs/sports-hub.firstRun.v1', {updatedAt: '1', j: '{}'}),
   'updatedAt is a number',
 );
 await check(
   REFUSED,
-  write('alice', 'users/alice/docs/sports-hub.zxx.v1', {updatedAt: 1, j: 'x'.repeat(50001)}),
+  write('alice', 'users/alice/docs/sports-hub.firstRun.v1', {updatedAt: 1, j: 'x'.repeat(50001)}),
   'j has a limit',
 );
+// every name the app saves under, and no other: a new one belongs in firestore.rules too
+const source = new URL('../../src/', import.meta.url);
+const savedNames = readdirSync(source, {recursive: true})
+  .filter((path) => /\.(ts|svelte)$/.test(path))
+  .flatMap((path) => [...readFileSync(new URL(path, source), 'utf8').matchAll(/= persisted\(\s*'(\w+)'/g)])
+  .map(([, name]) => name);
+assert.ok(savedNames.includes('lastSeen') && savedNames.length >= 6, 'the saved names are found');
+for (const name of savedNames)
+  await check(ALLOWED, write('alice', `users/alice/docs/sports-hub.${name}.v2`, {updatedAt: 1, j: '{}'}), name);
 for (const key of [
   'x',
   'other-app.lastSeen.v1',
   'sports-hub.v1',
   'sports-hub.a1.v1',
-  `sports-hub.${'a'.repeat(25)}.v1`,
+  'sports-hub.madeUp.v1',
+  'sports-hub.lastSeen.v0',
+  'sports-hub.lastSeen.v100',
 ])
   await check(
     REFUSED,

@@ -2,6 +2,7 @@
 // sanity checks every market passes.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createRealFeeds} from '../functions/src/realFeeds.ts';
 import {
   arePricesSane,
   carryOver,
@@ -9,7 +10,7 @@ import {
   parseAmericanPrice,
   parseBasketballSituation,
   parseBoxScore,
-  parseDidNotPlay,
+  parsePlayed,
   parseGameOdds,
   parsePlays,
   parseProps,
@@ -227,7 +228,36 @@ assert.equal(soFar('nba', 'espn-summary-nba', ['6583', '2581184'])['6583'].point
 assert.deepEqual(Object.keys(soFar('nba', 'espn-summary-nba', ['6583', '2581184', '1'])), ['6583']);
 assert.equal(soFar('nfl', 'espn-summary-nfl', ['1'])['1'].receptions, 0);
 assert.deepEqual(statsSoFar('nfl', {players: {}}, ['1']), {}, 'no box score yet');
-assert.deepEqual(parseDidNotPlay({entries: [{playerId: 7, didNotPlay: true}, {playerId: 8}]}), ['7']);
+// who played: the NFL marks who sat out, a college roster lists everyone and marks nobody
+const nflRoster = [
+  {playerId: 7, didNotPlay: true, valid: false},
+  {playerId: 8, didNotPlay: false, valid: true},
+];
+assert.deepEqual(parsePlayed({entries: nflRoster}), ['8']);
+const collegeRoster = [{playerId: 7}, {playerId: 8, valid: true}, {playerId: 9, statistics: {}}].map((entry) => ({
+  didNotPlay: false,
+  valid: false,
+  ...entry,
+}));
+assert.deepEqual(parsePlayed({entries: collegeRoster}), ['8', '9']);
+// a prop on someone who sat out is void and not a zero, whether a roster lists them or not
+{
+  const summary = JSON.stringify(fixture('espn-summary-nfl'));
+  let roster = collegeRoster;
+  const feeds = createRealFeeds({
+    fetch: async (url) => {
+      const body = url.includes('/roster') ? {entries: roster} : JSON.parse(summary);
+      return {ok: true, status: 200, json: async () => body};
+    },
+    now: () => 1000,
+    sgoApiKey: () => '',
+  });
+  const football = {id: '1', league: 'ncaaf', home: {id: '1'}, away: {id: '2'}};
+  const didNotPlay = async () => (await feeds.boxScore(football, ['7', '8', '404', '3046779'])).didNotPlay;
+  assert.deepEqual(await didNotPlay(), ['7', '404']);
+  roster = collegeRoster.slice(0, 1);
+  assert.equal(await didNotPlay(), null, 'a roster nobody has played on is not filled in yet');
+}
 
 // plays, both shapes
 const basketballPlays = parsePlays(fixture('espn-summary-nba'));

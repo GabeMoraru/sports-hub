@@ -65,6 +65,14 @@ test('a Google account that deletes its sign-in and comes back gets no second st
   assert.equal(await codeOf(again()), 'accepted');
 });
 
+test('someone the owner keeps out cannot sign up again', async () => {
+  await join('u1', 'Casey', {googleId: '1234567890'});
+  await removeAccount(server, {deleteUser: async () => {}}, 'Casey', {isKeptOut: true});
+  for (const uid of ['u1', 'u2'])
+    assert.equal(await codeOf(join(uid, 'Robin', {googleId: '1234567890'})), 'alreadySignedUp', uid);
+  assert.equal(await codeOf(join('u3', 'Casey')), 'accepted', 'the name is free');
+});
+
 test('a photo is Google’s or none', async () => {
   assert.equal((await join('u1', 'one', {usePhoto: false})).photoUrl, '');
   assert.equal((await join('u2', 'two', {photoUrl: 'https://tracker.example/a.png'})).photoUrl, '');
@@ -73,6 +81,19 @@ test('a photo is Google’s or none', async () => {
 test('sign-ups stop at the limit, even at once', async () => {
   const outcomes = await Promise.all([1, 2, 3].map((n) => codeOf(join('u' + n, 'name' + n, {maximum: 2}))));
   assert.deepEqual(outcomes.sort(), ['accepted', 'accepted', 'signUpsFull']);
+});
+
+test('two names that look the same on a screen are one name', async () => {
+  await join('u1', 'Billy0');
+  for (const same of ['BiIly0', 'Bil1y0', 'BILLYO'])
+    assert.equal(await codeOf(join('u2', same)), 'usernameTaken', same);
+  await join('u2', 'Robin');
+  assert.equal(await codeOf(changeUsername(server, 'u2', {username: 'BiIlyo'})), 'usernameTaken');
+  assert.equal(
+    (await changeUsername(server, 'u1', {username: 'BillyO'})).username,
+    'BillyO',
+    'their own they may keep',
+  );
 });
 
 test('a name changes once a week and frees the old one', async () => {
