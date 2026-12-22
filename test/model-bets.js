@@ -311,6 +311,43 @@ for (const [expected, leg, facts] of [
 ])
   same(gradeLeg(leg, facts), expected, `${leg.label} ${JSON.stringify(facts)}`);
 
+// ---- baseball: a game cut short, and who started
+const strikeouts = (side, line, phase = 'pregame') => ({
+  ...{marketKind: 'playerProp', side, line, phase, label: `strikeouts ${side} ${line}`},
+  prop: {playerId: 'p1', playerName: 'Sam Carter', teamId: '1', stat: 'strikeouts'},
+});
+const inShort = (home, away, more = {}) => makeFacts('g1', home, away, {league: 'mlb', isShortened: true, ...more});
+const pitcher = (count, more = {}) => ({
+  players: {p1: {played: true, stats: {strikeouts: count}, isStarter: true, ...more}},
+});
+const lineOf = (marketKind, side, line = null) => ({marketKind, side, line, prop: null, label: marketKind + side});
+for (const [expected, leg, facts] of [
+  ['won', lineOf('moneyline', 'home'), inShort(5, 2)],
+  ['lost', lineOf('moneyline', 'away'), inShort(5, 2)],
+  ['void', lineOf('spread', 'home', -1.5), inShort(9, 0)],
+  ['void', lineOf('spread', 'away', 1.5), inShort(9, 0)],
+  ['won', lineOf('total', 'over', 6.5), inShort(5, 2)],
+  ['lost', lineOf('total', 'under', 6.5), inShort(5, 2)],
+  ['void', lineOf('total', 'over', 7), inShort(5, 2)],
+  ['void', lineOf('total', 'under', 7), inShort(5, 2)],
+  ['void', lineOf('total', 'over', 7.5), inShort(5, 2)],
+  ['void', lineOf('total', 'under', 7.5), inShort(5, 2)],
+  ['won', strikeouts('over', 5.5), inShort(5, 2, pitcher(6))],
+  ['won', strikeouts('yes', 6), inShort(5, 2, pitcher(6))],
+  ['lost', strikeouts('under', 5.5), inShort(5, 2, pitcher(6))],
+  ['void', strikeouts('under', 6.5), inShort(5, 2, pitcher(6, {isOut: false}))],
+  ['void', strikeouts('over', 6.5), inShort(5, 2, pitcher(6))],
+  ['won', strikeouts('under', 6.5), inShort(5, 2, pitcher(6, {isOut: true}))],
+  ['lost', strikeouts('over', 6.5), inShort(5, 2, pitcher(6, {isOut: true}))],
+  ['open', strikeouts('over', 6.5), inShort(5, 2)],
+  // nine innings: only who started matters, and only for a bet from before the start
+  ['won', strikeouts('under', 6.5), inShort(5, 2, {...pitcher(6), isShortened: undefined})],
+  ['void', strikeouts('over', 0.5), inShort(5, 2, {...pitcher(6, {isStarter: false}), isShortened: undefined})],
+  ['won', strikeouts('over', 0.5, 'live'), inShort(5, 2, {...pitcher(6, {isStarter: false}), isShortened: undefined})],
+  ['won', strikeouts('over', 0.5), inShort(5, 2, {...pitcher(6, {isStarter: undefined}), isShortened: undefined})],
+])
+  same(gradeLeg(leg, facts), expected, `${leg.label} ${JSON.stringify(facts)}`);
+
 // ---- settling and the ledger
 const settled = (bet, ...facts) => settleBet(bet, facts, NOW + 48 * HOUR);
 const parlay = mustBet(

@@ -25,6 +25,8 @@ export function gameNews(game: Game, hub: Pick<HubState, 'week'>, now: number): 
   if (hub.week && hub.week.status !== 'open' && game.state !== 'final')
     return `Betting is closed for week ${hub.week.number}.`;
   if (game.state === 'live') return game.clockLabel.length > WALL_CLOCK_LENGTH ? game.clockLabel : null;
+  if (game.isShortened)
+    return 'It ended before nine innings. Everything but the moneyline is void, unless it was already decided.';
   if (game.state !== 'scheduled') return null;
   if (now >= game.startsAt) return 'Starting now. Live lines open once the game is under way.';
   const HOURS_SHOWN = 12;

@@ -5,7 +5,7 @@ import {firstOver, lastUnder, scoringUnit, STAT_NAMES, statNoun} from './labels.
 import {gradeLeg, legMargin, propMargin} from './settlement.ts';
 import type {Bet, BetLeg, Game, LegResult} from './types.ts';
 
-type ScoredGame = Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore' | 'home' | 'away'>;
+type ScoredGame = Pick<Game, 'id' | 'league' | 'state' | 'homeScore' | 'awayScore' | 'home' | 'away' | 'isShortened'>;
 
 const RESULT_WORDS: Record<LegResult, string> = {
   open: 'Still to be settled',
@@ -30,7 +30,8 @@ function propReason(leg: BetLeg): string {
   const {side, line, prop, result} = leg;
   if (!prop) throw new Error('A player prop needs its player');
   const {playerName, stat} = prop;
-  if (result === 'void') return `${playerName} didn’t play`;
+  if (result === 'void')
+    return `${playerName} ${leg.league === 'mlb' && leg.phase !== 'live' ? 'wasn’t in the starting lineup' : 'didn’t play'}`;
   if (stat === 'homeRuns' && line === null)
     return result === 'won' ? `${playerName} hit a home run` : `${playerName} didn’t hit a home run`;
   if (stat === 'anytimeTouchdown' || line === null)
@@ -78,6 +79,8 @@ export function legReason(leg: BetLeg, game: ScoredGame | null): string {
   if (leg.result === 'open') return RESULT_WORDS.open;
   const isCalledOff = game?.state === 'canceled' || game?.state === 'postponed';
   if (leg.result === 'void' && isCalledOff) return `${leg.gameLabel} was ${game.state}`;
+  if (leg.result === 'void' && game?.isShortened && leg.marketKind !== 'moneyline')
+    return `${leg.gameLabel} ended before nine innings`;
   if (leg.marketKind === 'playerProp') return propReason(leg);
   if (leg.result === 'void')
     return leg.phase === 'live' ? 'Placed after the score, so it was called off' : RESULT_WORDS.void;

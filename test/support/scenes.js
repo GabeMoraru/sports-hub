@@ -323,6 +323,17 @@ export function showScene(name) {
       T.setStake(100);
       break;
     }
+    // a heavy favorite on a fresh week: the slip says how little of it counts
+    case 'slipFavorite': {
+      navigator.resetTo(home, {screen: 'slip'});
+      hub.myBets = hub.myBets.filter((bet) => bet.weekId !== hub.week.id);
+      pick(1);
+      const [chosen] = T.slip.picks;
+      const favorite = T.marketById(chosen.marketId).selections.find((one) => one.side === chosen.side);
+      chosen.seenPrice = favorite.price = -500;
+      T.setStake(100);
+      break;
+    }
     // a live line: its own smaller limit shows before it is hit
     case 'slipLive':
       navigator.resetTo(home, {screen: 'slip'});
@@ -847,6 +858,7 @@ const ALL_SCENES = [
   'slipHeld',
   'slipOffer',
   'slipLive',
+  'slipFavorite',
   'terms',
   'slipEmpty',
   'picks',

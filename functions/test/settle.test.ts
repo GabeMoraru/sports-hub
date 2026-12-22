@@ -192,6 +192,27 @@ test('a prop waits for the final box score; a player who sat out gives the stake
   assert.equal(await chipsOf('ann'), 1090);
 });
 
+test('a baseball game cut short voids what it left undecided, after an hour of saying so', async () => {
+  await setUp();
+  const spread = await placeBet(server, 'ann', slip('401'));
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 9, 0, {isShortened: true});
+  await findOverdueGames(server);
+  await watchFor(50);
+  assert.equal((await storedBet(spread.id)).status, 'open', 'the feed may still correct itself');
+  await watchFor(20);
+  assert.equal((await storedBet(spread.id)).status, 'void');
+  assert.equal((await read<Game>('games/401'))?.isShortened, true);
+  // a void is final, and settling again writes nothing
+  finish('401', 9, 0, {isShortened: undefined});
+  const entries = (await ledgerOf('ann')).length;
+  passTime(7 * HOUR);
+  await settleDueGames(server);
+  assert.equal((await storedBet(spread.id)).status, 'void');
+  assert.equal((await ledgerOf('ann')).length, entries);
+  assert.equal(await chipsOf('ann'), 1000);
+});
+
 test('nothing changes once the week is final', async () => {
   await setUp();
   const bet = await placeBet(server, 'ann', slip('401'));

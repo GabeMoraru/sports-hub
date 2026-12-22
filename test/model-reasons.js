@@ -71,6 +71,20 @@ assert.equal(
   legReason({...chiefs('void'), phase: 'live'}, game(24, 31)),
   'Placed after the score, so it was called off',
 );
+// baseball: cut short, or not in the lineup
+const short = game(2, 5, {isShortened: true});
+const inBaseball = (one) => ({...one, league: 'mlb'});
+for (const [one, words] of [
+  [graded(inBaseball(leg('spread', 'home', -1.5)), short), 'NE @ KC ended before nine innings'],
+  [graded(inBaseball(leg('total', 'under', 8.5)), short), 'NE @ KC ended before nine innings'],
+  [graded(inBaseball(leg('total', 'over', 6.5)), short), '7 runs, and you needed 7'],
+  [graded(inBaseball(leg('moneyline', 'home', null)), short), 'Chiefs won, 5-2'],
+  [inBaseball(prop('over', 1.5, 'hits', 'void')), 'NE @ KC ended before nine innings'],
+])
+  assert.equal(legReason(one, short), words);
+const benched = inBaseball(prop('over', 1.5, 'hits', 'void'));
+assert.equal(legReason(benched, game(2, 5)), 'Sam Carter wasn’t in the starting lineup');
+assert.equal(legReason({...benched, phase: 'live'}, game(2, 5)), 'Sam Carter didn’t play');
 // a score that contradicts the grade, or none at all, is never explained
 assert.equal(legReason(chiefs('lost'), game(24, 31)), 'Graded a loss');
 assert.equal(legReason(chiefs('won'), null), 'Graded a win');

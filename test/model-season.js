@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import * as season from '../src/model/season.ts';
 import * as crowning from '../src/model/crowning.ts';
+import {countingChips, countingChipsOf} from '../src/model/limits.ts';
+import {summarizeWeek} from '../src/model/settlement.ts';
+import {weekTable} from '../src/model/table.ts';
 import {usernameKey, usernameLook, usernameProblem} from '../src/model/username.ts';
 import {bettingClosesAt, createWeek, weekBoundsAt, weekStatusAt} from '../src/model/week.ts';
 
@@ -40,11 +43,11 @@ const statuses = [week.opensAt, week.bettingClosesAt, week.finalizesAt].map((at)
 same(statuses, ['open', 'bettingClosed', 'final']);
 
 // ---- all-play weeks
-const summary = (memberId, profit, settledBets = 5, settledChips = settledBets * 150) => ({
+const summary = (memberId, profit, settledBets = 5, countingChips = settledBets * 150) => ({
   memberId,
   profit,
   settledBets,
-  settledChips,
+  countingChips,
 });
 const recordsOf = (results) => Object.fromEntries(results.map((r) => [r.memberId, [r.wins, r.losses, r.ties]]));
 same(recordsOf(playWeek('w1', [summary('a', 300), summary('b', -50), summary('c', -50), summary('d', -1000)])), {
@@ -74,16 +77,58 @@ same(recordsOf(mixed), {
 const thin = playWeek('w1', [
   summary('a', -300),
   summary('b', -400),
-  summary('c', -10, 5, 749),
-  summary('d', -20, 5, 750),
+  summary('c', -10, 5, 599),
+  summary('d', -20, 5, 600),
 ]);
 same(
   thin.map(({isCounted}) => isCounted),
   [true, true, false, true],
-  'five bets count only with 750 chips on them',
+  'five bets count only with 600 chips that count',
 );
 same(recordsOf(thin).d, [2, 0, 0], 'a week short of chips is nobody’s opponent');
 same(recordsOf(playWeek('w1', [summary('a', -5), summary('b', 0, 0)])), {a: [1, 0, 0], b: [0, 1, 0]}, 'alone');
+
+// ---- the chips a week needs: a stake, or what it would win if that is less
+const priced = (stake, ...prices) => ({stake, legs: prices.map((price) => ({price}))});
+for (const [bet, chips, what] of [
+  [priced(100, -500), 20],
+  [priced(100, -110), 90, '90.9 is 90, as it would pay'],
+  [priced(100, 100), 100],
+  [priced(100, 150), 100, 'never more than the stake'],
+  [priced(100, -101), 99],
+  [priced(25, -5000), 0, 'less than a chip is none'],
+  [priced(100, -110, -110), 100, 'a parlay is one bet at its combined price'],
+  [priced(100, -500, -500), 44, 'also a short one'],
+  [{...priced(100, -500), boostPercent: 30}, 20, 'a boost adds nothing'],
+])
+  same(countingChips(bet), chips, what);
+// each bet is rounded on its own: 5 x 119.99 is not 600
+same(
+  [countingChipsOf(Array(5).fill(priced(131, -110))), countingChipsOf(Array(5).fill(priced(132, -110)))],
+  [595, 600],
+);
+/** the same bets through the server's total and the closed week's table */
+const isCounted = (bets) => {
+  const own = bets.map((bet, id) => ({...bet, id: String(id), memberId: 'a', weekId: 'w'}));
+  const summary = summarizeWeek('a', 'w', own, []);
+  const [row] = weekTable({weekId: 'w', memberIds: ['a'], bets: own, bankrolls: {a: 1000}, isClosed: true});
+  same(row.canCount, season.isCountedWeek(summary), 'the table and the server agree');
+  return [season.isCountedWeek(summary), summary.settledBets, summary.countingChips];
+};
+const ended = (status, bets, more = {}) => bets.map((bet) => ({...bet, status, isPractice: false, ...more}));
+const favorites = Array(5).fill(priced(200, -5000));
+same(isCounted(ended('won', favorites)), [false, 5, 20], 'five safe favorites with the whole bankroll');
+same(isCounted(ended('won', Array(5).fill(priced(250, -500)))), [false, 5, 250], 'at the most a game takes');
+const ordinary = [priced(150, -110), priced(200, -110), priced(100, 140), priced(200, -120), priced(75, -110, 130)];
+for (const status of ['won', 'lost', 'push']) same(isCounted(ended(status, ordinary)), [true, 5, 658], status);
+same(
+  isCounted([...ended('won', ordinary.slice(1)), ...ended('void', ordinary.slice(0, 1))]),
+  [false, 4, 522],
+  'a void',
+);
+same(isCounted(ended('won', ordinary, {isPractice: true}))[2], 0, 'practice');
+const oneLongshot = [priced(25, 2000), ...Array(4).fill(priced(243, -5000))];
+same(isCounted(ended('won', oneLongshot)), [false, 5, 41], 'a longshot does not carry favorites');
 
 // ---- standings
 const ranks = (ids, results) => rankStandings(ids, results).map((row) => row.memberId);

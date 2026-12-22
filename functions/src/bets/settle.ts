@@ -24,8 +24,8 @@ const NEXT_LOOKS = [10 * MINUTE, HOUR, 6 * HOUR, 12 * HOUR];
 export const AUDIT_AFTER = 5 * MINUTE;
 /** a game this long after its start should have been graded */
 export const OVERDUE_AFTER = 5 * HOUR;
-/** A void is final and feeds make mistakes: a game counts as called off only after an hour of saying so without a break,
-    looked at this often. After a longer gap between two looks the hour starts again. */
+/** A void is final and feeds make mistakes: a game counts as called off, or as cut short, only after an hour of saying so
+    without a break, looked at this often. After a longer gap between two looks the hour starts again. */
 const CALLED_OFF_FOR = HOUR;
 const CALLED_OFF_LOOK = 10 * MINUTE;
 const CALLED_OFF_GAP = 20 * MINUTE;
@@ -78,7 +78,13 @@ export async function readFacts(
   // a prop waits for the final box score, which can come minutes after the final score
   return {game, facts, isWaitingForBoxScore: game.state === 'final' && playerIds.length > 0 && !boxScore};
 }
-const pickScore = ({league, state, homeScore, awayScore}: Game) => ({league, state, homeScore, awayScore});
+const pickScore = ({league, state, homeScore, awayScore, isShortened}: Game) => ({
+  league,
+  state,
+  homeScore,
+  awayScore,
+  ...(isShortened ? {isShortened} : {}),
+});
 
 /** the bets' weeks whose results can still change */
 async function readOpenWeeks(server: Server, gameBets: readonly StoredBet[]): Promise<StoredWeek[]> {
@@ -99,7 +105,7 @@ async function nextLook(server: Server, checks: number, gameBets: readonly Store
 }
 
 function calledOffNow({calledOff}: Settlement, game: Game, now: number): Settlement['calledOff'] {
-  if (!isCalledOff(game)) return null;
+  if (!isCalledOff(game) && !game.isShortened) return null;
   const isUnbroken = calledOff?.state === game.state && now - calledOff.seenAt <= CALLED_OFF_GAP;
   return {state: game.state, since: isUnbroken ? calledOff.since : now, seenAt: now};
 }

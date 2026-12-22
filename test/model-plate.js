@@ -14,7 +14,7 @@ const summary = (memberId, profit, settledBets = 5) => ({
   memberId,
   profit,
   settledBets,
-  settledChips: settledBets * 150,
+  countingChips: settledBets * 150,
 });
 /** everyone's week: profits by name; null: missed */
 const week = (number, profits) =>

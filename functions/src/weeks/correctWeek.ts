@@ -110,7 +110,7 @@ export async function correctWeek(server: Server, weekId: string): Promise<Corre
   const summaryOf = (result: WeekResult) =>
     isHere.has(result.memberId)
       ? summarizeWeek(result.memberId, weekId, bets, ledger)
-      : {...result, settledChips: result.isCounted ? CHIPS_FOR_A_COUNTED_WEEK : 0};
+      : {...result, countingChips: result.isCounted ? CHIPS_FOR_A_COUNTED_WEEK : 0};
   const results = playWeek(weekId, week.results.map(summaryOf));
   const corrected = weeks.map((one) => (one === week ? {...week, results} : one));
   const {seasons, news, newsWeeks, asItEnded} = replay(corrected, week.seasonId, weekId, server.now());

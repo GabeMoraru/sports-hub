@@ -2,7 +2,7 @@
 import {plateStandings, type PlateRow} from '../../model/plate.ts';
 import {playRound, playWeek} from '../../model/season.ts';
 import type {PlayoffMatch, WeekResult} from '../../model/types.ts';
-import {WEEKLY_BANKROLL} from '../../model/limits.ts';
+import {countingChipsOf, WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {idOf, ME} from './people.ts';
 import type {SampleState} from './state.ts';
 
@@ -34,7 +34,7 @@ export function playoffWeek(state: SampleState, round: number, profits: readonly
     // one of them has stopped playing
     state.standings.map(({memberId}, index) => {
       const settledBets = index === 18 ? 0 : 6;
-      return {memberId, profit: settledBets && profitAt(memberId, index), settledBets, settledChips: settledBets * 150};
+      return {memberId, profit: settledBets && profitAt(memberId, index), settledBets, countingChips: settledBets * 150};
     }),
   );
 }
@@ -58,15 +58,15 @@ export function lastWeek(state: SampleState, profitOf: (memberId: string) => num
     'sample-w10',
     state.standings.map(({memberId}) => {
       const own = bets.filter((bet) => bet.memberId === memberId);
-      const settledChips = own.reduce((sum, {stake}) => sum + stake, 0);
+      const countingChips = countingChipsOf(own);
       const summary = {
         memberId,
         profit: Math.max(-WEEKLY_BANKROLL, profitOf(memberId)),
         settledBets: own.length,
-        settledChips,
+        countingChips,
       };
       if (memberId !== ME || !myPlate) return summary;
-      return {...summary, profit: MY_WEEKS[myPlate][2], settledBets: Math.max(6, own.length), settledChips: 900};
+      return {...summary, profit: MY_WEEKS[myPlate][2], settledBets: Math.max(6, own.length), countingChips: 900};
     }),
   );
 }

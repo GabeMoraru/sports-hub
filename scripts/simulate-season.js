@@ -3,7 +3,7 @@
 // Every bet goes through decideBet, settleBet and the ledger. What is assumed, not measured: how members bet (createMember)
 // and how often a line is wrong (createSchedule). The rest follows from the rules.
 import {decideBet} from '../src/model/betting.ts';
-import {CHIPS_FOR_A_COUNTED_WEEK} from '../src/model/limits.ts';
+import {CHIPS_FOR_A_COUNTED_WEEK, countingChipsOf, GAME_LIMIT} from '../src/model/limits.ts';
 import {createBracket, championOf, playRound, playWeek, rankStandings, REGULAR_WEEKS} from '../src/model/season.ts';
 import {bankrollOf, ledgerFor, settleBet, summarizeWeek, weeklyBankrollEntry} from '../src/model/settlement.ts';
 import {createRandom, makeFacts, makeGame, makeMarket, makeSlip, NOW, WEEK} from '../test/support/model.js';
@@ -67,7 +67,7 @@ const createMember = (index) => ({
   allInShare: next() * 0.15,
   missedShare: next() * 0.12,
 });
-/** bets the least a week needs, `stake` each time, and hopes the others lose */
+/** bets the least a week needs, `stake` each time (five bets, or more until it counts), and hopes the others lose */
 const createSitter = (id, stake, onFavorites) => ({
   id,
   onFavorites,
@@ -82,15 +82,14 @@ const createSitter = (id, stake, onFavorites) => ({
 
 function playMemberWeek(member, schedule) {
   const memberId = member.id;
-  if (chance(member.missedShare)) return {memberId, profit: 0, settledBets: 0, settledChips: 0};
+  if (chance(member.missedShare)) return {memberId, profit: 0, settledBets: 0, countingChips: 0};
   const ledger = [weeklyBankrollEntry(memberId, WEEK.id, NOW)];
   const bets = [];
   let bankroll = bankrollOf(ledger, memberId, WEEK.id);
   const isAllInWeek = chance(member.allInShare);
   let boosts = member.isSitter ? 0 : 3;
   // everyone bets until their week counts. More tries than bets: some are refused (the same game again, a limit).
-  const wantsMore = () =>
-    bets.length < member.bets || bets.reduce((sum, {stake}) => sum + stake, 0) < CHIPS_FOR_A_COUNTED_WEEK;
+  const wantsMore = () => bets.length < member.bets || countingChipsOf(bets) < CHIPS_FOR_A_COUNTED_WEEK;
   for (let tries = member.bets * 2 + 20; tries > 0 && wantsMore() && bankroll >= 25; tries--) {
     const legCount = chance(member.parlayShare) ? whole(2, 4) : 1;
     const picks = Array.from({length: legCount}, () => {
@@ -180,10 +179,11 @@ console.log(
 
 // is doing next to nothing a winning plan?
 const sitterSeasons = Math.ceil(seasons / 5);
-const LEAST_STAKE = CHIPS_FOR_A_COUNTED_WEEK / 5;
+/** the smallest stake that makes a week count in five bets at -110; favorites need all a game takes, and more bets */
+const LEAST_STAKE = Math.ceil((CHIPS_FOR_A_COUNTED_WEEK / 5) * 1.1);
 for (const [stake, onFavorites] of [
   [LEAST_STAKE, false],
-  [LEAST_STAKE, true],
+  [GAME_LIMIT, true],
   [200, false],
 ]) {
   let titles = 0;
@@ -197,7 +197,7 @@ for (const [stake, onFavorites] of [
   }
   const share = `${percent(titles, sitterSeasons)} titles, ${percent(topThrees, sitterSeasons)} top 3`;
   console.log(
-    `One member betting only five times ${stake}${onFavorites ? ' on heavy favorites' : ''} a week: ${share} (${sitterSeasons} seasons)`,
+    `One member betting ${stake} at a time${onFavorites ? ' on heavy favorites' : ''}, no more than a week needs: ${share} (${sitterSeasons} seasons)`,
   );
 }
 console.log(`Took ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);

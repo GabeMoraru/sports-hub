@@ -1,5 +1,5 @@
 /* The house limits (docs/architecture.md), and how much of each a member has used this week. */
-import {BOOST_PERCENT} from './odds.ts';
+import {BOOST_PERCENT, profitOf} from './odds.ts';
 import type {Bet, BetLeg, BetStatus, PropStat} from './types.ts';
 
 export const WEEKLY_BANKROLL = 1000;
@@ -13,11 +13,29 @@ export const MAX_LEGS = 6;
 /** settled bets that make a week count */
 export const BETS_FOR_A_COUNTED_WEEK = 5;
 /**
- * and the chips on them, added up. Without it, betting next to nothing beats everyone who loses normally and wins half
- * again its share of titles; at 750 it wins its fair share (scripts/simulate-season.js).
+ * and their `countingChips`, added up. Without them, betting next to nothing beats everyone who loses normally; counting
+ * whole stakes, five bets on huge favorites risk next to nothing and win too often (scripts/simulate-season.js).
  */
-export const CHIPS_FOR_A_COUNTED_WEEK = 750;
+export const CHIPS_FOR_A_COUNTED_WEEK = 600;
 export {BOOST_PERCENT};
+
+/**
+ * What a bet adds to the chips a week needs: its stake, or what it would win if that is less. 100 chips at -500 add 20,
+ * at -110 90, at +150 100. Known when the bet is placed and the same however it ends: a parlay goes by the price it was
+ * taken at, and a boost adds nothing. Each bet rounds down to a whole chip, as payouts do, so a week's sum is whole and
+ * a counter shows exactly what the rule compares.
+ */
+export function countingChips({stake, legs}: {stake: number; legs: readonly Pick<BetLeg, 'price'>[]}): number {
+  return Math.min(
+    stake,
+    profitOf(
+      stake,
+      legs.map((leg) => leg.price),
+    ),
+  );
+}
+export const countingChipsOf = (bets: readonly Parameters<typeof countingChips>[0][]): number =>
+  bets.reduce((sum, bet) => sum + countingChips(bet), 0);
 
 /** a bet that never stood (or was called off) uses up nothing: not a limit, a boost, or the All In */
 export function isStanding(bet: Pick<Bet, 'status'>): boolean {
