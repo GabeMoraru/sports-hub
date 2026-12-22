@@ -647,6 +647,7 @@ export function showScene(name) {
       const place = {betsOfferOver: 'bets', betsResultsSeen: 'result', standingsWeekOver: 'standings'}[name];
       const {tab, text} = T.ARRIVALS[place].passed;
       navigator.resetTo(home, {screen: tab});
+      if (place === 'bets') hub.myBets = hub.myBets.filter((bet) => bet.status !== 'pending');
       // once the screen is there: leaving the last one takes its line away
       requestAnimationFrame(() => (T.notifications.note = {tab, text}));
       break;

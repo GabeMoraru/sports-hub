@@ -41,7 +41,7 @@
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
    championshipLost | seasonOver | seasonOverLost | fourMembers | fiftyMembers | mondayNight | mondayNightTwo |
-   mondayNightFifty | mondayNightPlayoffs. `&push=` on | decline | blocked | notYet | notOnHomeScreen | tooOld |
+   mondayNightFifty | mondayNightPlayoffs. `&push=` decline | blocked | notYet | notOnHomeScreen | tooOld |
    unsupported: notifications on such a phone (sample/samplePush.ts). `&seed=7` changes the dice. Hold it still with pace.scale. */
 import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
 import {usernameKey} from '../model/username.ts';

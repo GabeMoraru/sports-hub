@@ -115,7 +115,10 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
     });
     if (hadSaves) await page.reload();
   }
-  await page.waitForFunction(() => window.T);
+  // the sample's notifications start last, and would write over a scene shown before that
+  await page.waitForFunction(
+    () => window.T && (!T.hub?.isSample || (T.notifications.support && T.notifications.publicKey !== undefined)),
+  );
   await page.waitForTimeout(settleMs);
 }
 
