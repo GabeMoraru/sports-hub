@@ -14,8 +14,8 @@ export interface GameFacts extends Pick<Game, 'id' | 'league' | 'state' | 'homeS
   /** the final box score, by ESPN athlete id; null until it is in */
   players: Record<string, PlayerLine> | null;
   /**
-   * Football only, whose box score leaves out anyone without a statistic: who did not play, from the event roster. Null
-   * until read; then a player in neither list played and did nothing.
+   * Football only, whose box score leaves out anyone without a statistic: who of the players asked about did not play,
+   * from the event rosters. Null until read; then a player in neither list played and did nothing.
    */
   didNotPlay?: readonly string[] | null;
 }
