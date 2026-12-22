@@ -1,0 +1,23 @@
+# Keeps node_modules and Playwright's Chromium cached on main: PR runs can read only main's caches (and their own).
+# Runs on every push to main, and after each auto-merge (auto-merge.yml calls it). A no-op while both caches are current.
+# Publishes nothing: `npm run deploy:server` puts the site on Firebase Hosting (BACKEND.md).
+name: Warm caches
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  caches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # Playwright's installer comes from node_modules
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
+        with:
+          lookup-only: 'true'
