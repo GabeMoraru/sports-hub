@@ -15,6 +15,9 @@ import {PLAYERS, SITUATIONS, SLATE} from './slate.ts';
 import type {GameRow, TeamRow} from './slate.ts';
 
 export const MINUTE = 60_000;
+const HALF_HOUR = 30 * MINUTE;
+/** a start time as real games have them: never 6:52. Down, so a game being played has been on long enough for its clock. */
+export const onTheHalfHour = (at: number) => Math.floor(at / HALF_HOUR) * HALF_HOUR;
 /** the prices a two-way line moves between */
 export const LADDER = [-135, -130, -125, -120, -115, -112, -110, -108, -105, 100] as const;
 
@@ -76,7 +79,7 @@ export function buildWorld(now: number, random: Random): SampleWorld {
     games.set(id, {
       id,
       league: row.league,
-      startsAt: now + row.startsInMinutes * MINUTE,
+      startsAt: onTheHalfHour(now + row.startsInMinutes * MINUTE),
       state: row.state,
       home: team(row.league, row.home),
       away: team(row.league, row.away),

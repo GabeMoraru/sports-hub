@@ -3,6 +3,7 @@
 import {payoutOf} from '../../model/odds.ts';
 import type {Bet, BetLeg, League, MarketKind, SelectionSide} from '../../model/types.ts';
 import {betIdOf, ME} from './people.ts';
+import {MINUTE, onTheHalfHour} from './world.ts';
 
 const DAY = 86_400_000;
 
@@ -56,7 +57,7 @@ export const earlierBets = (now: number, currentWeek: number): Bet[] =>
       const gameId = `past-${index}-${place}`;
       const marketId = `${gameId}:${marketKind}`;
       const shared = {gameId, league, marketId, marketKind, phase: 'pregame' as const, side, line, price, prop: null};
-      return {...shared, label, gameLabel, gameStartsAt: at, result: status};
+      return {...shared, label, gameLabel, gameStartsAt: onTheHalfHour(at + 60 * MINUTE), result: status};
     });
     const prices = legs.map((leg) => leg.price);
     return {

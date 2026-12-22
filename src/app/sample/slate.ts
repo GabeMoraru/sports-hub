@@ -1,5 +1,6 @@
 /* The sample slate: which games are on, and how each stands when the app opens. Teams are real; players are made
-   up, so no real person gets invented numbers. Times are minutes from launch. */
+   up, so no real person gets invented numbers. Times are minutes from launch;
+   world.ts puts them on the half hour. */
 import type {GameSituation, GameState, League} from '../../model/types.ts';
 
 /** abbreviation, name, color, alternate color */
