@@ -1,8 +1,8 @@
 # The server: set-up, cost and care
 
 Sports Hub's server is Firebase (project `sports-hub-club`, Blaze plan): Google sign-in, Firestore, the Realtime
-Database, Cloud Functions (`functions/`) and Hosting. What each part stores and answers: docs/architecture.md. Until
-`firebase.apiKey` in `app.config.ts` is filled in, the app runs on sample data with no sign-in.
+Database, Cloud Functions (`functions/`) and Hosting. What each part stores and answers: docs/architecture.md. The
+sign-in settings are in `app.config.ts` (`firebase`); with an empty `apiKey` the app runs on sample data with no sign-in.
 
 ## Set-up, once (the owner, about 15 minutes, most of it waiting)
 
@@ -24,11 +24,9 @@ Database, Cloud Functions (`functions/`) and Hosting. What each part stores and 
    [Credentials](https://console.cloud.google.com/apis/credentials?project=sports-hub-club), click **Web client (auto
    created by Google Service)**, and under **Authorized redirect URIs** add
    `https://sports-hub-club.web.app/__/auth/handler`. **Save**. It can take a few minutes to work.
-4. **Send Claude the `firebase: {…}` lines** the script printed, to put in `app.config.ts`. They are not secret:
-   `firestore.rules` and `database.rules.json` decide who sees what.
-5. Open <https://sports-hub-club.web.app> on the iPhone, add it to the Home Screen, sign in and pick a username.
+4. Open <https://sports-hub-club.web.app> on the iPhone, add it to the Home Screen, sign in and pick a username.
 
-6. Send friends that same address, or tap **Invite a friend** in Settings. They add it to the Home Screen first and sign in
+5. Send friends that same address, or tap **Invite a friend** in Settings. They add it to the Home Screen first and sign in
    there: iOS keeps the Home Screen app's sign-in apart from Safari's, so whoever signs in in Safari signs in once more.
 
 The script (`scripts/deploy-server.js`) turns on the Google services, makes both databases and the web app, asks for the

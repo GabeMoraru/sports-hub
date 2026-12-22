@@ -19,6 +19,7 @@ import appConfig from '../app.config.ts';
 import {appShellPlugin, preloadBackendPlugin} from '../scripts/app-shell.js';
 import {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
+import {buildWithoutFirebase} from './support/publishedBuild.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // two deploys: the same app, its scripts under new names (as any code change gives them)
@@ -26,15 +27,10 @@ const currentDir = mkdtempSync(join(tmpdir(), 'app-dist-')),
   nextDir = mkdtempSync(join(tmpdir(), 'app-dist-next-'));
 const nextNames = 'assets/[name]-next-[hash].js';
 await Promise.all([
-  build({root, logLevel: 'error', build: {outDir: currentDir, emptyOutDir: true}}),
-  build({
-    root,
-    logLevel: 'error',
-    build: {
-      outDir: nextDir,
-      emptyOutDir: true,
-      rolldownOptions: {output: {entryFileNames: nextNames, chunkFileNames: nextNames}},
-    },
+  buildWithoutFirebase({outDir: currentDir}),
+  buildWithoutFirebase({
+    outDir: nextDir,
+    rolldownOptions: {output: {entryFileNames: nextNames, chunkFileNames: nextNames}},
   }),
 ]);
 /** every file the worker must precache: what sw-config.js lists, read back from the build */

@@ -8,8 +8,6 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {build} from 'vite';
 import appConfig from '../app.config.ts';
 import {
   newsMessage,
@@ -20,10 +18,10 @@ import {
 } from '../functions/src/push/messages.ts';
 import {launch, newPhonePage} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
+import {buildWithoutFirebase} from './support/publishedBuild.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'app-push-'));
-await build({root, logLevel: 'error', build: {outDir: dir, emptyOutDir: true}});
+await buildWithoutFirebase({outDir: dir});
 const BASE = `/${appConfig.slug}/`;
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png'};
 const server = createServer((request, response) => {
