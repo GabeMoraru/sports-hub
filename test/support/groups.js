@@ -29,6 +29,7 @@ export const GROUPS = [
     'test/feeds.js',
     'test/feeds-sgo.js',
     'test/conventions.js',
+    'test/push-key.js',
   ],
   ['test/docs.js', 'test/history.js', 'test/stretch.js'],
   [

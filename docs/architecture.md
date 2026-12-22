@@ -58,6 +58,9 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy, the recap) and how each finished season ended | members                                   |
 | `feed/{itemId}`                       | `FeedItem`                                                                                                                    | members; reactions go through the server  |
 
+`config/push` `{publicKey}` is read by members and written by the server from its own key; `pushDevices/{memberId}/devices/{deviceId}`
+(where a member's notifications go) and `pushQueue/{memberId}` (what they have not been told yet) are read by nobody.
+
 The server keeps notes of its own that nobody can read: `server/{note}` (the SportsGameOdds budget, the member count, the spending limit, when each
 game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
 Google account became, or that the owner keeps it out, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
@@ -104,6 +107,9 @@ flood fills one small instance. Each returns a value or throws a code the interf
 | `openGame`         | `gameId`                                                                                                                                | nothing; refreshes that game's props when they are over 10 minutes old |
 | `react`            | `feedItemId`, `reaction` or null                                                                                                        | nothing                                                                |
 | `shareBet`         | `betId`                                                                                                                                 | nothing                                                                |
+| `savePushDevice`   | a `PushDevice`                                                                                                                          | nothing; sent at every launch, and free of writes when nothing changed |
+| `removePushDevice` | `deviceId`                                                                                                                              | nothing                                                                |
+| `sendTestPush`     | `deviceId`                                                                                                                              | nothing; "Notifications are on", to that device only                   |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
@@ -139,6 +145,31 @@ or a refusal.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet
    reflected is `void` ("placed after the score"). Sportsbooks call this past posting. When the server was not yet following
    the game, a line that still stood as it did at the tap counts as not having moved since.
+
+## Notifications
+
+What travels is agreed in `src/model/push.ts`; the server's half is `functions/src/push/`. Standard Web Push, straight to
+the browser's own push service (Apple's, Google's, Mozilla's or Microsoft's, and no other address), encrypted for the one
+device. The payload is written twice in one message: for the service worker, and as Declarative Web Push, which an iPhone from
+iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`.
+
+| Kind           | When                                                                                             | Says                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `oddsChanged`  | a held live bet came back at other odds; at once, at any hour, for as long as the offer stands   | the pick, and the seconds left to accept or decline. Not to someone with a live board on screen (`watching/`) |
+| `results`      | the last game in play or starting within two hours, of all a member's bets, is graded            | how many bets settled and are not watched yet                                                                 |
+| `betsRevealed` | betting closes for a week with bets                                                              | that everyone's bets are visible                                                                              |
+| `playoffs`     | a week goes final that seeds the bracket or decides a round; the season is won (to every member) | whom I play, or only that the bracket is set; that there is a champion, never who                             |
+
+- **Nothing gives a result away.** A win, a loss, a push and going broke are told with the same bytes in the same minute. A parlay
+  that is lost early waits for its last game, as one still alive does. While a member has results to watch, everyone who could
+  have gone through hears only that the bracket is set. `badge` is there only when the phone's synced list of watched results is.
+- **Quiet from 23:00 to 9:00** on the device's own clock, except for changed odds. What waited comes as one message at 9:00. Three
+  a day at most. A phone that is off is not told after 23:00: the push service drops it.
+- **Nobody is called back.** Practice bets, which follow going broke, make no notification, and no text invites a bet.
+- **Once.** What a device has been told is stored before it is sent, so a run that repeats or overlaps says nothing twice; one cut
+  off in between says it never. A failed send is tried once more, a dead device (404, 410) is deleted.
+- **Beside the work, never in its way.** Results and news are queued in the transaction or batch they belong to, and sent by
+  `runSeason` last of all. The poller goes on while changed odds are sent. Without the key the server writes and sends nothing.
 
 ## Before betting closes
 
