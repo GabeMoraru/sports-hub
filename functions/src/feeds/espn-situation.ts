@@ -76,8 +76,9 @@ function baseball(raw: Raw): BaseballSituation | null {
   };
 }
 
-/** The core API's own answer for a game (the scoreboard has none of this). A side's `bonusState` is "DOUBLE" while it
-    shoots at every foul, once the other side has no `foulsToGive` left. */
+/** The core API's own answer for a game (the scoreboard has none of this). A side is in the bonus once the other has no
+    `foulsToGive` left in the quarter, or its own `bonusState` says so ("DOUBLE"). In live games
+    the two agreed; four fouls are not always all of them, so the count alone would not do. */
 export function parseBasketballSituation(json: unknown): BasketballSituation | null {
   if (!isRecord(json)) return null;
   const foulsOf = (value: unknown) => {
@@ -94,7 +95,7 @@ export function parseBasketballSituation(json: unknown): BasketballSituation | n
   // what an untouched record looks like: nothing to give, though nobody has fouled
   if ([home, away].some(({fouls, isUsedUp}) => isUsedUp && !fouls)) return null;
   const isIn = (side: typeof home, other: typeof home) =>
-    typeof side.state === 'string' && side.state ? side.state !== 'NONE' : other.isUsedUp;
+    other.isUsedUp || (typeof side.state === 'string' && side.state !== '' && side.state !== 'NONE');
   return {
     kind: 'basketball',
     homeFouls: home.fouls,
