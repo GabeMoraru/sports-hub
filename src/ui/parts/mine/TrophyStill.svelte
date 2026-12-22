@@ -20,9 +20,9 @@
   } = $props();
   onMount(() => onshown());
   const layout = $derived(layoutCase(width, counts));
-  const print = (piece: TrophyPiece) => (canvas: HTMLCanvasElement) => {
+  const print = (piece: TrophyPiece, place: Place) => (canvas: HTMLCanvasElement) => {
     void loadTrophyFonts().then(() => {
-      const {ink} = drawTrophy(piece);
+      const {ink} = drawTrophy(piece, Math.round(Math.max(place.width, HELD.width) * Math.min(2, devicePixelRatio)));
       [canvas.width, canvas.height] = [ink.width, ink.height];
       canvas.getContext('2d')?.drawImage(ink, 0, 0);
     });
@@ -36,7 +36,7 @@
   {const place = $derived(piece.place === null ? layout.ticket : layout.places[piece.place])}
   {const outline = $derived(OUTLINES[piece.shape])}
   <canvas
-    {@attach print(piece)}
+    {@attach print(piece, place)}
     class={[heldId === piece.id && 'held', heldId && heldId !== piece.id && 'dimmed']}
     style:transform={heldId === piece.id ? heldUp(place) : null}
     style:left="{place.x - place.width / 2}px"

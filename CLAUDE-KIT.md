@@ -109,7 +109,8 @@ A scene is one file in `src/ui/scenes/` whose default export is a `SceneFactory`
 on `context.canvas`, draws in `frame()` (return true to keep animating, false to sleep until `invalidate()`), follows
 `pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
 the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
-motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`);
+motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`),
+which draws again when iOS has taken the GPU's memory back;
 `src/ui/scenes/` holds the app's own. Colors come from theme tokens (`cssColor`). Tests run WebGL in
 software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
 
