@@ -58,7 +58,9 @@ the column like a phone.
   `push`/`pop` are View Transitions (slide in, slide back; reduced motion: a 150 ms cross fade); a state change that
   belongs to the move goes in their `alongside` callback so it lands in the new screen. `Screen.svelte`: a scrolling
   screen with `largeTitle` that moves into the bar, `onback` (also a swipe from the left edge: Home Screen apps have no
-  browser back), or `immersive` for full-bleed 3D.
+  browser back), or `immersive` for full-bleed 3D. The focus moves along (`screenFocus.ts`): to the new screen's h1
+  (every `Screen` has one: `title`, unseen without `largeTitle`), and back to the control that opened a closed one; a
+  change that is neither push nor pop goes through `swapScreen`.
 - Sheets: `openSheet(title, Component, props)` (`sheets.svelte.ts`), or a loader `() => import(...)` for a heavy sheet.
   A sheet component gets `close` (`SheetProps`). They stack; close by button, dim, Escape or a flick down. An open sheet
   holds the focus (its title, or a field that focuses itself), the page behind is inert, and closing gives focus back.

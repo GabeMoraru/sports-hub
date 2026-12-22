@@ -116,6 +116,10 @@ canvas {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
+/* it takes the focus when its screen opens (screenFocus.ts): a place to read from, nothing to press */
+h1:focus-visible {
+  outline: none;
+}
 .srOnly {
   position: absolute;
   width: 1px;

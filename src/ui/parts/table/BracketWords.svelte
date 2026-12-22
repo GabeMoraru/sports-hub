@@ -49,7 +49,7 @@
 </script>
 
 <div class="words">
-  <h1>{title}</h1>
+  <h2>{title}</h2>
   <p>
     {#if isProjected}
       If the season ended today.
@@ -70,7 +70,7 @@
   .words {
     padding: var(--space-2) var(--space-1) var(--space-5);
   }
-  h1 {
+  h2 {
     font: var(--font-title);
     font-stretch: var(--width-figure);
     overflow-wrap: anywhere;

@@ -178,7 +178,14 @@
           {#if heldTicket}
             <button class="button" id="declineOffer" onclick={() => void answerOffer(false)}>No thanks</button>
           {/if}
-          <button class="button primary" id="placeBet" disabled={!action.run} onclick={() => action.run?.()}>
+          <!-- only said to be disabled while the bet is sent: a disabled button would lose the focus -->
+          <button
+            class="button primary"
+            id="placeBet"
+            disabled={!action.run && view.phase !== 'placing'}
+            aria-disabled={view.phase === 'placing' || undefined}
+            onclick={() => action.run?.()}
+          >
             <span {@attach reprint(`${action.label} ${hasBoost}`)}>{action.label}</span>
           </button>
         </div>
