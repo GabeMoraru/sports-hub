@@ -1,6 +1,6 @@
 <!-- The counter you push chips across: a slider for the stake, drawn in 3D (scenes/counter.ts), or as flat stacks where
      there is no WebGL. Push up for more, pull back for less; pushed to the end it is every chip. `onstake` gets the new
-     stake; the exact number is written on the ticket. It fills its parent. -->
+     stake; the exact number is written on the ticket. It fills what its parent, a column, has left. -->
 <script lang="ts">
   import {fade} from 'svelte/transition';
   import {REDUCED_FADE_MS} from '../../kit/motion.ts';
@@ -103,14 +103,15 @@
     {/snippet}
   </Stage>
   {#if lineAt !== null && !stake && !isLocked}
-    <span class="hint" style:top="{lineAt * 100}%" transition:fade={{duration: REDUCED_FADE_MS}}>Push to bet</span>
+    <span class="hint" style:top="{lineAt * 55}%" transition:fade={{duration: REDUCED_FADE_MS}}>Push to bet</span>
   {/if}
 </div>
 
 <style>
   .lane {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    flex: 1;
+    min-height: 0;
     touch-action: none;
     cursor: grab;
   }
@@ -125,9 +126,10 @@
   }
   .hint {
     position: absolute;
-    left: var(--page-gutter);
-    translate: 0 calc(-100% - 5px);
-    font: var(--font-caption);
+    inset-inline: 0;
+    translate: 0 -50%;
+    font: var(--font-callout);
+    text-align: center;
     color: var(--color-text-muted);
     pointer-events: none;
   }

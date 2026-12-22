@@ -43,10 +43,11 @@ const STACK_GAP = CHIP_RADIUS * 2 + 0.18;
 const RACK_Z = 1.75;
 const BET_Z = -1.55;
 const LINE_Z = 0.1;
-const HALF_DEPTH = 2.75;
 const CAMERA_TILT = 0.92;
 const FIELD_OF_VIEW = 24;
 const SPRING = {stiffness: 210, damping: 23};
+/** clear space round the chips at rest */
+const MARGIN_PX = 10;
 /** each chip up a stack follows a little later, so a stack leans into the push */
 const LAG_PER_CHIP = 0.018;
 const HOP = 0.85;
@@ -123,8 +124,8 @@ export const counterScene =
             order,
             travel: 0,
             speed: 0,
-            // the same small disorder every time: a stack straightened by hand
-            turn: (order * 2.4 + worth) % (Math.PI * 2),
+            // the same small disorder every time: a stack straightened by hand, its numbers still right way up
+            turn: Math.sin(order * 2.4 + worth) * 0.4,
             nudge: Math.sin(order * 7.3 + worth) * 0.045,
             position: new Vector3(),
             rotation: new Quaternion(),
@@ -148,7 +149,7 @@ export const counterScene =
         CHIP_HEIGHT * (0.5 + fromTop + (inStack - fromTop) * travel) + hop * HOP,
         RACK_Z + (BET_Z - RACK_Z) * chip.travel + chip.nudge,
       );
-      chip.rotation.setFromEuler(tilt.set(-hop * 0.5, chip.turn + travel * 0.6, 0));
+      chip.rotation.setFromEuler(tilt.set(-hop * 0.5, chip.turn + hop * 0.6, 0));
     }
 
     /** true while a chip is still moving */
@@ -181,17 +182,34 @@ export const counterScene =
     }
 
     const lineOnScreen = new Vector3();
+    const corner = new Vector3();
+    /** what has to be in view: every stack where it waits and where it goes */
+    function framed(): {width: number; bottom: number; top: number} {
+      const height = Math.max(1, ...stacks.map(({size}) => size)) * CHIP_HEIGHT;
+      const halfWidth = Math.max(3, stacks.length) * (STACK_GAP / 2);
+      const front = corner.set(halfWidth, 0, RACK_Z + CHIP_RADIUS).project(camera);
+      const [width, bottom] = [front.x, front.y];
+      const top = corner.set(0, height, BET_Z - CHIP_RADIUS).project(camera).y;
+      return {width, bottom, top};
+    }
+    /** as near as the lane allows: the chips are as big as they can be, and in its middle */
     function aim() {
       camera.aspect = context.width / context.height;
-      // both rows in view whatever the lane's shape: as far back as the wider need asks
-      const halfWidth = Math.max(3, (stacks.length * STACK_GAP) / 2) + 0.35;
-      const tangent = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
-      const forHeight = (HALF_DEPTH * Math.sin(CAMERA_TILT) + 1) / tangent;
-      const distance = Math.max(forHeight, halfWidth / (tangent * camera.aspect)) + 1;
-      camera.position.set(0, 0.7 + Math.sin(CAMERA_TILT) * distance, Math.cos(CAMERA_TILT) * distance);
-      camera.lookAt(0, 0.7, 0);
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
+      const most = {across: 1 - (2 * MARGIN_PX) / context.width, down: 1 - (2 * MARGIN_PX) / context.height};
+      let [near, far] = [6, 70];
+      for (let round = 0; round < 14; round++) {
+        const distance = (near + far) / 2;
+        camera.position.set(0, Math.sin(CAMERA_TILT) * distance, Math.cos(CAMERA_TILT) * distance);
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        const {width, bottom, top} = framed();
+        if (width <= most.across && (top - bottom) / 2 <= most.down) far = distance;
+        else near = distance;
+      }
+      // the lens shifts, not the camera: the look of the chips stays the same in any lane
+      const {bottom, top} = framed();
+      camera.projectionMatrix.elements[9] += (top + bottom) / 2;
       onLineMoved?.((1 - lineOnScreen.copy(line.position).project(camera).y) / 2);
     }
 

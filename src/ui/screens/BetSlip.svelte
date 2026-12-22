@@ -77,7 +77,7 @@
   }
 
   const boostWords = $derived(
-    view.picks[0]?.hasGameBoost ? 'This game has a boost of its own.' : `${view.boostsLeft} left this week.`,
+    view.picks[0]?.hasGameBoost ? 'This game’s own boost.' : `${view.boostsLeft} left.`,
   );
   const isBoosted = $derived(view.picks.length === 1 && !!view.picks[0].isBoosted);
   const limitWords = ({chips: most, isLive}: {chips: number; isLive: boolean}) =>
@@ -101,8 +101,8 @@
     if (isOffered) return '';
     if (isPractice) return 'You’re out of chips this week. This is a practice bet: it won’t count.';
     if (isShort) return 'The smallest bet is 25 chips. Wait for your open bets to settle.';
-    if (slip.isAllIn) return 'If it loses, you’re out until next week. One per week.';
-    if (isBoosted) return `Adds ${BOOST_PERCENT}% to winnings on your first ${BOOST_STAKE_LIMIT} chips. ${boostWords}`;
+    if (slip.isAllIn) return 'One a week. If it loses, you’re out.';
+    if (isBoosted) return `+${BOOST_PERCENT}% winnings on your first ${BOOST_STAKE_LIMIT} chips.`;
     const limit = room && room.chips < chips ? limitWords(room) : '';
     return view.totalStake ? `${number(chips - view.totalStake)} chips stay in your bankroll.` : limit;
   });
@@ -167,14 +167,13 @@
       {#if heldBet && heldState}
         <div in:rise><HeldBet bet={heldBet} state={heldState} now={ticker.now} onanswer={answerOffer} /></div>
       {:else}
-        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} />
-        <p class="needs" {@attach reprint(view.words)}>{view.words}</p>
+        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} words={view.words} />
       {/if}
       <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />
+        <p class={['status', isProblem && 'problem']} role="status" {@attach reprint(status)}>{status}</p>
       </div>
       <div class="controls">
-        <p class={['status', isProblem && 'problem']} role="status" {@attach reprint(status)}>{status}</p>
         {#if isEditing}
           <div class="quick">
             {#each QUICK_STAKES as amount (amount)}
@@ -250,29 +249,28 @@
     height: 100%;
     padding: calc(var(--top-clear) + 54px) var(--page-gutter) var(--bottom-clear);
   }
-  .counter {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    margin-inline: calc(var(--page-gutter) * -1);
+  .slip {
+    /* Ticket.svelte asks how tall the slip is: a small phone's ticket gives its height to the chips */
+    container: slip / size;
+    overflow: hidden auto;
   }
-  .needs {
-    /* two lines, said or not: the counter keeps its place */
-    min-height: calc(var(--space-3) + 2.7em);
-    padding: var(--space-3) 2px 0;
-    font: var(--font-callout);
-    text-align: center;
-    text-wrap: balance;
+  .counter {
+    display: flex;
+    flex-direction: column;
+    /* never too small to push: past this the slip scrolls */
+    flex: 1 0 140px;
+    margin-inline: calc(var(--page-gutter) * -1);
   }
   .controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
+    padding-top: var(--space-2);
   }
+  /* one line's room, said or not: the chips above keep their place */
   .status {
-    display: grid;
-    align-items: end;
-    min-height: 2.7em;
+    min-height: 1.35em;
+    margin-inline: var(--page-gutter);
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;
@@ -316,6 +314,7 @@
     gap: var(--space-2);
   }
   .actions .button {
+    padding-inline: var(--space-3);
     min-height: 54px;
   }
   .actions .primary {
@@ -323,6 +322,7 @@
     min-width: 0;
   }
   .boost {
+    padding-inline: var(--space-4);
     font-stretch: var(--width-figure);
   }
 </style>

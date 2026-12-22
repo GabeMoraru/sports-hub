@@ -73,27 +73,28 @@
   --color-foil-platinum: #dfe9ee;
   --color-foil-diamond: #d9f0fb;
 
-  /* ---- type: Archivo at one of four widths. The font shorthand resets the width: set font-stretch after it */
+  /* ---- type: Archivo at one of four widths. The font shorthand resets the width: set font-stretch after it. Sizes
+     are in --pt (kit.css): one CSS pixel, more when the iPhone's text size is set larger */
   --font-family-text: 'Archivo', -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-family-display: var(--font-family-text);
   --font-family-serial: 'Chivo Mono', ui-monospace, monospace;
-  --font-body: 400 16px/1.4 var(--font-family-text);
-  --font-callout: 400 15px/1.35 var(--font-family-text);
-  --font-caption: 550 13px/1.3 var(--font-family-text);
-  --font-tab: 600 11px/1.2 var(--font-family-text);
-  --font-headline: 650 17px/1.25 var(--font-family-text);
-  --font-title: 750 22px/1.15 var(--font-family-display);
-  --font-large-title: 800 30px/1.05 var(--font-family-display);
-  --font-logotype: 800 22px/1 var(--font-family-display);
-  --font-team: 650 15px/1.1 var(--font-family-text);
-  --font-flap-line: 700 17px/1 var(--font-family-text);
-  --font-flap-price: 550 14px/1 var(--font-family-text);
-  --font-flap-final: 750 34px/1 var(--font-family-display);
-  --font-ticket-pick: 850 38px/1 var(--font-family-display);
-  --font-ticket-figure: 850 46px/1 var(--font-family-display);
-  --font-ticket-row: 750 18px/1.15 var(--font-family-text);
-  --font-stamp: 900 46px/1 var(--font-family-display);
-  --font-serial: 500 12px/1 var(--font-family-serial);
+  --font-body: 400 calc(16 * var(--pt))/1.4 var(--font-family-text);
+  --font-callout: 400 calc(15 * var(--pt))/1.35 var(--font-family-text);
+  --font-caption: 550 calc(13 * var(--pt))/1.3 var(--font-family-text);
+  --font-tab: 600 calc(11 * var(--pt))/1.2 var(--font-family-text);
+  --font-headline: 650 calc(17 * var(--pt))/1.25 var(--font-family-text);
+  --font-title: 750 calc(22 * var(--pt))/1.15 var(--font-family-display);
+  --font-large-title: 800 calc(30 * var(--pt))/1.05 var(--font-family-display);
+  --font-logotype: 800 calc(22 * var(--pt))/1 var(--font-family-display);
+  --font-team: 650 calc(15 * var(--pt))/1.1 var(--font-family-text);
+  --font-flap-line: 700 calc(17 * var(--pt))/1 var(--font-family-text);
+  --font-flap-price: 550 calc(14 * var(--pt))/1 var(--font-family-text);
+  --font-flap-final: 750 calc(34 * var(--pt))/1 var(--font-family-display);
+  --font-ticket-pick: 850 calc(38 * var(--pt))/1 var(--font-family-display);
+  --font-ticket-figure: 850 calc(46 * var(--pt))/1 var(--font-family-display);
+  --font-ticket-row: 750 calc(18 * var(--pt))/1.15 var(--font-family-text);
+  --font-stamp: 900 calc(46 * var(--pt))/1 var(--font-family-display);
+  --font-serial: 500 calc(12 * var(--pt))/1 var(--font-family-serial);
   --width-tight: 66%;
   --width-poster: 78%;
   --width-condensed: 82%;

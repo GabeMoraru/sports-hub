@@ -11,9 +11,10 @@ import {build, preview} from 'vite';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
-/** iPhones the layout tests fit (points): the SE, the base model, the Pro, the Pro Max. Insets: the status bar (Dynamic
+/** iPhones the layout tests fit (points): the SE with Display Zoom, the SE, the base model, the Pro, the Pro Max. Insets: the status bar (Dynamic
     Island on all but the SE) and the home indicator. */
 export const IPHONES = {
+  seZoomed: {width: 320, height: 568, safeTop: 20, safeBottom: 0},
   se: {width: 375, height: 667, safeTop: 20, safeBottom: 0},
   base: {width: 393, height: 852, safeTop: 59, safeBottom: 34},
   pro: {width: 402, height: 874, safeTop: 62, safeBottom: 34},
