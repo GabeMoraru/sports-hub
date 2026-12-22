@@ -8,6 +8,7 @@
 // In a desktop window (DESKTOP) the same holds inside the centered column, and nothing reaches outside it.
 import assert from 'node:assert/strict';
 import open, {DESKTOP, IPHONES, launch, newPhonePage, waitForStillness} from './support/app.js';
+import {pageTools} from './support/crawl.js';
 import {HOLD_STILL, SCENES, showScene, WEBGL_SCENES} from './support/scenes.js';
 
 const STATUS_BAR_CLEARANCE_PX = 20;
@@ -21,23 +22,45 @@ const largeText = Object.entries({seZoomed, se, pro}).map(([name, phone]) => [
 ]);
 
 const problems = [];
-/** every phone at once, each on two pages that share the scenes: a page mostly waits for one to come to rest */
-const layOut = async (browser, phones, allScenes) => {
-  const halves = [0, 1].map((half) => allScenes.filter((_, index) => index % 2 === half));
-  const pages = phones.flatMap((phone) => halves.map((scenes) => [...phone, scenes]));
+const pageOf = async (browser, phone) => {
+  const page = await newPhonePage(browser, {phone});
+  await page.addInitScript(HOLD_STILL);
+  await page.addInitScript(pageTools);
+  await open(page);
+  if (phone.rootFontPx) await page.addStyleTag({content: `html:root {font-size: ${phone.rootFontPx}px}`});
+  return page;
+};
+const isDrawing = (page) =>
+  page.evaluate(() =>
+    Promise.race([
+      new Promise((drawn) => requestAnimationFrame(() => drawn(true))),
+      new Promise((gaveUp) => setTimeout(gaveUp, 5000, false)),
+    ]),
+  );
+/** shows the scene and waits until every entrance has landed; false when it never comes to rest */
+const comesToRest = async (page, scene) => {
+  await page.evaluate(showScene, scene);
+  if (!(await isDrawing(page))) return false;
+  return waitForStillness(page).then(
+    () => page.evaluate(() => window.__taps.settle()),
+    () => false,
+  );
+};
+/** every phone at once, each on a page of its own that goes from scene to scene */
+const layOut = async (browser, phones, scenes) => {
   await Promise.all(
-    pages.map(async ([phoneName, phone, scenes]) => {
-      const page = await newPhonePage(browser, {phone});
-      await page.addInitScript(HOLD_STILL);
-      await open(page);
-      if (phone.rootFontPx) await page.addStyleTag({content: `html:root {font-size: ${phone.rootFontPx}px}`});
+    phones.map(async ([phoneName, phone]) => {
+      let page = await pageOf(browser, phone);
       for (const scene of scenes) {
-        await page.evaluate(showScene, scene);
-        // until every entrance has landed (a software-rendered 3D scene can make frames slow)
-        const isStill = await waitForStillness(page).then(
-          () => true,
-          () => false,
-        );
+        let isStill = await comesToRest(page, scene);
+        // on a busy Linux runner Chromium now and then stops drawing a page for good: the scene gets one fresh page
+        if (!isStill && !(await isDrawing(page))) {
+          console.log(`${phoneName} ${scene}: the browser stopped drawing the page, opened again`);
+          problems.push(...page.errors.map((error) => `${phoneName}: page error ${error}`));
+          await page.context().close();
+          page = await pageOf(browser, phone);
+          isStill = await comesToRest(page, scene);
+        }
         if (!isStill) {
           const moving = await page.evaluate(() => {
             const running = document.getAnimations().filter((one) => one.playState === 'running');
@@ -48,7 +71,6 @@ const layOut = async (browser, phones, allScenes) => {
           });
           problems.push(`${phoneName} ${scene}: never comes to rest: ${[...new Set(moving)].join(', ')}`);
         }
-        await page.waitForTimeout(150);
         const found = await page.evaluate(
           ({phone, statusBarClearance, homeIndicatorClearance}) => {
             const out = [];
@@ -138,7 +160,7 @@ const layOut = async (browser, phones, allScenes) => {
         );
         for (const problem of found) problems.push(`${phoneName} ${phone.width}×${phone.height} ${scene}: ${problem}`);
       }
-      if (phone.desktop && scenes.includes(SCENES[0])) {
+      if (phone.desktop && scenes === SCENES) {
         // a keyboard: Escape closes the top sheet first, and goes back once none is open
         await page.evaluate(showScene, 'slip');
         // focus moves into the sheet, the page behind it can't take any, and closing gives it back
