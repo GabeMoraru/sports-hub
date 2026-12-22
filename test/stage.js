@@ -158,7 +158,7 @@ try {
     }, picture);
   };
   const difference = (one, other) => one.reduce((sum, value, at) => sum + Math.abs(value - other[at]), 0) / one.length;
-  for (const scene of ['slip', 'allIn', 'profile', 'champion', 'gameFinal']) {
+  for (const scene of ['slip', 'allIn', 'profile', 'crowningMine', 'gameFinal']) {
     // the memory is an iPhone's: two pixels to a point, not this suite's one
     await lost.evaluate(
       (ratio) => {

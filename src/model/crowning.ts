@@ -46,17 +46,19 @@ export interface DecidingBet {
   /** had it lost, the final would have gone the other way */
   isDecisive: boolean;
 }
-/** The champion's biggest win of the final's week. Lost, it would have taken its whole payout out of their profit. */
+/** The champion's biggest win of the final's week. Lost, it would have taken its whole payout out of their profit; that
+    decides nothing against a rival whose own week did not count. */
 export function decidingBet(
   kept: readonly KeptBet[],
   final: Pick<RunStep, 'profit' | 'rivalProfit'>,
+  isRivalCounted: boolean,
 ): DecidingBet | null {
   const [bet] = kept.toSorted((a, b) => profitOfKept(b) - profitOfKept(a) || b.placedAt - a.placedAt);
-  return bet ? {bet, isDecisive: bet.payout > final.profit - final.rivalProfit} : null;
+  return bet ? {bet, isDecisive: isRivalCounted && bet.payout > final.profit - final.rivalProfit} : null;
 }
-/** the winners kept of the week a playoff round was played in */
-export const keptInRound = (history: MemberHistory | null, seasonId: string, round: number): readonly KeptBet[] =>
-  history?.seasons[seasonId]?.weeks[REGULAR_WEEKS + round]?.kept ?? [];
+/** the week a playoff round was played in */
+export const weekOfRound = (history: MemberHistory | null, seasonId: string, round: number) =>
+  history?.seasons[seasonId]?.weeks[REGULAR_WEEKS + round] ?? null;
 
 export type Finish =
   | {kind: 'champion'}

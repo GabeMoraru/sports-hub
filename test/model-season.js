@@ -1,6 +1,7 @@
 // Weeks on New York's clock, the season, playoffs, tiers, head-to-head and usernames, in plain Node.
 import assert from 'node:assert/strict';
 import * as season from '../src/model/season.ts';
+import * as crowning from '../src/model/crowning.ts';
 import {usernameKey, usernameProblem} from '../src/model/username.ts';
 import {bettingClosesAt, createWeek, weekBoundsAt, weekStatusAt} from '../src/model/week.ts';
 
@@ -152,7 +153,50 @@ same(season.playRound(bracket, seeds, 1, firstRound), bracket, 'playing a round 
 bracket = season.playRound(bracket, seeds, 2, counted({m01: 5, m05: 6, m03: 9, m07: 1}));
 same(pairsOf(bracket, 3), [['m03', 'm05']]);
 same(season.championOf(bracket), null);
-same(season.championOf(season.playRound(bracket, seeds, 3, counted({m03: 1, m05: 2}))), 'm05');
+const decided = season.playRound(bracket, seeds, 3, counted({m03: 1, m05: 2}));
+same(season.championOf(decided), 'm05');
+
+// ---- how it is told once it is over
+same(
+  crowning.runOf(decided, 'm05').map((one) => [one.rivalId, one.rivalSeed, one.profit, one.rivalProfit]),
+  [
+    ['m04', 4, 1, 0],
+    ['m01', 1, 6, 5],
+    ['m03', 3, 2, 1],
+  ],
+);
+same(crowning.seedOf(decided, 'm05'), 5);
+const row = (memberId, rank, wins = 3) => ({memberId, rank, wins, losses: 0, ties: 0});
+const finalTable = [...seeds, 'late', 'idle'].map((id, index) => row(id, index + 1, id === 'idle' ? 0 : 3));
+const finishFor = (id) => crowning.finishOf(decided, finalTable, id);
+same(finishFor('m05'), {kind: 'champion'});
+same([finishFor('m01').step.round, finishFor('m03').step.round, finishFor('m03').rounds], [2, 3, 3]);
+same(finishFor('late'), {kind: 'missed', rank: 9, members: 10, seats: 8});
+same([finishFor('idle'), finishFor('new')], [null, null], 'nobody is told of a season they were not in');
+
+const kept = (id, stake, payout) => ({id, stake, payout, placedAt: 0, picks: ['x'], price: 100, gameLabel: ''});
+const wins = [kept('small', 100, 150), kept('big', 200, 520)];
+const decidedBy = (profit, rivalProfit, isRivalCounted = true) => {
+  const {bet, isDecisive} = crowning.decidingBet(wins, {profit, rivalProfit}, isRivalCounted);
+  return [bet.id, isDecisive];
+};
+same(decidedBy(400, 0), ['big', true], 'lost, it takes its whole payout with it');
+same(decidedBy(400, -120), ['big', false], 'level without it: not claimed');
+same(decidedBy(400, 0, false), ['big', false], 'no bet decides it against a week that did not count');
+same(crowning.decidingBet([], {profit: 0, rivalProfit: -5}, true), null, 'won without a winner');
+same(['s2', 's10', 's1', 'sample'].map(crowning.seasonBefore), ['s1', 's9', null, null]);
+
+// what a round did to each, told once; the final is the crowning's
+const beats = (of) => seeds.map((id) => crowning.lastBeat(of, id)?.kind ?? null).join(' ');
+same(beats(season.createBracket('s1', seeds)), Array(8).fill('qualified').join(' '));
+same(beats(bracket), 'wentOut wentOut wentThrough wentOut wentThrough wentOut wentOut wentOut');
+same(
+  seeds.filter((id) => crowning.lastBeat(decided, id)),
+  [],
+);
+same(crowning.lastBeat(bracket, 'late'), null);
+same(crowning.beatId(crowning.lastBeat(bracket, 'm01')), 'wentOut 2');
+same(crowning.beatId(crowning.lastBeat(bracket, 'm05')), 'wentThrough 2');
 
 // ---- tiers, head-to-head
 const finish = (rank, more = {}) => ({rank, members: 20, isChampion: false, countedWeeks: 7, ...more});

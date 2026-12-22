@@ -28,7 +28,9 @@
   $effect(() => (seasonId === hub.week?.seasonId ? undefined : showSeason(seasonId)));
   const crowning = $derived(crowningOf(seasonId));
   const winnerId = $derived(crowning?.championId ?? null);
+  const beatenId = $derived(crowning?.run.at(-1)?.rivalId ?? null);
   $effect(() => (winnerId ? showHistory(winnerId) : undefined));
+  $effect(() => (beatenId ? showHistory(beatenId) : undefined));
   const isMine = $derived(crowning?.isMine ?? false);
   const username = $derived(winnerId ? usernameOf(winnerId) : '');
 

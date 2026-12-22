@@ -38,14 +38,17 @@ interface LetterBox {
 }
 const font = (size: number, stretch: string, weight = 800) => `${weight} ${stretch} ${size}px Archivo`;
 
-/** the largest size that fits, the wide cut first; long words take the narrow one before they shrink */
+/** The largest size that fits, the wide cut first; long words take the narrow one before they shrink. Sets it and returns
+    it: read back from the canvas, a font has lost how wide it is cut. */
 function fit(context: CanvasRenderingContext2D, words: string, width: number, size: number, stretches: string[]) {
   for (const stretch of stretches) {
-    context.font = font(size, stretch);
-    if (context.measureText(words).width <= width) return;
+    const cut = font(size, stretch);
+    context.font = cut;
+    if (context.measureText(words).width <= width) return cut;
   }
-  const narrowest = stretches.at(-1)!;
-  context.font = font((size * width) / context.measureText(words).width, narrowest);
+  const cut = font((size * width) / context.measureText(words).width, stretches.at(-1)!);
+  context.font = cut;
+  return cut;
 }
 
 export async function loadEngravingFonts() {
@@ -87,16 +90,12 @@ export function drawEngraving({username, season, run}: CupWords, pixelsWide: num
   }
   const size = isTwo ? 20.5 : 27;
   const longest = lines.toSorted((a, b) => b.length - a.length)[0];
-  fit(context, longest, WIDTH - 14, size, ['expanded', 'normal', 'condensed']);
+  let nameFont = fit(context, longest, WIDTH - 14, size, ['expanded', 'normal', 'condensed']);
   // both lines in the cut the longer one takes
-  for (const one of lines) {
-    const cut = context.font;
-    if (context.measureText(one).width > WIDTH - 10) fit(context, one, WIDTH - 14, size, ['condensed']);
-    if (context.font !== cut) break;
-  }
+  const widest = lines.toSorted((a, b) => context.measureText(b).width - context.measureText(a).width)[0];
+  if (context.measureText(widest).width > WIDTH - 10) nameFont = fit(context, widest, WIDTH - 14, size, ['condensed']);
   const baselines = isTwo ? [31.6, 50] : [42.6];
   const letterBoxes: LetterBox[] = [];
-  const nameFont = context.font;
   lines.forEach((line, index) => {
     const left = middle - context.measureText(line).width / 2;
     context.fillText(line, middle, baselines[index]);

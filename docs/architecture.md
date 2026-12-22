@@ -65,6 +65,9 @@ week being played or a week without a record. `src/model/honours.ts` works both 
 (owner only, BACKEND.md) grades a final week again and works out everything after it anew: results, history, standings,
 bracket and news, but not the tiers. It is also how a week that was final before histories existed gets its records.
 
+The run that settles a final opens the next season in the same moment, so a phone finds the champion in the season before
+the one being played: `showSeason` reads that one document until the member has watched the crowning (`src/app/crowning.ts`).
+
 Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince}`, `playing/{league}/{gameId}` is true
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
 (its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone

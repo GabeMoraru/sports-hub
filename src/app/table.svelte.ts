@@ -7,15 +7,16 @@ import {hub} from './hub.svelte.ts';
 import {shownChips, unseenResults} from './unseenResults.svelte.ts';
 
 const REMEMBERED = 40;
-const watched = persisted('watchedReveals', 1, (saved) => {
+/** exported for the tests' scenes, which start with nothing watched */
+export const watchedReveals = persisted('watchedReveals', 1, (saved) => {
   const ids = (saved as {ids?: unknown} | null)?.ids;
   return {ids: Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(-REMEMBERED) : []};
 });
 /** one per member: two people can share a phone */
 const revealId = (what: string) => `${hub.memberId ?? ''}|${what}`;
-export const hasWatched = (what: string) => watched.value.ids.includes(revealId(what));
+export const hasWatched = (what: string) => watchedReveals.value.ids.includes(revealId(what));
 export function markWatched(what: string) {
-  if (!hasWatched(what)) watched.value.ids = [...watched.value.ids, revealId(what)].slice(-REMEMBERED);
+  if (!hasWatched(what)) watchedReveals.value.ids = [...watchedReveals.value.ids, revealId(what)].slice(-REMEMBERED);
 }
 
 export const isBettingClosed = () => !!hub.week && hub.week.status !== 'open';

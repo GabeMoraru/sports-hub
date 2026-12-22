@@ -5,15 +5,16 @@ import {
   beatId,
   decidingBet,
   finishOf,
-  keptInRound,
   lastBeat,
   runOf,
   seasonBefore,
   seasonNumberOf,
   seedOf,
+  weekOfRound,
   type PlayoffBeat,
 } from '../model/crowning.ts';
 import {championOf} from '../model/season.ts';
+import type {MemberHistory} from '../model/honours.ts';
 import type {FeedItem} from '../model/types.ts';
 import {hub, memberById, showSeason} from './hub.svelte.ts';
 import {hasWatched, markWatched} from './table.svelte.ts';
@@ -71,7 +72,8 @@ export function crowningOf(seasonId: string) {
   const {bracket, standings} = season;
   const run = runOf(bracket, winnerId);
   const final = run.at(-1)!;
-  const history = hub.history[winnerId];
+  const [history, rivalHistory] = [hub.history[winnerId], hub.history[final.rivalId]];
+  const weekOf = (one: MemberHistory | null) => weekOfRound(one, seasonId, final.round);
   return {
     number: seasonNumber(seasonId),
     championId: winnerId,
@@ -80,7 +82,10 @@ export function crowningOf(seasonId: string) {
     members: standings.length,
     run,
     /** undefined: still loading */
-    deciding: history === undefined ? undefined : decidingBet(keptInRound(history, seasonId, final.round), final),
+    deciding:
+      history === undefined || rivalHistory === undefined
+        ? undefined
+        : decidingBet(weekOf(history)?.kept ?? [], final, weekOf(rivalHistory)?.isCounted ?? false),
     finish: hub.memberId ? finishOf(bracket, standings, hub.memberId) : null,
   };
 }

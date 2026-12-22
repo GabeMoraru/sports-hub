@@ -68,9 +68,11 @@ export function showScene(name) {
       hub[key] = shown[key];
     T.standingsView.tab = 'week';
   }
-  /** the season is over and the next has opened; a new season each time, so nobody has watched its crowning */
+  /** the season is over and the next has opened, and nobody has watched its crowning */
   function loadSeasonOver(scenario) {
     loadSample(scenario);
+    T.watchedReveals.value.ids = [];
+    // another season each time: two scenes in a row are two screens
     globalThis.crownsShown = (globalThis.crownsShown ?? 2) + 1;
     const seasonId = 's' + globalThis.crownsShown;
     const {finishedSeasons, histories} = T.buildState(scenario, 1, Date.now());
@@ -103,7 +105,9 @@ export function showScene(name) {
   const showHome = (changes) => (Object.assign(hub, changes), navigator.resetTo(home));
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
-  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|[cC]rown|^results$|Offer|Held/.test(name);
+  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|^home.|^bracket|champion|[cC]rown|^results$|Offer|Held/.test(
+    name,
+  );
   T.sampleHold.isHistoryHeld = /[cC]rown/.test(name);
   /** my settled bets as if they had just come in, never seen before */
   const justSettled = () =>
@@ -265,7 +269,7 @@ export function showScene(name) {
     }
     case 'bracketCrown':
       loadSample('championship');
-      hub.week.seasonId = `sample${Math.random()}`;
+      T.watchedReveals.value.ids = [];
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
     // what the playoffs have just done to me, told once: a place, a round won, a round lost
@@ -278,7 +282,7 @@ export function showScene(name) {
         {homeQualified: 0, homeWentThrough: 1, homeWentOut: 2}[name],
       );
       if (name === 'homeWentOut') loseMySemifinal();
-      hub.week = {...hub.week, seasonId: `sample${Math.random()}`};
+      T.watchedReveals.value.ids = [];
       navigator.resetTo(home);
       break;
     }

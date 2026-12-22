@@ -1,6 +1,6 @@
 <!-- What the playoffs have just done to me, once: a place in them, a round won, or a round lost. The road to the cup as a
-     run of lamps, my seed at its start. Lamps light as far as I have come; going out, they go dark one after another back
-     to my seed, which stays lit. -->
+     run of lamps, my seed at its start. Lamps light as far as I have come; going out, the lamps of the round I lost go dark one after another, and
+     every round I won stays lit. -->
 <script lang="ts">
   import {onMount} from 'svelte';
   import {usernameOf} from '../../../app/crowning.ts';
@@ -25,11 +25,11 @@
   const reached = $derived(beat.kind === 'wentOut' ? beat.lost.round : beat.round);
   /** from the seed to the round before the newest, already lit as it opens */
   const litBefore = $derived((isOut ? reached : reached - 1) * LAMPS_A_ROUND);
-  const litAfter = $derived(isOut ? 0 : reached * LAMPS_A_ROUND);
+  const litAfter = $derived((isOut ? reached - 1 : reached) * LAMPS_A_ROUND);
   const lamps = $derived(Array.from({length: beat.rounds * LAMPS_A_ROUND}, (_, index) => index));
-  const delayOf = (lamp: number) => START_MS + (isOut ? litBefore - 1 - lamp : lamp - litBefore) * STEP_MS;
+  const delayOf = (lamp: number) => START_MS + (isOut ? (litBefore - 1 - lamp) * 2 : lamp - litBefore) * STEP_MS;
   const stateOf = (lamp: number) =>
-    isOut ? (lamp < litBefore ? 'goesOut' : '') : lamp < litBefore ? 'lit' : lamp < litAfter ? 'lights' : '';
+    lamp < Math.min(litBefore, litAfter) ? 'lit' : lamp < litAfter ? 'lights' : lamp < litBefore ? 'goesOut' : '';
 
   const title = $derived.by(() => {
     if (beat.kind === 'qualified') return 'You made the playoffs';
@@ -124,8 +124,8 @@
   }
   .lamp {
     position: relative;
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     border-radius: var(--radius-pill);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-recess);
@@ -136,7 +136,6 @@
     inset: 0;
     border-radius: inherit;
     background: var(--color-accent-strong);
-    box-shadow: 0 0 10px 2px var(--color-accent);
     opacity: 0;
   }
   .lit::after,

@@ -10,6 +10,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile and nowhere else.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
+- **The cup** is a season won: one solid gold cup on black lacquer, engraved with the season and the username, the run to
+  it on its back. It is engraved on the crowning screen and then stands in the trophy case. Nothing else is solid metal.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -54,6 +56,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - Paper is printed, stamped, punched, torn. It never fades away.
 - One big moment: all in. A win takes about four seconds and can be skipped; a loss about two, with no replay and
   nothing that invites the next bet.
+- One bigger, once a season: the crowning. In the dark an engraver cuts the champion's name into the cup, the lights strike,
+  and the cup turns once: about five seconds, skipped by a tap. Paper falls only for the one who won it. Until a member has
+  watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - A result is revealed on a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs, twice
   the size for a big win. For a loss it stays dark.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
