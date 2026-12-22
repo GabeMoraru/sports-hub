@@ -120,4 +120,10 @@
     background: currentColor;
     transition: width var(--duration-slow) var(--ease-out);
   }
+  /* kit.css lets colors still change, and a runner's own would take this long */
+  @media (prefers-reduced-motion: reduce) {
+    .bar {
+      transition: none;
+    }
+  }
 </style>

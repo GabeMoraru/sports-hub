@@ -135,6 +135,8 @@ export const waitForStillness = (page, timeout = 15000) =>
     () =>
       // a lazy sheet still loading has not started its entrance: nothing runs yet, but it is not still
       !(window.T?.sheets?.open ?? []).some((sheet) => sheet.load && !sheet.component) &&
+      // a stage whose scene is on its way: it starts, or gives way to its fallback, which may move in
+      !document.querySelector('canvas.stage:not([data-ready])') &&
       // something still on its way (a recap's words, after its picture)
       !document.querySelector('[data-screen] [aria-busy="true"]') &&
       !document
@@ -143,9 +145,3 @@ export const waitForStillness = (page, timeout = 15000) =>
     null,
     {timeout, polling: 50},
   );
-
-/** Runs `run` on each item in turn. Pages that render 3D in software (CI has no GPU) starve each other when run side
-    by side, and a starved page fails on time, not on behavior: heavy per-phone loops go one at a time. */
-export async function oneAtATime(items, run) {
-  for (const item of items) await run(item);
-}

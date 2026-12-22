@@ -165,12 +165,17 @@ try {
   assert.equal(await worker.evaluate(() => self.done.badges.length), 3);
   console.log('Passed a broken push still shows something');
 
+  /** there, and no longer kept as asked for: the next launch would go there again (src/app/notifications.svelte.ts) */
+  const arrivesAt = async (screen) => {
+    await page.waitForSelector(`[data-screen=${screen}]`);
+    await page.waitForFunction((key) => !localStorage.getItem(key), `${appConfig.slug}.notificationPlace.v1`);
+  };
   // a tap: the open app goes there
   await clear();
   await deliver(push('standings', 'Go'));
   await shows('Go');
   await tap();
-  await page.waitForSelector('[data-screen=standings]');
+  await arrivesAt('standings');
   assert.deepEqual(await worker.evaluate(() => [self.done.focused, self.done.opened.length]), [1, 0]);
   // everything the server can say, in its own words (functions/src/push/messages.ts), from its push to the screen it is about
   const matchup = newsMessage({kind: 'playoffs', what: 'matchups', rival: 'Casey'}, false);
@@ -196,7 +201,7 @@ try {
         'the number on the icon',
       );
     await tap();
-    await page.waitForSelector(`[data-screen=${path.screen}]`);
+    await arrivesAt(path.screen);
   }
   console.log('Passed every message of the server, shown and followed');
   // no window to bring forward: a new one, at the app's own address

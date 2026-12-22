@@ -981,3 +981,8 @@ const ALL_SCENES = [
 /** `CRAWL_SCENES=game,slip` runs a suite over those alone, while working on them */
 const asked = globalThis.process?.env.CRAWL_SCENES?.split(',');
 export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)) : ALL_SCENES;
+
+/** The scenes with a control that is there only while 3D plays (a way to skip it, or to watch it again). Every other one
+    has the same controls with WebGL off, where scenes are far lighter: the suites that visit them all go without it, and
+    then to these with it. */
+export const WEBGL_SCENES = SCENES.filter((scene) => ['allIn', 'crowning', 'plateWon', 'plateWonMine'].includes(scene));

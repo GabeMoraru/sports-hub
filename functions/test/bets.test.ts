@@ -26,6 +26,7 @@ import {
   storedBet,
   THURSDAY,
 } from './support/hub.ts';
+import {atOnce} from './support/crowding.ts';
 
 async function setUp() {
   await addWeek();
@@ -38,7 +39,7 @@ async function setUp() {
 test('a bet takes its stake once, however often the request arrives', async () => {
   await setUp();
   const request = slip('401');
-  const answers = await Promise.all(Array.from({length: 4}, () => placeBet(server, 'ann', request)));
+  const answers = await atOnce(() => Promise.all(Array.from({length: 4}, () => placeBet(server, 'ann', request))));
   answers.push(await placeBet(server, 'ann', request));
   assert.equal(new Set(answers.map(({id}) => id)).size, 1);
   assert.equal(answers[0].status, 'open');
@@ -63,8 +64,8 @@ test('two bets at once cannot spend the same chips', async () => {
   }
   // 900 gone over other games, 100 left
   for (const id of ['401', '402', '403', '404']) await placeBet(server, 'ann', slip(id, {stake: 225}));
-  const outcomes = await Promise.all(
-    ['405', '406'].map((id) => codeOf(placeBet(server, 'ann', slip(id, {stake: 75})))),
+  const outcomes = await atOnce(() =>
+    Promise.all(['405', '406'].map((id) => codeOf(placeBet(server, 'ann', slip(id, {stake: 75}))))),
   );
   assert.deepEqual(outcomes.sort(), ['accepted', 'notEnoughChips']);
   assert.equal(await chipsOf('ann'), 25);
@@ -73,7 +74,9 @@ test('two bets at once cannot spend the same chips', async () => {
 
 test('the per-game limit holds against simultaneous bets', async () => {
   await setUp();
-  const outcomes = await Promise.all([1, 2, 3].map(() => codeOf(placeBet(server, 'ann', slip('401', {stake: 125})))));
+  const outcomes = await atOnce(() =>
+    Promise.all([1, 2, 3].map(() => codeOf(placeBet(server, 'ann', slip('401', {stake: 125}))))),
+  );
   assert.deepEqual(outcomes.sort(), ['accepted', 'accepted', 'gameLimit']);
 });
 

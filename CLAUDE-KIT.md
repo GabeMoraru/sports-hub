@@ -108,8 +108,8 @@ the column like a phone.
 
 ## Motion
 
-Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` crawls every
-control of every scene in `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
+Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` taps every
+kind of control in the scenes of `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
 or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`glide`/`viewTransition`
 (`src/kit/motion.ts`) and `popIn`, `popOut`, `rise`, `fold`, `reorder`, `pulse`, `reveal`, `slideOnResize`
 (`src/kit/transitions.ts`). Svelte transitions are local: one inside a block created with its parent needs `|global`.
@@ -148,11 +148,13 @@ per screen beats several competing ones, and it must hold 60 fps on an iPhone wi
 ## Tests
 
 `test/*.js`, one suite per file, plain Node scripts run by `node --test`. `npm test` runs all; `npm run test:quick` all
-but the crawlers; `node test/x.js` one (`CRAWL_SHARD=1/2` for half a crawl). Playwright files open the test build
+but the three that visit every scene (`taps.js`, `motion.js`, `mobile.js`); `node test/x.js` one (`CRAWL_SCENES=game,slip`
+for a few scenes). Playwright files open the test build
 (`vite build --mode test`, built once by `test/support/setup.js`) with `newPhonePage` and `open()` from
 `test/support/app.js` (animations 10× fast; `setAnimationSpeed(page, 1)` where motion is measured) and reach every
 module's exports through `window.T` (`T.navigator`, `T.pace`). A suite that never looks at a 3D scene launches with
-`launch({webgl: false})` (stages show their fallback; much lighter on CI). Sign-in and sync run against
+`launch({webgl: false})` (stages show their fallback; much lighter on CI); the three above go without it too, but for the
+few `WEBGL_SCENES` with a control only 3D shows. Sign-in and sync run against
 `test/support/firebase.js`, an in-memory Firebase with failure switches (refused or hanging writes, a slow server, a
 failing popup or sign-out). Wait on what the page shows, not a fixed time. A new test file goes in a group in
 `test/support/groups.js` (one in none fails CI); keep the jobs' times even. `test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
@@ -167,8 +169,8 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
   exactly the commit CI tested, deletes the branch, then runs `warm-caches.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
-- CI (`ci.yml`): `check` lints and builds; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs `test:server` and
-  `test:rules`.
-  `warm-caches.yml` keeps the `node_modules` and Chromium caches warm on `main`. Nothing deploys by itself:
+- CI (`ci.yml`): `check` lints and builds; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs
+  `test:emulators` (the server's tests, the rules and a rehearsed season, at once on one start of the emulators).
+  `warm-caches.yml` keeps the `node_modules`, Chromium and emulator caches warm on `main`. Nothing deploys by itself:
   `npm run deploy:server` publishes the site to Firebase Hosting (BACKEND.md).
 - Sign-in and sync: off until `firebase.apiKey` is set; the owner's steps are in BACKEND.md.

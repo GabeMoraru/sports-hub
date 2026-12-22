@@ -175,7 +175,11 @@ try {
   const show = async (scenario, ...stack) => {
     await page.goto((await appUrl()) + '?scenario=' + scenario);
     await page.waitForFunction(() => window.T?.hub?.standings && T.hub.week && T.hub.otherBets);
-    await page.evaluate((routes) => T.navigator.resetTo({screen: 'home'}, ...routes), stack);
+    // every screen but Home comes a moment after it, and a reveal starts as its screen shows
+    await page.evaluate(
+      (routes) => T.loadLaterScreens().then(() => T.navigator.resetTo({screen: 'home'}, ...routes)),
+      stack,
+    );
   };
   const theirRows = () =>
     page.locator('.board li:not(.mine) button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
