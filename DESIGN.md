@@ -52,10 +52,15 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   a time: when a whole board changes at once, only what is on screen turns.
 - Lamps heat in 28 ms and cool in 95.
 - Paper is printed, stamped, punched, torn. It never fades away.
-- One big moment: all in. A win takes about four seconds and can be skipped; a loss about two, with no replay and
-  nothing that invites the next bet.
-- A result is revealed on a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs, twice
-  the size for a big win. For a loss it stays dark.
+- A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
+  event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
+  posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
+- A loss takes about two seconds, with no replay and nothing that invites the next bet.
+- A final is a race to its line: a strip of lamps runs at the number, slows near it and stops where the game did.
+- Behind a result is a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs. For a loss
+  it stays dark. My bankroll's lamps come back on with the first result and climb as each win is paid.
+- More than four results waiting: the ordinary ones land on one pile in about four seconds, and at most three wins get
+  their own show.
 - A finished week is told on a wall of flaps, one picture a beat, and the words land after the picture. Six beats at most;
   one with nothing to say is left out. A tap never waits for the wall.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.

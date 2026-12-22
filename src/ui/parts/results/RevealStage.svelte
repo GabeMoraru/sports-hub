@@ -1,112 +1,182 @@
-<!-- One settled bet, on the wall: its finals on the board, its ticket under them, why it won or lost, and the winnings in
-     lamps in the room left over. A big win sends the board up and takes that room for figures twice the size. The board
-     stays from one bet to the next; the ticket is printed fresh, and leaves its own way (paperMoves.ts). -->
+<!-- One settled bet: its finals on the board, the lamps running at its line, its ticket under them, why it won or lost.
+     A win is then paid: the board goes up out of the way, the chips come across the counter at the foot (`onpay` says
+     what and where from), and the winnings run up on the wall of lamps between. A parlay's lamps meanwhile say what
+     rides on the next leg. The board stays from one bet to the next; the ticket is printed fresh, and leaves its own way
+     (paperMoves.ts). -->
 <script lang="ts">
   import {untrack} from 'svelte';
   import {fade} from 'svelte/transition';
-  import {gameById} from '../../../app/hub.svelte.ts';
+  import {gameById, hub} from '../../../app/hub.svelte.ts';
   import {animate, EASE, REDUCED_FADE_MS} from '../../../kit/motion.ts';
   import {rise} from '../../../kit/transitions.ts';
-  import {betReason} from '../../../model/reasons.ts';
+  import {legCover} from '../../../model/legCover.ts';
+  import {betReason, legReason} from '../../../model/reasons.ts';
   import type {Bet} from '../../../model/types.ts';
+  import {betProfit, eventWords, ridingAfter, winSizeOf} from '../../../model/winSize.ts';
+  import type {Payout} from '../../scenes/payout.ts';
+  import {CHIPS_SHARE} from '../../scenes/payoutTiming.ts';
+  import {count} from '../figures.ts';
   import {FIGURE_ROWS} from '../lampPanel.ts';
   import Ticket from '../Ticket.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import FinalBoard from './FinalBoard.svelte';
   import {wallFigures, type LampWallEngine} from './lampWall.ts';
   import LampWall, {LAMP_PITCH_PX, wallColumnsFor} from './LampWall.svelte';
+  import LineRun from './LineRun.svelte';
   import {leave, printOut} from './paperMoves.ts';
   import type {Reveal} from './reveal.svelte.ts';
-  import {COUNT_MS, legsToShow, profitOf, winSizeOf} from './revealMoments.ts';
+  import {COUNT_MS, legsToShow} from './revealMoments.ts';
 
-  let {reveal}: {reveal: Reveal} = $props();
+  let {
+    reveal,
+    onpay,
+  }: {
+    reveal: Reveal;
+    onpay: (payout: Payout | null) => void;
+  } = $props();
 
   const bet = $derived(reveal.bet);
   const moment = $derived(reveal.moment);
   const legs = $derived(legsToShow(bet));
+  const leg = $derived(legs[moment.leg]);
+  const cover = $derived(leg ? legCover(leg, gameById(leg.gameId)) : null);
   const size = $derived(winSizeOf(bet));
   // on their own, so an effect that reads one runs only when it turns
   const isJudged = $derived(moment.isJudged);
+  const isWalled = $derived(moment.isWalled);
   const isPaid = $derived(moment.isPaid);
-  const isLifted = $derived(size === 'big' && isPaid);
+  /** what rides on the leg that is up; null: no parlay, or it is settled */
+  const riding = $derived(bet.legs.length > 1 && legs.length && !isJudged ? ridingAfter(bet, moment.marked) : null);
 
+  /** what the board said, once it is out of the way */
+  const finalOf = (one: Bet) => {
+    const game = one.legs.length === 1 ? gameById(one.legs[0].gameId) : null;
+    if (!game || one.legs[0].marketKind === 'moneyline' || game.awayScore === null || game.homeScore === null)
+      return '';
+    return `${game.away.abbreviation} ${game.awayScore}, ${game.home.abbreviation} ${game.homeScore}`;
+  };
+  const isInFeed = (one: Bet) =>
+    hub.feed?.some((item) => item.betId === one.id && (item.kind === 'bigWin' || item.kind === 'allIn'));
   const notesOf = (one: Bet) =>
     [
+      one.status === 'won' && finalOf(one),
       one.isAllIn && 'All in',
       one.status === 'won' && one.boostPercent > 0 && `${one.boostPercent}% boost included`,
       one.isPractice && 'Practice bet: tracked, never counted',
+      one.status === 'won' && isInFeed(one) && 'Everyone sees it in the feed',
     ]
       .filter(Boolean)
-      .join(', ');
+      .join(' · ');
 
-  const LABEL_PX = 28;
+  const LABEL_PX = 30;
   /** where the stamp lands on a ticket, as a share of its height */
   const STAMP_FROM_TOP = 0.74;
-  const JOLT = {small: '0.99', medium: '0.975', big: '0.955'};
+  const JOLT = {nod: '0.985', payday: '0.97', event: '0.945'};
   let wall = $state<LampWallEngine | null>(null);
   let stage = $state<HTMLElement>();
   let board = $state<HTMLElement>();
   let papers = $state<HTMLElement>();
   let room = $state<HTMLElement>();
   let labelTop = $state(0);
+  const isStill = () => untrack(() => reveal.startsAtEnd);
+  const wasCut = () => untrack(() => reveal.wasCutShort);
+  const ticketHeight = () => papers?.querySelector<HTMLElement>('.slot')?.offsetHeight ?? 0;
 
   // the stamp lands: the ticket gives under it, and a ring goes out through the wall
   $effect(() => {
-    if (!isJudged || !papers || !wall || bet.status === 'lost' || untrack(() => reveal.isDone && !reveal.wasCutShort))
-      return;
-    animate(papers, [{scale: '1'}, {scale: JOLT[size ?? 'small'], offset: 0.35}, {scale: '1'}], {
+    if (!isJudged || !papers || !wall || bet.status === 'lost' || isStill()) return;
+    animate(papers, [{scale: '1'}, {scale: JOLT[size ?? 'nod'], offset: 0.35}, {scale: '1'}], {
       duration: 340,
       delay: 120,
       easing: EASE.out,
     });
     // cut short: the figures are already up, and the ring would come from a ticket that has moved
-    if (!size || untrack(() => isPaid)) return;
-    wall.ring(
-      papers.offsetWidth / 2 / LAMP_PITCH_PX + 2,
-      (papers.offsetTop + (papers.querySelector<HTMLElement>('.slot')?.offsetHeight ?? 0) * STAMP_FROM_TOP) /
-        LAMP_PITCH_PX,
-      size,
-      performance.now() + 130,
-    );
+    if (!size || wasCut()) return;
+    const [column, row] = [papers.offsetWidth / 2, papers.offsetTop + ticketHeight() * STAMP_FROM_TOP];
+    wall.ring(column / LAMP_PITCH_PX + 2, row / LAMP_PITCH_PX, size, performance.now() + 130);
   });
 
-  // the winnings, centered in the room between the words and the foot
+  // the chips: an event's with the wall they burst from, any other's as the board goes up
+  const isPaying = $derived(!!size && (isWalled || isPaid));
   $effect(() => {
     const winSize = size;
+    if (!isPaying || !winSize || !stage || !papers || !board) return onpay(null);
+    const stampTop = papers.offsetTop + ticketHeight() * STAMP_FROM_TOP;
+    onpay({
+      chips: bet.payout,
+      size: winSize,
+      // cut short of its wall, or without one: only the chips
+      words: winSize === 'event' && !wasCut() && !untrack(() => reveal.isWithoutWall) ? eventWords(bet) : null,
+      isStill: isStill(),
+      clearTop: parseFloat(getComputedStyle(stage).paddingTop),
+      ledge: papers.offsetTop - board.offsetHeight,
+      stamp: {x: stage.offsetWidth / 2, y: stampTop},
+    });
+  });
+
+  // the figures: what rides, then the winnings, centered between the words and the chips
+  let lastRiding = 0;
+  $effect(() => {
+    const shownRiding = riding;
     if (!wall || !room || !stage) return;
-    if (!winSize || !isPaid) return wall.clear();
-    const value = profitOf(bet);
-    const {scale} = wallFigures(value, winSize, wallColumnsFor(stage.offsetWidth));
-    const top = room.offsetTop - (winSize === 'big' ? (board?.offsetHeight ?? 0) : 0);
-    const bottom = room.offsetTop + room.offsetHeight - LABEL_PX;
+    const isWin = size && isPaid;
+    if (!isWin && shownRiding === null) return wall.clear();
+    const top = room.offsetTop - (isWin ? (board?.offsetHeight ?? 0) : 0);
+    const bottom = room.offsetTop + room.offsetHeight - (isWin ? CHIPS_SHARE[size] * stage.offsetWidth : 0) - LABEL_PX;
+    // a nod's figures stay small: twice the size is for a win that earned it, and for what is riding
+    const isLarge = !(isWin && size === 'nod') && bottom - top >= FIGURE_ROWS * 2 * LAMP_PITCH_PX;
+    const figures = isWin
+      ? {value: betProfit(bet), size, isLarge}
+      : {from: lastRiding || shownRiding!, value: shownRiding!, size: null, isLarge};
+    lastRiding = isWin ? 0 : shownRiding!;
+    const {scale} = wallFigures(figures, wallColumnsFor(stage.offsetWidth));
     const centerRow = Math.round((top + bottom) / 2 / LAMP_PITCH_PX);
-    labelTop = (centerRow + (FIGURE_ROWS * scale) / 2) * LAMP_PITCH_PX + 6;
-    const isStill = untrack(() => reveal.isDone && !reveal.wasCutShort);
-    wall.countUp({value, size: winSize, durationMs: COUNT_MS[winSize], centerRow}, {isStill});
+    labelTop = (centerRow + (FIGURE_ROWS * scale) / 2) * LAMP_PITCH_PX + 7;
+    wall.countUp({...figures, durationMs: isWin ? COUNT_MS[size] : 420, centerRow}, {isStill: isStill()});
   });
   $effect(() => {
     if (reveal.wasCutShort) wall?.finish();
   });
+  const figuresLabel = $derived(
+    size && isPaid ? 'chips won' : riding !== null ? (moment.marked ? 'riding on this leg' : 'riding') : '',
+  );
 
   const RESULT_WORDS: Partial<Record<Bet['status'], string>> = {won: 'Won', lost: 'Lost', push: 'Push'};
   const announcement = $derived.by(() => {
     if (!isJudged) return '';
-    const chips =
-      bet.status === 'won' || bet.status === 'lost' ? `, ${Math.abs(profitOf(bet))} chips` : ', stake returned';
-    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}. ${betReason(bet, gameById)}`;
+    const profit = betProfit(bet);
+    const chips = profit ? `, ${count(Math.abs(profit), 'chip')}` : ', stake returned';
+    const paid = size ? ` ${count(bet.payout, 'chip')} paid.` : '';
+    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}.${paid} ${betReason(bet, gameById)}`;
   });
 </script>
 
 <LampWall bind:engine={wall} />
 <div class="stage" bind:this={stage}>
-  <div class={['upper', isLifted && 'lifted']} style:--board-height="{board?.offsetHeight ?? 0}px">
+  <div
+    class={['upper', isPaying && 'lifted', isWalled && !isPaid && 'walled']}
+    style:--board-height="{board?.offsetHeight ?? 0}px"
+  >
     <div class="board" bind:this={board}>
       <FinalBoard legs={legs.length ? legs : bet.legs.slice(0, 1)} legCount={bet.legs.length} {moment} />
+      {#if leg}
+        {#key leg}
+          <LineRun
+            {cover}
+            result={leg.result}
+            reason={legReason(leg, gameById(leg.gameId))}
+            isPosted={moment.isPosted}
+            isMarked={moment.marked > moment.leg}
+            isStill={reveal.startsAtEnd || reveal.wasCutShort}
+            runMs={moment.runMs}
+          />
+        {/key}
+      {/if}
     </div>
     <div class="papers" bind:this={papers}>
       {#each [reveal] as one (one)}
         {const isOver = $derived(one.moment.isJudged)}
-        <div class="slot" in:printOut|global={{isStill: one.isDone}} out:leave={{status: one.bet.status}}>
+        <div class="slot" in:printOut|global={{isStill: one.startsAtEnd}} out:leave={{status: one.bet.status}}>
           <Ticket print={printOfBet(isOver ? one.bet : {...one.bet, status: 'open'})} />
         </div>
         <div class="words" out:fade={{duration: REDUCED_FADE_MS}}>
@@ -116,14 +186,24 @@
           {/if}
         </div>
       {/each}
-      <p class="srOnly" role="status">{announcement}</p>
+      <p class="srOnly" role="status">
+        {#key announcement}<span in:fade|global={{duration: REDUCED_FADE_MS}}>{announcement}</span>{/key}
+      </p>
     </div>
   </div>
   <div class="room" bind:this={room}></div>
-  {#if size && isPaid}
-    <p class="label" style:top="{labelTop}px" in:rise={{y: 6, delay: 200}} out:fade={{duration: REDUCED_FADE_MS}}>
-      <span class="srOnly">{profitOf(bet)}</span> chips won
-    </p>
+  {#if figuresLabel}
+    {#key figuresLabel}
+      <p
+        class="label"
+        style:top="{labelTop}px"
+        in:rise|global={{y: 6, delay: isPaid ? 200 : 0}}
+        out:fade={{duration: REDUCED_FADE_MS}}
+      >
+        <span class="srOnly">{size && isPaid ? betProfit(bet) : riding}</span>
+        {figuresLabel}
+      </p>
+    {/key}
   {/if}
 </div>
 
@@ -144,12 +224,19 @@
     padding-bottom: var(--space-3);
     transition: opacity var(--duration-base) var(--ease-out);
   }
-  /* a big win: the board goes up and out, and the ticket takes its place */
+  /* a win: the board goes up and out for the chips to come from behind it, and the ticket takes its place */
   .lifted {
     transform: translateY(calc(var(--board-height) * -1));
   }
   .lifted .board {
     opacity: 0;
+  }
+  /* an event: gone once the big board's flaps have fallen over it, and back the moment they go */
+  .walled {
+    opacity: 0;
+    transition:
+      transform 0s 700ms,
+      opacity 0s 700ms;
   }
   .papers {
     display: grid;

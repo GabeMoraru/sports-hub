@@ -3,7 +3,7 @@
    break over the top. One canvas pixel is one bulb: the page scales it up behind an enamel plate with a hole per bulb
    (LampWall.svelte), so a frame costs a few thousand bytes, whatever the phone's resolution. */
 import {FIGURE_COLUMNS, FIGURE_ROWS, FIGURES, lampColumnsFor, lampLight} from '../lampPanel.ts';
-import type {WinSize} from './revealMoments.ts';
+import type {WinSize} from '../../../model/winSize.ts';
 
 const HEAT_MS = 26;
 const COOL_MS = 110;
@@ -16,14 +16,19 @@ const RING_LIFE_S = 1.5;
 /** the columns of the wall that show beside the ticket */
 const SIDE_COLUMNS = 2;
 const RINGS: Record<WinSize, {strength: number; count: number; gapMs: number}> = {
-  small: {strength: 0, count: 0, gapMs: 0},
-  medium: {strength: 0.6, count: 1, gapMs: 0},
-  big: {strength: 0.95, count: 3, gapMs: 170},
+  nod: {strength: 0, count: 0, gapMs: 0},
+  payday: {strength: 0.6, count: 1, gapMs: 0},
+  event: {strength: 0.95, count: 3, gapMs: 170},
 };
 
 export interface WallCount {
+  /** the count runs up to it from here */
+  from?: number;
   value: number;
-  size: WinSize;
+  /** null: what is riding, not a win yet: only the figures */
+  size: WinSize | null;
+  /** figures twice the size, where they fit */
+  isLarge: boolean;
   durationMs: number;
   /** the bulb row the figures are centered on */
   centerRow: number;
@@ -35,14 +40,18 @@ interface Ring {
   strength: number;
 }
 
-/** the figures as they are lit: twice the size for a big win that fits, the plus sign dropped before the size is */
-export function wallFigures(value: number, size: WinSize, columns: number): {text: string; scale: number} {
-  const withPlus = '+' + value;
-  if (size === 'big') {
+/** the figures as they are lit: a win with its plus sign, dropped before the size is */
+export function wallFigures(
+  {value, size, isLarge}: Pick<WallCount, 'value' | 'size' | 'isLarge'>,
+  columns: number,
+): {text: string; scale: number} {
+  const bare = String(value);
+  const withPlus = size ? '+' + bare : bare;
+  if (isLarge) {
     if (lampColumnsFor(withPlus.length) * 2 <= columns - SIDE_COLUMNS * 2) return {text: withPlus, scale: 2};
-    if (lampColumnsFor(String(value).length) * 2 <= columns) return {text: String(value), scale: 2};
+    if (lampColumnsFor(bare.length) * 2 <= columns) return {text: bare, scale: 2};
   }
-  return {text: lampColumnsFor(withPlus.length) <= columns ? withPlus : String(value), scale: 1};
+  return {text: lampColumnsFor(withPlus.length) <= columns ? withPlus : bare, scale: 1};
 }
 
 export function createLampWall(canvas: HTMLCanvasElement, {columns, rows}: {columns: number; rows: number}) {
@@ -97,13 +106,13 @@ export function createLampWall(canvas: HTMLCanvasElement, {columns, rows}: {colu
     if (count) {
       progress = Math.min(1, Math.max(0, (now - count.startedAt) / count.durationMs));
       const eased = 1 - (1 - progress) ** 3;
-      const text = wallFigures(count.value, count.size, columns).text;
-      const sign = text.startsWith('+') ? '+' : '';
-      writeFigures(sign + Math.round(count.value * eased));
-      if (count.size === 'big' && progress < 1) climbedTo = Math.round(rows * (1 - eased));
-      if (count.size === 'big' && progress === 1 && !hasTopped) {
+      const sign = wallFigures(count, columns).text.startsWith('+') ? '+' : '';
+      const from = count.from ?? 0;
+      writeFigures(sign + Math.round(from + (count.value - from) * eased));
+      if (count.size === 'event' && progress < 1) climbedTo = Math.round(rows * (1 - eased));
+      if (count.size === 'event' && progress === 1 && !hasTopped) {
         hasTopped = true;
-        ring((columns - 1) / 2, count.centerRow, 'big', now);
+        ring((columns - 1) / 2, count.centerRow, 'event', now);
       }
     }
     rings = rings.filter((one) => now - one.startsAt < RING_LIFE_S * 1000);
@@ -157,7 +166,7 @@ export function createLampWall(canvas: HTMLCanvasElement, {columns, rows}: {colu
   return {
     ring,
     countUp(next: WallCount, {isStill}: {isStill: boolean}) {
-      const {text, scale} = wallFigures(next.value, next.size, columns);
+      const {text, scale} = wallFigures(next, columns);
       const now = performance.now();
       count = {...next, startedAt: isStill ? -Infinity : now, scale, room: text.length};
       hasTopped = isStill;

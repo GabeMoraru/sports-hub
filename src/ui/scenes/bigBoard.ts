@@ -16,7 +16,7 @@ import {
 import type {SceneFactory} from '../../kit/stage/scene.ts';
 import {createThreeRenderer} from '../../kit/stage/three.ts';
 import {createChipMeshes} from './betChips.ts';
-import {createChipToss} from './chipToss.ts';
+import {createChipToss, seededRandom} from './chipToss.ts';
 import {cssColor} from './colors.ts';
 import {createFlapWall, FLAP_SIZE, WALL_COLUMNS, WALL_SETTLED_SECONDS} from './flapWall.ts';
 import {createFrameBudget} from './frameBudget.ts';
@@ -39,17 +39,6 @@ const PILE_PIXELS = 116;
 const LOWEST_WORD_ROW = 9;
 const POSTED_SECONDS = 1.7;
 const SHAKE = {size: 0.26, fadePerSecond: 6.5};
-
-/** the same dice every time: a throw composed once */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export const bigBoardScene =
   (values: BigBoardValues): SceneFactory =>
@@ -94,7 +83,7 @@ export const bigBoardScene =
       };
     }
 
-    const random = seeded(7);
+    const random = seededRandom(7);
     const view = aim();
     // a little spare, in case the screen grows
     const rows = Math.max(20, Math.ceil(view.top / FLAP_SIZE) + 6);

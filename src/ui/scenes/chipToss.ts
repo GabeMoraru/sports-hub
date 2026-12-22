@@ -44,17 +44,30 @@ interface Toss {
 
 const UP = new Vector3(0, 1, 0);
 
-/** `highest`: the top of what the chips aim at on the wall (z = 0, the floor at y = 0) */
-export function createChipToss(chips: number, highest: number, random: () => number) {
-  const between = (from: number, to: number) => from + (to - from) * random();
-  const resting: Vector3[] = [];
+/** the same dice every time: a throw composed once */
+export function seededRandom(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-  /** where a chip dropped here comes to lie: flat on the floor, or leaning on what is already there */
-  function settleAt(x: number, z: number): {rest: Vector3; restTurn: Quaternion} {
+/** a pile as it grows: each call lays one more chip at (x, z), flat on the floor or leaning on what is already there */
+export function createHeap(random: () => number) {
+  const resting: Vector3[] = [];
+  /** the highest chip one laid here would touch */
+  function underneath(x: number, z: number): Vector3 | null {
     let under: Vector3 | null = null;
     for (const other of resting)
       if (Math.hypot(other.x - x, other.z - z) < CHIP_RADIUS * 1.94 && (!under || other.y > under.y)) under = other;
-    const restTurn = new Quaternion().setFromAxisAngle(UP, between(0, Math.PI * 2));
+    return under;
+  }
+  const lay = (x: number, z: number): {rest: Vector3; restTurn: Quaternion} => {
+    const under = underneath(x, z);
+    const restTurn = new Quaternion().setFromAxisAngle(UP, random() * Math.PI * 2);
     const rest = new Vector3(x, CHIP_HEIGHT / 2, z);
     if (under) {
       const away = new Vector3(x - under.x, 0, z - under.z);
@@ -68,12 +81,27 @@ export function createChipToss(chips: number, highest: number, random: () => num
     }
     resting.push(rest);
     return {rest, restTurn};
-  }
+  };
+  return {
+    lay,
+    /** on whichever of `places` the pile is lowest, the way chips slide down a heap */
+    layLowest(places: readonly {x: number; z: number}[]) {
+      const heightOf = ({x, z}: {x: number; z: number}) => underneath(x, z)?.y ?? 0;
+      const {x, z} = places.reduce((lowest, place) => (heightOf(place) < heightOf(lowest) ? place : lowest));
+      return lay(x, z);
+    },
+  };
+}
+
+/** `highest`: the top of what the chips aim at on the wall (z = 0, the floor at y = 0) */
+export function createChipToss(chips: number, highest: number, random: () => number) {
+  const between = (from: number, to: number) => from + (to - from) * random();
+  const heap = createHeap(random);
 
   const tosses = changeFor(chips).map((worth, index): Toss => {
     // more of them toward the middle: a pile, not a carpet
     const x = ((random() + random() + random()) / 1.5 - 1) * PILE.halfWidth;
-    const {rest, restTurn} = settleAt(x, between(PILE.nearest, PILE.farthest));
+    const {rest, restTurn} = heap.lay(x, between(PILE.nearest, PILE.farthest));
     const startsAt = FIRST_THROW_SECONDS + index * SECONDS_BETWEEN + random() * 0.05;
     const hitsAt = startsAt + FLIGHT_SECONDS * between(0.92, 1.12);
     const hit = new Vector3(between(-5.2, 5.2), between(1.5, highest), CHIP_RADIUS * 0.55);

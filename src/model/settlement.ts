@@ -139,7 +139,8 @@ export function weeklyBankrollEntry(memberId: string, weekId: string, at: number
   return {id, memberId, weekId, betId: null, kind: 'weeklyBankroll', chips: WEEKLY_BANKROLL, at};
 }
 
-function chipsReturned(bet: Bet): number {
+/** what a settled bet puts back in the bankroll */
+export function chipsReturned(bet: Bet): number {
   if (bet.status === 'won') return bet.payout;
   return bet.status === 'push' || bet.status === 'void' || bet.status === 'rejected' ? bet.stake : 0;
 }

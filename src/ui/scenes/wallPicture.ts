@@ -14,6 +14,8 @@ const CANARY = 1;
 const WHITE = 2;
 const GAP = 3;
 const SAMPLES = 8;
+/** a plain space closes up when type is set this few flaps wide */
+const EN_SPACE = '\u2002';
 
 /** three lines where the wall is tall enough, else two */
 function linesFor(amount: string, rowsFree: number): Line[] {
@@ -38,8 +40,33 @@ function linesFor(amount: string, rowsFree: number): Line[] {
 }
 
 /** a picture for `rows` of flaps, the bottom row first, with the words centered between `lowest` and `highest` */
-export function wordsPicture(chips: number, rows: number, lowest: number, highest: number): Uint8Array {
-  const lines = linesFor(chips.toLocaleString('en-US'), highest - lowest);
+export const wordsPicture = (chips: number, rows: number, lowest: number, highest: number) =>
+  setInFlaps(linesFor(chips.toLocaleString('en-US'), highest - lowest), rows, lowest, highest);
+
+/** the same for a big win's two lines: what makes it one, and under it how it went */
+export function eventPicture([headline, under]: [string, string], rows: number, lowest: number, highest: number) {
+  const free = highest - lowest;
+  const height = Math.max(8, Math.min(20, Math.round((free - GAP) * 0.4)));
+  const underHeight = Math.max(6, Math.round(height * 0.66));
+  const widthOf = (text: string, tall: number, share: number) => Math.min(46, Math.round(text.length * tall * share));
+  return setInFlaps(
+    [
+      {
+        text: headline.replaceAll(' ', EN_SPACE),
+        height,
+        width: widthOf(headline, height, 0.62),
+        weight: 900,
+        color: CANARY,
+      },
+      {text: under, height: underHeight, width: widthOf(under, underHeight, 0.72), weight: 750, color: WHITE},
+    ],
+    rows,
+    lowest,
+    highest,
+  );
+}
+
+function setInFlaps(lines: Line[], rows: number, lowest: number, highest: number): Uint8Array {
   const canvas = document.createElement('canvas');
   canvas.width = WALL_COLUMNS * SAMPLES;
   canvas.height = rows * SAMPLES;

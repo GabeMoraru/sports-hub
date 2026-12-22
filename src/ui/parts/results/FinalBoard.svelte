@@ -1,5 +1,6 @@
 <!-- The finals of a bet's games, one game at a time on the same four flaps. A parlay shows which leg is up, and a mark
-     per leg as each is graded. The figures turn up through the numbers just before the final. -->
+     per leg as each is graded. The figures turn up through the numbers just before the final, for as long as the lamps
+     run at the line (LineRun.svelte), so neither gives the other away. -->
 <script lang="ts">
   import {gameById} from '../../../app/hub.svelte.ts';
   import {popIn, rise} from '../../../kit/transitions.ts';
@@ -15,6 +16,7 @@
   const leg = $derived(legs[moment.leg]);
   const game = $derived(gameById(leg.gameId));
   const isParlay = $derived(legCount > 1);
+  const isLastLeg = $derived(isParlay && moment.leg === legCount - 1);
   const awayAbbreviation = $derived(leg.gameLabel.split(' @ ')[0]);
   const homeAbbreviation = $derived(leg.gameLabel.split(' @ ')[1]);
   const MARKS = {
@@ -34,18 +36,21 @@
     !moment.isPosted && moment.isJudged
       ? 'No result'
       : isParlay
-        ? `Leg ${moment.leg + 1} of ${legCount}: ${leg.label}`
+        ? `${isLastLeg ? 'Last leg' : `Leg ${moment.leg + 1} of ${legCount}`}: ${leg.label}`
         : isFinal
           ? game!.clockLabel || 'Final'
           : 'Final',
   );
-  const RIFFLE = 4;
+  /** a figure falls in this long, and the last one lands in that much more (FlapCard.svelte) */
+  const FIGURE_MS = 104;
+  const LANDING_MS = 255;
   function riffleOf(side: 'home' | 'away') {
     return (_: FlapFace, to: FlapFace): FlapFace[] => {
       if (to.lower === '') return [];
       const final = Number(to.lower);
       // the away final lands first: the home one has further to turn
-      const steps = Math.min(final, side === 'home' ? RIFFLE + 3 : RIFFLE);
+      const riffle = Math.round((moment.runMs - LANDING_MS) / FIGURE_MS);
+      const steps = Math.min(final, Math.max(1, side === 'home' ? riffle : riffle - 3));
       return Array.from({length: steps}, (_unused, step) => ({upper: null, lower: String(final - steps + step)}));
     };
   }
@@ -62,7 +67,7 @@
       <span class="marks">
         {#each legs.slice(0, moment.marked) as one, index (index)}
           {#if one.result !== 'open'}
-            <span class={['mark', one.result]} in:popIn>
+            <span class={['mark', one.result]} in:popIn|global>
               <Icon name={MARKS[one.result][0]} /><span class="srOnly">Leg {index + 1} {MARKS[one.result][1]}</span>
             </span>
           {/if}

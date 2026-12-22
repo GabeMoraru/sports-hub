@@ -105,7 +105,7 @@ export function showScene(name) {
   Object.assign(hub, loaded);
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
-  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|Late|^home.|^bracket|champion|^results$|^recap|Offer|Held/.test(
+  T.sampleHold.isHeld = /Closed|Fifty|Fortune|Waiting|Late|^home.|^bracket|champion|^result|^recap|Offer|Held/.test(
     name,
   );
   /** my settled bets as if they had just come in, never seen before */
@@ -113,6 +113,46 @@ export function showScene(name) {
     loaded.myBets
       .filter((bet) => bet.settledAt)
       .map((bet) => ({...bet, id: `${bet.id}-${Math.random()}`, settledAt: Date.now()}));
+  /** a settled bet of mine on games of its own, each leg [kind, side, line, price, away score, home score, result] */
+  const settledBet = (id, legs, stake, more = {}) => {
+    const sample = Object.values(hub.games).filter((game) => !game.id.startsWith('final-'));
+    const status = legs.some((leg) => leg[6] === 'lost') ? 'lost' : 'won';
+    const made = legs.map(([marketKind, side, line, price, awayScore, homeScore, result = 'won'], index) => {
+      const finals = Object.keys(hub.games).length - sample.length;
+      const game = {...sample[index], id: `final-${finals}`, state: 'final', clockLabel: 'Final', awayScore, homeScore};
+      hub.games[game.id] = game;
+      const label = T.selectionLabel({kind: marketKind, side, line, prop: null}, game);
+      const {id: gameId, league, startsAt: gameStartsAt} = game;
+      const marketId = `${gameId}:${marketKind}`;
+      const gameLabel = T.gameLabel(game);
+      return {
+        ...{gameId, league, marketId, marketKind, phase: 'pregame', side, line, price, prop: null, label, gameLabel},
+        ...{gameStartsAt, result},
+      };
+    });
+    const payout = T.payoutOf(
+      stake,
+      legs.map((leg) => leg[3]),
+      more.boostPercent ?? 0,
+    );
+    const seenOrNot = {settledAt: Date.now(), id: `${id}-${Math.random()}`};
+    return {
+      ...loaded.myBets.find((bet) => bet.status === 'won'),
+      boostPercent: 0,
+      ...more,
+      ...seenOrNot,
+      legs: made,
+      stake,
+      payout,
+      status,
+    };
+  };
+  const COVERS = [
+    ['spread', 'home', -2.5, -110, 17, 27],
+    ['total', 'over', 46.5, -105, 24, 31],
+    ['moneyline', 'away', null, 136, 27, 24],
+    ['spread', 'home', 1.5, -110, 20, 19],
+  ];
   /** my live bet, just placed (the sample's own hold may be over by now) */
   const heldBet = () => {
     const held = hub.myBets.find((bet) => bet.legs[0].phase === 'live' && bet.status !== 'rejected');
@@ -334,6 +374,35 @@ export function showScene(name) {
       hub.myBets = justSettled();
       navigator.resetTo(home, {screen: 'result'});
       break;
+    // one of each size, unseen: a tap ends it, the next one leaves
+    case 'resultNod':
+    case 'resultPayday':
+    case 'resultParlay':
+    case 'resultLongshot':
+    case 'resultAllIn':
+    case 'resultParlayLost':
+    case 'resultsMany': {
+      const lost = [...COVERS.slice(0, 2), ['spread', 'home', -6.5, -110, 20, 26, 'lost']];
+      const bets = {
+        resultNod: () => [settledBet('nod', [['moneyline', 'home', null, -180, 17, 27]], 25)],
+        resultPayday: () => [settledBet('payday', COVERS.slice(0, 1), 150, {boostPercent: 30})],
+        resultParlay: () => [settledBet('parlay', COVERS, 50)],
+        resultLongshot: () => [settledBet('longshot', [['moneyline', 'away', null, 650, 27, 24]], 50)],
+        resultAllIn: () => [settledBet('allin', [['spread', 'home', -2.5, -110, 24, 27]], 640, {isAllIn: true})],
+        resultParlayLost: () => [settledBet('sunk', lost, 40)],
+        resultsMany: () =>
+          Array.from({length: 28}, (_, index) =>
+            index === 9
+              ? settledBet('parlay', COVERS, 50)
+              : settledBet('one', [COVERS[index % 4], lost[2]].slice(index % 2, (index % 2) + 1), 25 + 5 * index),
+          ),
+      }[name]();
+      hub.myBets = bets;
+      hub.chips = 1340 + bets.reduce((sum, bet) => sum + (bet.status === 'won' ? bet.payout : 0), 0);
+      // a lone one by its id: the screen starts over when it is asked for another
+      navigator.resetTo(home, {screen: 'result', ...(bets.length === 1 && {betId: bets[0].id})});
+      break;
+    }
     case 'resultWon':
     case 'resultLost':
       navigator.resetTo(home, {
@@ -529,6 +598,13 @@ const ALL_SCENES = [
   'results',
   'resultWon',
   'resultLost',
+  'resultNod',
+  'resultPayday',
+  'resultParlay',
+  'resultLongshot',
+  'resultAllIn',
+  'resultParlayLost',
+  'resultsMany',
   'gameProps',
   'gameFinal',
   'betsSettled',
