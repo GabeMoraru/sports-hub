@@ -19,6 +19,7 @@
   import Profile from './ui/screens/Profile.svelte';
   import Results from './ui/screens/Results.svelte';
   import Standings from './ui/screens/Standings.svelte';
+  import Stretch from './ui/screens/Stretch.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
 
   const route = $derived(navigator.current);
@@ -52,6 +53,8 @@
     <MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}
     <Bracket />
+  {:else if route.screen === 'stretch'}
+    <Stretch />
   {/if}
   {#if hasFoot}
     <div class="foot">

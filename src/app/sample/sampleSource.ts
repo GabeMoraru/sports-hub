@@ -12,6 +12,7 @@ import {LEAGUES} from '../../model/types.ts';
 import type {Bet, Game, LedgerEntry, Member} from '../../model/types.ts';
 import {CallError} from '../hubSource.ts';
 import type {HubSource, PriceChange, Stop} from '../hubSource.ts';
+import {chipsAfter} from './bets.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
 import {buildState, SCENARIOS} from './state.ts';
@@ -110,7 +111,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
           }),
         );
     }
-    state.otherBets = state.otherBets.map((bet) => settleBet(bet, facts, at));
+    const before = state.otherBets;
+    state.otherBets = before.map((bet) => settleBet(bet, facts, at));
+    for (const {memberId} of state.otherBets.filter((bet, index) => bet !== before[index]))
+      state.chips[memberId] = chipsAfter(state.otherBets, memberId);
   }
 
   if (!state.session.isOffline) {

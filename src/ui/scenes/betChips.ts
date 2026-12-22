@@ -10,8 +10,8 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
+  type Object3D,
   type Quaternion,
-  type Scene,
 } from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {cssColor} from './colors.ts';
@@ -124,8 +124,8 @@ export interface ChipBody {
   rotation: Quaternion;
 }
 
-/** adds the three meshes to `scene`; `draw` places them. Waits for the app's font, which is printed on them. */
-export async function createChipMeshes(scene: Scene, capacity: number) {
+/** adds the three meshes to `scene` (or a group in it); `draw` places them. Waits for the app's font, which is printed on them. */
+export async function createChipMeshes(scene: Object3D, capacity: number) {
   const fontFamily = cssColor('--font-family-display');
   await document.fonts.load(`800 100px ${fontFamily}`, '0125').catch(() => []);
   const geometry = chipGeometry();

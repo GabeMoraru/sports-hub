@@ -17,10 +17,12 @@ export type AppRoute =
   /** settled bets not seen yet, one after another; or one of them */
   | {screen: 'result'; betId?: string}
   | {screen: 'member'; memberId: string}
-  | {screen: 'bracket'};
+  | {screen: 'bracket'}
+  /** betting is closed: the week being decided, live */
+  | {screen: 'stretch'};
 
 /** these fill the screen: no tab bar, no docked slip */
-const FULL_SCREENS: readonly AppRoute['screen'][] = ['slip', 'allIn', 'result'];
+const FULL_SCREENS: readonly AppRoute['screen'][] = ['slip', 'allIn', 'result', 'stretch'];
 export const isFullScreen = (route: AppRoute) => FULL_SCREENS.includes(route.screen);
 
 export const navigator = createNavigator<AppRoute>({screen: 'home'});
