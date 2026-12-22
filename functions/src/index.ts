@@ -9,7 +9,6 @@ import {defineInt, defineSecret, projectID} from 'firebase-functions/params';
 import {onMessagePublished} from 'firebase-functions/pubsub';
 import {onSchedule, type ScheduleOptions} from 'firebase-functions/scheduler';
 import {answerOddsChange as answer, placeBet as place, shareBet as share} from './bets/placeBet.ts';
-import {auditLiveBets, findOverdueGames, revealBets, settleDueGames} from './bets/settle.ts';
 import {googleBilling, handleBudget, type BudgetNotification} from './billing.ts';
 import {allowed, answerCalls, holdBackFloods} from './calls.ts';
 import {createBoardMemory, refreshBoards as refresh} from './lines/boards.ts';
@@ -18,11 +17,11 @@ import {pollLive as poll} from './live/poll.ts';
 import {changeUsername as rename, createProfile as join} from './members/profile.ts';
 import {react as reactTo} from './members/react.ts';
 import {createRealFeeds} from './realFeeds.ts';
-import {HOUR, runAll, type Server} from './server.ts';
+import {runAll, type Server} from './server.ts';
 import {noteBillingCut, readSpendingLimit} from './spending/limit.ts';
 import {googleMonitoring} from './spending/monitoring.ts';
 import {createUsageBreaker, reviewUsage, type UsageBreaker} from './spending/usageBreaker.ts';
-import {createWeekMemory, runWeeks} from './weeks/runWeeks.ts';
+import {createSeasonMemory, runSeasonMinute} from './weeks/seasonMinute.ts';
 
 const sgoApiKey = defineSecret('SGO_API_KEY');
 const maximumMembers = defineInt('MAX_MEMBERS', {
@@ -97,18 +96,10 @@ export const pollLive = onSchedule(
   },
 );
 
-const weekMemory = createWeekMemory();
-let overdueAt = 0;
-export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300}, async () => {
-  const hub = theServer();
-  // grading comes before the week's clock, so that a week never closes over a game graded in the same minute
-  await runAll('Grading', [settleDueGames(hub), auditLiveBets(hub), revealBets(hub)]);
-  if (Date.now() - overdueAt > HOUR) {
-    await runAll('Finding overdue games', [findOverdueGames(hub)]);
-    overdueAt = Date.now();
-  }
-  await runWeeks(hub, weekMemory);
-});
+const seasonMemory = createSeasonMemory();
+export const runSeason = onSchedule({...EVERY_MINUTE, timeoutSeconds: 300}, () =>
+  runSeasonMinute(theServer(), seasonMemory),
+);
 
 // ---- the slow billing kill switch (billing.ts): the budget's notifications arrive on this topic
 
