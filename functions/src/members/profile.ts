@@ -11,12 +11,27 @@ import {DAY, readNewestWeek, serverNote, type Server} from '../server.ts';
 /** how often a member may take another name */
 const NAME_CHANGE_INTERVAL = 7 * DAY;
 
+/** how long a dropped name is still theirs: long enough that nobody is taken for the one who had it */
+export const NAME_KEPT_FOR = 30 * DAY;
+
+/** usernames/{key} */
+export interface NameHolder {
+  memberId: string;
+  claimedAt: number;
+  /** only on a name its member has dropped: when anyone else may take it */
+  freeAt?: number;
+}
 const usernameOf = (server: Server, username: string) => server.firestore.doc('usernames/' + usernameKey(username));
-/** Does somebody else hold this name, or one that looks the same? Reads every name: at most a hundred, and seldom. */
-async function isNameTaken(server: Server, transaction: Transaction, username: string, memberId: string) {
+/** Refuses a name somebody else holds, or one that looks the same. Reads every name, which is seldom. Returns the ones like it
+    that are free again, to be deleted. */
+async function refuseTakenName(server: Server, transaction: Transaction, username: string, memberId: string) {
   const {docs} = await transaction.get(server.firestore.collection('usernames'));
   const look = usernameLook(username);
-  return docs.some((name) => usernameLook(name.id) === look && name.data().memberId !== memberId);
+  const alike = docs.filter((name) => usernameLook(name.id) === look);
+  const isFree = ({freeAt = Infinity}: NameHolder) => freeAt <= server.now();
+  const others = alike.filter((name) => (name.data() as NameHolder).memberId !== memberId);
+  if (others.some((name) => !isFree(name.data() as NameHolder))) throw new Refusal('usernameTaken');
+  return others.map(({ref}) => ref);
 }
 export const memberCountNote = (server: Server) => serverNote(server, 'memberCount');
 
@@ -56,9 +71,8 @@ export async function createProfile(
   const usePhoto = (input as {usePhoto?: unknown}).usePhoto === true;
   const newest = await readNewestWeek(server);
   const member = await firestore.runTransaction(async (transaction) => {
-    const [found, claimed, counted, identity] = await transaction.getAll(
+    const [found, counted, identity] = await transaction.getAll(
       firestore.doc('members/' + uid),
-      usernameOf(server, username),
       memberCountNote(server),
       identityOf(server, googleId),
     );
@@ -66,7 +80,7 @@ export async function createProfile(
     if (identity.exists && identity.data()?.memberId !== uid) throw new Refusal('alreadySignedUp');
     const count = (counted.data() as {count: number} | undefined)?.count ?? 0;
     if (count >= maximumMembers) throw new Refusal('signUpsFull');
-    if (claimed.exists || (await isNameTaken(server, transaction, username, uid))) throw new Refusal('usernameTaken');
+    const freed = await refuseTakenName(server, transaction, username, uid);
     const now = server.now();
     const isPlayable = newest?.status === 'open' && now < newest.bettingClosesAt;
     const fresh = isPlayable ? weeklyBankroll(server, newest.id, uid) : null;
@@ -80,7 +94,8 @@ export async function createProfile(
     };
     transaction.create(found.ref, joined);
     transaction.set(identity.ref, {memberId: uid});
-    transaction.create(claimed.ref, {memberId: uid, claimedAt: now});
+    for (const name of freed) transaction.delete(name);
+    transaction.set(usernameOf(server, username), {memberId: uid, claimedAt: now} satisfies NameHolder);
     transaction.set(counted.ref, {count: count + 1});
     if (fresh && !hasChips) transaction.set(fresh.reference, fresh.bankroll).set(fresh.entryReference, fresh.entry);
     transaction.set(firestore.doc('feed/joined:' + uid), {
@@ -104,11 +119,7 @@ export async function changeUsername(server: Server, memberId: string, input: un
   const username = readUsername(input);
   const note = serverNote(server, 'username-' + memberId);
   return firestore.runTransaction(async (transaction) => {
-    const [found, claimed, changed] = await transaction.getAll(
-      firestore.doc('members/' + memberId),
-      usernameOf(server, username),
-      note,
-    );
+    const [found, changed] = await transaction.getAll(firestore.doc('members/' + memberId), note);
     if (!found.exists) throw new Refusal('notAMember');
     const member = found.data() as Member;
     if (member.username === username) return member;
@@ -116,10 +127,12 @@ export async function changeUsername(server: Server, memberId: string, input: un
     const changedAt = (changed.data() as {changedAt: number} | undefined)?.changedAt ?? 0;
     if (now - changedAt < NAME_CHANGE_INTERVAL)
       throw new Refusal('usernameChangedRecently', {retryAt: changedAt + NAME_CHANGE_INTERVAL});
-    if (await isNameTaken(server, transaction, username, memberId)) throw new Refusal('usernameTaken');
+    const freed = await refuseTakenName(server, transaction, username, memberId);
+    for (const name of freed) transaction.delete(name);
+    const claimed = usernameOf(server, username);
     const old = usernameOf(server, member.username);
-    if (old.path !== claimed.ref.path) transaction.delete(old);
-    transaction.set(claimed.ref, {memberId, claimedAt: now});
+    if (old.path !== claimed.path) transaction.set(old, {freeAt: now + NAME_KEPT_FOR}, {merge: true});
+    transaction.set(claimed, {memberId, claimedAt: now} satisfies NameHolder);
     transaction.set(note, {changedAt: now});
     transaction.update(found.ref, {username});
     return {...member, username};

@@ -6,7 +6,7 @@ import {usernameKey} from '../../../src/model/username.ts';
 import {devicesOf} from '../push/devices.ts';
 import {queueOf} from '../push/queue.ts';
 import {serverNote, writeInBatches, type Server} from '../server.ts';
-import {memberCountNote} from './profile.ts';
+import {memberCountNote, type NameHolder} from './profile.ts';
 
 /** `isKeptOut`: their Google account cannot sign up again */
 export async function removeAccount(
@@ -17,8 +17,9 @@ export async function removeAccount(
 ): Promise<string> {
   const {firestore, realtime} = server;
   const nameReference = firestore.doc('usernames/' + usernameKey(username));
-  const holder = (await nameReference.get()).data() as {memberId: string} | undefined;
-  if (!holder) throw new Error(`Nobody is called ${username}`);
+  const holder = (await nameReference.get()).data() as NameHolder | undefined;
+  // a name they have dropped is not what anyone is called
+  if (!holder || holder.freeAt) throw new Error(`Nobody is called ${username}`);
   const {memberId} = holder;
   // the sign-in first, so nothing they do now can bring a document back; gone already is fine: this may be a second try
   await auth.deleteUser(memberId).catch((error: {code?: string}) => {
@@ -61,7 +62,8 @@ export async function removeAccount(
 
 /** typed so that a caller can show who is about to go */
 export async function findAccount(server: Server, username: string): Promise<Member | null> {
-  const holder = (await server.firestore.doc('usernames/' + usernameKey(username)).get()).data();
-  if (!holder) return null;
+  const holder = (await server.firestore.doc('usernames/' + usernameKey(username)).get()).data() as
+    NameHolder | undefined;
+  if (!holder || holder.freeAt) return null;
   return ((await server.firestore.doc('members/' + holder.memberId).get()).data() as Member | undefined) ?? null;
 }

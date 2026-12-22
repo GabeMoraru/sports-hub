@@ -96,17 +96,27 @@ test('two names that look the same on a screen are one name', async () => {
   );
 });
 
-test('a name changes once a week and frees the old one', async () => {
+test('a name changes once a week, and the old one stays theirs for 30 days', async () => {
   await join('u1', 'Casey');
   await join('u2', 'Robin');
   assert.equal(await codeOf(changeUsername(server, 'u1', {username: 'ROBIN'})), 'usernameTaken');
   assert.equal((await changeUsername(server, 'u1', {username: 'Jules'})).username, 'Jules');
   assert.equal(await codeOf(changeUsername(server, 'u1', {username: 'Sasha'})), 'usernameChangedRecently');
-  assert.equal((await join('u3', 'casey')).username, 'casey');
+  for (const same of ['casey', 'Casey']) assert.equal(await codeOf(join('u3', same)), 'usernameTaken', 'just dropped');
+  await assert.rejects(removeAccount(server, {deleteUser: async () => {}}, 'casey'), /Nobody is called casey/);
   passTime(8 * DAY);
   assert.equal((await changeUsername(server, 'u1', {username: 'JULES'})).username, 'JULES', 'its case may change too');
   assert.equal((await read<{memberId: string}>('usernames/jules'))?.memberId, 'u1');
   assert.equal(await codeOf(changeUsername(server, 'stranger', {username: 'Nobody1'})), 'notAMember');
+  // back to a name dropped 16 days ago: still theirs, and theirs again
+  passTime(8 * DAY);
+  assert.equal((await changeUsername(server, 'u1', {username: 'Casey'})).username, 'Casey');
+  assert.deepEqual(Object.keys((await read<object>('usernames/casey'))!).sort(), ['claimedAt', 'memberId']);
+  passTime(29 * DAY);
+  assert.equal(await codeOf(join('u3', 'JuIes')), 'usernameTaken', 'nor one that looks like it');
+  passTime(DAY);
+  assert.equal((await join('u3', 'JuIes')).username, 'JuIes');
+  assert.equal(await read('usernames/jules'), undefined, 'the old claim is cleared away');
 });
 
 test('one reaction each, changed and taken back', async () => {

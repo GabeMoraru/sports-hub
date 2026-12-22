@@ -44,7 +44,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 
 | Path                                  | Holds                                                                                                                         | Who reads                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `usernames/{lowercaseUsername}`       | who holds it: no two that look the same (I, l, 1)                                                                             | nobody                                    |
+| `usernames/{lowercaseUsername}`       | who holds it: no two that look the same (I, l, 1). `freeAt`: dropped, and kept from others for 30 days                        | nobody                                    |
 | `members/{memberId}`                  | `Member`                                                                                                                      | members                                   |
 | `games/{gameId}`                      | `Game`                                                                                                                        | members                                   |
 | `boards/{league}`                     | today's games and their pregame game lines, one small document                                                                | members                                   |
