@@ -771,6 +771,8 @@ export function showScene(name) {
     default:
       throw new Error('unknown scene ' + name);
   }
+  // Home keeps the order it opened with: here it opens anew, whatever scene came before
+  document.dispatchEvent(new Event('visibilitychange'));
   return name;
 }
 
