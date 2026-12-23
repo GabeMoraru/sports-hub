@@ -59,11 +59,9 @@
     const last = next.legs.at(-1);
     return !next.isLocked && last && isFresh(last.leg.pickedAt) ? withLegs(next, next.legs.slice(0, -1)) : next;
   }
-  const withLegs = (from: GroupView, legs: GroupLegView[]): GroupView => ({
-    ...from,
-    legs,
-    price: legs.length ? parlayPrice(legs.map((one) => one.price)) : 0,
-  });
+  function withLegs(from: GroupView, legs: GroupLegView[]): GroupView {
+    return {...from, legs, price: legs.length ? parlayPrice(legs.map((one) => one.price)) : 0};
+  }
 
   let isPlaying = false;
   let isCut = false;

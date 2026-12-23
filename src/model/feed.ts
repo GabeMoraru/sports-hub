@@ -50,7 +50,7 @@ function badBeatText(bet: Bet, facts: readonly GameFacts[]): string | null {
 /** the pick and its price in the words of a shared bet or a win ("is on Chiefs -3.5 at -110"), to set apart; null in any other */
 export function pickInNews(text: string): {pick: string; price: string} | null {
   const [, pick, price] = /^(?:is on|hit) (?:a |the )?(.+) at (\S+)$/.exec(text) ?? [];
-  return pick ? {pick, price} : null;
+  return pick ? {pick: pick[0].toUpperCase() + pick.slice(1), price} : null;
 }
 
 export interface FeedContext {

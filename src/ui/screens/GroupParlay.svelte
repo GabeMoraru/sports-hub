@@ -179,7 +179,7 @@
   /* at hand however long the ticket: it runs under them */
   .actions {
     position: sticky;
-    bottom: calc(var(--bottom-clear) + var(--space-4));
+    bottom: 0;
     z-index: 10;
     display: grid;
     gap: var(--space-2);

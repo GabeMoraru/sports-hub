@@ -164,6 +164,6 @@ same([rest.length, lost.weight, lost.tellings.length], [0, 'badBeat', 2]);
 assert.match(lost.tellings[0].item.text, /^went 2 for 3: Chiefs -3.5 sank the group parlay at \+/);
 const [won] = newsFor(facts.map((one) => ({...one, homeScore: 40})));
 same([won.weight, won.tellings.length], ['win', 2]);
-same(pickInNews(won.tellings[0].item.text).pick, 'group parlay');
+same(pickInNews(won.tellings[0].item.text).pick, 'Group parlay');
 
 console.log(`Passed group parlay rules: ${cases} cases`);

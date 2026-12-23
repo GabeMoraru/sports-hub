@@ -394,6 +394,8 @@ export function showScene(name) {
       break;
     case 'slipGroup':
       loadSample('groupParlayLocked');
+      // a prop's price comes only once its game is held, which the group parlay's own screen does
+      hub.groupParlays = hub.groupParlays.map((one) => ({...one, legs: one.legs.filter(({prop}) => !prop)}));
       navigator.resetTo(home, {screen: 'slip'});
       T.slip.picks = [];
       T.takeGroupParlay(hub.groupParlays[0]);

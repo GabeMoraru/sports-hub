@@ -22,6 +22,7 @@ const GROUPS = [
     'test/table.js',
     'test/plate.js',
     'test/rail.js',
+    'test/group-parlay.js',
   ],
   [
     'test/build.js',
