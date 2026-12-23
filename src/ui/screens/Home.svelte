@@ -11,6 +11,7 @@
   import {beatWaiting, crownWaiting, isClinchWaiting, markBeatWatched} from '../../app/crowning.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlace, myPlatePlace, myPlayoffs} from '../../app/homeWeek.ts';
+  import {todaysCard, unreadCard} from '../../app/dailyCard.svelte.ts';
   import {gameById, hub, me} from '../../app/hub.svelte.ts';
   import {boostedGame, isOutOfChips, myWeek} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
@@ -230,10 +231,15 @@
     {:else if part === 'nextBet' && hub.myBets && week}
       {@render nextBet()}
     {:else if part === 'today'}
-      <!-- What is on today, one compact row each. The code of both comes a moment later: a launch does not wait for it. -->
-      {#if later.screens}<later.screens.CardLink />{/if}
+      <!-- What is on today, one compact row each. The code of both comes a moment later: a launch does not wait for it, and
+           their places are kept, so nothing moves under a finger. -->
+      {#if later.screens}<later.screens.CardLink />{:else if unreadCard() ?? todaysCard()}<div
+          class="cardSpace"
+        ></div>{/if}
       {#if canBet && hub.groupParlays?.length}
-        {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards most={1} />{/await}
+        {#await import('../parts/group/GroupCards.svelte')}<div
+            class="groupSpace"
+          ></div>{:then { default: GroupCards }}<GroupCards most={1} />{/await}
       {/if}
     {:else if part === 'place'}
       <PlaceLine id="seePlace" mine={place} {isPosting} onopen={() => openTab('standings')} />
@@ -284,6 +290,13 @@
 <style>
   .clockSpace {
     height: 46px;
+  }
+  .cardSpace {
+    height: calc(56 * var(--pt));
+    margin-top: var(--space-4);
+  }
+  .groupSpace {
+    height: calc(66 * var(--pt));
   }
   .note {
     margin-top: var(--space-4);

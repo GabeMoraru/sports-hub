@@ -35,7 +35,10 @@
 </script>
 
 {#if show}
-  {#await import('./RivalStage.svelte') then { default: RivalStage }}
+  {#await import('./RivalStage.svelte')}
+    <!-- its place, about as tall: what is under it does not move when it comes -->
+    <div></div>
+  {:then { default: RivalStage }}
     {#key show}
       <RivalStage
         {show}
@@ -49,3 +52,10 @@
 {:else if board}
   <RivalBoard {board} />
 {/if}
+
+<style>
+  div {
+    height: calc(220 * var(--pt));
+    margin-top: var(--space-4);
+  }
+</style>
