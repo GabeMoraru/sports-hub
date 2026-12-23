@@ -9,6 +9,7 @@
   import {gameById, hub} from '../../../app/hub.svelte.ts';
   import {animate, EASE, REDUCED_FADE_MS} from '../../../kit/motion.ts';
   import {rise} from '../../../kit/transitions.ts';
+  import type {BetCompany} from '../../../model/company.ts';
   import {legCover} from '../../../model/legCover.ts';
   import {betReason, legReason} from '../../../model/reasons.ts';
   import type {Bet} from '../../../model/types.ts';
@@ -23,7 +24,9 @@
   import {wallFigures, type LampWallEngine} from './lampWall.ts';
   import LampWall, {LAMP_PITCH_PX, wallColumnsFor} from './LampWall.svelte';
   import LineRun from './LineRun.svelte';
+  import {companyWords, namesOf} from './companyWords.ts';
   import {leave, printOut} from './paperMoves.ts';
+  import PunchedStub from './PunchedStub.svelte';
   import type {Reveal} from './reveal.svelte.ts';
   import {COUNT_MS, legsToShow} from './revealMoments.ts';
 
@@ -57,8 +60,11 @@
   };
   const isInFeed = (one: Bet) =>
     hub.feed?.some((item) => item.betId === one.id && (item.kind === 'bigWin' || item.kind === 'allIn'));
-  const notesOf = (one: Bet) =>
+  /** a full moment only on a win; anything else says it in the line of notes */
+  const hasStub = (one: Bet, company: BetCompany) => one.status === 'won' && namesOf(company).length > 0;
+  const notesOf = ({bet: one, company}: Reveal) =>
     [
+      !hasStub(one, company) && companyWords(company).replace(/\.$/, ''),
       one.status === 'won' && finalOf(one),
       one.isAllIn && 'All in',
       one.status === 'won' && one.boostPercent > 0 && `${one.boostPercent}% boost included`,
@@ -152,7 +158,7 @@
     const profit = betProfit(bet);
     const chips = profit ? `, ${count(Math.abs(profit), 'chip')}` : ', stake returned';
     const paid = size ? ` ${count(bet.payout, 'chip')} paid.` : '';
-    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}.${paid} ${betReason(bet, gameById)}`;
+    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}.${paid} ${companyWords(reveal.company)} ${betReason(bet, gameById)}`;
   });
 </script>
 
@@ -186,8 +192,14 @@
         </div>
         <div class="words" out:fade={{duration: REDUCED_FADE_MS}}>
           {#if isOver}
+            {#if hasStub(one.bet, one.company)}
+              <div class="stub">
+                <PunchedStub names={namesOf(one.company)} isStill={one.startsAtEnd || one.wasCutShort} />
+              </div>
+              <p class="company" in:rise={{y: 10, delay: 420}}>{companyWords(one.company)}</p>
+            {/if}
             <p class="reason" in:rise={{y: 10, delay: 160}}>{betReason(one.bet, gameById)}</p>
-            {#if notesOf(one.bet)}<p class="notes" in:rise={{y: 10, delay: 220}}>{notesOf(one.bet)}</p>{/if}
+            {#if notesOf(one)}<p class="notes" in:rise={{y: 10, delay: 220}}>{notesOf(one)}</p>{/if}
           {/if}
         </div>
       {/each}
@@ -258,6 +270,16 @@
     min-height: 44px;
     padding-top: var(--space-4);
   }
+  .stub {
+    /* out from under the ticket, against its edge */
+    margin: calc(var(--space-4) * -1 - 3px) 0 var(--space-3);
+  }
+  .company {
+    font: var(--font-callout);
+    font-weight: 650;
+    margin-bottom: var(--space-1);
+    text-wrap: pretty;
+  }
   .reason {
     font: var(--font-headline);
     text-wrap: balance;
@@ -276,6 +298,10 @@
     .words {
       min-height: 0;
       padding-top: var(--space-2);
+    }
+    /* the names in words are enough where the winnings need the room */
+    .stub {
+      display: none;
     }
   }
   /* the smallest phone with the largest text: the winnings need the line */
