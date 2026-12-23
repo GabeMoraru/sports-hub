@@ -50,8 +50,8 @@
    mondayNightFifty | mondayNightPlayoffs |
    cardFresh | cardClean | noCard. `&push=` decline | blocked | notYet | notOnHomeScreen | tooOld |
    unsupported: notifications on such a phone (sample/samplePush.ts). `&seed=7` changes the dice. Hold it still with pace.scale. */
-import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
-import type {HubSource} from './hubSource.ts';
+import type {Bet, BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
+import type {HubSource, PublicBet} from './hubSource.ts';
 import {emptyHub} from './hubState.ts';
 import type {HubState} from './hubState.ts';
 import {loadAgain, startHub} from './hubWiring.ts';
@@ -108,6 +108,12 @@ export function marketsOfGame(gameId: string): Market[] {
     found.set(market.id, market);
   return [...found.values()].sort((a, b) => Number(b.phase === 'live') - Number(a.phase === 'live'));
 }
+/** every bet on this phone, mine and those of the others I may see */
+const bets = $derived(
+   
+  new Map([...(hub.myBets ?? []), ...(hub.otherBets ?? [])].map((bet): [string, Bet | PublicBet] => [bet.id, bet])),
+);
+export const betById = (id: string) => bets.get(id) ?? null;
 /** market ids start with their game's id */
 export const marketById = (id: string) => marketsOfGame(gameIdOf(id)).find((market) => market.id === id) ?? null;
 export const liveGames = () => Object.values(hub.games).filter((game) => game.state === 'live');

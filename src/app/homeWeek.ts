@@ -3,7 +3,7 @@
 import {championOf} from '../model/season.ts';
 import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
-import {hub, memberById} from './hub.svelte.ts';
+import {betById, hub, memberById} from './hub.svelte.ts';
 import {plateTable} from './plate.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
 import {areEveryonesProfitsOut, profitIn, weekRows} from './table.svelte.ts';
@@ -124,5 +124,4 @@ export function myPlayoffs(): MyPlayoffs | null {
 // ---- the feed
 
 /** the bet a feed item is about, when I may see it */
-export const betOfItem = (item: FeedItem): Bet | PublicBet | null =>
-  (item.betId && [...(hub.otherBets ?? []), ...(hub.myBets ?? [])].find((bet) => bet.id === item.betId)) || null;
+export const betOfItem = (item: FeedItem): Bet | PublicBet | null => (item.betId ? betById(item.betId) : null);
