@@ -1,7 +1,9 @@
 /* What the store (hub.svelte.ts) needs from wherever the data lives: firebaseSource.ts (the real hub) and
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
    value once it is known and on each change, and returns its stop. One that breaks off starts again by itself. */
+import type {FreshNumbers} from '../model/betting.ts';
 import type {BoardNow} from '../model/board.ts';
+import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {PlateRow} from '../model/plate.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {RailEntry} from '../model/rail.ts';
@@ -85,6 +87,8 @@ export interface PlaceBetInput {
   /** the same id never places two bets: a retry is safe */
   requestId: string;
   legs: PlaceBetLeg[];
+  /** two picks from one game: their one price on screen */
+  seenSameGamePrice?: number;
   stake: number;
   useBoost: boolean;
   isAllIn: boolean;
@@ -104,6 +108,8 @@ export const CALL_CODES = [
   'liveGameLimit',
   'bothSides',
   'sameGameParlay',
+  'sameGameTied',
+  'sameGameUnpriced',
   'tooManyLegs',
   'noBoostsLeft',
   'allInUsed',
@@ -113,6 +119,7 @@ export const CALL_CODES = [
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
+  'pickLocked',
   'alreadySignedUp',
   'usernameChangedRecently',
   'tooManyRequests',
@@ -122,12 +129,7 @@ export const CALL_CODES = [
 export type CallCode = (typeof CALL_CODES)[number] | 'offline' | 'unknown';
 
 /** a leg's numbers as the server just read them, sent with a refused pregame price */
-export interface PriceChange {
-  marketId: string;
-  side: SelectionSide;
-  line: number | null;
-  price: number;
-}
+export type PriceChange = FreshNumbers;
 
 /** how a call fails, whichever source answered it */
 export class CallError extends Error {
@@ -178,6 +180,13 @@ export interface HubSource {
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
 
+  /** the two newest daily cards, the newest first */
+  watchCards: Watch<DailyCard[]>;
+  /** my own sides on a week's cards, by game */
+  watchMyCardPicks(weekId: string, next: (sides: Record<string, CardSide>) => void): Stop;
+  /** the newest week that has cards; null before the first */
+  watchCardTable: Watch<CardTable | null>;
+
   /** the public half of the key notifications are sent with; null: the server does not send any yet */
   watchPushKey: Watch<string | null>;
 
@@ -200,6 +209,7 @@ export interface HubSource {
   changeUsername(username: string): Promise<Member>;
   react(feedItemId: string, reaction: Reaction | null): Promise<void>;
   shareBet(betId: string): Promise<void>;
+  pickCardSide(cardId: string, gameId: string, side: CardSide): Promise<void>;
   /** where to send this device's notifications, and which; the same `deviceId` again replaces it */
   savePushDevice(device: PushDevice): Promise<void>;
   removePushDevice(deviceId: string): Promise<void>;

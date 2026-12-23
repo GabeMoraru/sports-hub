@@ -53,6 +53,9 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                                                                                    | that member; everyone once betting closes |
 | `bets/{betId}`                        | `Bet`                                                                                                                         | the bettor                                |
 | `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then)    | members                                   |
+| `weeks/{weekId}/cardPicks/{memberId}` | `CardPicks`: a member's sides on that week's daily cards                                                                      | that member                               |
+| `cards/{day}`                         | `DailyCard`: a day's games, their lines and results, and who took which side of each game that has started                    | members                                   |
+| `cardTables/{weekId}`                 | `CardTable`: everyone's right picks of the week, and their runs                                                               | members                                   |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                                                                                 | that member                               |
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket, the Plate's table and who holds it                                          | members                                   |
 | `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy, the recap) and how each finished season ended | members                                   |
@@ -127,26 +130,27 @@ phone before, 0.4 after.
 One callable function, `call`, answers `{name, input}` for every call below (`functions/src/calls.ts`): one door means a
 flood fills one small instance. Each returns a value or throws a code the interface has words for.
 
-| Call               | Input                                                                                                                                                  | Returns                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `stake`, `useBoost`, `isAllIn`, `isShared`, `pickReason?`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
-| `answerOddsChange` | `betId`, `accept`                                                                                                                                      | the `Bet`                                                              |
-| `createProfile`    | `username`, `usePhoto`                                                                                                                                 | the `Member`; claims the username in one transaction                   |
-| `changeUsername`   | `username`                                                                                                                                             | the `Member`                                                           |
-| `openGame`         | `gameId`                                                                                                                                               | nothing; refreshes that game's props when they are over 10 minutes old |
-| `react`            | `feedItemId`, `reaction` or null                                                                                                                       | nothing                                                                |
-| `shareBet`         | `betId`                                                                                                                                                | nothing                                                                |
-| `savePushDevice`   | a `PushDevice`                                                                                                                                         | nothing; sent at every launch, and free of writes when nothing changed |
-| `removePushDevice` | `deviceId`                                                                                                                                             | nothing                                                                |
-| `sendTestPush`     | `deviceId`                                                                                                                                             | nothing; "Notifications are on", to that device only                   |
+| Call               | Input                                                                                                                                                                        | Returns                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `seenSameGamePrice?`, `stake`, `useBoost`, `isAllIn`, `isShared`, `pickReason?`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
+| `answerOddsChange` | `betId`, `accept`                                                                                                                                                            | the `Bet`                                                              |
+| `createProfile`    | `username`, `usePhoto`                                                                                                                                                       | the `Member`; claims the username in one transaction                   |
+| `changeUsername`   | `username`                                                                                                                                                                   | the `Member`                                                           |
+| `openGame`         | `gameId`                                                                                                                                                                     | nothing; refreshes that game's props when they are over 10 minutes old |
+| `react`            | `feedItemId`, `reaction` or null                                                                                                                                             | nothing                                                                |
+| `shareBet`         | `betId`                                                                                                                                                                      | nothing                                                                |
+| `pickCardSide`     | `cardId`, `gameId`, `side`                                                                                                                                                   | nothing                                                                |
+| `savePushDevice`   | a `PushDevice`                                                                                                                                                               | nothing; sent at every launch, and free of writes when nothing changed |
+| `removePushDevice` | `deviceId`                                                                                                                                                                   | nothing                                                                |
+| `sendTestPush`     | `deviceId`                                                                                                                                                                   | nothing; "Notifications are on", to that device only                   |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
-`bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
-prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`,
+`bothSides`, `sameGameParlay`, `sameGameTied`, `sameGameUnpriced` (below, "Same game parlays"), `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
+prop is priced one way only, so it cannot be faded), `pickLocked` (that game of the daily card has started or is off it), `usernameTaken`, `usernameNotAllowed`,
 `usernameChangedRecently` (one change every 7 days; `details.retryAt` says when the next may be), `signUpsFull` (100 members),
 `alreadySignedUp` (this Google account is or was a member under another sign-in; the owner can let it back in), `tooManyRequests` (a limit a minute and a day, and 200 bets a week).
 Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
-`{marketId, side, line, price}` of each leg, and places nothing; a better price at the same line is simply taken.
+`{marketId, side, line, price, otherPrice}` of each leg, and places nothing; a better price at the same line is simply taken.
 
 `requestId` makes a retry safe: the same id never places two bets. The phone keeps one per set of picks until it sees the bet,
 and takes a call that has no answer after 15 seconds, or only the SDK's `internal`, for a lost connection: the bet may be placed.
@@ -191,7 +195,7 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
 | -------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `oddsChanged`  | a held live bet came back at other odds; at once, at any hour, for as long as the offer stands   | the pick, and the seconds left to accept or decline. Not to someone with a live board on screen (`watching/`) |
 | `results`      | the last game in play or starting within two hours, of all a member's bets, is graded            | how many bets settled and are not watched yet                                                                 |
-| `betsRevealed` | betting closes for a week with bets                                                              | that everyone's bets are visible                                                                              |
+| `betsRevealed` | betting closes for a week with bets                                                              | that everyone's bets are visible; the tap opens the turnover, or the table once that is watched               |
 | `playoffs`     | a week goes final that seeds the bracket or decides a round; the season is won (to every member) | whom I play, or only that the bracket is set; that there is a champion, never who                             |
 
 - **Nothing gives a result away.** A win, a loss, a push and going broke are told with the same bytes in the same minute. A parlay
@@ -205,11 +209,48 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
 - **Beside the work, never in its way.** Results and news are queued in the transaction or batch they belong to, and sent by
   `runSeason` last of all. The poller goes on while changed odds are sent. Without the key the server writes and sends nothing.
 
+## The daily card
+
+`src/model/dailyCard.ts` says what it is, `dailyCardRules.ts` how it works; `functions/src/cards/` runs it. No chips, no part in
+the standings, nothing to push.
+
+- **Posted** once a sports day (6:00 to 6:00 in New York), from 8:00 on, as soon as three games at least an hour away have a line
+  (`chooseCardGames`). Each league's closest game first, then the closest of the rest, up to five; half-point spreads before
+  whole ones. Closeness is the spread against how far that league's results usually land from it; a baseball game, or one without a
+  spread, goes by the moneyline and is just who wins. The line is frozen on the card. With fewer than three there is no card.
+- **Picked** through `pickCardSide`, changed until the game starts by the server's clock, `games/{gameId}` and the card. Sides are
+  kept in `weeks/{weekId}/cardPicks/{memberId}`, which only their owner reads.
+- **Shown** as the game starts, in one write to the card. That transaction reads the picks, and a pick's transaction reads the
+  card, so a pick made in the same moment is either shown or refused. Shown is locked for good.
+- **Graded** by `runSeason` from `games/{gameId}`: every minute while a card's game is on, every ten before, hourly once decided, for
+  a corrected score. A push, a called-off game or one moved to another day is off the card. Five hours after a start without a final, the
+  feed is asked itself.
+- **Counted** anew from the week's cards each time something changes (`playCards`): rows, runs and the clean cards in the feed. A
+  run goes by the order games start in, over any number of days; a day not played leaves it alone. The first card of a
+  week carries the runs over (`carried`), so an old week is never read again.
+- **Closed** by `finalizeWeek` (`closeCards`): what never finished is off, the best eye goes into the feed (nobody when more than three
+  tie) and each member's `history` (`card`). `correctWeek` leaves the cards alone.
+- **On the phone** (`src/app/dailyCard.svelte.ts`): the two newest cards and my picks are always watched, the table only while a
+  screen shows it. A graded pick does not wait for results not seen yet: it says no more than the game's score, which is never hidden.
+
 ## Before betting closes
 
 Nothing others can read may hint at a stake, a payout or a bankroll. `publicBets` has null for `stake`, `payout`, `isAllIn` (every
 chip left) and `isPractice` (no chips left). In the feed, a big win is a price of +300 or longer, whatever the amount; shared
 bets, big wins and bad beats of practice bets look like anyone's; "went all in" and "is out of chips" are posted when betting closes.
+
+## The turnover
+
+Once betting has closed, `src/model/turnover.ts` works out what the week's public bets and bankrolls have to tell: everyone's
+slips, the pick most people share, the open game with the biggest split, the All Ins, the places. It reads only what the
+phone already holds and is fixed as the show opens. Practice, void and rejected bets are left out. Two members' picks are
+the same by `questionOf` (`src/model/recap.ts`), whatever line each took, and opposite by `areOpposite`. It is offered on
+Home after my own results (`src/app/turnover.svelte.ts`), once, and can be watched again from Standings until the next
+week opens. A `betsRevealed` notification keeps its place, `standings`: the phone opens the show over the table while it is
+unwatched. A beat about a rival belongs in `turnoverOf` before the places, with a picture in
+`src/ui/parts/turnover/pictures.ts`.
+
+Who tailed or faded a settled bet of mine (`followersOf` in `src/model/follows.ts`) comes from this week's public bets alone.
 
 ## The rail
 
@@ -271,7 +312,8 @@ marked them, so they would read as cut short.
 Weekly bankroll 1,000. Stake 25 or more. 250 per game across every bet and parlay touching it, 100 of it live. One All In a
 week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 chips, single bets at +200 or shorter,
 and one more on the boosted game.
-Parlays 2 to 6 legs, one per game. A week counts with five settled bets and 600 chips that count. A bet adds the smaller
+Parlays 2 to 6 legs, one per game, or a same game parlay: two legs of one game and nothing beside them, whose stake
+counts once against the game's limit. A week counts with five settled bets and 600 chips that count. A bet adds the smaller
 of its stake and what it would win at the price it was taken at, rounded down: 100 chips at -500 add 20, at -110 90, at
 +150 100. A win, a loss and a push add the same, a boost nothing; a parlay is one bet at its combined
 price, as taken (`countingChips` in `src/model/limits.ts`, the only place that says it).
@@ -286,6 +328,29 @@ time (`settledAt`), so a corrected week comes out the same.
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
 bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +
 assists. Payouts round down to a whole chip and stop at 1,000,000.
+
+## Same game parlays
+
+Two picks from one game, before it starts, on one ticket at one price (`src/model/sameGame.ts`; the phone and the server run
+the same code). Only two, and no other game's leg beside them: a third pick would need three correlations at once, and a
+mixed ticket two kinds of price.
+
+- **Which pairs.** A side (spread or moneyline) with the total, either with one player prop, or two props of different
+  players. `sameGameTied`: a side twice, one player twice, the same market twice, or a pair whose price would be no longer than
+  one of its picks alone. `sameGameUnpriced`: a leg priced one way (no second side to take the margin out by, so no
+  touchdowns or home runs), a college player (no feed keeps the lines they had), or a side that is laying or getting more than
+  20.5 or is likelier than 90% either way. `sameGameParlay`: more picks, another game, or a live line.
+- **The price.** Each leg's fair chance from both its sides' prices; the chance of both on a bell surface with the pair's
+  correlation; both legs' margins on top. Never longer than the two prices multiplied, so a pair that works against itself pays
+  like any parlay. The correlations are upper bounds in the bettor's favor, by league, statistic and direction (`TOGETHER`).
+- **Where the bounds come from.** `scripts/measure-same-game.js`: finals, box scores and closing lines from ESPN, NFL since
+  2022, NBA and MLB with the prop lines they had. What it found is in `test/fixtures/same-game-correlations.json`, and
+  `test/model-same-game.js` fails when a pair could pay a bettor at the strongest correlation measured in any group of it.
+- **What is stored.** `Bet.sameGamePrice`, beside the legs at their own prices. Every sum of a bet's money asks `pricesOf` or
+  `priceOf` (`src/model/odds.ts`), never the legs. A bet without the field is priced by its legs, as all were before.
+- **When a leg pushes or is void** the other stands at its own price, as taken.
+- **Agreement.** The phone sends the price it showed (`seenSameGamePrice`): it also moves with the sides not picked. A worse
+  one, or none, is `oddsChanged` with fresh numbers.
 
 ## The boosted game
 

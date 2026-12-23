@@ -6,6 +6,7 @@ import {closeOutBet, summarizeWeek} from '../../../src/model/settlement.ts';
 import type {Game, LedgerEntry, Member, WeekResult} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
 import {forEachBet, HOUR, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {bestEyeNews, closeCards} from '../cards/followCards.ts';
 import {queuePlayoffs} from '../push/queue.ts';
 import {OVERDUE_AFTER} from '../bets/settle.ts';
 import {isOver, type Settlement} from '../bets/settlementDue.ts';
@@ -67,6 +68,7 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
     changeBet(server, id, (bet, {now}) => closeOutBet(bet, now), {isClosingOut: true}),
   );
 
+  const cardRows = await closeCards(server, weekId);
   const [bets, ledger, members, weeks, seasonFound] = await Promise.all([
     readAll<StoredBet>(weekBets),
     readAll<LedgerEntry>(firestore.collection('ledger').where('weekId', '==', weekId)),
@@ -92,9 +94,20 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
 
   const batch = firestore.batch();
   batch.set(firestore.doc('seasons/' + season.seasonId), season);
-  for (const item of weekNews(week, season, before, results, server.now()))
-    batch.set(firestore.doc('feed/' + item.id), item);
-  writeHistory(server, batch, {week, bets, results, members, recaps, endOf: seasonEnds(season, seasonResults)});
+  const news = [
+    ...weekNews(week, season, before, results, server.now()),
+    ...bestEyeNews(weekId, cardRows, server.now()),
+  ];
+  for (const item of news) batch.set(firestore.doc('feed/' + item.id), item);
+  writeHistory(server, batch, {
+    week,
+    bets,
+    results,
+    members,
+    recaps,
+    cardRows,
+    endOf: seasonEnds(season, seasonResults),
+  });
   queuePlayoffs(server, batch, {week, season, members, seasonResults});
   if (season.isFinished) for (const {id, tier} of nextTiers) batch.update(firestore.doc('members/' + id), {tier});
   batch.update(weekReference, {status: 'final', isFinalizing: false, results});

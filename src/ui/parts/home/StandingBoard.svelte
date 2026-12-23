@@ -4,6 +4,7 @@
 <script lang="ts">
   import type {StandingRow} from '../../../app/homeWeek.ts';
   import {navigator} from '../../../app/navigation.ts';
+  import {areBankrollsWaiting} from '../../../app/table.svelte.ts';
   import {isMySeasonHeld} from '../../../app/unseenResults.svelte.ts';
   import {reorder} from '../../../kit/transitions.ts';
   import Face from '../Face.svelte';
@@ -18,6 +19,7 @@
     placeOf,
   }: {
     rows: StandingRow[] | null;
+    /** the season's places, and the week still hidden */
     isBettingOpen: boolean;
     isPosting: boolean;
     /** what the places are in, when it is not the season or the week: 'the Plate' */
@@ -98,7 +100,7 @@
       </div>
     {/each}
   {/if}
-  {#if isBettingOpen && rows && rows.length > 1}
+  {#if isBettingOpen && !areBankrollsWaiting() && rows && rows.length > 1}
     <p class="hiddenNote">Everyone else’s week stays blank until betting closes.</p>
   {/if}
 </div>

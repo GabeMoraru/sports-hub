@@ -1,6 +1,6 @@
 <!-- Home: the week at a glance, one thing first. Results waiting come before anything and nothing else asks for a tap
      meanwhile. Then a season's crowning, and the Plate after it; or what the playoffs have just done to me and, under it, the recap of the week that
-     did it (never before the crowning, which it would give away). Then the week: my open bets while one of them is live,
+     did it (never before the crowning, which it would give away). Then the week: everyone's bets, face down, once betting has closed; my open bets while one of them is live,
      else where I stand (my match in the playoffs, or my place for the Plate) with my bets under it, what the week still needs to count, the boosted
      game, an invite while few are in, and what everyone else is up to. -->
 <script lang="ts" module>
@@ -20,11 +20,14 @@
   import {isNewsWaiting} from '../../app/news.ts';
   import {feedUntold, plateWaiting} from '../../app/plate.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
+  import {areBankrollsWaiting} from '../../app/table.svelte.ts';
+  import {isTurnoverWaiting} from '../../app/turnover.svelte.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import type {PlayoffBeat} from '../../model/crowning.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import {isBetLive} from '../../model/progress.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import RoundBeat from '../parts/crowning/RoundBeat.svelte';
@@ -37,9 +40,9 @@
   import MyTickets from '../parts/home/MyTickets.svelte';
   import PostClock from '../parts/home/PostClock.svelte';
   import RecapWaiting from '../parts/home/RecapWaiting.svelte';
-  import ResultsWaiting from '../parts/home/ResultsWaiting.svelte';
   import StandingBoard from '../parts/home/StandingBoard.svelte';
   import {dayAndTime} from '../parts/home/times.ts';
+  import WaitingSlips from '../parts/home/WaitingSlips.svelte';
   import InviteFriends from '../parts/invite/InviteFriends.svelte';
   import {isFewMembers} from '../parts/invite/inviteWords.ts';
   import PlateBoard from '../parts/plate/PlateBoard.svelte';
@@ -121,7 +124,15 @@
 </script>
 
 <TabScreen tab="home" title={appConfig.name}>
-  {#if waiting}<ResultsWaiting count={waiting} />{/if}
+  {#if waiting}
+    <WaitingSlips
+      id="seeResults"
+      count={waiting}
+      title={waiting === 1 ? 'A result is in' : `${waiting} results are in`}
+      text={waiting === 1 ? 'See how it went' : 'See how they went'}
+      onopen={() => navigator.push({screen: 'result'})}
+    />
+  {/if}
   {#if beat}<RoundBeat {beat} />{/if}
   {#if crownId}<CrownWaiting seasonId={crownId} />{:else if plateId}<PlateWaiting
       seasonId={plateId}
@@ -145,7 +156,16 @@
     {/if}
   {:else}
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
-    <StretchLink />
+    {#if isTurnoverWaiting()}
+      <WaitingSlips
+        id="seeTurnover"
+        count={3}
+        isPlain
+        title="Betting is closed"
+        text="Turn over everyone’s bets"
+        onopen={() => navigator.push({screen: 'turnover'})}
+      />
+    {:else}<StretchLink />{/if}
     {#if doBetsLead && openBets.length}<MyTickets bets={openBets} />{/if}
 
     {#if isClinchWaiting()}
@@ -168,7 +188,7 @@
         {/snippet}
       </EmptyState>
     {:else}
-      <StandingBoard {rows} isBettingOpen={isOpen || !week} {isPosting} />
+      <StandingBoard {rows} isBettingOpen={isOpen || !week || areBankrollsWaiting()} {isPosting} />
       {#if joined}<p class="note">{joined}</p>{/if}
       {#if isAlone}<InviteFriends />{/if}
     {/if}
@@ -206,6 +226,9 @@
         {/snippet}
       </EmptyState>
     {/if}
+
+    <!-- its code comes with the other screens', a moment later: a launch does not wait for it -->
+    {#if !waiting && later.screens}<later.screens.CardLink />{/if}
 
     {#if mine && (!isKnockedOut || (plate && beat?.kind !== 'wentOut'))}
       <CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} isForPlate={!!plate} />

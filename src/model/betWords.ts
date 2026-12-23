@@ -1,6 +1,7 @@
 /* What a pick needs, in one line a newcomer can follow: "Eagles must win by 5 or more." The same rules as settlement.ts,
    said before the game instead of after it (reasons.ts). A whole-number line can push, so it says when. */
 import {firstOver, lastUnder, scoringUnit, statNoun} from './labels.ts';
+import type {SameGameLink} from './sameGame.ts';
 import type {BetLeg, League, PropStat} from './types.ts';
 
 export type WordedPick = Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop' | 'league' | 'label'>;
@@ -12,11 +13,13 @@ const pushOn = (line: number, words: string) => (Number.isInteger(line) ? ` ${wo
 /** "2 or fewer", or just "1" */
 const upTo = (most: number) => (most === 1 ? '1' : `${most} or fewer`);
 
+/** a label is the team, then the line: "Trail Blazers -3.5", "Chiefs to win" */
+export const teamInLabel = ({marketKind, label}: Pick<BetLeg, 'marketKind' | 'label'>) =>
+  marketKind === 'spread' ? label.slice(0, label.lastIndexOf(' ')) : label.replace(/ to win$/, '');
+
 function winnerWords({marketKind, league, label, ...pick}: WordedPick): string {
-  const isSpread = marketKind === 'spread';
-  // a label is the team, then the line: "Trail Blazers -3.5", "Chiefs to win"
-  const team = isSpread ? label.slice(0, label.lastIndexOf(' ')) : label.replace(/ to win$/, '');
-  const line = isSpread ? (pick.line ?? 0) : 0;
+  const team = teamInLabel({marketKind, label});
+  const line = marketKind === 'spread' ? (pick.line ?? 0) : 0;
   if (line === 0) return `${team} must win.${LEAGUES_WITH_TIES.includes(league) ? ' A tie is a push.' : ''}`;
   if (line < 0) {
     const needed = firstOver(-line);
@@ -62,6 +65,14 @@ export function pickInWords(pick: WordedPick): string {
 
 export const parlayInWords = (picks: number) =>
   `${picks === 2 ? 'Both picks' : `All ${picks} picks`} must win. A push drops off and the rest decide.`;
+
+/** a same game parlay on the slip, and why it does not pay the two prices multiplied */
+export const sameGameInWords = (link: SameGameLink) =>
+  ({
+    none: parlayInWords(2),
+    possible: 'Both must win. They can go together, so it pays a little less.',
+    usual: 'Both must win. These two tend to go together, so it pays less.',
+  })[link];
 
 /** a whole ticket: its one pick, or how a parlay wins */
 export function betInWords(legs: readonly WordedPick[]): string {

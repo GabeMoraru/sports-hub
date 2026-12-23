@@ -8,7 +8,7 @@ materials mean is in DESIGN.md.
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
 - `StatusFlap`: how my open live bet stands, over a row of lamps; it marks the moment a score carries it across its line.
-- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank), the dock's price of a same game parlay.
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
 
@@ -24,6 +24,7 @@ materials mean is in DESIGN.md.
 - `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void (`TicketStamp`). With `words`, the bet slip's short
   one. Inside a container named `tight` it is printed shorter on a short screen.
 - `PlacedTicket`: the bet slip's, and the moment the book takes it: as big as the bet, a parlay's legs printed below.
+- `TicketDetail`: the line under a ticket's pick; a same game parlay's two picks in a bracket.
 - `TicketRow`: a bet in a list.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
@@ -75,6 +76,12 @@ stands beside the bracket's card on Standings, and `PlateTable` is the screen `P
 never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
 and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
+**`card/`: the daily card.** `CardLink` is the way in from Home and Odds; the screen is `DailyCard.svelte`. `RaceCard` is one day's
+card, `CardGameRow` a game on it, `PunchSpot` a place to punch, which `punch.ts` moves; `Takers` says who took what once the game
+has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` a clean card's moment. `RunBoard` counts my run,
+`CardTable` is the week's table, `RunLamps` a run of five or more beside a name, `MemberCard` a member's runs on their page.
+`cardWords.ts` holds the sentences.
+
 **`rail/`: who else is watching a live game now.** `Rail` stands under the arena with their names and four slips to throw; what is
 thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen reader, one sentence every few seconds.
 
@@ -85,11 +92,14 @@ thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen
 
 - `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
   over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
-- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
+- `turnover/`: everyone's bets turning over. `TurnoverGate` lets my own results go first, `TurnoverShow` plays the beats, `turnoverWords.ts` says them, `pictures.ts` says
+  what is on each slip and `arrange.ts` where it lies, `timing.ts` when; `StillTurnover` is the version to read. The table is
+  `src/ui/scenes/turnover.ts`: `slipPrints.ts` prints the slips, `slipSheets.ts` bends them, `turnoverChips.ts` drops the chips.
+- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
   a `WinningTicket` for a longshot).
 - `mine/`: also the head of a member's page (`MemberHead`) and how I did on their picks (`FollowTally`).
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each
   beat's pictures, `StillWall` shows the last of them without WebGL or motion. The wall is `src/ui/scenes/recapWall.ts`.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,
-  `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
+  `PunchedStub.svelte` the names of whoever tailed or faded a win (`punchedNames.ts`, `companyWords.ts`), `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
   (`scenes/payout.ts`), `run.svelte.ts` a long queue dealt as one pile.

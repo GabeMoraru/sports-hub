@@ -30,6 +30,10 @@ const bounds = [weekBoundsAt(START)];
 for (let index = 0; index < WEEKS; index++) {
   slates.push(writeWeek(world, random, index + 1, bounds[index].opensAt));
   bounds.push(weekBoundsAt(bounds[index].finalizesAt));
+  // a third game on Saturday, which nobody bets on: enough for a card that day
+  const [, , , saturdays] = slates[index];
+  const id = String(Number(saturdays.id) + 50);
+  world.games.set(id, {...saturdays, id, league: 'nba', spread: 1.5, players: {}});
 }
 
 // ---- the trouble, by week
@@ -75,6 +79,15 @@ function ticksOf(index: number): number[] {
 
 /** these five bet plainly in weeks 4 to 7: four weeks that count, so that any season has a full bracket */
 const REGULARS = ['ana', 'ben', 'cleo', 'eli', 'june'];
+/** Saturday's card: up at 8:30, a side for each of its games from whoever feels like it, one of them too late */
+const cardDay = (index: number): Moment[] => {
+  const at = bounds[index].opensAt + 4 * DAY;
+  return [
+    {at: at + 2.5 * HOUR, act: () => hub.minute({isRough: false})},
+    ...PEOPLE.flatMap(({id}, person) => ({at: at + 3 * HOUR + person * MINUTE, act: () => crowd.playCard(id)})),
+    {at: slates[index][2].startsAt + MINUTE, act: () => crowd.playCard('ana')},
+  ];
+};
 const plainly = (index: number) => crowd.plainWeek(REGULARS, slates[index]);
 const isTheirOwnWay = (id: string) => ['dev', 'gus', 'kai', 'lou'].includes(id);
 /** a week that only has to pass, with nobody else: every bet takes the emulator a while */
@@ -84,6 +97,7 @@ let writesSeen = -1;
 let steps = 0;
 let pastPosted = 0;
 let practiceBets = 0;
+let cardsPlayed = 0;
 /** what must hold after every step */
 async function checkStep(week: StoredWeek) {
   // nothing was written since the last look
@@ -105,6 +119,7 @@ async function playWeek(index: number, extra: Moment[] = [], isPlaying = (_id: s
   const moments = [
     ...ticksOf(index).map((at) => ({at, act: () => hub.minute()})),
     ...extra,
+    ...cardDay(index),
     ...PEOPLE.filter(({id}) => here.has(id) && isPlaying(id)).flatMap((one) => crowd.plan(one, week, slates[index])),
   ].toSorted((a, b) => a.at - b.at);
   let isClosingChecked = false;
@@ -143,6 +158,7 @@ async function checkFinal(week: StoredWeek, index: number) {
   pastPosted += check.checkGrades(world, truth.bets, Math.max(bounds[index].finalizesAt - 20 * MINUTE, 0));
   check.checkResults(week, truth, everyone);
   for (const id of ['ana', 'hana']) await check.checkPhoneTable(world, week, id, truth);
+  cardsPlayed += await check.checkCards(world, week, Math.max(bounds[index].finalizesAt - 20 * MINUTE, 0));
   const season = await seasonOf(week.seasonId);
   const weeks = (await readAll<StoredWeek>(firestore.collection('weeks'))).filter(
     (one) => one.seasonId === week.seasonId && one.stage === 'regular' && one.status === 'final',
@@ -247,6 +263,8 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
     for (const what of ['accepted', 'live open', 'live rejected', 'offer accept', 'late bets turned away'])
       assert.ok(heard[what], `nobody heard "${what}"`);
     assert.ok(!heard['live left hanging'], 'a live bet was never decided');
+    assert.ok(cardsPlayed >= 8, `${cardsPlayed} cards were played`);
+    assert.ok(heard.pickLocked, 'nobody picked too late');
     assert.ok(practiceBets > 0, 'nobody went broke and bet for practice');
     assert.ok(hub.counts().kills > 20, 'the server was killed often enough');
     const surprises = complaints.filter((one) => !expectedComplaints.test(one));

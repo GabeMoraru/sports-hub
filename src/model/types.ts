@@ -188,6 +188,8 @@ export interface Bet {
   weekId: string;
   /** one leg is a single, 2 to 6 a parlay */
   legs: BetLeg[];
+  /** a same game parlay's one price, as taken: both legs are on one game. Every other bet goes by its legs' prices. */
+  sameGamePrice?: AmericanPrice;
   stake: number;
   /** what the bet pays on a win, stake included, boost included */
   payout: number;
@@ -294,7 +296,17 @@ export interface HeadToHead {
 }
 
 export type FeedKind =
-  'bigWin' | 'bust' | 'allIn' | 'rankChange' | 'badBeat' | 'sharedBet' | 'weeklyWinner' | 'memberJoined';
+  | 'bigWin'
+  | 'bust'
+  | 'allIn'
+  | 'rankChange'
+  | 'badBeat'
+  | 'sharedBet'
+  | 'weeklyWinner'
+  | 'memberJoined'
+  /** today's card (dailyCard.ts): every game on it right, and the most right in a final week */
+  | 'cleanCard'
+  | 'bestEye';
 export type Reaction = 'fire' | 'laugh' | 'skull' | 'respect';
 
 export interface FeedItem {

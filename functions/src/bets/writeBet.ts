@@ -80,7 +80,7 @@ export async function writeBet(server: Server, transaction: Transaction, change:
   const stored: StoredBet = {
     // `next` may still carry the old notes: every one of them is worked out again
     ...next,
-    gameIds: next.legs.map((leg) => leg.gameId),
+    gameIds: [...new Set(next.legs.map((leg) => leg.gameId))],
     hasLiveLeg: next.legs.some((leg) => leg.phase === 'live'),
     isUnsettled: isUnsettled(next),
     isPublic: copy !== null,

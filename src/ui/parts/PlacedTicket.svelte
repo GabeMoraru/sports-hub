@@ -7,7 +7,7 @@
   import {haptic} from '../../kit/haptics.ts';
   import {animate, arrive, DURATION, EASE, reducedMotion} from '../../kit/motion.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
-  import {formatPrice, parlayPrice} from '../../model/odds.ts';
+  import {formatPrice, priceOf} from '../../model/odds.ts';
   import {placedSizeOf} from '../../model/placedSize.ts';
   import type {Bet} from '../../model/types.ts';
   import Paper from './Paper.svelte';
@@ -25,8 +25,7 @@
   const size = $derived.by(() => {
     // practice counts for nothing, and is made nothing of
     if (!bet || bet.isPractice) return 'small';
-    const price = parlayPrice(bet.legs.map((leg) => leg.price));
-    return placedSizeOf({stake: bet.stake, price, isAllIn: bet.isAllIn});
+    return placedSizeOf({stake: bet.stake, price: priceOf(bet), isAllIn: bet.isAllIn});
   });
   const lift = $derived(size === 'solid' || size === 'big' ? LIFTS[size] : null);
   const legs = $derived(bet && lift && bet.legs.length > 1 ? bet.legs : []);
@@ -88,7 +87,11 @@
       <ol class="tape" {@attach (tape) => untrack(() => (wasPlaced ? undefined : print(tape)))}>
         <Paper edges="both" />
         {#each legs as leg (leg.marketId)}
-          <li><span class="leg">{leg.label}</span><span>{formatPrice(leg.price)}</span></li>
+          <li>
+            <span class="leg">{leg.label}</span>
+            <!-- picks from one game have one price between them, which is on the ticket -->
+            {#if bet?.sameGamePrice === undefined}<span>{formatPrice(leg.price)}</span>{/if}
+          </li>
         {/each}
       </ol>
     </div>

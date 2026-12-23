@@ -28,13 +28,15 @@ winning never makes the next win easier.
 - The week runs Tuesday to Monday. Monday's first game closes betting; the last games decide the week.
 - One link for everyone. Anyone who opens it signs in with Google, picks a username and is in: no groups, invites or
   approval. Everyone competes against everyone.
-- NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, and live lines.
+- NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, same game
+  parlays (two picks from one game, at a price of their own), and live lines.
 - Prices come from ESPN (DraftKings lines) and SportsGameOdds.
 
 ## Capabilities and Constraints
 
 - Every bet is accepted by the server at a price it has just checked. A live bet waits out a hold first.
-- Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
+- Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week. Then they all turn
+  over at once, in a show of under half a minute.
 - Everyone gets the same three profit boosts and the same boosted game,
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
 - A week counts with five settled bets and 600 chips that count: a bet adds the chips put on it, or what it would win if
@@ -43,6 +45,9 @@ winning never makes the next win easier.
   of four reactions that all of them see at once. No text, no history, and a bet never puts anyone there.
 - Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
+- The daily card: up to five of the day's closest games, the same for everyone, one side to pick in each until it starts. It
+  counts right picks and runs of them, never chips, standings or whether a week counts, so someone who is broke still plays.
+  Skipping a day costs nothing: no reminder, no countdown, no broken streak.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

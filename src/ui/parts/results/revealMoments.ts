@@ -44,8 +44,11 @@ const BREATH_MS = 240;
 const STAMP_MS = 420;
 const ENDING_MS = 420;
 
-/** `isClose`: did this leg finish right at its line? */
-export function momentsOf(bet: Bet, isClose: (leg: BetLeg) => boolean): RevealMoment[] {
+/** a win others were on: their names are punched into it before anything is paid */
+const COMPANY_MS = 1500;
+
+/** `isClose`: did this leg finish right at its line? `hasCompany`: someone tailed or faded this bet */
+export function momentsOf(bet: Bet, isClose: (leg: BetLeg) => boolean, hasCompany = false): RevealMoment[] {
   const legs = legsToShow(bet);
   const start = {leg: 0, isPosted: false, marked: 0, isJudged: false, isWalled: false, isPaid: false, runMs: 0};
   const moments: RevealMoment[] = [{...start, after: 0}];
@@ -68,8 +71,9 @@ export function momentsOf(bet: Bet, isClose: (leg: BetLeg) => boolean): RevealMo
   const end = {...moments[moments.length - 1], marked: legs.length, isJudged: true};
   moments.push({...end, after: untilNext});
   const size = winSizeOf(bet);
-  if (size === 'event') moments.push({...end, isWalled: true, after: STAMP_MS});
-  if (size) moments.push({...end, isPaid: true, after: size === 'event' ? WALL_STANDS_MS : STAMP_MS});
+  const untilPaid = hasCompany ? COMPANY_MS : STAMP_MS;
+  if (size === 'event') moments.push({...end, isWalled: true, after: untilPaid});
+  if (size) moments.push({...end, isPaid: true, after: size === 'event' ? WALL_STANDS_MS : untilPaid});
   // the last one only says it is over
   moments.push({...end, isPaid: !!size, after: size ? COUNT_MS[size] : ENDING_MS});
   return moments;

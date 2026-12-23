@@ -31,10 +31,13 @@ const GROUPS = [
     'test/model-reasons.js',
     'test/model-recap.js',
     'test/model-results.js',
+    'test/model-turnover.js',
     'test/model-season.js',
     'test/model-plate.js',
+    'test/model-card.js',
     'test/model-progress.js',
     'test/model-adversary.js',
+    'test/model-same-game.js',
     'test/feeds.js',
     'test/feeds-sgo.js',
     'test/conventions.js',
@@ -43,7 +46,16 @@ const GROUPS = [
     'test/store.js',
     'test/push.js',
   ],
-  ['test/stage.js', 'test/welcome.js', 'test/home.js', 'test/recap.js', 'test/gestures.js', 'test/push-worker.js'],
+  [
+    'test/stage.js',
+    'test/welcome.js',
+    'test/home.js',
+    'test/card.js',
+    'test/recap.js',
+    'test/turnover.js',
+    'test/gestures.js',
+    'test/push-worker.js',
+  ],
 ];
 
 const testDir = fileURLToPath(new URL('..', import.meta.url));

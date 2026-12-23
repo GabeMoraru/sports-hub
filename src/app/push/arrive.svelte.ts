@@ -1,5 +1,5 @@
-/* A tapped notification leads to its place (`notifications.asked`): the results reveal, the held bet, the standings, the
-   bracket. On a cold start, over an open app, and while signed out (it waits for the sign-in). When what it was about is
+/* A tapped notification leads to its place (`notifications.asked`): the results reveal, the held bet, everyone's
+   bets, the bracket. On a cold start, over an open app, and while signed out (it waits for the sign-in). When what it was about is
    over, My bets or Standings says so in a line (`notifications.note`, TabScreen.svelte). */
 import {untrack} from 'svelte';
 import {swapScreen} from '../../kit/navigation.svelte.ts';
@@ -12,7 +12,8 @@ import {welcomeStep} from '../firstRun.svelte.ts';
 import {hub} from '../hub.svelte.ts';
 import {navigator, openTab, type Tab} from '../navigation.ts';
 import {askForPlace, notifications} from '../notifications.svelte.ts';
-import {isBettingClosed, standingsView} from '../table.svelte.ts';
+import {standingsView} from '../table.svelte.ts';
+import {hasTurnoverToWatch, turnoverBets} from '../turnover.svelte.ts';
 import {unseenResults} from '../unseenResults.svelte.ts';
 import {followLeavings, takeUpWhereLeftOff} from './leftOff.svelte.ts';
 
@@ -57,10 +58,13 @@ export const ARRIVALS: Record<PushPath['screen'], Arrival> = {
     },
   },
   standings: {
-    isThere: isBettingClosed,
+    isThere: () => !!turnoverBets(),
+    // everyone's bets turning over, the table under it; just the table once that has been watched
     go() {
       standingsView.tab = 'week';
-      openTab('standings');
+      if (!hasTurnoverToWatch()) return openTab('standings');
+      if (navigator.current.screen !== 'turnover')
+        swapScreen('fade', () => navigator.resetTo({screen: 'home'}, {screen: 'standings'}, {screen: 'turnover'}));
     },
     goesFirst: true,
     passed: {
@@ -102,8 +106,9 @@ function visit(place: PushPath['screen']) {
       if (!isLeft && !isThere(false)) return;
       untrack(() => {
         finish();
-        if (isLeft || goesFirst) return;
-        closeSheets();
+        if (isLeft) return;
+        if (!goesFirst) closeSheets();
+        // also for one that is there already: the news may lead further than its tab
         go();
       });
     });
@@ -149,7 +154,9 @@ export function followArrivals() {
     $effect(followSeen);
     $effect(() => {
       const {screen} = navigator.current;
-      if (hub.status === 'ready' && (screen === 'standings' || screen === 'bracket')) void closeNotifications([screen]);
+      if (hub.status !== 'ready') return;
+      if (screen === 'standings' || screen === 'turnover') void closeNotifications(['standings']);
+      if (screen === 'bracket') void closeNotifications(['bracket']);
     });
   });
 }

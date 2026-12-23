@@ -17,8 +17,12 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
   a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
   dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
 - **Plain stock** (`--color-paper-plain`) is paper that is not my bet: a longshot that came in, in the feed, with its corner torn
-  off, and the slips thrown at the rail, punched and torn, with one mark. Never canary, also when the longshot was mine: the feed
-  is what everyone sees.
+  off, the slips thrown at the rail, punched and torn, with one mark, and everyone else's bets once betting has closed. A slip
+  face down shows its back, the same stock with its two colors changed over; mine is canary on both sides. In the
+  feed never canary, also when the longshot was mine: it is what everyone sees.
+  The daily card is a sheet of it too, whole: no wave, no perforation, no serial, but one cut corner and a real hole punched for
+  each side I take. It holds no chips, so it is nobody's bet. Lamps stand behind it: a hole shows an unlit one, a right pick
+  a lit one.
 - A **face** (`Face.svelte`) is the photo a member chose to show, or their initial on a flap, square like the board. It stands beside
   a name and never in place of one.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
@@ -39,7 +43,8 @@ to several teams' gold, so a team mark never stands on canary.
 - Flaps: `--color-flap`, `--color-flap-top`, `--color-hinge`, `--color-seam`, `--color-shutter` (suspended).
 - Lamps: `--color-lamp`, `--color-lamp-off`.
 - Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
-  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
+  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`, and the plain stock's `--color-paper-plain`,
+  `--color-paper-plain-wave`, `--color-paper-plain-ink-soft`. Chips: `--color-chip-5`, `--color-chip-25`,
   `--color-chip-100`.
 - Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
   punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
@@ -84,6 +89,13 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   their own show.
 - A finished week is told on a wall of flaps, one picture a beat, and the words land after the picture. Six beats at most;
   one with nothing to say is left out. A tap never waits for the wall.
+- The turnover (`Turnover.svelte`), once a week as betting closes: everyone's slips lie face down, a stack a member; the
+  corners lift, and one wave turns them all. The same slips then slide into at most three pictures (the pick most people
+  share, the game that splits them, the All Ins, the biggest last) and the places are dealt from last to first, mine
+  always in sight. Under half a minute, on by itself; a tap goes on, Skip goes to the places. Nobody is pointed out for
+  having no chips left. Until it is watched, or the table's own flaps have turned, Home shows no one else's profit.
+- A win others were on (tailed or faded): after the stamp a stub comes out under the ticket and their names are punched
+  through it, before anything is paid. On a loss it is one line.
 - The home stretch (`Stretch.svelte`): the week's last games as a race of flaps on a track. A score paints the lanes in its
   team's color, the flaps run, then jump over whoever they pass; between scores nothing moves. It ends with the winner's flap
   in a ring of lamps.
@@ -97,21 +109,29 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   line and a run of lamps. Going out has no show: that line, the lamps going out, and the Plate still to play for.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
+- The daily card's punch (`src/ui/parts/card/punch.ts`): the die comes down, the card bends around it, light flashes through and the
+  chad drops, in under half a second and never in the way of the next tap. A changed mind sends the chad across to plug the
+  old hole, and its seam stays to be seen.
+- A card that is over is read once (`reading.svelte.ts`): a lamp behind each right hole, the run counting along in lamps. A miss
+  stays dark and takes half as long; the wait before the last game is the same either way. On a clean card the lamps throw
+  their light up through the holes and the stamp comes down. A tap ends it; it can be read again.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
 ## What Home says first
 
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
-won the Plate, or what the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else
-where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+won the Plate, or what the playoffs did to me with the recap of that week under it. Then everyone's bets, face down, once betting has closed; after them the
+way to the home stretch takes that place. Then my open bets while one is live, else
+where I stand and my bets below; out of the bracket, that is where I stand for the Plate. Then the daily card (`CardLink`),
+once no results wait: the one thing on Home for someone out of chips. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
 ## What Odds opens on
 
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
-a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card.
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
 
 ## The feed
 
@@ -140,6 +160,9 @@ How often someone was tailed is a count on their page. It is never a rank, a lab
 - **Odds changed** always offers the same two buttons, Decline and "Accept -118", with the new "to win" above them.
 - **A held live bet** is not a ticket yet: an open dashed frame, never paper, and always the words "Held, not placed yet"
   (`HeldBet.svelte`).
+- **A same game parlay** holds its two picks in a bracket, on the ticket and in the picks sheet, with one line on why it pays less.
+  On the dock its price is a flap that turns up as the second pick joins: the book posts one price for the pair. Two picks that
+  can't share a ticket stay single bets, and the slip says why and what to swap.
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
   Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.

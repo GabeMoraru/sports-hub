@@ -77,6 +77,21 @@ export function showScene(name) {
   };
   // notifications as they are for someone who has never been asked, and never offered in passing
   hub.isOffline = false;
+  // today's card as the sample has it, nothing on its way, and yesterday's read
+  for (const sides of [T.pendingSides, T.pickProblems]) for (const gameId of Object.keys(sides)) delete sides[gameId];
+  loadCards('midSeason');
+  T.markCardRead(hub.cards.at(-1).id);
+  function loadCards(scenario) {
+    const {cards, sides, rows, carried} = T.buildState(scenario, 1, Date.now()).cards;
+    hub.cards = cards.slice(-2).reverse();
+    hub.cardPicks = sides[hub.memberId] ?? {};
+    hub.cardTable = {weekId: hub.week?.id, opensAt: 0, isFinal: false, rows, carried};
+  }
+  /** the card screen, opened anew */
+  const showCard = () => {
+    navigator.resetTo({screen: 'home'});
+    requestAnimationFrame(() => navigator.resetTo({screen: 'home'}, {screen: 'card'}));
+  };
   Object.assign(T.notifications, {
     support: 'ready',
     permission: 'default',
@@ -168,7 +183,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|^clinch|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /Closed|Fifty|[sS]tretch|[tT]urnover|Fortune|Waiting|Late|^home.|^bracket|^clinch|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -301,6 +316,41 @@ export function showScene(name) {
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
       break;
+    // today's card: nothing picked, with games under way, and yesterday's: waiting on Home, being read, read
+    case 'card':
+      loadCards('cardFresh');
+      showCard();
+      break;
+    case 'cardUnderWay':
+      showCard();
+      break;
+    case 'homeCardIn':
+    case 'cardReading':
+    case 'cardRead': {
+      loadCards('cardClean');
+      T.lastRead.value = {cardId: ''};
+      if (name === 'homeCardIn') navigator.resetTo(home);
+      else showCard();
+      if (name === 'cardRead') {
+        const skip = (triesLeft = 60) => {
+          const button = document.querySelector('#skipReading');
+          if (button) button.click();
+          else if (triesLeft) requestAnimationFrame(() => skip(triesLeft - 1));
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => skip()));
+      }
+      break;
+    }
+    // more names on a side than fit
+    case 'cardFifty':
+      loadSample('fiftyMembers');
+      loadCards('fiftyMembers');
+      showCard();
+      break;
+    case 'cardNone':
+      hub.cards = [];
+      showCard();
+      break;
     case 'gameBaseball':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'mlb-tor-sea'});
       break;
@@ -372,6 +422,21 @@ export function showScene(name) {
         hub.myBets = [{...hub.myBets[0], ...made}, ...hub.myBets];
         T.slip.tickets = [{key: 'parlay', phase: 'accepted', betId: made.id, code: null}];
       }
+      break;
+    }
+    // two picks from one game: at one price on the game screen, on the slip and in its picks, and two that can't share a ticket
+    case 'gameSameGame':
+    case 'slipSameGame':
+    case 'picksSameGame':
+    case 'slipSameGameTied':
+    case 'picksSameGameTied': {
+      if (name === 'gameSameGame') navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-dal-phi'});
+      else navigator.resetTo(home, {screen: 'slip'});
+      toggleSelection('nfl-dal-phi:spread', 'home');
+      if (name.endsWith('Tied')) toggleSelection('nfl-dal-phi:moneyline', 'home');
+      else toggleSelection('nfl-dal-phi:total', 'over');
+      T.setStake(100);
+      if (name.startsWith('picks')) void T.openPicks();
       break;
     }
     // a heavy favorite on a fresh week: the slip says how little of it counts
@@ -479,9 +544,31 @@ export function showScene(name) {
     }
     case 'homeStretch':
       loadSample('mondayNight');
-      T.markBankrollsWatched();
+      T.markTurnoverWatched();
       navigator.resetTo(home);
       break;
+    // betting has just closed: waiting on Home, then face down on the table (pace holds it) and as it ends. Without WebGL
+    // the still version of all of it
+    case 'homeTurnover':
+      loadSample('turnover');
+      navigator.resetTo(home);
+      break;
+    case 'turnover':
+    case 'turnoverEnd':
+    case 'turnoverStill':
+    case 'turnoverFifty': {
+      loadSample(name === 'turnoverFifty' ? 'mondayNightFifty' : 'turnover');
+      navigator.resetTo(home, {screen: 'turnover'});
+      if (name !== 'turnoverEnd') break;
+      const skipOnceLaid = () => {
+        if (document.querySelector('#leaveTurnover')) return;
+        if (document.querySelector('#screen-turnover canvas[data-ready]'))
+          document.querySelector('#skipTurnover')?.click();
+        requestAnimationFrame(skipOnceLaid);
+      };
+      requestAnimationFrame(skipOnceLaid);
+      break;
+    }
     case 'bracketProjected':
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
@@ -725,6 +812,11 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'result', ...(bets.length === 1 && {betId: bets[0].id})});
       break;
     }
+    // my win, tailed from someone, that three rode with and one faded
+    case 'resultFollowed':
+      loadSample('followedWin');
+      navigator.resetTo(home, {screen: 'result', betId: hub.myBets.find((bet) => bet.status === 'won').id});
+      break;
     case 'resultWon':
     case 'resultLost':
       navigator.resetTo(home, {
@@ -940,10 +1032,22 @@ const ALL_SCENES = [
   'profile',
   'game',
   'gameBaseball',
+  'card',
+  'cardUnderWay',
+  'homeCardIn',
+  'cardReading',
+  'cardRead',
+  'cardFifty',
+  'cardNone',
   'slip',
   'slipAccepted',
   'slipParlay',
   'slipParlayPlaced',
+  'gameSameGame',
+  'slipSameGame',
+  'picksSameGame',
+  'slipSameGameTied',
+  'picksSameGameTied',
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',
@@ -995,6 +1099,11 @@ const ALL_SCENES = [
   'stretchReplay',
   'stretchFinish',
   'homeStretch',
+  'homeTurnover',
+  'turnover',
+  'turnoverEnd',
+  'turnoverStill',
+  'turnoverFifty',
   'bracketProjected',
   'bracket',
   'bracketClosed',
@@ -1048,6 +1157,7 @@ const ALL_SCENES = [
   'resultParlay',
   'resultLongshot',
   'resultAllIn',
+  'resultFollowed',
   'resultParlayLost',
   'resultsMany',
   'gameProps',
@@ -1077,4 +1187,6 @@ export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)
 /** The scenes with a control that is there only while 3D plays (a way to skip it, or to watch it again). Every other one
     has the same controls with WebGL off, where scenes are far lighter: the suites that visit them all go without it, and
     then to these with it. */
-export const WEBGL_SCENES = SCENES.filter((scene) => ['allIn', 'crowning', 'plateWon', 'plateWonMine'].includes(scene));
+export const WEBGL_SCENES = SCENES.filter((scene) =>
+  ['allIn', 'crowning', 'plateWon', 'plateWonMine', 'turnover', 'turnoverEnd'].includes(scene),
+);

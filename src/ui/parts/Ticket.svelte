@@ -9,6 +9,7 @@
   import Paper from './Paper.svelte';
   import {reprint} from './reprint.ts';
   import {TEAR} from './tear.ts';
+  import TicketDetail from './TicketDetail.svelte';
   import TicketStamp from './TicketStamp.svelte';
   import {STAMPS, widthInEms, type TicketPrint} from './ticketPrint.ts';
   import {unfoldOnResize} from './unfold.ts';
@@ -64,7 +65,7 @@
       <span class="name">{print.pick}</span><span class="price">{print.price}</span>
     </span>
     <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
-      <span class="market">{print.detail}</span>
+      <TicketDetail {...print} />
       {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
     </span>
     {#if words}<span class="needs" {@attach reprint(words)}>{words}</span>{/if}
@@ -257,14 +258,6 @@
     font: var(--font-callout);
     font-weight: 650;
     text-wrap: pretty;
-  }
-  .market {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    line-height: 1.15;
   }
   .previous {
     flex: none;
