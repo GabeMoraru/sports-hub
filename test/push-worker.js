@@ -197,7 +197,7 @@ try {
     await page.goto(`${appUrl}?scenario=${scenario}`);
     await page.waitForSelector('[data-screen=home]');
     await tap();
-    // over the standings, everyone's bets turn over first (src/app/push/arrive.svelte.ts)
+    // everyone's bets turn over first, over the table the message is about
     await arrivesAt(path.screen === 'standings' ? 'turnover' : path.screen);
   }
   assert.deepEqual(await worker.evaluate(() => [self.done.focused, self.done.opened.length]), [3, 0]);

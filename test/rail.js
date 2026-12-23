@@ -123,6 +123,8 @@ try {
   await page.evaluate(() => (T.pace.scale = 0.02));
   await page.waitForFunction(() => document.querySelector('.rail canvas')?.dataset.ready);
   const frames = () => page.evaluate(() => document.querySelector('.rail canvas').framesDrawn ?? 0);
+  // off screen, where the taps above may have scrolled it to, a stage draws nothing
+  await page.evaluate(() => document.querySelector('.rail canvas').scrollIntoView({block: 'center'}));
   const framesBefore = await frames();
   await sayRail([['u1'], ['u2', 'skull']]);
   await page.waitForFunction((before) => document.querySelector('.rail canvas').framesDrawn > before + 3, framesBefore);

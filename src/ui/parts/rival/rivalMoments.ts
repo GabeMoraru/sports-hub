@@ -48,6 +48,40 @@ export interface Moment {
   isOver: boolean;
 }
 
+/** what it opens on, and what it ends on. A verdict's two know each other; a draw begins blank. */
+export function startAndEnd(
+  rivalIds: string[],
+  {isVerdict, isTurned}: {isVerdict: boolean; isTurned: boolean},
+): {start: Moment; end: Moment} {
+  const all = <Value>(value: Value) => rivalIds.map(() => value);
+  return {
+    start: {
+      isMyNameUp: isVerdict,
+      theirIds: isVerdict ? rivalIds : all(null),
+      isHeldBlank: all(false),
+      areLocked: all(isVerdict),
+      isMyProfitUp: false,
+      areTheirProfitsUp: all(false),
+      areDecided: all(false),
+      seriesUp: all(isVerdict ? 'before' : 'blank'),
+      isLeadShown: false,
+      isOver: false,
+    },
+    end: {
+      isMyNameUp: true,
+      theirIds: rivalIds,
+      isHeldBlank: all(false),
+      areLocked: all(true),
+      isMyProfitUp: true,
+      areTheirProfitsUp: all(true),
+      areDecided: all(true),
+      seriesUp: all('after'),
+      isLeadShown: isTurned,
+      isOver: true,
+    },
+  };
+}
+
 /** a list of a moment with one rival's entry changed */
 export const at = <Value>(values: Value[], index: number, value: Value) => values.with(index, value);
 

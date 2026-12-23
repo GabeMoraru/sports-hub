@@ -266,9 +266,15 @@ try {
   await page.locator('#leaveClinch').click();
   await page.locator('#screen-clinch').waitFor({state: 'detached'});
   same(await page.evaluate(() => [T.isClinchWaiting(), !!T.beatWaiting()]), [false, true], 'Home still says it');
+  // before everyone's profits have turned over, the bracket says nothing of theirs and names no leader
+  await page.evaluate(() => {
+    T.watchedReveals.value.ids = T.watchedReveals.value.ids.filter((id) => !id.includes('|week '));
+  });
+  await page.waitForFunction(() => !document.querySelector('.plate.live .leads'));
+  const live = await page.locator('.plate.live .side').evaluateAll((all) => all.map((one) => one.ariaLabel));
+  same(live.filter((label) => label.includes('profit hidden')).length, live.length - 1, 'only my own shows');
   const [held, turned] = await page.evaluate(() => {
     const theirs = () => T.myPlayoffs().match.players.find((one) => !one.isMe).profit;
-    T.watchedReveals.value.ids = T.watchedReveals.value.ids.filter((id) => !id.includes('|week '));
     const before = theirs();
     T.markBankrollsWatched();
     return [before, theirs()];
@@ -319,6 +325,12 @@ try {
   await page.locator('#leaveCrowning').click();
   await page.locator('[data-screen=home]').waitFor();
   same(await page.locator('#seeCrown').count(), 0, 'once');
+  // and not again in a season's ten weeks, for two who share a phone
+  const isStillWatched = await page.evaluate(() => {
+    for (let mark = 0; mark < 160; mark++) T.markWatched('mark ' + mark);
+    return T.crownWaiting() === null;
+  });
+  assert.ok(isStillWatched, 'the crowning would play again');
   same(page.errors, []);
 } finally {
   await browser.close();

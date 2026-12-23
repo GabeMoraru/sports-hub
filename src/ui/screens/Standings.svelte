@@ -4,7 +4,7 @@
   import {hub} from '../../app/hub.svelte.ts';
   import {
     areBankrollsWaiting,
-    isBettingClosed,
+    areEveryonesProfitsOut,
     markBankrollsWatched,
     profitIn,
     standingsView,
@@ -40,7 +40,7 @@
 
   const isRevealing = $derived(areBankrollsWaiting());
   const isRevealOnScreen = $derived(isRevealing && standingsView.tab === 'week');
-  const isClosed = $derived(isBettingClosed() && !isRevealing);
+  const isClosed = $derived(areEveryonesProfitsOut());
   let areTurned = $state(false);
   $effect(() => {
     if (!isRevealOnScreen) return;

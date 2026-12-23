@@ -1,7 +1,9 @@
 /* Run in an $effect by the screens that say how the playoffs go for me: the first of them to open leads to the show
-   (screens/Clinch.svelte), once. Never over a sheet, and not while the phone is asleep: nobody would see it. */
+   (screens/Clinch.svelte), once. Never over a sheet, never before the place a tapped
+   notification still leads to, and not while the phone is asleep: nobody would see it. */
 import {isClinchWaiting} from '../../../app/crowning.ts';
 import {navigator} from '../../../app/navigation.ts';
+import {notifications} from '../../../app/notifications.svelte.ts';
 import {afterPaced} from '../../../kit/pace.svelte.ts';
 import {anySheetOpen} from '../../../kit/sheets.svelte.ts';
 
@@ -9,7 +11,7 @@ import {anySheetOpen} from '../../../kit/sheets.svelte.ts';
 const LOOK_AROUND_MS = 600;
 
 export function showClinchFirst() {
-  if (!isClinchWaiting() || anySheetOpen()) return;
+  if (!isClinchWaiting() || anySheetOpen() || notifications.asked) return;
   let cancel = () => {};
   const start = () => {
     cancel();

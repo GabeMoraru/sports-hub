@@ -4,13 +4,12 @@
 <script lang="ts">
   import type {MyPlace} from '../../../app/homeWeek.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {BLANK_FACE} from '../flapFaces.ts';
+  import {BLANK_FACE, figureFace} from '../flapFaces.ts';
   import {ordinal, signed} from '../figures.ts';
 
   let {id, mine, isPosting, onopen}: {id: string; mine: MyPlace | null; isPosting: boolean; onopen: () => void} =
     $props();
 
-  const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
   const WHERE = {season: 'in the season', week: 'this week', plate: 'for the Plate'};
   function titleOf({place, in: where, profit}: MyPlace) {
     if (place !== null) return `${ordinal(place)} ${WHERE[where]}`;
@@ -28,7 +27,7 @@
     <span class="flap place" aria-hidden="true">
       <FlapCard
         size="row"
-        face={face(mine.place === null ? null : String(mine.place))}
+        face={figureFace(mine.place === null ? null : String(mine.place))}
         postDelay={isPosting ? 260 : undefined}
       />
     </span>
@@ -41,7 +40,7 @@
       <span class="flap" aria-hidden="true">
         <FlapCard
           size="row"
-          face={face(mine.profit === null ? null : signed(mine.profit))}
+          face={figureFace(mine.profit === null ? null : signed(mine.profit))}
           postDelay={isPosting ? 440 : undefined}
         />
       </span>

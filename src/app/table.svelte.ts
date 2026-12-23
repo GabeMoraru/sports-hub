@@ -4,9 +4,10 @@ import {persisted} from '../kit/persisted.svelte.ts';
 import {weekTable, type WeekRow} from '../model/table.ts';
 import type {PublicBet} from '../model/visibility.ts';
 import {hub} from './hub.svelte.ts';
-import {shownChips, unseenResults} from './unseenResults.svelte.ts';
+import {isOnMyWaitingTicket, shownChips, unseenResults} from './unseenResults.svelte.ts';
 
-const REMEMBERED = 40;
+/** A season leaves about 80 marks a member, and its first is asked for until its end: the last champion's crowning. */
+const REMEMBERED = 300;
 /** exported for the tests' scenes, which start with nothing watched */
 export const watchedReveals = persisted('watchedReveals', 1, (saved) => {
   const ids = (saved as {ids?: unknown} | null)?.ids;
@@ -65,9 +66,21 @@ export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
 /** everyone's profit is public and this member has not watched it revealed yet */
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
-/** The one rule for Home: everyone's profits are public, and this member has watched them turn over (in the turnover or on
-    the table). Until then nothing there says how anyone else's week is going, my place in it included. */
-export const areEveryonesProfitsOut = () => isBettingClosed() && !areBankrollsWaiting();
+/** The one rule for every screen: everyone's profits are public, and this member has watched them turn over (in the
+    turnover, on the table or in the home stretch). Until then nothing says how anyone else's week is going, my place in it
+    included. */
+export const areEveryonesProfitsOut = () =>
+  isBettingClosed() && (hasWatched('week ' + hub.week!.id) || hub.members?.length === 1);
+/** a member's profit of `weekRows()` as any screen but the table's own reveal may say it: mine, and theirs once they are out */
+export const shownProfitIn = (rows: readonly WeekRow[], memberId: string) =>
+  memberId === hub.memberId || areEveryonesProfitsOut() ? profitIn(rows, memberId) : null;
+/** The others' bets as a member's page and a game show them: their chips as before betting closed until everyone's have
+    turned over, and no group parlay whose result I have yet to watch on my own ticket. */
+export function shownOtherBets(): PublicBet[] | null {
+  const bets = hub.otherBets?.filter((bet) => !isOnMyWaitingTicket(bet)) ?? null;
+  if (!isBettingClosed() || areEveryonesProfitsOut()) return bets;
+  return bets && bets.map((bet) => ({...bet, stake: null, payout: null, isAllIn: null, isPractice: null}));
+}
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);
 
 /** the home stretch's two: the week run from level, once, and its winner */

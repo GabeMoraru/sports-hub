@@ -6,7 +6,7 @@ import type {PublicBet} from './hubSource.ts';
 import {betById, hub, memberById} from './hub.svelte.ts';
 import {plateTable} from './plate.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
-import {areEveryonesProfitsOut, profitIn, weekRows} from './table.svelte.ts';
+import {areEveryonesProfitsOut, profitIn, shownProfitIn, weekRows} from './table.svelte.ts';
 
 export interface MyPlace {
   /** what the place is in: the season while betting is open, then the week being decided; or the Plate */
@@ -49,9 +49,7 @@ export function myPlace(): MyPlace | null {
 export function myPlatePlace(): MyPlace | null {
   const table = plateTable();
   if (!table) return null;
-  // as it stands, it tells how everyone's week is going
-  const rows = areEveryonesProfitsOut() ? table.rows : hub.plate!;
-  const mine = rows.find((row) => row.memberId === hub.memberId);
+  const mine = table.rows.find((row) => row.memberId === hub.memberId);
   if (!mine) return null;
   const {place, previousPlace} = mine;
   return {in: 'plate', place, previousPlace, record: recordOf(mine), profit: profitIn(weekRows(), mine.memberId)};
@@ -101,7 +99,7 @@ export function myPlayoffs(): MyPlayoffs | null {
       username: id && (memberById(id)?.username ?? 'Someone'),
       seed: id ? seeds.findIndex((one) => one.memberId === id) + 1 || null : null,
       isMe: id === memberId,
-      profit: id && (id === memberId || areEveryonesProfitsOut()) ? profitIn(rows, id) : null,
+      profit: id ? shownProfitIn(rows, id) : null,
     });
     return {
       match: {roundName: roundName(playing), players: [player(playing.higherSeedId), player(playing.lowerSeedId)]},

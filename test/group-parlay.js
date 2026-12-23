@@ -78,6 +78,20 @@ try {
   await page.evaluate(() => void (T.pace.scale = 1000));
   const news = () => page.evaluate(() => T.shownFeed().filter((item) => /group parlay/.test(item.text)).length);
   assert.equal(await news(), 0, 'nothing gives my result away');
+  assert.equal(
+    await page.evaluate(() => T.shownOtherBets().some((bet) => bet.groupParlay)),
+    false,
+    'nor a member’s page',
+  );
+  // in the next week, whose store holds nobody's old bets, the news of it still waits
+  const later = await page.evaluate(() => {
+    const {week, otherBets} = T.hub;
+    Object.assign(T.hub, {week: {...week, id: 'later'}, otherBets: []});
+    const {length} = T.shownFeed().filter((item) => /group parlay/.test(item.text));
+    Object.assign(T.hub, {week, otherBets});
+    return length;
+  });
+  assert.equal(later, 0);
   await page.evaluate(() => T.unseenResults().forEach((one) => T.markSeen(one.id)));
   assert.equal(await news(), 3);
   await page.waitForFunction(() => /You, \w+ and \w+\s+hit/.test(document.querySelector('.item.win')?.textContent));

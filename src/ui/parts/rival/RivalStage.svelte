@@ -6,55 +6,35 @@
      It starts once it is in sight. A tap ends it; reduced motion shows the end. `onnext`: the draw waits behind a verdict. -->
 <script lang="ts">
   import {onDestroy, untrack} from 'svelte';
-  import {hub, me, memberById} from '../../../app/hub.svelte.ts';
+  import {hub, me} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {markRivalShowWatched, type RivalShow} from '../../../app/rival.svelte.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
+  import {focusNext} from '../../../kit/screenFocus.ts';
   import {afterPaced} from '../../../kit/pace.svelte.ts';
   import {fold, rise} from '../../../kit/transitions.ts';
   import {signed} from '../figures.ts';
   import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
-  import {BLANK_FACE} from '../flapFaces.ts';
+  import {figureFace} from '../flapFaces.ts';
+  import {usernameOrSomeone} from '../names.ts';
   import DrawLamps from './DrawLamps.svelte';
-  import {at, DRAW, planOf, VERDICT, type Moment} from './rivalMoments.ts';
+  import {at, DRAW, planOf, startAndEnd, VERDICT, type Moment} from './rivalMoments.ts';
   import {DRAW_RULE, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
 
   let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: () => void} = $props();
 
   const told = untrack(() => show);
   const verdict = told.kind === 'verdict' ? told : null;
-  const nameOf = (memberId: string) => memberById(memberId)?.username ?? 'Someone';
   const ids = told.rivals.map(({memberId}) => memberId);
-  const names = ids.map(nameOf);
+  const names = ids.map(usernameOrSomeone);
   const everyoneElse = (hub.members ?? []).map(({id}) => id).filter((id) => id !== hub.memberId && !ids.includes(id));
 
-  const all = <Value,>(value: Value) => names.map(() => value);
-  const start: Moment = {
-    isMyNameUp: !!verdict,
-    theirIds: verdict ? ids : all(null),
-    isHeldBlank: all(false),
-    areLocked: all(!!verdict),
-    isMyProfitUp: false,
-    areTheirProfitsUp: all(false),
-    areDecided: all(false),
-    seriesUp: all(verdict ? 'before' : 'blank'),
-    isLeadShown: false,
-    isOver: false,
-  };
-  const end: Moment = {
-    isMyNameUp: true,
-    theirIds: ids,
-    isHeldBlank: all(false),
-    areLocked: all(true),
-    isMyProfitUp: true,
-    areTheirProfitsUp: all(true),
-    areDecided: all(true),
-    seriesUp: all('after'),
-    isLeadShown: !!verdict?.rivals.some(({isTurned}) => isTurned),
-    isOver: true,
-  };
+  const {start, end} = startAndEnd(ids, {
+    isVerdict: !!verdict,
+    isTurned: !!verdict?.rivals.some(({isTurned}) => isTurned),
+  });
   let now = $state.raw<Moment>(reducedMotion.matches ? end : start);
   /** the names a flap runs through at full speed on its way to the next one */
   let running: string[] = [];
@@ -70,7 +50,7 @@
       // of two rivals the second follows at once: one run is enough
       if (everyoneElse.length > 1 && index === 0) {
         plan.then(0, () => {
-          running = Array.from({length: DRAW.fastNames}, (_, turn) => nameOf(idFrom(turn)));
+          running = Array.from({length: DRAW.fastNames}, (_, turn) => usernameOrSomeone(idFrom(turn)));
           turnTo(idFrom(DRAW.fastNames));
           running = [];
         });
@@ -126,6 +106,10 @@
     markRivalShowWatched(told.kind);
   }
   onDestroy(stop);
+  function skip() {
+    finish();
+    void focusNext('#screen-home .stage h2');
+  }
 
   /** it is worth watching only once it is in sight */
   const playInSight = (stage: HTMLElement) => {
@@ -143,8 +127,7 @@
     return () => observer.disconnect();
   };
 
-  const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
-  const riffle = () => running.map((name) => face(name));
+  const riffle = () => running.map((name) => figureFace(name));
   const outcomeOf = (index: number) => (now.areDecided[index] ? verdict?.rivals[index].outcome : undefined);
   const haveILost = $derived(names.every((_, index) => outcomeOf(index) === 'lost'));
   const isTold = $derived(verdict ? now.areDecided.every(Boolean) : now.isOver);
@@ -164,7 +147,7 @@
     const {wins, losses} = 'series' in rival ? rival.series : rival[moment];
     return [String(wins), String(losses)];
   }
-  const profitOf = (isUp: boolean, profit = 0) => face(isUp ? signed(profit) : null);
+  const profitOf = (isUp: boolean, profit = 0) => figureFace(isUp ? signed(profit) : null);
   const areAllLocked = $derived(now.areLocked.every(Boolean));
 </script>
 
@@ -174,14 +157,14 @@
   {@attach playInSight}
 >
   <div class="title" aria-live="polite">
-    {#key title}<h2 in:rise={{y: 10}}>{title}</h2>{/key}
+    {#key title}<h2 tabindex="-1" in:rise={{y: 10}}>{title}</h2>{/key}
   </div>
   <div class="pair" style:--rivals={names.length}>
     <div class={['side', 'me', areAllLocked && 'locked', !verdict && 'justDrawn', haveILost && 'dropped']}>
       <span class="swing">
         <span class="portrait"><Face memberId={now.isMyNameUp ? hub.memberId! : ''} /></span>
         <span class="name">
-          <FlapCard size="name" face={face(now.isMyNameUp ? (me()?.username ?? 'You') : null)} />
+          <FlapCard size="name" face={figureFace(now.isMyNameUp ? (me()?.username ?? 'You') : null)} />
         </span>
         {#if verdict}
           <span class="profit"><FlapCard size="row" face={profitOf(now.isMyProfitUp, verdict.mine.profit)} /></span>
@@ -192,8 +175,8 @@
       {const score = $derived(scoreOf(index))}
       {const isAhead = $derived(now.isLeadShown && 'isTurned' in rival && rival.isTurned)}
       <span class={['series', isAhead && 'ahead']}>
-        <FlapCard size="row" face={{...face(score[0]), isPicked: isAhead}} />
-        <FlapCard size="row" face={face(score[1])} />
+        <FlapCard size="row" face={{...figureFace(score[0]), isPicked: isAhead}} />
+        <FlapCard size="row" face={figureFace(score[1])} />
       </span>
       <button
         class={[
@@ -212,7 +195,9 @@
           <span class="portrait">
             {#key shownId}<span class={[!verdict && 'turned']}><Face memberId={shownId ?? ''} /></span>{/key}
           </span>
-          <span class="name"><FlapCard size="name" face={face(shownId && nameOf(shownId))} {riffle} /></span>
+          <span class="name">
+            <FlapCard size="name" face={figureFace(shownId && usernameOrSomeone(shownId))} {riffle} />
+          </span>
           {#if 'theirs' in rival}
             <span class="profit">
               <FlapCard size="row" face={profitOf(now.areTheirProfitsUp[index], rival.theirs.profit)} />
@@ -228,7 +213,7 @@
   {#if onnext && now.isOver}
     <div in:fold><button class="button" id="seeDraw" onclick={onnext}>See this week’s rival</button></div>
   {/if}
-  {#if !now.isOver}<button class="skip" id="skipRival" onclick={finish}><span>Skip</span></button>{/if}
+  {#if !now.isOver}<button class="skip" id="skipRival" onclick={skip}><span>Skip</span></button>{/if}
 </section>
 
 <style>

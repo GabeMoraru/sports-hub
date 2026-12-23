@@ -77,20 +77,24 @@ export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): nu
   return Math.max(0, hub.chips - waiting.reduce((sum, bet) => sum + chipsReturned(bet), 0));
 }
 
+const waitingGroups = () => unseenResults().flatMap(({groupParlay}) => groupParlay?.id ?? []);
+/** another member's bet on a group parlay whose result I have not seen: what became of it for them is what became of mine */
+export const isOnMyWaitingTicket = ({groupParlay}: Pick<Bet, 'groupParlay'>) =>
+  !!groupParlay && waitingGroups().includes(groupParlay.id);
+
 /** the feed without news of my own bets I have not seen the end of */
 export function shownFeed(): FeedItem[] | null {
   const waiting = unseenResults().map((bet) => bet.id);
   const isHeld = isMySeasonHeld();
-  // what became of a group parlay for the others is what became of mine
-  const waitingGroups = unseenResults().flatMap(({groupParlay}) => groupParlay?.id ?? []);
-  const isOnMyTicket = (id: string) => {
-    const groupParlay = hub.otherBets?.find((bet) => bet.id === id)?.groupParlay;
-    return !!groupParlay && waitingGroups.includes(groupParlay.id);
+  const isOnMyTicket = ({betId, text}: FeedItem) => {
+    const bet = hub.otherBets?.find((one) => one.id === betId);
+    // of a week gone by the others' bets are not here: any group parlay's news waits
+    return bet ? isOnMyWaitingTicket(bet) : text.includes('group parlay') && waitingGroups().length > 0;
   };
   // a place taken or a week won tells what its bets did; the daily card holds no bets, and its games' scores show anyway
-  const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
-    !['sharedBet', 'cleanCard', 'bestEye'].includes(kind) &&
-    (betId ? waiting.includes(betId) || isOnMyTicket(betId) : isHeld && memberId === hub.memberId);
+  const isSpoiler = (item: FeedItem) =>
+    !['sharedBet', 'cleanCard', 'bestEye'].includes(item.kind) &&
+    (item.betId ? waiting.includes(item.betId) || isOnMyTicket(item) : isHeld && item.memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 

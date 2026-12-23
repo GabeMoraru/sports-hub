@@ -20,7 +20,7 @@
   import {BLANK_FACE} from '../flapFaces.ts';
   import Icon from '../Icon.svelte';
   import LampDigits from '../LampDigits.svelte';
-  import {placeFace} from './tableFaces.ts';
+  import {placeFace, profitFace} from './tableFaces.ts';
   import {signed} from '../figures.ts';
 
   let {
@@ -80,7 +80,7 @@
     </span>
   {:else if isLive || profit !== null}
     <span class="figure">
-      <FlapCard face={profit === null ? BLANK_FACE : {upper: null, lower: signed(profit)}} size="row" />
+      <FlapCard face={profitFace(profit)} size="row" />
     </span>
   {/if}
 {/snippet}

@@ -1,6 +1,6 @@
 /* What the table's flaps read, and what they turn through on the way; the words around them. Plain values. */
 import {signed} from '../figures.ts';
-import {BLANK_FACE, type FlapFace} from '../flapFaces.ts';
+import {figureFace, type FlapFace} from '../flapFaces.ts';
 
 /** "Mon 8:15 PM" */
 export const dayAndTime = (at: number) =>
@@ -12,8 +12,7 @@ export const placeFace = (place: number | null, isTied = false, isPicked = false
   lower: place === null ? '' : (isTied ? 'T' : '') + place,
   isPicked: isPicked && place !== null,
 });
-export const profitFace = (profit: number | null): FlapFace =>
-  profit === null ? BLANK_FACE : {upper: null, lower: signed(profit)};
+export const profitFace = (profit: number | null): FlapFace => figureFace(profit === null ? null : signed(profit));
 
 const MOST_STEPS = 3;
 const placeOf = (face: FlapFace) => parseInt(face.lower.replace('T', ''), 10);
