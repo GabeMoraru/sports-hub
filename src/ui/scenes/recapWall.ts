@@ -139,8 +139,6 @@ export const recapWallScene =
       context.invalidate();
     });
 
-    // the shaders are compiled beside the page, not in the first frame
-    await renderer.compileAsync(scene, camera);
     return {
       resize(latest) {
         three.fit(latest);
