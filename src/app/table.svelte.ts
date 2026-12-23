@@ -61,6 +61,9 @@ export const profitIn = (rows: readonly WeekRow[], memberId: string) =>
 /** everyone's profit is public and this member has not watched it revealed yet */
 export const areBankrollsWaiting = () =>
   isBettingClosed() && Object.keys(hub.bankrolls).length > 1 && !hasWatched('week ' + hub.week!.id);
+/** The one rule for Home: everyone's profits are public, and this member has watched them turn over (in the turnover or on
+    the table). Until then nothing there says how anyone else's week is going, my place in it included. */
+export const areEveryonesProfitsOut = () => isBettingClosed() && !areBankrollsWaiting();
 export const markBankrollsWatched = () => hub.week && markWatched('week ' + hub.week.id);
 
 /** the home stretch's two: the week run from level, once, and its winner */

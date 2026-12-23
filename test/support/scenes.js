@@ -811,7 +811,8 @@ export function showScene(name) {
       const [first, , , , fifth] = loaded.standings.map((one) => one.memberId);
       const match = {round: 1, higherSeedProfit: 210, lowerSeedProfit: 90, winnerId: null};
       showHome({
-        week: {...loaded.week, number: 8, stage: 'playoffs'},
+        // whoever is in the bracket has a match, and no rival
+        week: {...loaded.week, number: 8, stage: 'playoffs', pairings: []},
         bracket: [
           {...match, id: 'm1', higherSeedId: hub.memberId, lowerSeedId: fifth, winnerId: hub.memberId},
           {...match, id: 'm2', round: 2, higherSeedId: first, lowerSeedId: hub.memberId},

@@ -37,7 +37,9 @@
   </div>
   <div>
     <dt>Playoffs are one against one</dt>
-    <dd>The bigger profit that week goes on. A tie goes to the higher seed.</dd>
+    <dd>
+      The bigger profit that week goes on, but a week that counts beats one that doesn’t. A tie goes to the higher seed.
+    </dd>
   </div>
   {#if (hub.members?.length ?? 0) >= 4}
     <div>

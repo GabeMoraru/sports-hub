@@ -1,5 +1,6 @@
 <!-- What is told of my rival once, on a board set into Home. The draw: two flaps turned to each other, the other one running
-     through everybody's names, slower and slower, blank for a moment, then the name, and the two swing round and lock. The
+     through everybody's names and faces, slower and slower, while the lamps under them close in from both ends. Blank for a
+     moment, then the name; the two swing round and lock, and the lamps meet and flash. The
      verdict: the week's profits turn over, the loser's flap drops a notch and the series moves on; brief for a loss, theirs
      last for a win, and the series itself steps forward when the win put me ahead in it.
      It starts once it is in sight. A tap ends it; reduced motion shows the end. `onnext`: the draw waits behind a verdict. -->
@@ -13,24 +14,25 @@
   import {afterPaced} from '../../../kit/pace.svelte.ts';
   import {fold, rise} from '../../../kit/transitions.ts';
   import {signed} from '../figures.ts';
+  import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {DRAW, planOf, VERDICT} from './rivalMoments.ts';
-  import {drawText, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
+  import {DRAW, DRAW_RUN_MS, planOf, VERDICT} from './rivalMoments.ts';
+  import {DRAW_RULE, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
 
   let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: () => void} = $props();
 
   const told = untrack(() => show);
   const verdict = told.kind === 'verdict' ? told : null;
-  const names = told.rivals.map(({memberId}) => memberById(memberId)?.username ?? 'Someone');
-  const everyoneElse = (hub.members ?? [])
-    .filter(({id}) => id !== hub.memberId && !told.rivals.some(({memberId}) => memberId === id))
-    .map(({username}) => username);
+  const nameOf = (memberId: string) => memberById(memberId)?.username ?? 'Someone';
+  const ids = told.rivals.map(({memberId}) => memberId);
+  const names = ids.map(nameOf);
+  const everyoneElse = (hub.members ?? []).map(({id}) => id).filter((id) => id !== hub.memberId && !ids.includes(id));
 
   interface Moment {
     isMyNameUp: boolean;
-    /** what the other flaps read; null: blank */
-    theirNames: (string | null)[];
+    /** whose name and face the other flaps show; null: blank */
+    theirIds: (string | null)[];
     /** blank for a moment, before the name that stays */
     isHeldBlank: boolean[];
     areLocked: boolean[];
@@ -45,7 +47,7 @@
   const all = <Value,>(value: Value) => names.map(() => value);
   const start: Moment = {
     isMyNameUp: !!verdict,
-    theirNames: verdict ? names : all(null),
+    theirIds: verdict ? ids : all(null),
     isHeldBlank: all(false),
     areLocked: all(!!verdict),
     isMyProfitUp: false,
@@ -57,7 +59,7 @@
   };
   const end: Moment = {
     isMyNameUp: true,
-    theirNames: names,
+    theirIds: ids,
     isHeldBlank: all(false),
     areLocked: all(true),
     isMyProfitUp: true,
@@ -72,32 +74,30 @@
   let running: string[] = [];
 
   const at = <Value,>(values: Value[], index: number, value: Value) => values.with(index, value);
-  const nameFrom = (turn: number) => everyoneElse[turn % everyoneElse.length];
+  const idFrom = (turn: number) => everyoneElse[turn % everyoneElse.length];
 
   function planDraw() {
     const plan = planOf();
     plan.then(DRAW.myName, () => (now = {...now, isMyNameUp: true}));
     plan.wait(DRAW.beforeTheRun);
-    names.forEach((name, index) => {
-      const turnTo = (text: string | null) => (now = {...now, theirNames: at(now.theirNames, index, text)});
-      if (everyoneElse.length > 1) {
-        const first = index * 5;
+    ids.forEach((memberId, index) => {
+      const turnTo = (id: string | null) => (now = {...now, theirIds: at(now.theirIds, index, id)});
+      // of two rivals the second follows at once: one run is enough
+      if (everyoneElse.length > 1 && index === 0) {
         plan.then(0, () => {
-          running = Array.from({length: DRAW.fastNames}, (_, turn) => nameFrom(first + turn));
-          turnTo(nameFrom(first + DRAW.fastNames));
+          running = Array.from({length: DRAW.fastNames}, (_, turn) => nameOf(idFrom(turn)));
+          turnTo(idFrom(DRAW.fastNames));
           running = [];
         });
         plan.wait(DRAW.fastRun);
-        DRAW.slowingDown.forEach((gap, turn) =>
-          plan.then(gap, () => turnTo(nameFrom(first + DRAW.fastNames + 1 + turn))),
-        );
+        DRAW.slowingDown.forEach((gap, turn) => plan.then(gap, () => turnTo(idFrom(DRAW.fastNames + 1 + turn))));
         plan.wait(DRAW.lastName);
       }
       plan.then(0, () => {
         turnTo(null);
         now = {...now, isHeldBlank: at(now.isHeldBlank, index, true)};
       });
-      plan.then(DRAW.heldBlank, () => turnTo(name));
+      plan.then(DRAW.heldBlank, () => turnTo(memberId));
       plan.then(DRAW.nameLands, () => {
         now = {
           ...now,
@@ -172,7 +172,7 @@
         ? drawTitle(names)
         : `The draw for week ${told.weekNumber}`,
   );
-  const text = told.kind === 'verdict' ? verdictText(names, told) : drawText(names, told);
+  const text = told.kind === 'verdict' ? verdictText(names, told) : DRAW_RULE;
   function scoreOf(index: number): [mine: string | null, theirs: string | null] {
     const rival = told.rivals[index];
     const moment = now.seriesUp[index];
@@ -181,18 +181,23 @@
     return [String(wins), String(losses)];
   }
   const profitOf = (isUp: boolean, profit = 0) => face(isUp ? signed(profit) : null);
+  const areAllLocked = $derived(now.areLocked.every(Boolean));
+  const areLampsRunning = $derived(now.isMyNameUp && !areAllLocked);
   const open = (memberId: string) => navigator.push({screen: 'member', memberId});
 </script>
 
-<section class={['stage', now.isLeadShown && 'lead']} in:rise={{y: 10}} {@attach playInSight}>
+<section
+  class={['stage', verdict && 'verdict', now.isLeadShown && 'lead', !now.isOver && 'playing']}
+  in:rise={{y: 10}}
+  {@attach playInSight}
+>
   <div class="title" aria-live="polite">
     {#key title}<h2 in:rise={{y: 10}}>{title}</h2>{/key}
   </div>
   <div class="pair" style:--rivals={names.length}>
-    <div
-      class={['side', 'me', now.areLocked.every(Boolean) && 'locked', !verdict && 'justDrawn', haveILost && 'dropped']}
-    >
+    <div class={['side', 'me', areAllLocked && 'locked', !verdict && 'justDrawn', haveILost && 'dropped']}>
       <span class="swing">
+        <span class="portrait"><Face memberId={now.isMyNameUp ? hub.memberId! : ''} /></span>
         <span class="name">
           <FlapCard size="name" face={face(now.isMyNameUp ? (me()?.username ?? 'You') : null)} />
         </span>
@@ -221,7 +226,11 @@
         onclick={() => open(rival.memberId)}
       >
         <span class="swing">
-          <span class="name"><FlapCard size="name" face={face(now.theirNames[index])} {riffle} /></span>
+          {const shownId = $derived(now.theirIds[index])}
+          <span class="portrait">
+            {#key shownId}<span class={[!verdict && 'turned']}><Face memberId={shownId ?? ''} /></span>{/key}
+          </span>
+          <span class="name"><FlapCard size="name" face={face(shownId && nameOf(shownId))} {riffle} /></span>
           {#if 'theirs' in rival}
             <span class="profit">
               <FlapCard size="row" face={profitOf(now.areTheirProfitsUp[index], rival.theirs.profit)} />
@@ -231,7 +240,17 @@
       </button>
     {/each}
   </div>
-  <p class={[!now.isOver && 'unsaid']} aria-hidden={!now.isOver}>{text}</p>
+  {#if !verdict}
+    <div
+      class={['lamps', areLampsRunning && 'running', areAllLocked && 'met']}
+      style:--run="{DRAW_RUN_MS}ms"
+      aria-hidden="true"
+    >
+      <i></i><i></i>
+    </div>
+  {/if}
+  <!-- the draw's says what it is for, from the start; the verdict's would tell -->
+  <p class={[verdict && !now.isOver && 'unsaid']} aria-hidden={!!verdict && !now.isOver}>{text}</p>
   {#if onnext && now.isOver}
     <div in:fold><button class="button" id="seeDraw" onclick={onnext}>See this week’s rival</button></div>
   {/if}
@@ -241,8 +260,8 @@
 <style>
   .stage {
     position: relative;
-    margin: var(--space-3) 0 var(--space-5);
-    padding: var(--space-4);
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-medium);
     background: var(--color-surface);
     box-shadow: var(--shadow-recess);
@@ -250,11 +269,11 @@
   .title {
     display: grid;
     align-items: start;
-    /* two lines from the start: the name that comes may need them */
-    min-height: 2.3em;
-    padding-right: var(--space-8);
     font: var(--font-title);
     font-stretch: var(--width-condensed);
+  }
+  .playing .title {
+    padding-right: var(--space-8);
   }
   h2 {
     font: inherit;
@@ -267,8 +286,12 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3) var(--space-1);
-    margin: var(--space-3) 0 var(--space-8);
+    margin: var(--space-3) 0;
     perspective: 620px;
+  }
+  /* room for a flap that drops */
+  .verdict .pair {
+    margin-bottom: var(--space-6);
   }
   .side {
     --turned-away: -34deg;
@@ -340,8 +363,58 @@
   }
   .name {
     display: block;
-    height: calc(76 * var(--pt));
-    --most-name-size: 1.875em;
+    height: calc(48 * var(--pt));
+    --most-name-size: 1.625em;
+  }
+  .portrait {
+    --face-row: calc(56 * var(--pt));
+    display: grid;
+    justify-content: center;
+    height: var(--face-row);
+  }
+  .turned {
+    animation: flapSwing 90ms var(--ease-flap);
+  }
+  /* a race of bulbs from both ends: they stop short of each other while the name is held back */
+  .lamps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 12px;
+    margin-bottom: var(--space-2);
+    padding: 3px 6px;
+    border-radius: var(--radius-flap);
+    background:
+      radial-gradient(circle, var(--color-lamp-off) 2px, transparent 2.5px) 6px 3px / 8px 6px content-box round,
+      var(--color-flap);
+    box-shadow: var(--shadow-recess);
+  }
+  i {
+    --gone: inset(0 100% 0 0);
+    background: radial-gradient(circle, var(--color-lamp) 2px, transparent 2.5px) 0 0 / 8px 6px round;
+    clip-path: var(--gone);
+  }
+  i + i {
+    --gone: inset(0 0 0 100%);
+  }
+  .running i {
+    clip-path: inset(0 14% 0 0);
+    transition: clip-path var(--run) ease-out;
+  }
+  .running i + i {
+    clip-path: inset(0 0 0 14%);
+  }
+  .met i {
+    clip-path: inset(0);
+    animation: meet 460ms linear;
+  }
+  @keyframes meet {
+    25%,
+    75% {
+      opacity: 0.1;
+    }
+    50% {
+      opacity: 1;
+    }
   }
   .profit {
     display: block;
@@ -400,7 +473,9 @@
       transition: none;
     }
     .dropped,
-    .locked.justDrawn .swing {
+    .locked.justDrawn .swing,
+    .turned,
+    .met i {
       animation: none;
     }
   }

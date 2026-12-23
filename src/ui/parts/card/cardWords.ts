@@ -32,7 +32,7 @@ export function standingWords(card: DailyCard, now: number): string {
   const openGames = card.games.filter((game) => isOpenForPicks(game, now));
   const left = openGames.filter((game) => !sideOn(game)).length;
   const next = openGames[0] ? `, next at ${timeOf(openGames[0].startsAt)}` : '';
-  if (left === card.games.length) return `First game at ${timeOf(card.games[0].startsAt)}`;
+  if (left === card.games.length) return `${left} games to pick, first at ${timeOf(card.games[0].startsAt)}`;
   if (left) return `${left} left to pick${next}`;
   const {right, wrong, open} = tallyOf(card);
   if (!card.games.some(sideOn)) return isCardOver(card) ? 'Over for today' : 'Under way. See who took what';

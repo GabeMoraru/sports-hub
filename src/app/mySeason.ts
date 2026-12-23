@@ -36,6 +36,7 @@ export function myWeek() {
   const isOut = !isHeld && isOutOfChips();
   const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
   const canBetMore = week.status === 'open' && !isOut;
+  const willCount = isCountedWeek(countedOn(weekBets, week.bettingClosesAt, {isLookingAhead: true}));
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,
@@ -44,7 +45,9 @@ export function myWeek() {
     isHeld,
     isCounted: isCountedWeek(summary),
     /** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
-    canCount: canBetMore || isCountedWeek(countedOn(weekBets, week.bettingClosesAt, {isLookingAhead: true})),
+    canCount: canBetMore || willCount,
+    /** my open bets are enough, once they settle */
+    willCount,
     openBets: open.length,
     chipsInPlay,
     boostsLeft: boostsLeft(weekBets, boostedGameId),
