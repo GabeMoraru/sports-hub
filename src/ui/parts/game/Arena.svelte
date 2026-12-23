@@ -47,7 +47,8 @@
     });
   }
   function watchLeaving(arena: HTMLElement) {
-    const observer = new IntersectionObserver(([entry]) => onleave(entry.intersectionRatio < SEEN_SHARE), {
+    // several entries can come at once, oldest first
+    const observer = new IntersectionObserver((entries) => onleave(entries.at(-1)!.intersectionRatio < SEEN_SHARE), {
       threshold: [0, SEEN_SHARE],
     });
     observer.observe(arena);

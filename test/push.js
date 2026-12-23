@@ -94,6 +94,8 @@ const done = async (page, what) => {
 
 try {
   for (const place of appConfig.notificationPlaces) assert.equal(pathFromAddress('?open=' + place)?.screen, place);
+  for (const value of ['nowhere', 'https://example.com', '', 'constructor'])
+    assert.equal(pathFromAddress('?open=' + encodeURIComponent(value)), null, value);
 
   // ---- turning them on, choosing, testing, renewing
   let page = await openHub();
@@ -260,7 +262,7 @@ try {
   await placeBet();
   await page.waitForTimeout(400);
   assert.equal(await page.locator('#offerNotifications').count(), 0, 'not over results that wait');
-  await page.evaluate(() => T.markAllSeen());
+  await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
   await page.locator('#offerNotifications').waitFor();
   await done(page, 'never over results that wait');
 
@@ -288,13 +290,11 @@ try {
   await isAt('home standings');
   assert.equal(await page.evaluate(() => T.notifications.note), null);
   await done(page, 'everyone’s bets');
-  for (const value of ['nowhere', 'https://example.com', '', 'constructor']) {
-    await arrive('?open=' + encodeURIComponent(value));
-    await page.waitForTimeout(200);
-    assert.deepEqual([await screen(page), new URL(page.url()).search], ['home', ''], value);
-    assert.deepEqual(page.errors, []);
-    await page.context().close();
-  }
+  await arrive('?open=' + encodeURIComponent('https://example.com'));
+  await page.waitForTimeout(200);
+  assert.deepEqual([await screen(page), new URL(page.url()).search], ['home', '']);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
   console.log('Passed an unknown place opens the app as always');
 
   // too late: said kindly, on the tab, until it is left
@@ -309,7 +309,7 @@ try {
   await page.locator('#tab-standings').tap();
   await isAt('home standings');
   assert.equal(await page.evaluate(() => T.notifications.note), null);
-  await page.evaluate(() => (T.markAllSeen(), T.askForPlace('result')));
+  await page.evaluate(() => (T.unseenResults().forEach((bet) => T.markSeen(bet.id)), T.askForPlace('result')));
   await page.getByText('You’ve already watched these results.').waitFor();
   await page.evaluate(() => T.askForPlace('standings'));
   await page.getByText('That week is over. This is the new one.').waitFor();
@@ -347,7 +347,7 @@ try {
   await isAt('home odds slip result');
   const slip = () => page.evaluate(() => [T.slip.picks.map((pick) => pick.marketId).join(), T.slip.stake]);
   assert.deepEqual(await slip(), [marketId, 75], 'the slip is as it was left');
-  await page.evaluate(() => (T.markAllSeen(), T.navigator.pop()));
+  await page.evaluate(() => (T.unseenResults().forEach((bet) => T.markSeen(bet.id)), T.navigator.pop()));
   await isAt('home odds slip');
   assert.deepEqual(page.errors, []);
   await page.context().close();

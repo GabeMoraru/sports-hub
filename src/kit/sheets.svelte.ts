@@ -59,7 +59,5 @@ export function removeSheet(id: number) {
   removed.onClosed?.();
 }
 
-/** closes the top sheet with its exit animation */
-export const closeTopSheet = () => sheets.open.at(-1)?.close();
 /** true while any sheet is open (a reload onto a new deploy waits for none) */
 export const anySheetOpen = () => sheets.open.length > 0;

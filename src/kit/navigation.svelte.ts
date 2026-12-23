@@ -84,7 +84,8 @@ export function createNavigator<AppRoute extends Route>(home: AppRoute) {
       if (state.stack.length < 2) return alongside?.();
       const opener = openers[state.stack.length - 2];
       const update = () => {
-        state.stack.pop();
+        // a second quick back starts before the first has changed the stack: the home screen stays
+        if (state.stack.length > 1) state.stack.pop();
         alongside?.();
       };
       changeScreen('pop', update, () => focusOpener(opener));

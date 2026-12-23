@@ -7,8 +7,9 @@
      placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
                              'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
      answerOffer(accept)     a live bet held on a worse price (phase 'oddsChanged', ticket has a betId)
-     tail(bet) / fade(bet)   fill the slip from another member's bet (false when its lines are gone)
-   After 'accepted', the next change to the slip starts a new one; call clearSlip() when the confirmation closes. */
+     tail(bet) / fade(bet)   fill the slip from another member's bet (false when its lines are gone, or while `isSending()`);
+                             following.ts says when to offer them
+   A bet the book has leaves with the next change to the slip; call dropSentBets() on the way out of its screen. */
 import {haptic} from '../kit/haptics.ts';
 import {addReloadGuard} from '../kit/update.ts';
 import {betIdOf, canFade, oppositeSelection} from '../model/betting.ts';
@@ -16,7 +17,9 @@ import {serverNow} from './clock.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {CallError} from './hubSource.ts';
 import {hub, loadedSource, marketById, showLive} from './hub.svelte.ts';
-import type {Bet, BetLeg, Market, SelectionSide} from '../model/types.ts';
+import {marketForLeg} from './following.ts';
+import {gameIdOf, isLiveMarket} from './marketIds.ts';
+import type {Bet, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
 
@@ -47,34 +50,34 @@ const picksOf = (unit: Unit) =>
 
 addReloadGuard(() => slip.picks.length > 0);
 
-// A live price is only heard while its game is followed. The board stops following as it leaves the screen, so the slip
-// follows the games of its own live picks: else each of them reads as closed the moment the slip opens.
-const liveGamesOnSlip = () => {
-  const ids = slip.picks.filter(({marketId}) => marketId.endsWith(':live')).map(({marketId}) => marketId.split(':')[0]);
-  return [...new Set(ids)].sort().join(' ');
-};
-$effect.root(() => {
-  const gameIds = $derived(liveGamesOnSlip());
-  $effect(() => {
-    const releases = gameIds ? gameIds.split(' ').map(showLive) : [];
-    return () => releases.forEach((release) => release());
-  });
-});
-
 const context = () => ({hub, marketById, now: serverNow()});
 export const slipView = (): SlipView => viewOf(slip, context());
 export const isOnSlip = (marketId: string, side: SelectionSide) =>
   slip.picks.some((pick) => pick.key === `${marketId}:${side}`);
 
+/** a bet is in the air: nothing about the slip changes until the server has answered */
+export const isSending = () => slip.tickets.some((ticket) => ticket.phase === 'placing');
+/** the book has this bet, placed or held: it is followed in My bets, and sent again it would be a second one */
+const isWithTheBook = ({phase, betId}: Ticket) =>
+  phase === 'accepted' || phase === 'pending' || (phase === 'oddsChanged' && !!betId);
+
+/** what the book has leaves the slip; what is still to be placed stays */
+export function dropSentBets() {
+  const sent = slip.tickets.filter(isWithTheBook).map((ticket) => ticket.key);
+  if (!sent.length || isSending()) return;
+  const left = sent.includes('parlay') ? [] : slip.picks.filter((pick) => !sent.includes(pick.key));
+  if (!left.length) return clearSlip();
+  slip.picks = left;
+  slip.tickets = slip.tickets.filter((ticket) => !sent.includes(ticket.key));
+  if (slip.boostOn && sent.includes(slip.boostOn)) slip.boostOn = null;
+}
+
 /** any change after an answer starts over; nothing changes while a bet is in the air */
 function editing(): boolean {
-  if (slip.tickets.some((ticket) => ticket.phase === 'placing')) return false;
-  if (slip.tickets.length && slip.tickets.every((ticket) => ticket.phase === 'accepted'))
-    Object.assign(slip, emptySlip());
-  else {
-    slip.tickets = [];
-    for (const pick of slip.picks) pick.placed = null;
-  }
+  if (isSending()) return false;
+  dropSentBets();
+  slip.tickets = [];
+  for (const pick of slip.picks) pick.placed = null;
   return true;
 }
 
@@ -92,7 +95,7 @@ export function takeUpSlip(kept: ReturnType<typeof slipToKeep>) {
   Object.assign(awaited, kept.awaited);
 }
 
-const sharesNoGame = () => new Set(slip.picks.map((pick) => pick.marketId.split(':')[0])).size === slip.picks.length;
+const sharesNoGame = () => new Set(slip.picks.map((pick) => gameIdOf(pick.marketId))).size === slip.picks.length;
 
 function pickFor(market: Market, side: SelectionSide): SlipPick | null {
   const selection = market.selections.find((one) => one.side === side);
@@ -194,14 +197,8 @@ export function declineChanges() {
   for (const {key, change} of slipView().picks) if (change?.needsAccept) removePick(key);
 }
 
-/** the same pick today: a pregame line that has gone live is found under its live market */
-function marketForLeg(leg: BetLeg): Market | null {
-  const pregame = leg.marketId.replace(/:live$/, '');
-  const found = [marketById(pregame + ':live'), marketById(pregame)];
-  return found.find((market) => market?.status === 'open') ?? null;
-}
-
 export function tail(bet: Bet | PublicBet): boolean {
+  if (isSending()) return false;
   const picks = bet.legs.map((leg) => {
     const market = marketForLeg(leg);
     return market && pickFor(market, leg.side);
@@ -216,6 +213,7 @@ export function tail(bet: Bet | PublicBet): boolean {
 }
 
 export function fade(bet: Bet | PublicBet): boolean {
+  if (isSending()) return false;
   const leg = bet.legs[0];
   const market = leg && marketForLeg(leg);
   if (!market || !canFade(bet as Bet, market)) return false;
@@ -278,7 +276,7 @@ function showPlaced(unit: Unit, bet: Bet) {
 
 /** a bet whose answer was lost turned up among mine: it is not offered again */
 function settleAwaited(bets: readonly Bet[]) {
-  if (!hub.memberId || slip.tickets.some((ticket) => ticket.phase === 'placing')) return;
+  if (!hub.memberId || isSending()) return;
   for (const [picks, requestId] of Object.entries(awaited)) {
     const betId = betIdOf(hub.memberId, requestId);
     const bet = bets.find((one) => one.id === betId);
@@ -296,13 +294,19 @@ function settleAwaited(bets: readonly Bet[]) {
   }
 }
 
-const isLiveMarket = (marketId: string) => marketId.endsWith(':live');
-
 /** follows sent bets to their answer (the server writes it on the bet), and the live prices of what is picked */
 $effect.root(() => {
-  // the board that offered a live price lets go of it when it leaves the screen: from the tap on, the slip holds it
+  // A live price is only heard while its game is followed. The board that offered it lets go as it leaves the screen, so
+  // from the tap on the slip follows it: else the pick reads as closed the moment the slip opens
   const liveGameIds = $derived(
-    [...new Set(slip.picks.filter((pick) => isLiveMarket(pick.marketId)).map((pick) => pick.marketId.split(':')[0]))]
+    [
+      ...new Set(
+        slip.picks
+          .map((pick) => pick.marketId)
+          .filter(isLiveMarket)
+          .map(gameIdOf),
+      ),
+    ]
       .sort()
       .join(' '),
   );

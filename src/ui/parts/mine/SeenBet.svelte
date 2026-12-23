@@ -1,15 +1,15 @@
 <!-- Another member's bet, as much of it as I may see: the pick, how it is doing, the stake once it is public, and a
      button to tail it while its lines are still up. Enamel, not canary: it is theirs, not mine. -->
 <script lang="ts">
-  import {slip, tail} from '../../../app/betSlip.svelte.ts';
-  import {hub, marketById} from '../../../app/hub.svelte.ts';
+  import {isSending, slip, tail} from '../../../app/betSlip.svelte.ts';
+  import {canTail, hasOpenLines} from '../../../app/following.ts';
   import type {PublicBet} from '../../../app/hubSource.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {rise} from '../../../kit/transitions.ts';
   import {formatPrice, parlayPrice} from '../../../model/odds.ts';
   import LegLine from './LegLine.svelte';
 
-  let {bet, canTail}: {bet: PublicBet; canTail: boolean} = $props();
+  let {bet}: {bet: PublicBet} = $props();
 
   const OUTCOMES = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'} as const;
   const outcome = $derived(bet.status in OUTCOMES ? OUTCOMES[bet.status as keyof typeof OUTCOMES] : null);
@@ -27,12 +27,7 @@
   );
   const isTailed = $derived(slip.tailedBetId === bet.id);
   /** a line that is gone, or a leg whose market has not loaded, can't be tailed */
-  const hasLines = $derived(
-    bet.legs.every((leg) => {
-      const pregame = leg.marketId.replace(/:live$/, '');
-      return [pregame + ':live', pregame].some((id) => marketById(id)?.status === 'open');
-    }),
-  );
+  const hasLines = $derived(hasOpenLines(bet));
   let isGone = $state(false);
 
   function follow() {
@@ -53,12 +48,12 @@
   <div class="legs">
     {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} />{/each}
   </div>
-  {#if canTail && bet.status === 'open'}
+  {#if canTail(bet)}
     {#if isTailed}
       <button class="button" onclick={() => navigator.push({screen: 'slip'})}>On your slip</button>
     {:else}
-      <button class="button" disabled={!hasLines || hub.isOffline} onclick={follow}>
-        {hasLines ? 'Tail this pick' : 'No line to tail right now'}
+      <button class="button" disabled={!hasLines || isSending()} onclick={follow}>
+        {isSending() ? 'Sending your bet…' : hasLines ? 'Tail this pick' : 'No line to tail right now'}
       </button>
     {/if}
     {#if isGone}<p class="problem" role="alert" in:rise>That line just came down. Try again in a moment.</p>{/if}

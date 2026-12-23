@@ -4,7 +4,6 @@ import {championOf} from '../model/season.ts';
 import type {Bet, FeedItem, PlayoffMatch, Standing} from '../model/types.ts';
 import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
-import {isOutOfChips} from './mySeason.ts';
 import {isInPlate, plateTable} from './plate.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
 import {profitIn, weekRows} from './table.svelte.ts';
@@ -160,10 +159,3 @@ export function myPlayoffs(): MyPlayoffs | null {
 /** the bet a feed item is about, when I may see it */
 export const betOfItem = (item: FeedItem): Bet | PublicBet | null =>
   (item.betId && [...(hub.otherBets ?? []), ...(hub.myBets ?? [])].find((bet) => bet.id === item.betId)) || null;
-
-/** may the same pick still go on my slip? Never offered to someone out of chips. */
-export function canTail(bet: Bet | PublicBet): boolean {
-  if (bet.memberId === hub.memberId || bet.status !== 'open' || !isBettingOpen() || hub.isOffline) return false;
-  const isOver = bet.legs.some((leg) => ['final', 'canceled', 'postponed'].includes(hub.games[leg.gameId]?.state));
-  return !isOver && !isOutOfChips();
-}

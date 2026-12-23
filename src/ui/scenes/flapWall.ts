@@ -18,8 +18,6 @@ export const FLAP_SIZE = 0.262;
 export const WALL_COLUMNS = 52;
 const FLIPS = 5;
 const SECONDS_PER_FLIP = 0.1;
-/** how long one flap takes to get through a turn */
-export const FLAP_TURN_SECONDS = FLIPS * SECONDS_PER_FLIP;
 /** seconds for the wave to cross one unit of wall */
 const SPREAD = 0.085;
 const STRIKES = 10;

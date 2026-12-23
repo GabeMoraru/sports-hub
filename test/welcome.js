@@ -54,6 +54,17 @@ try {
   await says(page, '.wait', 'No connection');
   await done(page);
 
+  // ---- its words cannot be fetched: still the launch screen, which asks again by itself
+  page = await newPhonePage(browser);
+  await page.addInitScript(() => (globalThis.paceScaleAtLoad = 0.2));
+  const isLost = page.waitForEvent('requestfailed');
+  await page.route(/WelcomeSteps-[^/]+\.js/, (route) => route.abort(), {times: 1});
+  await page.goto(url + '?scenario=signedOut');
+  await isLost;
+  await step(page, 'waiting');
+  await page.locator('#signInWithGoogle').waitFor();
+  await done(page);
+
   // ---- iPhone Safari: add first, sign in here if you like; the guide never opens by itself over it
   page = await visit('?scenario=signedOut', {userAgent: SAFARI});
   await page.locator('#addToHomeScreen').waitFor();

@@ -261,10 +261,10 @@ async function onPages(browser, items, reducedMotion, work) {
   );
   assert.deepEqual(errors, [], 'page errors');
 }
-/** a fresh copy of the scene, at rest: its controls */
+// the scene resets the app's state itself: no need to clear storage and load twice
+const openForScene = (page) => open(page, {settleMs: 0, keepSaved: true});
+/** the scene at rest on an open page: its controls */
 async function controlsOf(page, scene) {
-  // the scene resets the app's state itself: no need to clear storage and load twice
-  await open(page, {settleMs: 0, keepSaved: true});
   await page.evaluate(showScene, scene);
   if (!(await page.evaluate(() => window.__taps.settle())))
     throw new Error(`${scene}: the page never settled (an animation that never ends?)`);
@@ -284,8 +284,13 @@ export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
   ]) {
     const browser = await launch({webgl});
     try {
-      const found = new Map();
+      const found = new Map(),
+        openPages = new Set();
       await onPages(browser, scenes, reducedMotion, async (page, scene) => {
+        // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
+        // must have the control too
+        if (!openPages.has(page)) await openForScene(page);
+        openPages.add(page);
         const controls = await controlsOf(page, scene);
         assert(controls.length, 'scene ' + scene + ' has nothing to tap');
         found.set(scene, controls);
@@ -298,9 +303,14 @@ export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
           .map((control) => ({scene, control})),
       );
       await onPages(browser, jobs, reducedMotion, async (page, {scene, control}) => {
-        const controls = await controlsOf(page, scene);
-        if (!controls.some((c) => c.index === control.index && c.label === control.label))
-          throw new Error(`${scene}: control "${control.label}" is not there on a fresh copy of the scene`);
+        await openForScene(page);
+        // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
+        const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
+        for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
+          assert.ok(
+            Date.now() < giveUpAt,
+            `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
+          );
         const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
         taps++;
         if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);

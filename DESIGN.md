@@ -56,7 +56,7 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A flap falls under gravity (`--ease-flap`), riffles through the real prices between, lands with one bounce. A few at
   a time: when a whole board changes at once, only what is on screen turns.
 - Lamps heat in 28 ms and cool in 95.
-- Paper is printed, stamped, punched, torn. It never fades away.
+- Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, never on a digit.
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
@@ -143,7 +143,7 @@ a live price would reorder the rows under a thumb. The rows are the board's own,
 - One name for one thing, a real sportsbook's where there is one. Each term is explained in a line in the Betting terms
   sheet (`TermsSheet.svelte`), opened from the odds board and Settings; a pick also says what it needs, "Eagles must win by
   5 or more." (`pickInWords`).
-- A bet's line keeps every number in its place: the odds beside the pick, the money on the right, "150 to win 132"
+- A bet's line keeps every number in its place: the odds beside the pick, the money on the right, "150 to win 132", and once it is settled the profit, "+132, paid 282"
   (`TicketLine.svelte`).
 - A limit is said before it is hit, and what is at risk before it is bet.
 
