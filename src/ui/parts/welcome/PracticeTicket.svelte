@@ -215,7 +215,7 @@
   .slot {
     position: relative;
     /* the ticket's room, there from the start: the counter under it keeps its size */
-    min-height: calc(170 * var(--pt));
+    min-height: calc(174 * var(--pt));
   }
   .counter {
     display: flex;

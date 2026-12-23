@@ -8,13 +8,13 @@ const SEED_MS = 165;
 const HELD_MS = 420;
 /** mine is read, large, before it falls */
 const READ_MS = 640;
-export const DROP_MS = 300;
+const DROP_MS = 300;
 export const TRAVEL_MS = 780;
 export const LAMP_MS = 36;
 /** the route is lit; whom I play is still unknown */
 const LAST_HOLD_MS = 280;
 /** its flap riffles, then locks */
-export const LOCK_MS = 560;
+const LOCK_MS = 560;
 
 export interface ClinchMoments {
   /** the other seeds go up one by one, from here */

@@ -17,7 +17,7 @@
   import type {Posting} from '../table/MatchPlate.svelte';
   import {placeFace} from '../table/tableFaces.ts';
   import {textScale} from '../textScale.ts';
-  import {clinchMoments, LAMP_MS, lampsAlong, LOCK_MS, seedMoment, sharesOf, TRAVEL_MS} from './clinchMoments.ts';
+  import {clinchMoments, LAMP_MS, lampsAlong, seedMoment, sharesOf, TRAVEL_MS} from './clinchMoments.ts';
 
   let {
     beat,
@@ -84,7 +84,7 @@
   };
 
   // ---- my flap
-  const slotOf = ({x, y, width: across, height: tall, size, match}: PlacedMatch) => {
+  const slotOf = ({x, y, height: tall, size, match}: PlacedMatch) => {
     const box = {width: size === 'final' ? 34 : 26, height: (size === 'final' ? 42 : 34) * typeScale};
     const middle = y + tall * (match.lowerSeedId === hub.memberId ? 0.75 : 0.25);
     return {
@@ -180,7 +180,7 @@
   const cup = OUTLINES.champion;
 </script>
 
-<div class="stage" style:height="{layout.height * scale}px" style:--lock="{LOCK_MS}ms" inert bind:this={stage}>
+<div class="stage" style:height="{layout.height * scale}px" inert bind:this={stage}>
   <div class="full" style:width="{fullWidth}px" style:transform="scale({scale})">
     <BracketTree {bracket} isProjected={false} leaderOf={() => null} liveProfitOf={() => null} {posting}>
       {#snippet over()}
