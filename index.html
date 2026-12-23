@@ -14,6 +14,21 @@
     <link rel="apple-touch-icon" href="./icons/icon-180.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <!-- app-shell -->
+    <!-- The app's own script or styles did not come (a dropped connection, a deploy in between): nothing of the app runs to
+         say so, and the page would stay blank for good. It says so and loads itself again, once online -->
+    <script>
+      addEventListener(
+        'error',
+        ({target}) => {
+          if (!target.matches?.('script[type=module], link[rel=stylesheet]') || document.body?.firstElementChild) return;
+          document.documentElement.style.cssText = 'color:#fff;font:17px system-ui;text-align:center;padding-top:40vh';
+          document.body.append('Couldn’t load. Trying again…');
+          addEventListener('online', () => location.reload());
+          setTimeout(() => navigator.onLine && location.reload(), 3000);
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <script type="module" src="/src/main.ts"></script>

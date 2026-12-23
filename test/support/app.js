@@ -106,7 +106,7 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   if (animationSpeed !== 1) await setAnimationSpeed(page, animationSpeed);
   await page.goto(await appUrl());
   if (!keepSaved) {
-    // a reload that cuts off the test build's hundreds of modules now and then leaves Chromium waiting for them for good
+    // a reload that cuts off the test build's hundreds of modules on a busy machine has its next connections reset (index.html)
     await page.waitForFunction(() => window.T);
     const hadSaves = await page.evaluate(() => {
       const count = localStorage.length;

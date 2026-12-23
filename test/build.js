@@ -191,6 +191,19 @@ try {
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
 
+  // the app's own script is lost on the way (nothing of the app runs to notice): the page says so and loads itself again
+  {
+    const context = await browser.newContext({serviceWorkers: 'block'});
+    await context.addInitScript(fakeFirebase);
+    const cutOff = await context.newPage();
+    await cutOff.route(/\/assets\/index-[^/]+\.js/, (route) => route.abort('connectionreset'), {times: 1});
+    await cutOff.goto(appUrl);
+    await cutOff.getByText('Trying again').waitFor();
+    await cutOff.waitForSelector(HOME, {timeout: 15000});
+    await context.close();
+    console.log('Passed a launch whose script was lost loads itself again');
+  }
+
   // the worker precaches every built file (lazy chunks too) once installed
   await page.evaluate(() => navigator.serviceWorker.ready);
   await eventually(async () => {
