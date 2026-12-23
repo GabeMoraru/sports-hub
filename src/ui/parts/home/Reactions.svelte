@@ -87,7 +87,7 @@
 <div class="foot">
   <!-- its room changes with the reactions beside it -->
   <p class="told" {@attach reprint(`${names} ${shown.length} ${isChoosing}`)}>
-    <span>{timeAgo(story.at, now)}</span>
+    <span class="when">{timeAgo(story.at, now)}</span>
     {#if names}<span class="names">{names}</span>{/if}
   </p>
   <div class="reactions" role="group" aria-label="Reactions" bind:this={row}>
@@ -119,21 +119,38 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    padding-block: var(--space-1);
   }
   .told {
     flex: 1;
+    container-type: inline-size;
     display: grid;
+    align-content: center;
     min-width: 0;
+    /* the time and two lines of names, whether there are any or not: nothing below moves when someone reacts */
+    min-height: calc(48 * var(--pt));
     font: var(--font-caption);
+    line-height: 1.2;
     color: var(--color-text-muted);
   }
-  .told span {
+  .when {
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .names {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     color: var(--color-text);
+  }
+  /* the smallest phone with the largest text and all four given: letters of a name say nothing */
+  @container (width < 5em) {
+    .names {
+      display: none;
+    }
   }
   .reactions {
     display: flex;
