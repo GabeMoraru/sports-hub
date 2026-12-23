@@ -13,8 +13,7 @@ const SIZE = 1024;
 const PADDING = 3;
 /** a line's box over its type size */
 export const LINE_BOX = 1.3;
-export const WORDS = ['settled', 'riding', 'level', 'live'] as const;
-export type Word = (typeof WORDS)[number];
+const WORDS = ['settled', 'riding', 'level', 'live'];
 const FIGURES = '0123456789+-,T';
 
 export async function drawAtlas(names: readonly string[], typePixels: number) {

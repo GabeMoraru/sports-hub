@@ -69,6 +69,8 @@
       .join(' · ');
 
   const LABEL_PX = 30;
+  /** between the words and the lamps under them */
+  const LAMPS_CLEAR_PX = 14;
   /** where the stamp lands on a ticket, as a share of its height */
   const STAMP_FROM_TOP = 0.74;
   const JOLT = {nod: '0.985', payday: '0.97', event: '0.945'};
@@ -121,7 +123,7 @@
     if (!wall || !room || !stage) return;
     const isWin = size && isPaid;
     if (!isWin && shownRiding === null) return wall.clear();
-    const top = room.offsetTop - (isWin ? (board?.offsetHeight ?? 0) : 0);
+    const top = room.offsetTop - (isWin ? (board?.offsetHeight ?? 0) : 0) + LAMPS_CLEAR_PX;
     const bottom = room.offsetTop + room.offsetHeight - (isWin ? CHIPS_SHARE[size] * stage.offsetWidth : 0) - LABEL_PX;
     // a nod's figures stay small: twice the size is for a win that earned it, and for what is riding
     const isLarge = !(isWin && size === 'nod') && bottom - top >= FIGURE_ROWS * 2 * LAMP_PITCH_PX;
@@ -130,7 +132,10 @@
       : {from: lastRiding || shownRiding!, value: shownRiding!, size: null, isLarge};
     lastRiding = isWin ? 0 : shownRiding!;
     const {scale} = wallFigures(figures, wallColumnsFor(stage.offsetWidth));
-    const centerRow = Math.round((top + bottom) / 2 / LAMP_PITCH_PX);
+    // where there is too little room, nearer the chips rather than over the words
+    const centerRow = Math.round(
+      Math.max((top + bottom) / 2 / LAMP_PITCH_PX, top / LAMP_PITCH_PX + (FIGURE_ROWS * scale) / 2),
+    );
     labelTop = (centerRow + (FIGURE_ROWS * scale) / 2) * LAMP_PITCH_PX + 7;
     wall.countUp({...figures, durationMs: isWin ? COUNT_MS[size] : 420, centerRow}, {isStill: isStill()});
   });
@@ -271,6 +276,12 @@
     .words {
       min-height: 0;
       padding-top: var(--space-2);
+    }
+  }
+  /* the smallest phone with the largest text: the winnings need the line */
+  @container tight (max-height: 20em) {
+    .notes {
+      display: none;
     }
   }
   .room {

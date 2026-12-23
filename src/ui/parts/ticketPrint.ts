@@ -1,5 +1,6 @@
 /* What a ticket says, in the words and numbers it prints: from a placed bet, or from a slip still being filled. */
 import {formatPrice, formatSpread, parlayPrice} from '../../model/odds.ts';
+import {signed} from './figures.ts';
 import type {SlipView} from '../../app/betSlip.svelte.ts';
 import type {Bet, BetLeg, MarketKind, SelectionSide} from '../../model/types.ts';
 
@@ -26,6 +27,15 @@ export interface TicketPrint {
   stamp?: string;
 }
 
+export const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
+
+/** How wide a figure is printed, in ems of its size. Both are set as large as they, and a stamp between them, have room for
+    (Ticket.svelte, TicketStamp.svelte). */
+export function widthInEms(chips: number): number {
+  const digits = String(chips).length;
+  return digits * 0.52 + Math.floor((digits - 1) / 3) * 0.26;
+}
+
 const KIND_NAMES: Record<MarketKind, string> = {
   spread: 'Spread',
   total: 'Total',
@@ -45,11 +55,11 @@ export const stateOfBet = (bet: Pick<Bet, 'status'>): TicketState => {
 /** the one name of a live bet the book has not placed yet, wherever it shows */
 export const HELD_WORDS = 'Held, not placed yet';
 
-/** what a ticket's money says on one line: "150 to win 132" while it can win, then what became of it */
+/** what a ticket's money says on one line: "150 to win 132" while it can win, then the profit: "+132, paid 282" */
 export function moneyOf({state, stake, figure}: Pick<TicketPrint, 'state' | 'stake' | 'figure'>): string {
   const chips = (count: number) => count.toLocaleString('en-US');
-  if (state === 'won') return `Paid ${chips(figure)}`;
-  if (state === 'lost') return `${chips(stake)} bet`;
+  if (state === 'won') return `${signed(figure - stake)}, paid ${chips(figure)}`;
+  if (state === 'lost') return signed(-stake);
   if (state === 'push' || state === 'void') return `${chips(stake)} returned`;
   return `${chips(stake)} to win ${chips(figure)}`;
 }

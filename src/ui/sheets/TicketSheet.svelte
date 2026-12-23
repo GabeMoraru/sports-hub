@@ -7,8 +7,10 @@
   import {rise} from '../../kit/transitions.ts';
   import {betInWords} from '../../model/betWords.ts';
   import {BOOST_STAKE_LIMIT} from '../../model/odds.ts';
+  import {betProfit} from '../../model/winSize.ts';
   import {betReason} from '../../model/reasons.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import {signed} from '../parts/figures.ts';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import Icon from '../parts/Icon.svelte';
@@ -41,6 +43,7 @@
     bet
       ? [
           ['Placed', moment(bet.placedAt)],
+          !isWaiting && (bet.status === 'won' || bet.status === 'lost') && ['Profit', signed(betProfit(bet))],
           !isWaiting && bet.settledAt && ['Settled', moment(bet.settledAt)],
           bet.isAllIn && ['All In', 'Every chip you had'],
           bet.boostPercent > 0 && [
