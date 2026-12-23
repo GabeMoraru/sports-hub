@@ -172,9 +172,10 @@ app's own names; SportsGameOdds is never asked past its allowance.
 ## Working on it
 
 - `npm run test:rules` checks both rules files and `npm run test:server` the whole server, against Firebase's emulators
-  (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both and the season below at once:
-  `npm run test:emulators`. Test files run side by side, each in a project of its own; transactions wait for each other,
-  since the emulator takes seconds over two at once, except inside `atOnce` (`functions/test/support/crowding.ts`).
+  (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both, and the season below on
+  another runner; `npm run test:emulators` runs all three at once. Test files run side by side, each in a project of its
+  own; transactions wait for each other, since the emulator takes seconds over two at once, except inside `atOnce`
+  (`functions/test/support/crowding.ts`).
 - `npm run check` includes the server's types. `firebase emulators:start` plus the dev server over Wi-Fi
   (`http://<mac>.local:5173`) runs the app against the emulators.
 - `npm run rehearse:season` plays a season of twelve people and ten weeks through the real server at speed, with

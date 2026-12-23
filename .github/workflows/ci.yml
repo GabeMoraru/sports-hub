@@ -38,12 +38,17 @@ jobs:
       - run: |
           files=$(node test/support/groups.js ${{ matrix.job }}/5)
           node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
-  # the server, both rules files and a season at speed with everything going wrong, against Firebase's emulators
+  # the server, both rules files and a season at speed with everything going wrong, against Firebase's emulators: the
+  # season alone takes as long as all the rest, so it has a runner to itself (npm run test:emulators runs them together)
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ['on-emulators:season', 'on-emulators:server on-emulators:rules']
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/emulators
-      - run: npm run test:emulators
+      - run: npm run emulators -- "node scripts/parallel.js ${{ matrix.suites }}"
