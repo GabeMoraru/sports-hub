@@ -2,21 +2,21 @@
 
 /** a flap at full speed takes 104 ms a name (FlapCard.svelte) */
 const FAST_NAME_MS = 104;
-const FAST_NAMES = 9;
+const FAST_NAMES = 7;
 export const DRAW = {
-  myName: 350,
-  beforeTheRun: 550,
+  myName: 200,
+  beforeTheRun: 350,
   fastNames: FAST_NAMES,
   fastRun: FAST_NAMES * FAST_NAME_MS + 60,
   /** each name stands longer than the last */
-  slowingDown: [220, 300, 410, 560],
-  lastName: 760,
+  slowingDown: [190, 260, 350, 470],
+  lastName: 560,
   /** nobody's name, before the one that stays */
-  heldBlank: 720,
+  heldBlank: 580,
   /** the flap is down: the two lock */
   nameLands: 230,
-  series: 420,
-  rest: 520,
+  series: 280,
+  rest: 400,
 };
 
 export const VERDICT = {
@@ -26,6 +26,30 @@ export const VERDICT = {
   /** the series steps forward: this week put me ahead */
   lead: 520,
 };
+
+/** how long the first draw's names run: the lamps under the flaps close in with them */
+export const DRAW_RUN_MS =
+  DRAW.fastRun + DRAW.slowingDown.reduce((sum, gap) => sum + gap, 0) + DRAW.lastName + DRAW.heldBlank;
+
+/** what the stage shows at one moment; a list has one entry a rival */
+export interface Moment {
+  isMyNameUp: boolean;
+  /** whose name and face the other flaps show; null: blank */
+  theirIds: (string | null)[];
+  /** blank for a moment, before the name that stays */
+  isHeldBlank: boolean[];
+  areLocked: boolean[];
+  isMyProfitUp: boolean;
+  areTheirProfitsUp: boolean[];
+  /** the verdict has fallen: whoever lost hangs a notch lower */
+  areDecided: boolean[];
+  seriesUp: ('blank' | 'before' | 'after')[];
+  isLeadShown: boolean;
+  isOver: boolean;
+}
+
+/** a list of a moment with one rival's entry changed */
+export const at = <Value>(values: Value[], index: number, value: Value) => values.with(index, value);
 
 /** steps one after another; `moments` says when each comes, counted from the start */
 export function planOf() {

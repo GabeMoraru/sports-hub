@@ -67,6 +67,15 @@ test('two people after the last place, and two after the same game: one of each 
   assert.ok(parlay.lockedAt);
 });
 
+test('a crowd at the same moment waits its turn: nobody is told that something went wrong', async () => {
+  await setUp();
+  const crowd = Array.from({length: 12}, (_, index) => 'fan' + index);
+  await Promise.all(crowd.map(addMember));
+  const outcomes = await atOnce(() => Promise.all(crowd.map((who, index) => codeOf(add(who, GAMES[index % 7], null)))));
+  assert.deepEqual([...new Set(outcomes)], ['accepted']);
+  assert.equal((await stored()).length, 12);
+});
+
 test('a pick at the moment it locks is on it or refused, never half', async () => {
   await setUp();
   const {id} = await build(3);
@@ -126,6 +135,20 @@ test('a pick can be swapped and taken back until it is locked; a game called off
   );
   passTime(3 * HOUR);
   assert.equal(await codeOf(lockGroupParlay(server, 'ann', {groupParlayId: id})), 'groupParlayGone', 'its games began');
+});
+
+test('a locked one cannot be bet once a game on it is called off or has started', async () => {
+  await setUp();
+  const {id} = await build(3);
+  const locked = (await lockGroupParlay(server, 'ann', {groupParlayId: id}))!;
+  await addGame('402', {state: 'postponed'});
+  assert.equal(await codeOf(placeBet(server, 'ann', betOn(locked))), 'marketSuspended');
+  const rest = betOn({...locked, legs: locked.legs.filter(({gameId}) => gameId !== '402')});
+  assert.equal(await codeOf(placeBet(server, 'ann', rest)), 'groupParlayGone', 'nor without that pick');
+  await addGame('402');
+  await addGame('403', {state: 'live'});
+  setSpread('403');
+  assert.equal(await codeOf(placeBet(server, 'ann', betOn(locked))), 'marketClosed');
 });
 
 test('those on it bet it once it is locked, as a parlay everyone can see but for the stake', async () => {

@@ -12,7 +12,10 @@
   const NOTES: Partial<Record<TicketState, string>> = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'};
 </script>
 
-<button class={['ticketRow', !isOnPaper && 'offPaper', isHeld && 'held']} {onclick}>
+<button
+  class={['ticketRow', !isOnPaper && 'offPaper', isHeld && 'held', !isHeld && !print.detail && 'oneLine']}
+  {onclick}
+>
   {#if isOnPaper}<Paper edges="left" />{/if}
   <TicketLine
     {print}
@@ -35,6 +38,9 @@
     color: var(--color-paper-ink);
     text-align: left;
     transition: transform var(--duration-fast) var(--ease-out);
+  }
+  .oneLine {
+    min-height: calc(46 * var(--pt));
   }
   .ticketRow:active {
     transform: scale(0.98);

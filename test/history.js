@@ -76,7 +76,7 @@ try {
       T.markBankrollsWatched();
       T.hub.myBets = T.hub.myBets.map((bet) => (bet.settledAt ? {...bet, settledAt: Date.now() + 1000} : bet));
       const mine = T.weekRows(true).find((row) => row.memberId === T.hub.memberId);
-      const home = T.standingRows().find((row) => row.isMe);
+      const home = T.myPlace();
       return {row: [mine.chips, mine.place, mine.won + mine.lost], home: [home.place, home.profit]};
     });
     assert.deepEqual(held, {row: [null, null, 0], home: [null, null]});
@@ -121,11 +121,11 @@ try {
     assert.equal(await page.locator('.weeks li').count(), 7);
     assert.match(await page.locator('.past').innerText(), /Season 1\s+\w+ of 12\. You won it\./);
 
-    // ---- what a counted week needs is on Home, with what happens otherwise; My bets has what is left to use
+    // ---- what a counted week needs is on Home, My bets has what is left to use
     await go(page, 'home');
     assert.match(
       await page.locator('.countedWeek').innerText(),
-      /needs both:[\s\S]*Settled bets[\s\S]*Chips that count[\s\S]*A bet adds the chips you put on it, or what it would win if that’s less[\s\S]*scored as beating 4 in 10 people, or worse if your profit earned less/,
+      /^\d+ more settled bets? and \d+ more chips, and this week counts\.[\s\S]*Settled bets[\s\S]*Chips that count/,
     );
     await go(page, 'bets');
     assert.match(await page.locator('.week dl').innerText(), /Boosts left[\s\S]*Boosted game[\s\S]*All In/);

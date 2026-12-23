@@ -35,8 +35,8 @@
     justify-content: space-between;
     gap: var(--space-3);
     width: 100%;
-    min-height: calc(64 * var(--pt));
-    margin-top: var(--space-5);
+    min-height: calc(56 * var(--pt));
+    margin-top: var(--space-4);
     padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
     border: 0;
     background: none;
@@ -62,7 +62,7 @@
     color: var(--color-paper-plain-ink-soft);
   }
   strong {
-    font: var(--font-title);
+    font: var(--font-ticket-row);
     font-stretch: var(--width-poster);
     color: var(--color-paper-ink);
   }

@@ -1,5 +1,5 @@
 <!-- Me and my rival, face to face: our names on two flaps, the series between them, and what may be known of the week:
-     settled bets and their newest pick while betting is open, both profits once it has closed. A tap opens the rival. -->
+     their newest pick while betting is open, both profits once everyone's have turned over. A tap opens the rival. -->
 <script lang="ts" module>
   /** the week whose profits have turned over on Home: they do it once */
   let turnedWeekId = '';
@@ -10,10 +10,9 @@
   import {hub} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import type {RivalBoard, RivalSide} from '../../../app/rival.svelte.ts';
-  import {count, recordWords, signed} from '../figures.ts';
+  import {seriesWords, signed} from '../figures.ts';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {seriesWith} from './rivalWords.ts';
 
   let {board}: {board: RivalBoard} = $props();
 
@@ -25,32 +24,24 @@
 
   const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
   const profitFace = ({profit}: RivalSide) => face(profit === null ? null : signed(profit));
-  const betsOf = ({won, lost, pushed}: RivalSide) =>
-    won + lost + pushed ? `${recordWords({wins: won, losses: lost, ties: pushed})} on bets` : 'No results yet';
   type Rival = RivalBoard['rivals'][number];
-  function sentence({username, series, pick, morePicks}: Rival) {
-    const lead = seriesWith(username, series) || `Your first week against ${username}`;
-    if (!isOpen || !pick) return lead + '.';
-    return `${lead}. On ${pick}${morePicks ? ` and ${morePicks} more` : ''}.`;
-  }
-  const weekOf = (side: RivalSide) =>
-    isOpen
-      ? betsOf(side)
-      : side.profit === null
-        ? 'profit not shown yet'
-        : `${count(side.profit, 'chip')}${board.isLive ? ' if the games ended now' : ''}`;
+  const seriesOf = ({series}: Rival) => seriesWords(series) || 'First meeting';
+  const pickOf = ({username, pick}: Rival) =>
+    pick ? `${board.rivals.length > 1 ? `${username}’s` : 'Their'} newest pick: ${pick}` : '';
+  const picks = $derived(board.rivals.map(pickOf).filter(Boolean));
+  const weekOf = ({profit}: RivalSide) =>
+    isOpen ? '' : profit === null ? 'Profit not shown yet.' : `${signed(profit)} chips this week.`;
 </script>
 
 <section aria-labelledby="rivalHeading">
   <div class="head">
     <h3 id="rivalHeading">{board.rivals.length > 1 ? 'Rivals of the week' : 'Rival of the week'}</h3>
-    {#if board.isLive}<span class="live">Live, if the games ended now</span>{/if}
+    {#if board.rivals.length === 1}<span>{seriesOf(board.rivals[0])}</span>{/if}
   </div>
-  <div class={['pair', board.rivals.length > 1 && 'group']} style:--rivals={board.rivals.length}>
+  <div class={['pair', board.rivals.length > 1 && 'several']} style:--rivals={board.rivals.length}>
     <div class="side me">
       <span class="name"><FlapCard size="name" face={face(board.me.username)} /></span>
-      {#if isOpen}<span class="bets">{betsOf(board.me)}</span>
-      {:else}
+      {#if !isOpen}
         <span class="srOnly">You: {weekOf(board.me)}</span>
         <span class="profit" aria-hidden="true">
           <FlapCard size="row" face={profitFace(board.me)} postDelay={isTurning ? 300 : undefined} />
@@ -64,12 +55,11 @@
       </span>
       <button
         class="side"
-        aria-label="{rival.username}, your rival. {weekOf(rival)}. {sentence(rival)}"
+        aria-label="{rival.username}, your rival. {seriesOf(rival)}. {weekOf(rival)}"
         onclick={() => navigator.push({screen: 'member', memberId: rival.memberId})}
       >
         <span class="name"><FlapCard size="name" face={face(rival.username)} /></span>
-        {#if isOpen}<span class="bets">{betsOf(rival)}</span>
-        {:else}
+        {#if !isOpen}
           <span class="profit">
             <FlapCard size="row" face={profitFace(rival)} postDelay={isTurning ? 900 + index * 500 : undefined} />
           </span>
@@ -77,12 +67,14 @@
       </button>
     {/each}
   </div>
-  {#each board.rivals as rival (rival.memberId)}<p>{sentence(rival)}</p>{/each}
+  {#if isOpen}
+    {#each picks as pick (pick)}<p>{pick}</p>{:else}<p>The higher profit takes the week.</p>{/each}
+  {/if}
 </section>
 
 <style>
   section {
-    margin: var(--space-3) 0 var(--space-5);
+    margin-top: var(--space-4);
   }
   .head {
     display: flex;
@@ -95,8 +87,7 @@
   h3 {
     font: var(--font-headline);
   }
-  .live,
-  .bets,
+  .head span,
   p {
     font: var(--font-caption);
     color: var(--color-text-muted);
@@ -124,7 +115,7 @@
   .me {
     grid-row: 1 / span var(--rivals);
   }
-  .group .me {
+  .several .me {
     align-content: center;
   }
   .name {
@@ -142,11 +133,9 @@
     height: calc(44 * var(--pt));
   }
   p {
-    margin-top: var(--space-2);
-    text-wrap: pretty;
-    overflow-wrap: anywhere;
-  }
-  p + p {
-    margin-top: 2px;
+    overflow: hidden;
+    margin-top: var(--space-1);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

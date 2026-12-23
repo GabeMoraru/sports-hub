@@ -1,4 +1,5 @@
-<!-- My playoff match: both players, their seeds and their week. The other side's week is a blank flap until betting closes. -->
+<!-- My playoff match: both players, their seeds and their week. The other side's week is a blank flap until betting has
+     closed and everyone's bets have turned over. -->
 <script lang="ts">
   import type {MyMatch} from '../../../app/homeWeek.ts';
   import {navigator} from '../../../app/navigation.ts';
@@ -16,7 +17,7 @@
 <div class="match">
   <div class="top">
     <h3>{match.roundName}</h3>
-    <button class="bracketLink" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
+    <button class="headingLink" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
       See the bracket
     </button>
   </div>
@@ -43,7 +44,7 @@
 <style>
   .match {
     container-type: inline-size;
-    margin-top: var(--space-3);
+    margin-top: var(--space-5);
   }
   .top {
     display: flex;
@@ -52,19 +53,6 @@
   }
   h3 {
     font: var(--font-headline);
-  }
-  .bracketLink {
-    min-height: var(--tap-min);
-    padding: 0 var(--space-2);
-    margin-right: calc(var(--space-2) * -1);
-    border: 0;
-    background: none;
-    font: var(--font-callout);
-    font-weight: 600;
-    color: var(--color-text-muted);
-  }
-  .bracketLink:active {
-    color: var(--color-text);
   }
   .player {
     display: grid;

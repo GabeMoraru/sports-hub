@@ -1,7 +1,6 @@
 <!-- What everyone has been up to. It stands under the first screen, so its stories (FeedList.svelte) load after what is on it.
      Null: loading. -->
 <script lang="ts">
-  import {hub} from '../../../app/hub.svelte.ts';
   import type {FeedItem} from '../../../model/types.ts';
   import EmptyState from '../EmptyState.svelte';
   import SectionHeading from '../SectionHeading.svelte';
@@ -12,9 +11,6 @@
 {#snippet waiting()}<p>Loading what everyone is on.</p>{/snippet}
 
 <SectionHeading title="What everyone’s up to" />
-{#if hub.groupParlays?.length}
-  {#await import('../group/GroupCards.svelte') then { default: GroupCards }}<GroupCards />{/await}
-{/if}
 {#if items === null}
   {@render waiting()}
 {:else if !items.length}
