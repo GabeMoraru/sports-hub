@@ -92,7 +92,7 @@ try {
     await page.evaluate(() => T.navigator.resetTo({screen: 'home'}, {screen: 'profile'}));
     await page.locator('.weeks').waitFor();
     assert.equal(await page.getByRole('button', {name: 'Week 5 recap'}).count(), 0);
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     await page.getByRole('button', {name: 'Week 5 recap'}).waitFor();
   });
 

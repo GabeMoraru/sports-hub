@@ -7,7 +7,7 @@
 // Run: node test/build.js. The other tests use the test build (window.T, no service worker); this one boots the bundle
 // as published.
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
@@ -129,9 +129,11 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 let servedDir = currentDir,
+  isServerDown = false,
   pageDelayMs = 0,
   delayedPagesInFlight = 0;
 const server = createServer(async (request, response) => {
+  if (isServerDown) return response.writeHead(503, {'content-type': 'text/html'}).end('Service unavailable');
   let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
   if (!path.startsWith(BASE)) return response.writeHead(404).end();
   path = path.slice(BASE.length) || 'index.html';
@@ -220,6 +222,26 @@ try {
   // the late page still lands (and refreshes the cached copy); the next load of that page waits for it
   await eventually(() => delayedPagesInFlight === 0, 'the late page lands');
   console.log('Passed slow network launches from the cache');
+
+  // the server answers with an error: the launch shows the cached copy
+  isServerDown = true;
+  await page.reload();
+  await page.waitForSelector(HOME, {timeout: 15000});
+  isServerDown = false;
+  console.log('Passed a server error launches from the cache');
+
+  // a new page whose files cannot be had: the last one stays for the next offline launch
+  const halfPage = 'half-deploy.html';
+  writeFileSync(join(currentDir, halfPage), '<script type="module" src="./assets/never-came.js"></script>');
+  await page.evaluate(async (address) => {
+    const frame = document.createElement('iframe');
+    frame.src = address;
+    document.body.append(frame);
+    await new Promise((loaded) => (frame.onload = loaded));
+  }, halfPage);
+  await page.waitForTimeout(500);
+  assert.ok(!(await cachedPaths(page)).some((path) => path.endsWith(halfPage)), 'a page is kept only with its files');
+  console.log('Passed a page is saved after its files');
 
   // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy chunks included)
   await page.evaluate(

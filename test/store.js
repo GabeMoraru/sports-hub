@@ -45,7 +45,7 @@ try {
     others: T.hub.otherBets.length,
     feed: T.hub.feed.length,
     chips: T.hub.chips,
-    record: T.recordAgainst(T.memberByUsername('PARLAYPENGUIN').id),
+    record: T.recordAgainst(T.hub.members.find((one) => one.username === 'ParlayPenguin').id),
     sample: T.hub.isSample,
   }));
   assert.equal(contents.members, 12);
@@ -71,6 +71,21 @@ try {
     await page.evaluate((chips) => T.setStake(chips), stake);
     assert.match((await view()).message, words);
   }
+  // against a bet I hold: said before there is a stake
+  await page.evaluate(() => T.setStake(null));
+  const against = await page.evaluate(() => {
+    const [pick] = T.slip.picks;
+    const mine = T.hub.myBets;
+    const [leg] = mine[0].legs;
+    const market = T.marketById(pick.marketId);
+    const held = {...leg, gameId: market.gameId, marketKind: 'spread', side: 'away', prop: null, result: 'open'};
+    T.hub.myBets = [{...mine[0], id: 'held', weekId: T.hub.week.id, isPractice: false, status: 'open', legs: [held]}];
+    const {message, picks} = T.slipView();
+    T.hub.myBets = mine;
+    return [message, picks[0].problem, T.slipView().message];
+  });
+  assert.match(against[0], /other side/);
+  assert.deepEqual(against.slice(1), [against[0], null]);
   await page.evaluate(() => T.setStake(50));
   let slip = await view();
   assert.ok(slip.canPlace && slip.toWin > 0 && slip.payout === 50 + slip.toWin, JSON.stringify(slip));
@@ -187,7 +202,7 @@ try {
     assert.equal(await read(p, () => T.unseenResults().length), 2, 'seen marks survive a relaunch');
     // a bet turned away gave its chips back at once: waiting to be watched, it is not in play as well
     const [before, after] = await read(p, () => {
-      T.markAllSeen();
+      T.unseenResults().forEach((bet) => T.markSeen(bet.id));
       const myProfit = () => T.weekRows().find((row) => row.memberId === T.hub.memberId).profit;
       const before = myProfit();
       const id = 'sample.turned-away';

@@ -3,7 +3,7 @@
      and the big board posts what this is. The same board takes the new member's name. Then one practice ticket. -->
 <script lang="ts">
   import {finishFirstRun, firstRun, welcomeStep} from '../../app/firstRun.svelte.ts';
-  import {hub} from '../../app/hub.svelte.ts';
+  import {hub, loadAgain} from '../../app/hub.svelte.ts';
   import appConfig from '../../../app.config.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {animate, DURATION, EASE, REDUCED_FADE_MS, reducedMotion} from '../../kit/motion.ts';
@@ -137,6 +137,9 @@
         <div class="wait" role="status">
           {#if hub.isOffline}
             <p in:rise>No connection. This opens by itself once you’re back online.</p>
+            {#if hub.hasLoadFailed}
+              <button class="button" id="loadAgain" in:rise onclick={loadAgain}>Try again</button>
+            {/if}
           {:else if isSlow}
             <p in:rise>Still connecting…</p>
           {/if}

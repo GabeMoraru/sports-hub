@@ -1,14 +1,12 @@
 <!-- Everyone else's bets on this game that may be seen: who, on what, and how it stands. A name opens the member. While
      the same line is still open, their pick can be tailed or faded: it goes on the slip. -->
 <script lang="ts">
-  import {serverNow} from '../../../app/clock.svelte.ts';
-  import {fade, tail} from '../../../app/betSlip.svelte.ts';
-  import {gameById, hub, marketsOfGame, memberById, statsOf, type PublicBet} from '../../../app/hub.svelte.ts';
+  import {fade, isSending, tail} from '../../../app/betSlip.svelte.ts';
+  import {canFadeNow, canTail, hasOpenLines} from '../../../app/following.ts';
+  import {gameById, memberById, statsOf, type PublicBet} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
-  import {reorder, rise} from '../../../kit/transitions.ts';
-  import {canFade, marketRefusal} from '../../../model/betting.ts';
+  import {fold, reorder, rise} from '../../../kit/transitions.ts';
   import {propProgress} from '../../../model/propProgress.ts';
-  import type {Bet, BetLeg} from '../../../model/types.ts';
   import PropCount from '../PropCount.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
@@ -16,25 +14,13 @@
 
   let {bets, gameId}: {bets: PublicBet[]; gameId: string} = $props();
 
-  /** the same line as it is offered now: a pregame one goes on as its live market */
-  function openMarketFor(leg: BetLeg) {
-    const base = leg.marketId.replace(/:live$/, '');
-    const game = gameById(leg.gameId);
-    return marketsOfGame(leg.gameId).find(
-      (market) =>
-        market.id.replace(/:live$/, '') === base &&
-        !!game &&
-        !!hub.week &&
-        marketRefusal(market, game, hub.week, serverNow()) === null,
-    );
-  }
-  const isBettingOpen = $derived(!hub.isOffline && hub.week?.status === 'open');
-  const canTail = (bet: PublicBet) =>
-    isBettingOpen && bet.status === 'open' && bet.legs.every((leg) => !!openMarketFor(leg));
   const chips = (count: number) => count.toLocaleString('en-US');
   const priceOf = (bet: PublicBet) => printOfBet({...bet, stake: bet.stake ?? 0, payout: bet.payout ?? 0});
 </script>
 
+{#if isSending()}
+  <p class="soft" role="status" transition:fold>Sending your bet. You can tail or fade again in a moment.</p>
+{/if}
 <ul>
   {#each bets as bet (bet.id)}
     {const print = $derived(priceOf(bet))}
@@ -56,13 +42,23 @@
           </span>
         </span>
       </button>
-      {#if canTail(bet)}
+      {#if canTail(bet) && hasOpenLines(bet)}
         <div class="follow">
-          <button class="small" aria-label="Tail {member?.username}: {print.pick}" onclick={() => tail(bet)}>
+          <button
+            class="small"
+            aria-label="Tail {member?.username}: {print.pick}"
+            disabled={isSending()}
+            onclick={() => tail(bet)}
+          >
             Tail
           </button>
-          {#if canFade(bet as Bet, openMarketFor(bet.legs[0]))}
-            <button class="small" aria-label="Fade {member?.username}: against {print.pick}" onclick={() => fade(bet)}>
+          {#if canFadeNow(bet)}
+            <button
+              class="small"
+              aria-label="Fade {member?.username}: against {print.pick}"
+              disabled={isSending()}
+              onclick={() => fade(bet)}
+            >
               Fade
             </button>
           {/if}
@@ -133,6 +129,9 @@
     background: var(--color-surface-raised);
     font: var(--font-team);
     transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .small:disabled {
+    color: var(--color-text-muted);
   }
   .small:active {
     background: var(--color-surface-pressed);

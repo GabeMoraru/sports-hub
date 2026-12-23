@@ -79,25 +79,6 @@ export function arrive(element: Element | null | undefined, frames: Keyframe[], 
   return element.animate(frames, timingOf(options));
 }
 
-/**
- * Runs `change` (synchronous DOM or state changes, flushed) and slides each of `elements` from where it was to where
- * it lands (FLIP), instead of jumping there. Use it when a change reflows things the tap did not touch directly.
- */
-export async function glide(elements: () => Iterable<Element>, change: () => void, options: Timing = DURATION.base) {
-  const before = new Map([...elements()].map((element) => [element, element.getBoundingClientRect()]));
-  change();
-  await tick();
-  for (const element of elements()) {
-    const from = before.get(element);
-    if (!from) continue;
-    const to = element.getBoundingClientRect(),
-      dx = from.left - to.left,
-      dy = from.top - to.top;
-    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
-      animate(element, [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], options);
-  }
-}
-
 export type NavigationDirection = 'push' | 'pop' | 'fade';
 let runningTransition: ViewTransition | undefined;
 /**

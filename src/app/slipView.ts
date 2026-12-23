@@ -11,16 +11,18 @@ import {
   CHIPS_FOR_A_COUNTED_WEEK,
   countingChips,
   countingChipsOf,
-  isBroke,
   isGameBoostLeft,
   isStanding,
+  MIN_STAKE,
   roomOnGame,
 } from '../model/limits.ts';
 import {isBoostable, isSameOrBetterPrice, parlayPrice, payoutOf, BOOST_PERCENT} from '../model/odds.ts';
 import type {Bet, Game, Market} from '../model/types.ts';
 import type {PlaceBetInput} from './hubSource.ts';
 import type {HubState} from './hubState.ts';
+import {gameIdOf} from './marketIds.ts';
 import {CALL_MESSAGES, LIVE_PRICES_QUIET, ODDS_MOVED, OFFLINE_SLIP} from './messages.ts';
+import {isOutOfChips, myWeekBets} from './mySeason.ts';
 import type {PickView, Slip, SlipPhase, SlipPick, SlipView} from './slipTypes.ts';
 
 export interface SlipContext {
@@ -29,7 +31,7 @@ export interface SlipContext {
   now: number;
 }
 
-const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[marketId.split(':')[0]] ?? null;
+const gameOf = (hub: HubState, marketId: string): Game | null => hub.games[gameIdOf(marketId)] ?? null;
 
 /** the line and price a pick takes right now, or took when it was placed */
 export function currentNumbers(pick: SlipPick, market: Market | null) {
@@ -39,14 +41,15 @@ export function currentNumbers(pick: SlipPick, market: Market | null) {
   return selection ? {line: selection.line, price: selection.price} : {line: pick.seenLine, price: pick.seenPrice};
 }
 
-function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets: readonly Bet[]): PickView {
+function pickView(pick: SlipPick, context: SlipContext, weekBets: readonly Bet[]): PickView {
+  const {hub, marketById, now} = context;
   const market = marketById(pick.marketId);
   const game = gameOf(hub, pick.marketId);
   const {line, price} = currentNumbers(pick, market);
   const moved = line !== pick.seenLine || price !== pick.seenPrice;
   const better = moved && line === pick.seenLine && isSameOrBetterPrice(price, pick.seenPrice);
   const boostedGameId = hub.week?.boostedGameId ?? null;
-  const gameId = pick.marketId.split(':')[0];
+  const gameId = gameIdOf(pick.marketId);
   const refusal =
     hub.week && !pick.placed ? marketRefusal(market ?? undefined, game ?? undefined, hub.week, now) : null;
   const isQuiet = refusal === 'marketSuspended' && market?.phase === 'live' && !!hub.quietLive[gameId];
@@ -64,7 +67,13 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets:
     line,
     price,
     change: moved ? {line: pick.seenLine, price: pick.seenPrice, better, needsAccept: !better && !pick.placed} : null,
-    problem: refusal && (isQuiet ? LIVE_PRICES_QUIET : CALL_MESSAGES[refusal]),
+    problem: refusal
+      ? isQuiet
+        ? LIVE_PRICES_QUIET
+        : CALL_MESSAGES[refusal]
+      : isAgainstMyBet(pick, context, weekBets)
+        ? CALL_MESSAGES.bothSides
+        : null,
     stake: null,
     payout: 0,
     toWin: 0,
@@ -72,6 +81,26 @@ function pickView(pick: SlipPick, {hub, marketById, now}: SlipContext, weekBets:
     hasGameBoost: isBoostable([price]) && gameId === boostedGameId && isGameBoostLeft(weekBets, boostedGameId),
     isBoosted: false,
   };
+}
+
+/** Would the smallest bet on it be refused for a bet I hold on the other side? No stake changes that, so it is said before
+    there is one. */
+function isAgainstMyBet(pick: SlipPick, context: SlipContext, weekBets: readonly Bet[]): boolean {
+  const {hub, marketById, now} = context;
+  const [market, game] = [marketById(pick.marketId), gameOf(hub, pick.marketId)];
+  if (pick.placed || !market || !game || !hub.week || !hub.memberId || hub.chips === null) return false;
+  const {line, price} = currentNumbers(pick, market);
+  const smallestBet = {
+    requestId: 'preview-side',
+    legs: [{marketId: pick.marketId, side: pick.side, seenLine: line, seenPrice: price}],
+    stake: MIN_STAKE,
+    useBoost: false,
+    isAllIn: false,
+    isShared: false,
+  };
+  const {memberId, week, chips: bankroll} = hub;
+  const decision = decideBet(smallestBet, {memberId, week, now, markets: [market], games: [game], weekBets, bankroll});
+  return !decision.ok && decision.code === 'bothSides';
 }
 
 /** one bet the slip would place */
@@ -111,15 +140,13 @@ export function inputFor(slip: Slip, unit: Unit, requestId: string, context: Sli
   };
 }
 
-export const weekBetsOf = (hub: HubState): Bet[] => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
-
 /** the first reason the rules would refuse the slip, in words; singles are judged one after another */
 function refusalOf(slip: Slip, units: Unit[], context: SlipContext): string | null {
   const {hub, marketById, now} = context;
   const {week, memberId, chips} = hub;
   if (!week || !memberId || chips === null) return null;
   let bankroll = chips;
-  const weekBets = weekBetsOf(hub);
+  const weekBets = myWeekBets();
   for (const [index, unit] of units.entries()) {
     const markets = unit.picks.flatMap((pick) => marketById(pick.marketId) ?? []);
     const games = unit.picks.flatMap((pick) => gameOf(hub, pick.marketId) ?? []);
@@ -147,9 +174,9 @@ function phaseOf(slip: Slip): SlipPhase {
 
 export function viewOf(slip: Slip, context: SlipContext): SlipView {
   const {hub} = context;
-  const weekBets = weekBetsOf(hub);
+  const weekBets = myWeekBets();
   const picks = slip.picks.map((pick) => pickView(pick, context, weekBets));
-  const gameIds = slip.picks.map((pick) => pick.marketId.split(':')[0]);
+  const gameIds = slip.picks.map((pick) => gameIdOf(pick.marketId));
   const canParlay = slip.picks.length > 1 && new Set(gameIds).size === gameIds.length;
   const units = unitsOf(slip);
   const isParlay = units[0]?.key === 'parlay';
@@ -199,10 +226,10 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
       (opposite ? CALL_MESSAGES.bothSides : null) ??
       (slip.mode === 'parlay' && slip.picks.length > 1 && !canParlay ? CALL_MESSAGES.sameGameParlay : null) ??
       (hasStakes ? refusalOf(slip, units, context) : null));
-  const isPractice = isBroke(hub.chips ?? 0, weekBets);
+  const isPractice = isOutOfChips();
   const sameKindBets = weekBets.filter((bet) => bet.isPractice === isPractice);
   const rooms = picks.map(({marketId, isLive}) => ({
-    chips: roomOnGame(sameKindBets, marketId.split(':')[0], isLive),
+    chips: roomOnGame(sameKindBets, gameIdOf(marketId), isLive),
     isLive,
   }));
   const weekHas = countingChipsOf(weekBets.filter((bet) => !bet.isPractice && isStanding(bet)));

@@ -2,8 +2,9 @@
      people gave, and React for the rest of them. My
      reaction shows at once and goes back if the server refuses it. -->
 <script lang="ts">
-  import {slip, tail} from '../../../app/betSlip.svelte.ts';
-  import {betOfItem, canTail} from '../../../app/homeWeek.ts';
+  import {isSending, slip, tail} from '../../../app/betSlip.svelte.ts';
+  import {canTail} from '../../../app/following.ts';
+  import {betOfItem} from '../../../app/homeWeek.ts';
   import {callMessage, hub, memberById, react} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
@@ -75,8 +76,16 @@
       {#if legs}<span class="legs">{legs}</span>{/if}
     </button>
     {#if isTailable}
-      <button class="tail" onclick={tailIt} {@attach pulse(isTailed)}>
-        {#if isTailed}<Icon name="check" />On your slip{:else}<Icon name="plus" />Tail{/if}
+      <button
+        class="tail"
+        aria-label={isSending() && !isTailed ? 'Tail, once your bet is sent' : undefined}
+        disabled={isSending() && !isTailed}
+        onclick={tailIt}
+        {@attach pulse(`${isTailed} ${isSending()}`)}
+      >
+        {#if isTailed}<Icon name="check" />On your slip{:else if isSending()}Sending…{:else}<Icon
+            name="plus"
+          />Tail{/if}
       </button>
     {/if}
   </div>
@@ -194,6 +203,9 @@
     font: var(--font-callout);
     font-weight: 650;
     color: var(--color-text);
+  }
+  .tail:disabled {
+    color: var(--color-text-muted);
   }
   .tail:active {
     background: var(--color-surface-pressed);

@@ -4,7 +4,7 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
   import {draggable} from '../gesture.ts';
-  import {focusHeading} from '../screenFocus.ts';
+  import {focusHeading, pressedControl} from '../screenFocus.ts';
   import {animate, arrive, DURATION, EASE, reducedMotion, REDUCED_FADE_MS} from '../motion.ts';
   import {spring} from '../spring.ts';
   import {slideOnResize} from '../transitions.ts';
@@ -49,7 +49,7 @@
   $effect(() => registerClose(close));
 
   // read before the content shows: a field in it may take the focus as it appears
-  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const opener = pressedControl();
   // a modal: focus moves to the title (or stays in a field of the sheet that took it), the rest of the page (a sheet
   // beneath too) goes inert, and on close focus returns to whatever opened it
   function holdFocusWhileOpen(sheetNode: HTMLElement) {
@@ -65,7 +65,7 @@
       sheetNode.querySelector<HTMLElement>('.head h2')?.focus({preventScroll: true});
     return () => {
       for (const sibling of madeInert) sibling.inert = false;
-      if (opener?.isConnected) opener.focus({preventScroll: true});
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({preventScroll: true});
       else focusHeading();
     };
   }

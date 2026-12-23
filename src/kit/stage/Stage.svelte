@@ -111,8 +111,9 @@
       fit();
       requestFrame();
     });
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      // several can come at once, oldest first
+      onScreen = entries.at(-1)!.isIntersecting;
       requestFrame();
     });
     const onVisibility = () => {

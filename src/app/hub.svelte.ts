@@ -2,7 +2,8 @@
    unseenResults.svelte.ts, and nothing else from app/ for this data. Never write `hub` from a screen.
 
    READING. `hub.status`: 'loading' | 'signedOut' (offer `signIn()`) | 'choosingUsername' (ask for one, then
-   `createProfile`) | 'ready'. `hub.isOffline`: the server is out of reach; `hub.isStale`: what you see is the copy
+   `createProfile`) | 'ready'. `hub.isOffline`: the server is out of reach (`hub.hasLoadFailed`: the
+   data's code never came; it is tried again on the way back to the app, or by `loadAgain()`); `hub.isStale`: what you see is the copy
    saved last time (`hub.updatedAt`: when the server last read the prices shown). `hub.isSample`: made-up data (no Firebase configured).
    A list that is `null` is still loading (show a skeleton); `[]` is loaded and empty. `hub.week` is `undefined` while
    loading and `null` before the season starts. A board or props entry is missing while loading.
@@ -10,9 +11,8 @@
      hub.boards.nfl?.games / .markets        pregame lines per league (LEAGUES in model/types.ts)
      hub.myBets (newest first, open and settled; status says which), hub.otherBets (stake and payout null = hidden)
      hub.standings, hub.bracket, hub.feed (newest first), recordAgainst(memberId) (my head-to-head: wins, losses, ties)
-     me(), memberById(id), memberByUsername(name), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
+     me(), memberById(id), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
      liveGames()
-   Show usernames as typed; compare them ignoring case (`sameUsername`).
    Game state, score, clock and situation (down and spot, or count and bases) are on `gameById(id)`; `statsOf(leg)` is
    how a prop's player is doing; live markets are the ones with `phase === 'live'`, and
    `status === 'suspended'` means show a lock (`hub.quietLive[gameId]`: because its prices have stopped coming).
@@ -44,16 +44,17 @@
    mondayNightFifty | mondayNightPlayoffs. `&push=` decline | blocked | notYet | notOnHomeScreen | tooOld |
    unsupported: notifications on such a phone (sample/samplePush.ts). `&seed=7` changes the dice. Hold it still with pace.scale. */
 import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
-import {usernameKey} from '../model/username.ts';
 import type {HubSource} from './hubSource.ts';
 import {emptyHub} from './hubState.ts';
 import type {HubState} from './hubState.ts';
-import {startHub} from './hubWiring.ts';
+import {loadAgain, startHub} from './hubWiring.ts';
+import {gameIdOf} from './marketIds.ts';
 
 export {CallError} from './hubSource.ts';
 export type {Board, CallCode, PublicBet, SessionState} from './hubSource.ts';
 export type {HubState} from './hubState.ts';
 export {callMessage} from './messages.ts';
+export {loadAgain};
 
 export const hub: HubState = $state({
   ...emptyHub(),
@@ -61,9 +62,6 @@ export const hub: HubState = $state({
 });
 
 export const memberById = (id: string) => hub.members?.find((member) => member.id === id) ?? null;
-export const sameUsername = (a: string, b: string) => usernameKey(a) === usernameKey(b);
-export const memberByUsername = (username: string) =>
-  hub.members?.find((member) => sameUsername(member.username, username)) ?? null;
 /** my record against another member; zeros when we have not met in a counted week */
 export function recordAgainst(opponentId: string): HeadToHead {
   const memberId = hub.memberId ?? '';
@@ -104,8 +102,7 @@ export function marketsOfGame(gameId: string): Market[] {
   return [...found.values()].sort((a, b) => Number(b.phase === 'live') - Number(a.phase === 'live'));
 }
 /** market ids start with their game's id */
-export const marketById = (id: string) =>
-  marketsOfGame(id.slice(0, id.indexOf(':'))).find((market) => market.id === id) ?? null;
+export const marketById = (id: string) => marketsOfGame(gameIdOf(id)).find((market) => market.id === id) ?? null;
 export const liveGames = () => Object.values(hub.games).filter((game) => game.state === 'live');
 
 let source: HubSource | null = null;

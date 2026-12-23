@@ -72,7 +72,7 @@
                 autocomplete="off"
                 placeholder="{MIN_STAKE} or more"
                 value={pick.stake ?? ''}
-                onchange={(event) => setStake(chipsIn(event), pick.key)}
+                oninput={(event) => setStake(chipsIn(event), pick.key)}
               />
             </label>
             {#if pick.canBoost}
@@ -100,7 +100,7 @@
         autocomplete="off"
         placeholder="{MIN_STAKE} or more"
         value={slip.stake ?? ''}
-        onchange={(event) => setStake(chipsIn(event))}
+        oninput={(event) => setStake(chipsIn(event))}
         {@attach takeFocus}
       />
     </label>

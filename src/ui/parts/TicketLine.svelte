@@ -47,6 +47,7 @@
     font: var(--font-team);
     font-stretch: var(--width-figure);
     white-space: nowrap;
+    text-align: right;
   }
   .small {
     overflow: hidden;

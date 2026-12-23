@@ -111,7 +111,7 @@ the column like a phone.
 
 Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` taps every
 kind of control in the scenes of `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
-or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`glide`/`viewTransition`
+or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`viewTransition`
 (`src/kit/motion.ts`) and `popIn`, `popOut`, `rise`, `fold`, `reorder`, `pulse`, `reveal`, `slideOnResize`
 (`src/kit/transitions.ts`). Svelte transitions are local: one inside a block created with its parent needs `|global`.
 Something that disappears gets an exit, or what it leaves behind jumps. Every button gets a press pulse
