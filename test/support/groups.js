@@ -11,15 +11,17 @@ import {fileURLToPath} from 'node:url';
 const CRAWLERS = ['test/taps.js', 'test/motion.js', 'test/mobile.js'];
 const GROUPS = [
   ['test/taps.js', 'test/focus.js', 'test/table.js'],
-  ['test/motion.js', 'test/turnover.js', 'test/gestures.js', 'test/home.js', 'test/connection.js'],
   [
-    'test/mobile.js',
-    'test/docs.js',
-    'test/history.js',
-    'test/contrast.js',
-    'test/plate.js',
-    'test/card.js',
+    'test/motion.js',
+    'test/turnover.js',
+    'test/gestures.js',
+    'test/home.js',
+    'test/connection.js',
+    'test/stretch.js',
+    'test/rail.js',
+    'test/group-parlay.js',
   ],
+  ['test/mobile.js', 'test/docs.js', 'test/history.js', 'test/contrast.js', 'test/plate.js', 'test/card.js'],
   [
     'test/build.js',
     'test/assets.js',
