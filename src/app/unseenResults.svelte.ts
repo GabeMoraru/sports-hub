@@ -86,9 +86,9 @@ export function shownFeed(): FeedItem[] | null {
     const groupParlay = hub.otherBets?.find((bet) => bet.id === id)?.groupParlay;
     return !!groupParlay && waitingGroups.includes(groupParlay.id);
   };
-  // a place taken or a week won tells what its bets did
+  // a place taken or a week won tells what its bets did; the daily card holds no bets, and its games' scores show anyway
   const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
-    kind !== 'sharedBet' &&
+    !['sharedBet', 'cleanCard', 'bestEye'].includes(kind) &&
     (betId ? waiting.includes(betId) || isOnMyTicket(betId) : isHeld && memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }

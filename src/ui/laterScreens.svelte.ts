@@ -7,20 +7,19 @@ import {swapScreen} from '../kit/navigation.svelte.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {reloadAfterMissingChunk} from '../kit/update.ts';
 
+const fetchScreens = async () => {
+  const [others, card, {default: GroupParlay}] = await Promise.all([
+    import('./screens/later.ts'),
+    import('./screens/laterCard.ts'),
+    import('./screens/GroupParlay.svelte'),
+  ]);
+  return {...others, ...card, GroupParlay};
+};
+type LaterScreens = Awaited<ReturnType<typeof fetchScreens>>;
 /** how long after the way in failed to load it is asked for again */
 const RELOAD_AFTER_MS = 5000;
 
-type LaterScreens = Awaited<ReturnType<typeof fetchLaterScreens>>;
 type WelcomeSteps = typeof import('./parts/welcome/WelcomeSteps.svelte');
-
-/** the group parlay is code of its own, fetched along: it has a machine to itself */
-async function fetchLaterScreens() {
-  const [screens, {default: GroupParlay}] = await Promise.all([
-    import('./screens/later.ts'),
-    import('./screens/GroupParlay.svelte'),
-  ]);
-  return {...screens, GroupParlay};
-}
 
 let screens = $state.raw<LaterScreens | null>(null);
 let welcomeSteps = $state.raw<WelcomeSteps | null>(null);
@@ -45,7 +44,7 @@ export const later = {
 };
 
 export function loadLaterScreens(): Promise<LaterScreens> {
-  loading ??= fetchLaterScreens().then(
+  loading ??= fetchScreens().then(
     (loaded) => {
       const show = () => void ((screens = loaded), (hasFailed = false));
       // a slide under way takes the real screen along; one already waiting at rest fades over to it

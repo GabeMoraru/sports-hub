@@ -3,6 +3,7 @@
    value once it is known and on each change, and returns its stop. One that breaks off starts again by itself. */
 import type {FreshNumbers} from '../model/betting.ts';
 import type {BoardNow} from '../model/board.ts';
+import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {PlateRow} from '../model/plate.ts';
 import type {GroupParlay} from '../model/groupParlay.ts';
 import type {MemberHistory} from '../model/honours.ts';
@@ -134,6 +135,7 @@ export const CALL_CODES = [
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
+  'pickLocked',
   'alreadySignedUp',
   'usernameChangedRecently',
   'tooManyRequests',
@@ -196,6 +198,13 @@ export interface HubSource {
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
 
+  /** the two newest daily cards, the newest first */
+  watchCards: Watch<DailyCard[]>;
+  /** my own sides on a week's cards, by game */
+  watchMyCardPicks(weekId: string, next: (sides: Record<string, CardSide>) => void): Stop;
+  /** the newest week that has cards; null before the first */
+  watchCardTable: Watch<CardTable | null>;
+
   /** the public half of the key notifications are sent with; null: the server does not send any yet */
   watchPushKey: Watch<string | null>;
 
@@ -222,6 +231,7 @@ export interface HubSource {
   addToGroupParlay(pick: GroupPickInput): Promise<GroupParlay | null>;
   takeBackGroupPick(groupParlayId: string): Promise<GroupParlay | null>;
   lockGroupParlay(groupParlayId: string): Promise<GroupParlay | null>;
+  pickCardSide(cardId: string, gameId: string, side: CardSide): Promise<void>;
   /** where to send this device's notifications, and which; the same `deviceId` again replaces it */
   savePushDevice(device: PushDevice): Promise<void>;
   removePushDevice(deviceId: string): Promise<void>;

@@ -13,6 +13,7 @@
   import SlipDock from './ui/parts/SlipDock.svelte';
   import TabBar from './ui/parts/TabBar.svelte';
   import Home from './ui/screens/Home.svelte';
+  import Turnover from './ui/screens/Turnover.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
 
   // whether the last season's champion still has to be told
@@ -38,6 +39,9 @@
     <div class="beneath"></div>
   {:else if route.screen === 'home'}
     <Home />
+  {:else if route.screen === 'turnover'}
+    <!-- a new week is another table -->
+    {#key hub.week?.id}<Turnover />{/key}
   {:else if !later.screens}
     <ComingScreen onback={isTab(route.screen) ? undefined : () => navigator.pop()} />
   {:else if route.screen === 'odds'}
@@ -64,6 +68,8 @@
     {#key route.groupParlayId}<later.screens.GroupParlay groupParlayId={route.groupParlayId} />{/key}
   {:else if route.screen === 'bracket'}
     <later.screens.Bracket />
+  {:else if route.screen === 'card'}
+    <later.screens.DailyCard />
   {:else if route.screen === 'plate'}
     <later.screens.Plate />
   {:else if route.screen === 'stretch'}

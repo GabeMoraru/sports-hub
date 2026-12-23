@@ -8,17 +8,11 @@
   import MoveMark from './MoveMark.svelte';
   import TableRows from './TableRows.svelte';
   import {placeFace, rifflePlaces} from './tableFaces.ts';
-  import {recordWords, signed} from '../figures.ts';
+  import {recordWords, seriesWords, signed} from '../figures.ts';
 
   let {table}: {table: SeasonTable} = $props();
 
-  function series(memberId: string) {
-    if (memberId === hub.memberId) return '';
-    const {wins, losses, ties} = recordAgainst(memberId);
-    if (wins + losses + ties === 0) return '';
-    const score = recordWords({wins, losses, ties});
-    return wins > losses ? `You lead ${score}` : wins < losses ? `You trail ${score}` : `Even at ${score}`;
-  }
+  const series = (memberId: string) => (memberId === hub.memberId ? '' : seriesWords(recordAgainst(memberId)));
   const note = (row: SeasonRow) => (row.isShortOfWeeks ? 'Too few counted weeks' : series(row.memberId));
   const labelOf = (row: SeasonRow) =>
     [

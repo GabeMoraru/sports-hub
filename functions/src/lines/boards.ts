@@ -49,7 +49,7 @@ export function oddsInterval(game: Game, now: number): number {
 }
 
 /** Down and distance change with every play: they are live/'s. On a board each would be a write that every phone reads. */
-const withoutSituation = ({situation: _situation, ...game}: Game): Game => game;
+export const withoutSituation = ({situation: _situation, ...game}: Game): Game => game;
 const isWorthShowing = (game: Game, now: number) =>
   isOver(game) ? game.startsAt > now - DAY : game.startsAt < now + 8 * DAY;
 
@@ -111,8 +111,8 @@ function changesSince(stored: StoredBoard, board: StoredBoard): Record<string, u
   return JSON.stringify(changes).length > JSON.stringify(stored).length * LARGEST_CHANGES ? null : changes;
 }
 
-/** after a cold start; null: there is no board yet */
-async function readBoard(server: Server, league: League): Promise<KnownBoard | null> {
+/** as it stands, its changes included: after a cold start, and for today's card; null: there is no board yet */
+export async function readBoard(server: Server, league: League): Promise<KnownBoard | null> {
   const stored = (await server.firestore.doc('boards/' + league).get()).data() as StoredBoard | undefined;
   if (!stored) return null;
   const changes = (await server.realtime.ref('boardChanges/' + league).get()).val() as BoardChanges | null;

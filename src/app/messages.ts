@@ -26,6 +26,7 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   usernameNotAllowed: 'Use 3 to 16 letters, numbers or underscores.',
   alreadySignedUp: 'This Google account has signed up before. Ask whoever runs Sports Hub to let you back in.',
   signUpsFull: 'Sign-ups are full right now.',
+  pickLocked: 'That game is closed for picks.',
   noOtherSide: 'This one is only offered one way, so it can’t be faded.',
   groupParlayGone: 'This group parlay is over: its first game started, or its last pick came off.',
   groupNotOn: 'Only the people with a pick on a group parlay can bet it. Tail one of them instead.',

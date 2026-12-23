@@ -123,6 +123,10 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - Following players for prop bets reads a watched game's bets two or three times as it starts: a few hundred reads a day at
   most. The week's recap goes in Tuesday's write; working it out reads the games bet on, about 100, once a week, and Home
   reads a member's own history until they have opened it, for three days at most.
+- Group parlays: one document a week, read once a launch and once a phone for each change. Fifty phones and a hundred changes: 5,000
+  reads a week.
+- The daily card: about 2,000 reads and 20 writes a day for the card itself, one read a member as each of its games starts, one
+  write a pick, and 4 reads each time someone opens the app.
 - Notifications, for 30 people with one phone each: about 1,000 reads and 300 writes on an ordinary day, 2,000 reads on a big
   Sunday. That is 6 to 9 reads and one write each time a member's bets are looked at, one write for each graded bet, one read each
   time the app is opened, and about 75 a day when nothing happens: in a minute without news they read nothing. Sending takes a second or two in the minutes that

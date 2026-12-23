@@ -22,8 +22,12 @@ export type AppRoute =
   | {screen: 'groupParlay'; groupParlayId: string}
   | {screen: 'member'; memberId: string}
   | {screen: 'bracket'}
+  /** today's card: a side to pick in each of a few games, and the week's table of it */
+  | {screen: 'card'}
   /** everyone out of the bracket, playing for the Plate */
   | {screen: 'plate'}
+  /** betting has closed: everyone's bets turn face up */
+  | {screen: 'turnover'}
   /** betting is closed: the week being decided, live */
   | {screen: 'stretch'}
   /** the end of a season: its cup is engraved with whoever won it */
@@ -37,6 +41,7 @@ const FULL_SCREENS: readonly AppRoute['screen'][] = [
   'allIn',
   'result',
   'recap',
+  'turnover',
   'stretch',
   'crowning',
   'plateWon',

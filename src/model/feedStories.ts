@@ -32,6 +32,8 @@ const WEIGHTS: Record<FeedKind, StoryWeight> = {
   allIn: 'plain',
   bust: 'plain',
   weeklyWinner: 'plain',
+  cleanCard: 'plain',
+  bestEye: 'plain',
   rankChange: 'quiet',
   memberJoined: 'quiet',
 };

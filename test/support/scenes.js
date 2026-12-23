@@ -4,8 +4,16 @@
 // screen, sheet or state worth tapping through gets a scene, or the crawlers never see it.
 
 /** an init script: the sample holds still from the first moment. One tick before a scene is up changes its prices (so its
-    controls' names) and leaves a flap turning */
-export const HOLD_STILL = 'globalThis.paceScaleAtLoad = 500';
+    controls' names) and leaves a flap turning. The rival's draw, which plays on the first Home there is and stays up until
+    Home is left, has been watched */
+export const HOLD_STILL = `
+  globalThis.paceScaleAtLoad = 500;
+  if (location.protocol.startsWith('http'))
+    localStorage.setItem(
+      'sports-hub.watchedReveals.v1',
+      JSON.stringify({updatedAt: 0, value: {ids: ['sample-couchcommish|draw sample-w6']}}),
+    );
+`;
 
 /** Runs in the page: builds and shows scene `name`. Returns a short description. */
 export function showScene(name) {
@@ -77,6 +85,21 @@ export function showScene(name) {
   };
   // notifications as they are for someone who has never been asked, and never offered in passing
   hub.isOffline = false;
+  // today's card as the sample has it, nothing on its way, and yesterday's read
+  for (const sides of [T.pendingSides, T.pickProblems]) for (const gameId of Object.keys(sides)) delete sides[gameId];
+  loadCards('midSeason');
+  T.markCardRead(hub.cards.at(-1).id);
+  function loadCards(scenario) {
+    const {cards, sides, rows, carried} = T.buildState(scenario, 1, Date.now()).cards;
+    hub.cards = cards.slice(-2).reverse();
+    hub.cardPicks = sides[hub.memberId] ?? {};
+    hub.cardTable = {weekId: hub.week?.id, opensAt: 0, isFinal: false, rows, carried};
+  }
+  /** the card screen, opened anew */
+  const showCard = () => {
+    navigator.resetTo({screen: 'home'});
+    requestAnimationFrame(() => navigator.resetTo({screen: 'home'}, {screen: 'card'}));
+  };
   Object.assign(T.notifications, {
     support: 'ready',
     permission: 'default',
@@ -168,7 +191,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /[gG]roup|Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /[gG]roup|Closed|Fifty|[sS]tretch|[tT]urnover|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -300,6 +323,41 @@ export function showScene(name) {
       break;
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
+      break;
+    // today's card: nothing picked, with games under way, and yesterday's: waiting on Home, being read, read
+    case 'card':
+      loadCards('cardFresh');
+      showCard();
+      break;
+    case 'cardUnderWay':
+      showCard();
+      break;
+    case 'homeCardIn':
+    case 'cardReading':
+    case 'cardRead': {
+      loadCards('cardClean');
+      T.lastRead.value = {cardId: ''};
+      if (name === 'homeCardIn') navigator.resetTo(home);
+      else showCard();
+      if (name === 'cardRead') {
+        const skip = (triesLeft = 60) => {
+          const button = document.querySelector('#skipReading');
+          if (button) button.click();
+          else if (triesLeft) requestAnimationFrame(() => skip(triesLeft - 1));
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => skip()));
+      }
+      break;
+    }
+    // more names on a side than fit
+    case 'cardFifty':
+      loadSample('fiftyMembers');
+      loadCards('fiftyMembers');
+      showCard();
+      break;
+    case 'cardNone':
+      hub.cards = [];
+      showCard();
       break;
     case 'gameBaseball':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'mlb-tor-sea'});
@@ -521,9 +579,31 @@ export function showScene(name) {
     }
     case 'homeStretch':
       loadSample('mondayNight');
-      T.markBankrollsWatched();
+      T.markTurnoverWatched();
       navigator.resetTo(home);
       break;
+    // betting has just closed: waiting on Home, then face down on the table (pace holds it) and as it ends. Without WebGL
+    // the still version of all of it
+    case 'homeTurnover':
+      loadSample('turnover');
+      navigator.resetTo(home);
+      break;
+    case 'turnover':
+    case 'turnoverEnd':
+    case 'turnoverStill':
+    case 'turnoverFifty': {
+      loadSample(name === 'turnoverFifty' ? 'mondayNightFifty' : 'turnover');
+      navigator.resetTo(home, {screen: 'turnover'});
+      if (name !== 'turnoverEnd') break;
+      const skipOnceLaid = () => {
+        if (document.querySelector('#leaveTurnover')) return;
+        if (document.querySelector('#screen-turnover canvas[data-ready]'))
+          document.querySelector('#skipTurnover')?.click();
+        requestAnimationFrame(skipOnceLaid);
+      };
+      requestAnimationFrame(skipOnceLaid);
+      break;
+    }
     case 'bracketProjected':
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
@@ -650,6 +730,41 @@ export function showScene(name) {
       navigator.resetTo(home);
       break;
     }
+    // my rival: the draw before its first name, and once it has locked; last week's verdict before a figure is up, and
+    // when it put me ahead, with the draw behind it; and a group of three
+    case 'homeRivalDraw':
+    case 'homeRivalDrawn':
+    case 'homeRivalVerdict':
+    case 'homeRivalTurned':
+    case 'homeRivalThree': {
+      const isVerdict = /Verdict|Turned/.test(name);
+      // a week for each scene, so that two in a row are two draws
+      const week = {...loaded.week, id: 'sample-w6-' + name};
+      if (isVerdict) {
+        const {histories} = T.buildState('midSeason', 1, Date.now());
+        T.sampleHold.histories = histories;
+        hub.history = histories;
+        week.opensAt = Date.now() - 3 * 3_600_000;
+        const [{memberId}] = histories[hub.memberId].seasons.sample.weeks[5].rivals;
+        hub.headToHead = hub.headToHead.map((one) =>
+          one.opponentId === memberId ? {...one, wins: 3, losses: 2, ties: 0} : one,
+        );
+      }
+      if (name === 'homeRivalThree') {
+        const others = loaded.standings.map((one) => one.memberId).filter((id) => id !== hub.memberId);
+        week.pairings = [{memberIds: [hub.memberId, others[2], others[3]]}];
+      }
+      showHome({week});
+      if (/Drawn|Turned/.test(name)) {
+        const skip = () => {
+          const button = document.querySelector('#skipRival');
+          if (button) button.click();
+          else requestAnimationFrame(skip);
+        };
+        requestAnimationFrame(skip);
+      }
+      break;
+    }
     case 'homeFirstWeek':
       showHome({
         week: {...loaded.week, number: 1},
@@ -760,6 +875,11 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'result', ...(bets.length === 1 && {betId: bets[0].id})});
       break;
     }
+    // my win, tailed from someone, that three rode with and one faded
+    case 'resultFollowed':
+      loadSample('followedWin');
+      navigator.resetTo(home, {screen: 'result', betId: hub.myBets.find((bet) => bet.status === 'won').id});
+      break;
     case 'resultWon':
     case 'resultLost':
       navigator.resetTo(home, {
@@ -955,6 +1075,11 @@ export function showScene(name) {
     default:
       throw new Error('unknown scene ' + name);
   }
+  // my rival's verdict and draw play in their own scenes; everywhere else they have been watched
+  if (!/^homeRival(Draw|Verdict|Turned)/.test(name)) {
+    T.markRivalShowWatched('verdict');
+    T.markRivalShowWatched('draw');
+  }
   // Home keeps the order it opened with: here it opens anew, whatever scene came before
   document.dispatchEvent(new Event('visibilitychange'));
   return name;
@@ -972,6 +1097,13 @@ const ALL_SCENES = [
   'profile',
   'game',
   'gameBaseball',
+  'card',
+  'cardUnderWay',
+  'homeCardIn',
+  'cardReading',
+  'cardRead',
+  'cardFifty',
+  'cardNone',
   'slip',
   'slipAccepted',
   'slipParlay',
@@ -1031,6 +1163,11 @@ const ALL_SCENES = [
   'stretchReplay',
   'stretchFinish',
   'homeStretch',
+  'homeTurnover',
+  'turnover',
+  'turnoverEnd',
+  'turnoverStill',
+  'turnoverFifty',
   'bracketProjected',
   'bracket',
   'bracketClosed',
@@ -1060,6 +1197,11 @@ const ALL_SCENES = [
   'homeTuesday',
   'homeTuesdayOut',
   'homeTuesdaySeen',
+  'homeRivalDraw',
+  'homeRivalDrawn',
+  'homeRivalVerdict',
+  'homeRivalTurned',
+  'homeRivalThree',
   'homeFirstWeek',
   'homeAlone',
   'homeThree',
@@ -1082,6 +1224,7 @@ const ALL_SCENES = [
   'resultParlay',
   'resultLongshot',
   'resultAllIn',
+  'resultFollowed',
   'resultParlayLost',
   'resultsMany',
   'gameProps',
@@ -1120,4 +1263,6 @@ export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)
 /** The scenes with a control that is there only while 3D plays (a way to skip it, or to watch it again). Every other one
     has the same controls with WebGL off, where scenes are far lighter: the suites that visit them all go without it, and
     then to these with it. */
-export const WEBGL_SCENES = SCENES.filter((scene) => ['allIn', 'crowning', 'plateWon', 'plateWonMine'].includes(scene));
+export const WEBGL_SCENES = SCENES.filter((scene) =>
+  ['allIn', 'crowning', 'plateWon', 'plateWonMine', 'turnover', 'turnoverEnd'].includes(scene),
+);

@@ -11,6 +11,7 @@ export type CallCode =
   | 'usernameNotAllowed'
   | 'usernameChangedRecently'
   | 'signUpsFull'
+  | 'pickLocked'
   | 'tooManyRequests';
 
 export class Refusal extends HttpsError {

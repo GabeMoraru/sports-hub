@@ -28,6 +28,8 @@ try {
       const guide = page.locator(GUIDE);
       const clip = page.locator(`${GUIDE} [data-step]`);
       await open(page, {settleMs: OFFER_WAIT_MS});
+      // my rival's draw plays first; the sample's own results would come in meanwhile
+      await page.evaluate(() => T.markRivalShowWatched('draw'));
 
       if (!userAgent || homeScreenApp) {
         assert.equal(await guide.count(), 0, `no guide (${where})`);

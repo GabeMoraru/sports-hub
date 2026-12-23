@@ -5,7 +5,7 @@
 import {legFrom, marketRefusal, type RefusalCode} from './betting.ts';
 import {MAX_LEGS} from './limits.ts';
 import {isValidPrice} from './odds.ts';
-import type {Bet, BetLeg, Game, Market, SelectionSide, Week} from './types.ts';
+import type {BetLeg, Game, Market, SelectionSide, Week} from './types.ts';
 
 export const MIN_GROUP_LEGS = 3;
 /** the ticket locks by itself with this many */
@@ -200,15 +200,3 @@ export const withoutMember = (parlays: readonly GroupParlay[], memberId: string)
           : parlay.legs.map((leg) => (leg.memberId === memberId ? {...leg, memberId: ''} : leg)),
     }))
     .filter(({legs}) => legs.length > 0);
-
-/** who had this group parlay, from the bets one may see. A held or refused bet never was one. */
-export const holdersOf = (
-  groupParlayId: string,
-  bets: readonly Pick<Bet, 'memberId' | 'groupParlay' | 'status'>[],
-): string[] => [
-  ...new Set(
-    bets
-      .filter(({groupParlay, status}) => groupParlay?.id === groupParlayId && status !== 'rejected')
-      .map(({memberId}) => memberId),
-  ),
-];

@@ -1,8 +1,10 @@
 /* Twelve people and how they bet: what each does in a week, as moments and actions. Everything goes through the calls the
    phone makes, and some of it is meant to be refused. */
 import type {BetSlip, SlipLeg} from '../../src/model/betting.ts';
+import type {DailyCard} from '../../src/model/dailyCard.ts';
 import type {Bet, Market, SelectionSide} from '../../src/model/types.ts';
 import {answerOddsChange, placeBet, shareBet} from '../src/bets/placeBet.ts';
+import {pickCardSide} from '../src/cards/pickCardSide.ts';
 import {openGame} from '../src/lines/props.ts';
 import {createProfile} from '../src/members/profile.ts';
 import type {Refusal} from '../src/refusal.ts';
@@ -57,6 +59,16 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
   }
   const join = ({id}: Person) =>
     ask(() => createProfile(server, {uid: id, googleId: 'google-' + id}, {username: id + '_plays'}, 100));
+
+  /** a side for every game on the newest card, whether it is still open or not */
+  async function playCard(memberId: string) {
+    const {docs} = await server.firestore.collection('cards').orderBy('postedAt', 'desc').limit(1).get();
+    for (const card of docs.map((one) => one.data() as DailyCard))
+      for (const {gameId} of card.games) {
+        const side = random.pick(['home', 'away'] as const);
+        await ask(() => pickCardSide(server, memberId, {cardId: card.id, gameId, side}));
+      }
+  }
 
   /** what a phone would show now: the price as the feed has it */
   async function look(gameId: string, kind: 'spread' | 'total' | 'moneyline', side: SelectionSide, isLive = false) {
@@ -242,6 +254,6 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
     },
   });
 
-  return {heard, join, plan, sameWeek, plainWeek, badWeek, bet, look};
+  return {heard, join, playCard, plan, sameWeek, plainWeek, badWeek, bet, look};
 }
 export type Crowd = ReturnType<typeof createCrowd>;

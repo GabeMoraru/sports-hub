@@ -4,7 +4,6 @@ import {
   contributorsOf,
   groupEndsAt,
   groupStage,
-  holdersOf,
   pickOfMember,
   standingParlays,
   starterOf,
@@ -13,6 +12,7 @@ import {
   type GroupParlay,
   type GroupStage,
 } from '../model/groupParlay.ts';
+import {holdersOf} from '../model/follows.ts';
 import {marketRefusal} from '../model/betting.ts';
 import {relabel, selectionLabel} from '../model/labels.ts';
 import {parlayPrice, priceOf} from '../model/odds.ts';

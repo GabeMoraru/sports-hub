@@ -1,12 +1,11 @@
 /* Whose pick a bet follows, as its ticket says it. */
 import {followedBy} from '../../app/follows.ts';
 import {hub} from '../../app/hub.svelte.ts';
-import {holdersOf} from '../../model/groupParlay.ts';
 import type {Bet} from '../../model/types.ts';
 import {recordWords} from './figures.ts';
 import {allNamesOf, nameOf} from './names.ts';
 import {printOfBet, type TicketPrint} from './ticketPrint.ts';
-import type {Tally} from '../../model/follows.ts';
+import {holdersOf, type Tally} from '../../model/follows.ts';
 
 /** "Tailing moose", "Fading you"; '' for a bet that follows nobody's */
 export function followWords(bet: Pick<Bet, 'tailedBetId' | 'fadedBetId'>): string {
