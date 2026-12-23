@@ -35,6 +35,6 @@ export function takeUpWhereLeftOff() {
   if (!left || left.memberId !== hub.memberId || Date.now() - left.at > LEFT_OFF_KEEP_MS) return;
   takeUpSlip(left.slip);
   // a reveal is not gone back to: it would start over
-  const stack = left.stack.filter((route) => route.screen !== 'result');
+  const stack = left.stack.filter(({screen}) => screen !== 'result' && screen !== 'turnover');
   if (navigator.depth === 1 && stack[0]?.screen === 'home') navigator.resetTo(...stack);
 }

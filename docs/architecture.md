@@ -191,7 +191,7 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
 | -------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `oddsChanged`  | a held live bet came back at other odds; at once, at any hour, for as long as the offer stands   | the pick, and the seconds left to accept or decline. Not to someone with a live board on screen (`watching/`) |
 | `results`      | the last game in play or starting within two hours, of all a member's bets, is graded            | how many bets settled and are not watched yet                                                                 |
-| `betsRevealed` | betting closes for a week with bets                                                              | that everyone's bets are visible                                                                              |
+| `betsRevealed` | betting closes for a week with bets                                                              | that everyone's bets are visible; the tap opens the turnover, or the table once that is watched               |
 | `playoffs`     | a week goes final that seeds the bracket or decides a round; the season is won (to every member) | whom I play, or only that the bracket is set; that there is a champion, never who                             |
 
 - **Nothing gives a result away.** A win, a loss, a push and going broke are told with the same bytes in the same minute. A parlay
@@ -210,6 +210,19 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
 Nothing others can read may hint at a stake, a payout or a bankroll. `publicBets` has null for `stake`, `payout`, `isAllIn` (every
 chip left) and `isPractice` (no chips left). In the feed, a big win is a price of +300 or longer, whatever the amount; shared
 bets, big wins and bad beats of practice bets look like anyone's; "went all in" and "is out of chips" are posted when betting closes.
+
+## The turnover
+
+Once betting has closed, `src/model/turnover.ts` works out what the week's public bets and bankrolls have to tell: everyone's
+slips, the pick most people share, the open game with the biggest split, the All Ins, the places. It reads only what the
+phone already holds and is fixed as the show opens. Practice, void and rejected bets are left out. Two members' picks are
+the same by `questionOf` (`src/model/recap.ts`), whatever line each took, and opposite by `areOpposite`. It is offered on
+Home after my own results (`src/app/turnover.svelte.ts`), once, and can be watched again from Standings until the next
+week opens. A `betsRevealed` notification keeps its place, `standings`: the phone opens the show over the table while it is
+unwatched. A beat about a rival belongs in `turnoverOf` before the places, with a picture in
+`src/ui/parts/turnover/pictures.ts`.
+
+Who tailed or faded a settled bet of mine (`followersOf` in `src/model/follows.ts`) comes from this week's public bets alone.
 
 ## The rail
 
