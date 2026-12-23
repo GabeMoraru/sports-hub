@@ -4,12 +4,14 @@
   import {hub} from '../../app/hub.svelte.ts';
   import {
     areBankrollsWaiting,
-    isBettingClosed,
+    areEveryonesProfitsOut,
     markBankrollsWatched,
     profitIn,
     standingsView,
     weekRows,
   } from '../../app/table.svelte.ts';
+  import {navigator} from '../../app/navigation.ts';
+  import {hasTurnoverToWatch, turnoverBets} from '../../app/turnover.svelte.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
@@ -38,7 +40,7 @@
 
   const isRevealing = $derived(areBankrollsWaiting());
   const isRevealOnScreen = $derived(isRevealing && standingsView.tab === 'week');
-  const isClosed = $derived(isBettingClosed() && !isRevealing);
+  const isClosed = $derived(areEveryonesProfitsOut());
   let areTurned = $state(false);
   $effect(() => {
     if (!isRevealOnScreen) return;
@@ -99,6 +101,13 @@
           {#if standingsView.tab === 'week'}
             <WeekPlace {rows} {isClosed} {isRevealing} />
             <StretchLink />
+            {#if isClosed && turnoverBets()?.length}
+              <button class="again" id="openTurnover" onclick={() => navigator.push({screen: 'turnover'})}>
+                <Icon name="replay" />{hasTurnoverToWatch()
+                  ? 'Turn over everyone’s bets'
+                  : 'Watch everyone’s bets turn over again'}
+              </button>
+            {/if}
             {#if hub.week?.stage === 'playoffs' && !isMySeasonHeld()}<BracketLink /><PlateLink />{/if}
             <WeekTable {rows} {profitOf} {isClosed} />
           {:else if isMySeasonHeld()}
@@ -114,3 +123,23 @@
     {/if}
   {/if}
 </TabScreen>
+
+<style>
+  .again {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap-min);
+    margin: calc(var(--space-3) * -1) 0 var(--space-3);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--font-callout);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-align: left;
+  }
+  .again:active {
+    color: var(--color-text);
+  }
+</style>

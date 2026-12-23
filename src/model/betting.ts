@@ -13,8 +13,10 @@ import {
   MAX_LEGS,
   MIN_STAKE,
 } from './limits.ts';
-import {BOOST_PERCENT, isBoostable, isSameOrBetterPrice, isValidPrice, payoutOf} from './odds.ts';
-import type {Bet, BetLeg, Game, Market, Selection, SelectionSide, Week} from './types.ts';
+import {BOOST_PERCENT, isBoostable, isSameOrBetterPrice, isValidPrice, payoutOf, pricesOf} from './odds.ts';
+import type {GroupParlay} from './groupParlay.ts';
+import {priceSameGame} from './sameGame.ts';
+import type {Bet, BetLeg, Game, Market, PickReason, Selection, SelectionSide, Week} from './types.ts';
 import {betVisibility} from './visibility.ts';
 
 export const REFUSAL_CODES = [
@@ -27,12 +29,16 @@ export const REFUSAL_CODES = [
   'liveGameLimit',
   'bothSides',
   'sameGameParlay',
+  'sameGameTied',
+  'sameGameUnpriced',
   'tooManyLegs',
   'noBoostsLeft',
   'allInUsed',
   'bettingClosed',
   'notAMember',
   'noOtherSide',
+  'groupParlayGone',
+  'groupNotOn',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -47,12 +53,17 @@ export interface SlipLeg {
 export interface BetSlip {
   requestId: string;
   legs: SlipLeg[];
+  /** a same game parlay's price on screen: it also moves with the sides not picked */
+  seenSameGamePrice?: number | null;
   stake: number;
   useBoost: boolean;
   isAllIn: boolean;
   isShared: boolean;
+  pickReason?: PickReason | null;
   tailedBetId?: string | null;
   fadedBetId?: string | null;
+  /** the locked group parlay these legs are */
+  groupParlayId?: string | null;
 }
 export interface BettingContext {
   memberId: string;
@@ -67,6 +78,8 @@ export interface BettingContext {
   bankroll: number;
   /** the bet named by `tailedBetId` or `fadedBetId`, and the games it touches. Without it the link is dropped. */
   followed?: {bet: Bet; games: readonly Game[]} | null;
+  /** the one named by `groupParlayId`. Without it the bet is refused: it would be shared for nothing. */
+  groupParlay?: GroupParlay | null;
 }
 /** `marketId` says which leg, when it is one leg's fault */
 export type BetDecision = {ok: true; bet: Bet} | {ok: false; code: RefusalCode; marketId: string | null};
@@ -100,7 +113,7 @@ export function marketRefusal(
   return market.status === 'suspended' ? 'marketSuspended' : null;
 }
 
-function legFrom(slipLeg: SlipLeg, market: Market, game: Game, selection: Selection): BetLeg {
+export function legFrom(slipLeg: SlipLeg, market: Market, game: Game, selection: Selection): BetLeg {
   const isLive = market.phase === 'live';
   // a live leg keeps what the bettor saw until its hold ends (liveHold.ts); a pregame one takes the price just read
   const line = isLive ? slipLeg.seenLine : selection.line;
@@ -131,7 +144,6 @@ function legsOf(slip: BetSlip, {markets, games, week, now}: BettingContext): Bet
     const game = games.find((candidate) => candidate.id === market?.gameId);
     const refusal = marketRefusal(market, game, week, now);
     if (refusal || !market || !game) return refuse(refusal ?? 'marketClosed', slipLeg.marketId);
-    if (legs.some((leg) => leg.gameId === game.id)) return refuse('sameGameParlay', market.id);
     const selection = market.selections.find((candidate) => candidate.side === slipLeg.side);
     // a prop priced one way only has no other side to bet; on any other market a missing side is a locked one
     if (!selection && market.kind === 'playerProp' && market.selections.length === 1)
@@ -145,6 +157,28 @@ function legsOf(slip: BetSlip, {markets, games, week, now}: BettingContext): Bet
     legs.push(legFrom(slipLeg, market, game, selection));
   }
   return legs;
+}
+
+/** the one price of a slip with two picks from one game; undefined for any other */
+function sameGamePriceOf(
+  slip: BetSlip,
+  legs: BetLeg[],
+  {markets, games}: BettingContext,
+): number | undefined | (BetDecision & {ok: false}) {
+  const [{gameId}] = legs;
+  if (new Set(legs.map((leg) => leg.gameId)).size === legs.length) return undefined;
+  const game = games.find(({id}) => id === gameId);
+  // with a pick from another game beside them the ticket would need two kinds of price
+  if (!game || legs.some((leg) => leg.gameId !== gameId)) return refuse('sameGameParlay');
+  const picks = legs.map(({marketId, side, price}) => ({
+    market: markets.find(({id}) => id === marketId)!,
+    side,
+    price,
+  }));
+  const answer = priceSameGame(picks, game);
+  if (!answer.ok) return refuse(answer.code);
+  const seen = slip.seenSameGamePrice;
+  return isValidPrice(seen) && isSameOrBetterPrice(answer.price, seen) ? answer.price : refuse('oddsChanged');
 }
 
 function limitRefusal(slip: BetSlip, legs: BetLeg[], sameKindBets: readonly Bet[]): (BetDecision & {ok: false}) | null {
@@ -180,8 +214,13 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
 
   const legs = legsOf(slip, context);
   if (!Array.isArray(legs)) return legs;
-  const prices = legs.map((leg) => leg.price);
-  const canBoost = isBoostable(prices) && boostsLeftOn(legs[0].gameId, weekBets, week.boostedGameId ?? null) > 0;
+  const sameGamePrice = sameGamePriceOf(slip, legs, context);
+  if (typeof sameGamePrice === 'object') return sameGamePrice;
+  const groupParlay = groupLinkOf(slip, legs, context);
+  if (typeof groupParlay === 'string') return refuse(groupParlay);
+  const priced = {legs, ...(sameGamePrice === undefined ? {} : {sameGamePrice})};
+  const canBoost =
+    isBoostable(legs.map((leg) => leg.price)) && boostsLeftOn(legs[0].gameId, weekBets, week.boostedGameId ?? null) > 0;
   if (slip.useBoost && (isPractice || !canBoost)) return refuse('noBoostsLeft');
   // practice bets and counted ones never share a limit
   const refusal = limitRefusal(
@@ -198,24 +237,43 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
     id,
     memberId,
     weekId: week.id,
-    legs,
+    ...priced,
     stake: slip.stake,
-    payout: payoutOf(slip.stake, prices, boostPercent),
+    payout: payoutOf(slip.stake, pricesOf(priced), boostPercent),
     boostPercent,
     isAllIn: slip.isAllIn,
     isPractice,
     status: isLive ? 'pending' : 'open',
     offeredPrice: null,
     offer: null,
-    isShared: slip.isShared,
+    // a group parlay is everyone's to see
+    isShared: slip.isShared || !!groupParlay,
+    pickReason: slip.isShared ? (slip.pickReason ?? null) : null,
     tailedBetId,
     fadedBetId,
+    ...(groupParlay && {groupParlay}),
     placedAt: now,
     acceptedAt: isLive ? null : now,
     settledAt: null,
   };
   return {ok: true, bet};
 }
+
+export interface FreshNumbers {
+  marketId: string;
+  side: SelectionSide;
+  line: number | null;
+  price: number;
+  /** the other side's price, which a same game parlay's own price rests on too */
+  otherPrice?: number;
+}
+/** what a slip's legs stand at now, for the phone to show and offer again */
+export const freshNumbers = ({legs}: Pick<BetSlip, 'legs'>, markets: readonly Market[]): FreshNumbers[] =>
+  legs.flatMap(({marketId, side}) => {
+    const selections = markets.find(({id}) => id === marketId)?.selections ?? [];
+    const [own, other] = [true, false].map((isOwn) => selections.find((one) => (one.side === side) === isOwn));
+    return own ? [{marketId, side, line: own.line, price: own.price, ...(other && {otherPrice: other.price})}] : [];
+  });
 
 // ---- tails and fades
 
@@ -226,9 +284,6 @@ const OPPOSITE: Record<SelectionSide, SelectionSide | null> = {
   under: 'over',
   yes: null,
 };
-export function oppositeSide(side: SelectionSide): SelectionSide | null {
-  return OPPOSITE[side];
-}
 
 /** what to bet to fade a pick; null when the market is only offered one way */
 export function oppositeSelection(market: Market, side: SelectionSide): Selection | null {
@@ -245,6 +300,25 @@ const isSameQuestion = (a: BetLeg, b: BetLeg) =>
   a.marketKind === b.marketKind &&
   a.prop?.playerId === b.prop?.playerId &&
   a.prop?.stat === b.prop?.stat;
+
+/** The group parlay a slip says it is, with whose pick each leg is: only for someone on it, once it is locked, on the same
+    picks (at today's lines), and before any of its games starts. */
+function groupLinkOf(
+  {groupParlayId}: BetSlip,
+  legs: readonly BetLeg[],
+  {groupParlay, memberId}: BettingContext,
+): Bet['groupParlay'] | 'groupParlayGone' | 'groupNotOn' {
+  if (!groupParlayId) return undefined;
+  if (groupParlay?.id !== groupParlayId || groupParlay.lockedAt === null) return 'groupParlayGone';
+  if (!groupParlay.legs.some((leg) => leg.memberId === memberId)) return 'groupNotOn';
+  const pickedBy = legs.flatMap(
+    (leg) =>
+      groupParlay.legs.find((other) => leg.phase === 'pregame' && isSameQuestion(leg, other) && leg.side === other.side)
+        ?.memberId ?? [],
+  );
+  const isWhole = pickedBy.length === legs.length && legs.length === groupParlay.legs.length;
+  return isWhole ? {id: groupParlayId, pickedBy} : 'groupParlayGone';
+}
 
 /** Keeps a tail or fade link only when it is true and the followed bet was the bettor's to see: a link is a claim. */
 function followedIds(slip: BetSlip, legs: BetLeg[], {followed, week, now, memberId}: BettingContext) {

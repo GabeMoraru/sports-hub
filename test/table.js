@@ -6,6 +6,7 @@ import {buildState} from '../src/app/sample/state.ts';
 import * as bracketModel from '../src/model/bracket.ts';
 import {createBracket, playRound} from '../src/model/season.ts';
 import {profitAsItStands, reachOfOneWeek, seasonTable, weekTable} from '../src/model/table.ts';
+import {clinchMoments, lampsAlong} from '../src/ui/parts/crowning/clinchMoments.ts';
 import {wallLines} from '../src/ui/scenes/nameLines.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
 
@@ -35,7 +36,8 @@ const bet = (memberId, status, stake = 200, more = {}) => ({
 const five = (memberId, status) => Array.from({length: 5}, () => bet(memberId, status));
 const placesOf = (rows) => rows.map((row) => `${row.memberId}${row.isTied ? 'T' : ''}${row.place ?? '-'}`).join(' ');
 const memberIds = ['a', 'b', 'c', 'd'];
-const open = (bets) => weekTable({weekId: 'w', memberIds, bets, bankrolls: {a: 900}, isClosed: false});
+const open = (bets) =>
+  weekTable({weekId: 'w', memberIds, bets, bankrolls: {a: 900}, bettingClosesAt: Infinity, isClosed: false});
 same(placesOf(open([])), 'a- b- c- d-', 'nothing settled: nobody has a place');
 same(placesOf(open([bet('b', 'won', null), bet('c', 'lost', null), bet('d', 'open', null)])), 'b1 aT2 dT2 c4');
 same(placesOf(open([bet('b', 'won', null, {isPractice: true}), bet('b', 'won', null, {weekId: 'v'})])), 'a- b- c- d-');
@@ -50,6 +52,7 @@ const closed = weekTable({
   memberIds,
   bets: [...five('a', 'won'), ...five('b', 'lost'), ...five('c', 'open'), bet('d', 'won')],
   bankrolls: {a: 1200, b: 300, c: 200, d: 5000},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(placesOf(closed), 'aT1 cT1 b3 d-', 'a week that cannot count takes no place, whatever its chips');
@@ -64,6 +67,7 @@ const riding = weekTable({
   memberIds: ['a', 'b'],
   bets: [...five('a', 'lost'), ...five('b', 'lost'), bet('b', 'open', 250)],
   bankrolls: {a: 500, b: 420},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(placesOf(riding), 'b1 a2', 'the bigger profit leads, whoever holds more chips');
@@ -76,6 +80,7 @@ const secretStake = weekTable({
   memberIds: ['a'],
   bets: [bet('a', 'open', null)],
   bankrolls: {a: 500},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(secretStake[0].profit, null, 'a stake still hidden: no profit is made up');
@@ -180,6 +185,27 @@ for (const scenario of ['midSeason', 'fourMembers', 'fiftyMembers']) {
   assert.ok(Math.abs(sum('wins') - sum('losses')) <= standings.length, scenario);
 }
 
+// ---- the clinch: getting into the playoffs takes about four seconds, a round won about half of that
+const [gotIn, wentOn] = [clinchMoments(true, 6, 18), clinchMoments(false, 6, 2)];
+assert.ok(gotIn.locks < 4500 && wentOn.locks < gotIn.locks * 0.6, `${gotIn.locks} and ${wentOn.locks} ms`);
+same(
+  lampsAlong(
+    [
+      [0, 0],
+      [0, 20],
+      [20, 20],
+    ],
+    10,
+  ),
+  [
+    [0, 5],
+    [0, 15],
+    [5, 20],
+    [15, 20],
+  ],
+  'round a corner, as far apart',
+);
+
 // ---- the reveals, in the page
 const browser = await launch({webgl: false});
 try {
@@ -189,7 +215,7 @@ try {
     await page.waitForFunction(() => window.T?.hub?.standings && T.hub.week && T.hub.otherBets);
     // every screen but Home comes a moment after it, and a reveal starts as its screen shows
     await page.evaluate(
-      (routes) => T.loadLaterScreens().then(() => T.navigator.resetTo({screen: 'home'}, ...routes)),
+      (routes) => T.loadEverythingLater().then(() => T.navigator.resetTo({screen: 'home'}, ...routes)),
       stack,
     );
   };
@@ -213,24 +239,47 @@ try {
   // one number and one order on every tab, with chips still riding
   const numbers = await page.evaluate(() => {
     const table = T.weekRows();
-    const home = T.standingRows();
+    const home = T.myPlace();
     return {
       isRiding: table.some((row) => row.riding > 0 && row.place),
       table: Object.fromEntries(table.map((row) => [row.memberId, [row.place, row.profit]])),
-      home: home.map((row) => [row.memberId, row.place, row.profit]),
+      home: [home.place, home.profit],
+      inTable: table.find((row) => row.memberId === T.hub.memberId),
       mine: [T.myWeek().profit, table.find((row) => row.memberId === T.hub.memberId).profit],
     };
   });
   assert.ok(numbers.isRiding, 'the sample has chips riding');
-  for (const [memberId, place, profit] of numbers.home) same([place, profit], numbers.table[memberId]);
+  same(numbers.home, [numbers.inTable.place, numbers.inTable.profit]);
   same(numbers.mine[0], numbers.mine[1], 'My bets says the same');
   const placedProfits = Object.values(numbers.table).flatMap(([place, profit]) => (place ? [[place, profit]] : []));
   same(
     placedProfits.toSorted((a, b) => a[0] - b[0]),
     placedProfits.toSorted((a, b) => b[1] - a[1]),
   );
+  // a round won goes up on the bracket before the bracket itself is shown; once, and again when asked
   await show('playoffsClosed', {screen: 'standings'}, {screen: 'bracket'});
-  await page.evaluate(() => T.markBankrollsWatched());
+  await page.locator('#skipClinch').click();
+  await page.locator('#screen-clinch h2', {hasText: 'You’re through to the semifinals'}).waitFor();
+  same(await page.locator('#screen-clinch .unposted').count(), 0, 'skipped: every seed is up');
+  await page.locator('#leaveClinch').click();
+  await page.locator('#clinchAgain').click();
+  await page.locator('#leaveClinch').click();
+  await page.locator('#screen-clinch').waitFor({state: 'detached'});
+  same(await page.evaluate(() => [T.isClinchWaiting(), !!T.beatWaiting()]), [false, true], 'Home still says it');
+  // before everyone's profits have turned over, the bracket says nothing of theirs and names no leader
+  await page.evaluate(() => {
+    T.watchedReveals.value.ids = T.watchedReveals.value.ids.filter((id) => !id.includes('|week '));
+  });
+  await page.waitForFunction(() => !document.querySelector('.plate.live .leads'));
+  const live = await page.locator('.plate.live .side').evaluateAll((all) => all.map((one) => one.ariaLabel));
+  same(live.filter((label) => label.includes('profit hidden')).length, live.length - 1, 'only my own shows');
+  const [held, turned] = await page.evaluate(() => {
+    const theirs = () => T.myPlayoffs().match.players.find((one) => !one.isMe).profit;
+    const before = theirs();
+    T.markBankrollsWatched();
+    return [before, theirs()];
+  });
+  same([held, turned === null], [null, false], 'my match waits for everyone’s profits to turn over');
   await page.locator('.plate.withMe.live').waitFor();
   const match = await page.evaluate(() => {
     const table = Object.fromEntries(T.weekRows().map((row) => [row.memberId, row.profit]));
@@ -276,6 +325,12 @@ try {
   await page.locator('#leaveCrowning').click();
   await page.locator('[data-screen=home]').waitFor();
   same(await page.locator('#seeCrown').count(), 0, 'once');
+  // and not again in a season's ten weeks, for two who share a phone
+  const isStillWatched = await page.evaluate(() => {
+    for (let mark = 0; mark < 160; mark++) T.markWatched('mark ' + mark);
+    return T.crownWaiting() === null;
+  });
+  assert.ok(isStillWatched, 'the crowning would play again');
   same(page.errors, []);
 } finally {
   await browser.close();

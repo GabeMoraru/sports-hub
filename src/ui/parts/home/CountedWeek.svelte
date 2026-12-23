@@ -1,15 +1,16 @@
-<!-- What the week still needs to count, and what it is worth if it doesn't: settled bets and the chips that count, both full
-     or neither helps. One line once it counts, or once it no longer can. Only Home says it. -->
+<!-- What is missing for the week to count, in one sentence, over how much of both there is: settled bets, and the chips that
+     count. One line once it counts, or once it no longer can. A tap opens the rule (ScoringSheet.svelte). -->
 <script lang="ts">
   import type {MyWeek} from '../../../app/mySeason.ts';
   import {fold} from '../../../kit/transitions.ts';
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../../model/limits.ts';
-  import {COUNTING_WORDS, FORFEIT_WORDS} from '../figures.ts';
+  import {openScoring} from '../../sheets/index.ts';
+  import {count} from '../figures.ts';
   import Icon from '../Icon.svelte';
   import LampCounts from '../LampCounts.svelte';
 
-  /** `isForPlate`: out of the bracket, where a week is scored as in the season */
-  let {week, isPlayoffs, isForPlate = false}: {week: MyWeek; isPlayoffs: boolean; isForPlate?: boolean} = $props();
+  /** `isForPlate`: out of the bracket, where a week counts for the Plate */
+  let {week, isForPlate = false}: {week: MyWeek; isForPlate?: boolean} = $props();
 
   const CHIPS_PER_LAMP = 100;
   const number = (value: number) => value.toLocaleString('en-US');
@@ -29,52 +30,65 @@
       rest: `of ${CHIPS_FOR_A_COUNTED_WEEK}`,
     },
   ]);
-  const worth = $derived.by(() => {
-    if (isPlayoffs && !isForPlate) return 'loses to one that counts, whatever the profit';
-    const forfeit = `is scored as ${FORFEIT_WORDS}`;
-    return week.settledBets ? forfeit + ', or worse if your profit earned less' : forfeit;
+  const forPlate = $derived(isForPlate ? ' for the Plate' : '');
+  const sentence = $derived.by(() => {
+    if (week.isCounted)
+      return `This week counts${forPlate}: ${week.settledBets} settled bets, ${number(week.countingChips)} chips.`;
+    if (!week.canCount) return 'This week won’t count.';
+    if (week.willCount) return `Once your open bets are settled, this week counts${forPlate}.`;
+    const bets = BETS_FOR_A_COUNTED_WEEK - week.settledBets;
+    const chips = CHIPS_FOR_A_COUNTED_WEEK - week.countingChips;
+    const missing = [bets > 0 && count(bets, 'more settled bet'), chips > 0 && count(chips, 'more chip')];
+    return `${missing.filter(Boolean).join(' and ')}, and this week counts${forPlate}.`;
   });
 </script>
 
 <div class="countedWeek">
-  {#if week.isCounted}
-    <p class="counted">
-      <Icon name="check" />Your week counts: {week.settledBets} settled bets and {number(week.countingChips)} chips that count.
-    </p>
-  {:else if !week.canCount}
-    <p><strong>This week won’t count.</strong> It {worth}.</p>
-  {:else}
-    <div out:fold>
-      <p>To count {isForPlate ? 'for the Plate' : 'in the season'}, this week needs both:</p>
-      <LampCounts rows={conditions} />
-      <p class="otherwise">{COUNTING_WORDS} A week that doesn’t count {worth}.</p>
-    </div>
+  <button onclick={openScoring}>
+    {#if week.isCounted}<Icon name="check" />{/if}<span>{sentence}</span>
+    <span class="why"><Icon name="help" /><span class="srOnly">How a week counts</span></span>
+  </button>
+  {#if !week.isCounted && week.canCount}
+    <div out:fold><LampCounts rows={conditions} /></div>
   {/if}
 </div>
 
 <style>
   .countedWeek {
     margin-top: var(--space-4);
-    font: var(--font-callout);
-    color: var(--color-text-muted);
-    text-wrap: pretty;
   }
-  .counted {
+  button {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-2);
+    width: 100%;
+    min-height: var(--tap-min);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--font-callout);
+    color: var(--color-text);
+    text-align: left;
+    text-wrap: pretty;
+    transition: color var(--duration-fast) var(--ease-out);
   }
-  .counted :global(svg) {
+  button:active {
+    color: var(--color-text-muted);
+  }
+  button > :global(svg) {
+    flex: none;
     width: 18px;
     height: 18px;
     color: var(--color-success);
   }
-  .otherwise {
-    margin-top: var(--space-2);
-    font: var(--font-caption);
+  .why {
+    display: grid;
+    flex: none;
+    margin-left: auto;
+    color: var(--color-text-muted);
   }
-  strong {
-    font-weight: 650;
-    color: var(--color-text);
+  .why :global(svg) {
+    width: 20px;
+    height: 20px;
   }
 </style>

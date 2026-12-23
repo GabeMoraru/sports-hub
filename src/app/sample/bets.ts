@@ -3,7 +3,7 @@ import {gameLabel, selectionLabel} from '../../model/labels.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {BOOST_PERCENT, payoutOf} from '../../model/odds.ts';
 import {ledgerFor} from '../../model/settlement.ts';
-import type {Bet, BetLeg, BetStatus, LegResult, SelectionSide} from '../../model/types.ts';
+import type {Bet, BetLeg, BetStatus, LegResult, PickReason, SelectionSide} from '../../model/types.ts';
 import {betIdOf, idOf, ME} from './people.ts';
 import {MINUTE} from './world.ts';
 import type {SampleWorld} from './world.ts';
@@ -41,6 +41,10 @@ export interface BetOptions {
   boost?: boolean;
   allIn?: boolean;
   shared?: boolean;
+  reason?: PickReason;
+  /** the id of the bet it follows */
+  tailed?: string;
+  faded?: string;
   /** how long ago it was placed and, for a settled one, settled */
   placedAgo?: number;
   settledAgo?: number;
@@ -56,7 +60,7 @@ export function sampleBet(
   picks: Picks,
   stake: number,
   status: BetStatus,
-  {boost, allIn, shared, placedAgo = 5 * HOUR, settledAgo = 30 * HOUR}: BetOptions = {},
+  {boost, allIn, shared, reason, tailed, faded, placedAgo = 5 * HOUR, settledAgo = 30 * HOUR}: BetOptions = {},
 ): Bet {
   const legs = picks.map(([marketId, side]) => legFor(world, marketId, side, LEG_RESULT[status] ?? 'open'));
   const boostPercent = boost ? BOOST_PERCENT : 0;
@@ -79,8 +83,9 @@ export function sampleBet(
     offeredPrice: null,
     offer: null,
     isShared: !!shared,
-    tailedBetId: null,
-    fadedBetId: null,
+    pickReason: reason ?? null,
+    tailedBetId: tailed ?? null,
+    fadedBetId: faded ?? null,
     placedAt: now - placedAgo,
     acceptedAt: status === 'pending' || status === 'rejected' ? null : now - placedAgo,
     settledAt: isSettled ? now - settledAgo : null,
@@ -108,14 +113,24 @@ export function myBets(world: SampleWorld, now: number): Bet[] {
       ],
       50,
       'open',
-      {shared: true, placedAgo: 3 * HOUR},
+      {shared: true, reason: 'myTeam', placedAgo: 3 * HOUR},
     ),
     bet('live-marlow', [['nfl-buf-kc:playerProp:dante-marlow:passingYards:274.5', 'over']], 40, 'open', {
       placedAgo: 4 * HOUR,
     }),
-    bet('boosted-knicks', [['nba-bos-ny:moneyline', 'home']], 100, 'open', {boost: true}),
-    bet('lions', [['nfl-gb-det:spread', 'home']], 100, 'won', {boost: true, placedAgo: 40 * HOUR}),
-    bet('under-cubs', [['mlb-atl-chc:total', 'under']], 60, 'lost', {placedAgo: 42 * HOUR}),
+    bet('boosted-knicks', [['nba-bos-ny:moneyline', 'home']], 100, 'open', {
+      boost: true,
+      tailed: betIdOf(idOf('ParlayPenguin'), 'nba-bos-ny:moneyline'),
+    }),
+    bet('lions', [['nfl-gb-det:spread', 'home']], 100, 'won', {
+      boost: true,
+      placedAgo: 40 * HOUR,
+      tailed: betIdOf(idOf('ParlayPenguin'), 'nfl-gb-det:spread'),
+    }),
+    bet('under-cubs', [['mlb-atl-chc:total', 'under']], 60, 'lost', {
+      placedAgo: 42 * HOUR,
+      faded: betIdOf(idOf('moose'), 'mlb-atl-chc:total'),
+    }),
     bet('pushed', [['nfl-gb-det:total', 'over']], 50, 'push', {placedAgo: 44 * HOUR}),
     bet('scratched', [['mlb-atl-chc:moneyline', 'away']], 30, 'void', {placedAgo: 46 * HOUR}),
     bet('locked', [['nba-bos-ny:total:live', 'under']], 25, 'rejected', {placedAgo: 48 * HOUR}),
@@ -126,11 +141,25 @@ export function otherBets(world: SampleWorld, now: number): Bet[] {
   const bet = (username: string, picks: Picks, stake: number, status: BetStatus, options?: BetOptions) =>
     sampleBet(world, now, idOf(username), picks[0][0], picks, stake, status, options);
   return [
-    bet('ParlayPenguin', [['nba-mia-mil:spread', 'home']], 150, 'open', {shared: true}),
+    bet('ParlayPenguin', [['nba-mia-mil:spread', 'home']], 150, 'open', {shared: true, reason: 'didTheMath'}),
+    bet('moose', [['nba-mia-mil:spread', 'home']], 60, 'open', {
+      shared: true,
+      placedAgo: 2 * HOUR,
+      tailed: betIdOf(idOf('ParlayPenguin'), 'nba-mia-mil:spread'),
+    }),
+    bet('SnackSpread', [['nba-mia-mil:spread', 'home']], 40, 'open', {
+      shared: true,
+      reason: 'gutFeel',
+      placedAgo: HOUR,
+    }),
     bet('ChalkWitch', [['nfl-buf-kc:moneyline', 'away']], 100, 'open', {placedAgo: 4 * HOUR}),
     bet('Underdog_Deluxe1', [['nfl-buf-kc:playerProp:micah-stroud:rushingYards:68.5', 'under']], 60, 'open'),
     bet('Underdog_Deluxe1', [['ncaaf-ore-osu:spread', 'home']], 200, 'open'),
-    bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 1000, 'open', {allIn: true, shared: true}),
+    bet('BadBeatBarry', [['nfl-dal-phi:total', 'under']], 1000, 'open', {
+      allIn: true,
+      shared: true,
+      reason: 'fadingThePublic',
+    }),
     bet(
       'moose',
       [

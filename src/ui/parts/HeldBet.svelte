@@ -42,6 +42,12 @@
     accepted: 'Bet accepted',
     refused: 'Not placed',
   };
+  const spoken = $derived(
+    [
+      TITLES[held],
+      held === 'offered' ? terms?.changes.map((change) => `${change.was}, now ${change.now}`).join('. ') : print.pick,
+    ].join('. '),
+  );
   const land = (element: HTMLElement) =>
     void arrive(element, [
       {opacity: 0, transform: 'translateY(8px)'},
@@ -50,10 +56,12 @@
 </script>
 
 <article class={['held', held]}>
+  <!-- outside the block below, which is built anew with every state: a region that comes with its words is not read out -->
+  <p class="srOnly" role="status">{spoken}</p>
   {#key held === 'checking' ? 'held' : held}
     <div class="body" {@attach land}>
       <div class="top">
-        <div class="words" role="status">
+        <div class="words">
           <h3>{TITLES[held]}</h3>
           {#if held === 'offered' && terms}
             {#each terms.changes as change (change.was)}

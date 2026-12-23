@@ -1,15 +1,26 @@
 <!-- One match: two members on one hinged plate, the higher seed on top. A finished week's profit is posted on a flap, a
      running one counts in lamps, a hidden one is a blank flap. `size`: 'half' (two abreast: the figure sits under the
-     name), 'wide' or 'final' (beside it). -->
+     name), 'wide' or 'final' (beside it). `posting`: a seed still to go up is a blank flap without its name. -->
+<script lang="ts" module>
+  import type {FlapFace} from '../flapFaces.ts';
+
+  export interface Posting {
+    isPosted: (memberId: string, round: number) => boolean;
+    /** what a seed's flap turns through on its way */
+    riffleOf: (memberId: string) => FlapFace[];
+  }
+</script>
+
 <script lang="ts">
   import {hub, memberById} from '../../../app/hub.svelte.ts';
   import {navigator, openTab} from '../../../app/navigation.ts';
   import type {PlayoffMatch} from '../../../model/types.ts';
+  import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
   import Icon from '../Icon.svelte';
   import LampDigits from '../LampDigits.svelte';
-  import {placeFace} from './tableFaces.ts';
+  import {placeFace, profitFace} from './tableFaces.ts';
   import {signed} from '../figures.ts';
 
   let {
@@ -22,6 +33,7 @@
     leaderId,
     liveProfitOf,
     waitingFor,
+    posting,
   }: {
     match: PlayoffMatch;
     size: 'half' | 'wide' | 'final';
@@ -33,8 +45,11 @@
     leaderId: string | null;
     liveProfitOf: (memberId: string) => number | null;
     waitingFor: (match: PlayoffMatch, side: 0 | 1) => string;
+    posting?: Posting;
   } = $props();
 
+  /** a name never says it before its flap has stopped (FlapCard.svelte `--turn`) */
+  const STEP_OF_RIFFLE_MS = 104;
   const sides = $derived([
     {memberId: match.higherSeedId, profit: match.higherSeedProfit},
     {memberId: match.lowerSeedId, profit: match.lowerSeedProfit},
@@ -65,7 +80,7 @@
     </span>
   {:else if isLive || profit !== null}
     <span class="figure">
-      <FlapCard face={profit === null ? BLANK_FACE : {upper: null, lower: signed(profit)}} size="row" />
+      <FlapCard face={profitFace(profit)} size="row" />
     </span>
   {/if}
 {/snippet}
@@ -73,26 +88,33 @@
 <div class={['plate', size, isLive && 'live', isWaiting && 'waiting', isMine && 'withMe']}>
   {#each sides as { memberId, profit }, index (index)}
     {#if memberId}
+      {const isPosted = $derived(posting?.isPosted(memberId, match.round) ?? true)}
       <button
         class={[
           'side',
+          !isPosted && 'unposted',
           match.winnerId === memberId && 'won',
           match.winnerId && match.winnerId !== memberId && 'lost',
           leaderId === memberId && 'leads',
         ]}
+        style:--name-delay={posting && `${posting.riffleOf(memberId).length * STEP_OF_RIFFLE_MS}ms`}
         aria-label={labelOf(memberId, profit)}
         onclick={() => open(memberId)}
       >
         <span class="seed">
           <FlapCard
-            face={placeFace(
-              seeds.indexOf(memberId) + 1,
-              false,
-              memberId === hub.memberId && !(match.winnerId && match.winnerId !== memberId),
-            )}
+            face={isPosted
+              ? placeFace(
+                  seeds.indexOf(memberId) + 1,
+                  false,
+                  memberId === hub.memberId && !(match.winnerId && match.winnerId !== memberId),
+                )
+              : BLANK_FACE}
+            riffle={posting && (() => posting.riffleOf(memberId))}
             size="row"
           />
         </span>
+        {#if size !== 'half'}<Face {memberId} size="small" />{/if}
         {const username = $derived(memberById(memberId)?.username ?? 'Member')}
         {const marks = $derived(match.winnerId === memberId ? 3 : leaderId === memberId ? 6 : 0)}
         <span class="words" style:--letters={username.length + marks}>
@@ -140,6 +162,12 @@
     background: none;
     text-align: left;
     transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .seed ~ :global(*) {
+    transition: opacity var(--duration-base) var(--ease-out) var(--name-delay, 0ms);
+  }
+  .unposted .seed ~ :global(*) {
+    opacity: 0;
   }
   .side + .side {
     box-shadow: var(--shadow-groove);

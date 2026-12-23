@@ -90,6 +90,8 @@ async function openNight(scenario, pace, options) {
   await page.addInitScript((scale) => (globalThis.paceScaleAtLoad = scale), pace);
   await page.goto(`${url}?scenario=${scenario}`);
   await page.waitForFunction(() => window.T?.hub.status === 'ready');
+  // by way of the table: Home leads to everyone's bets first
+  await page.evaluate(() => T.openTab('standings'));
   return page;
 }
 const headline = (page, words) =>

@@ -1,5 +1,5 @@
 /* The house limits (docs/architecture.md), and how much of each a member has used this week. */
-import {BOOST_PERCENT, profitOf} from './odds.ts';
+import {BOOST_PERCENT, pricesOf, profitOf, type PricedBet} from './odds.ts';
 import type {Bet, BetLeg, BetStatus, PropStat} from './types.ts';
 
 export const WEEKLY_BANKROLL = 1000;
@@ -17,6 +17,8 @@ export const BETS_FOR_A_COUNTED_WEEK = 5;
  * whole stakes, five bets on huge favorites risk next to nothing and win too often (scripts/simulate-season.js).
  */
 export const CHIPS_FOR_A_COUNTED_WEEK = 600;
+/** how many bets voided after betting closed may stand in for settled ones, a week */
+export const LATE_VOIDS_THAT_COUNT = 2;
 export {BOOST_PERCENT};
 
 /**
@@ -25,17 +27,48 @@ export {BOOST_PERCENT};
  * taken at, and a boost adds nothing. Each bet rounds down to a whole chip, as payouts do, so a week's sum is whole and
  * a counter shows exactly what the rule compares.
  */
-export function countingChips({stake, legs}: {stake: number; legs: readonly Pick<BetLeg, 'price'>[]}): number {
-  return Math.min(
-    stake,
-    profitOf(
-      stake,
-      legs.map((leg) => leg.price),
-    ),
-  );
+export function countingChips({stake, ...bet}: PricedBet & {stake: number}): number {
+  return Math.min(stake, profitOf(stake, pricesOf(bet)));
 }
 export const countingChipsOf = (bets: readonly Parameters<typeof countingChips>[0][]): number =>
   bets.reduce((sum, bet) => sum + countingChips(bet), 0);
+
+const DECIDED: readonly BetStatus[] = ['won', 'lost', 'push'];
+type CountableBet = Pick<Bet, 'status' | 'settledAt' | 'legs' | 'sameGamePrice'> & {
+  stake: number | null;
+  isPractice: boolean | null;
+};
+
+/**
+ * What a week has towards its five bets and 600 chips: every bet won, lost or pushed, and up to two voided once betting
+ * had closed, which nobody could replace. Two, the biggest, because a void risks nothing: a week needs three bets that did.
+ * A bet placed after the score is never one of them, nor a rejected or practice one. `isLookingAhead`: also what is still
+ * running, as if it had settled. The server, the week's table and the counter on Home all ask here.
+ */
+export function countedOn(
+  weekBets: readonly CountableBet[],
+  bettingClosesAt: number,
+  {isLookingAhead = false} = {},
+): {settledBets: number; countingChips: number} {
+  const chipsOf = (bet: CountableBet) => countingChips({...bet, stake: bet.stake ?? 0});
+  const counted = weekBets.filter((bet) => !bet.isPractice);
+  const settled = counted.filter((bet) => DECIDED.includes(bet.status) || (isLookingAhead && isUnsettled(bet)));
+  // with nothing else settled the week is a missed one, as it was before the void
+  const lateVoids = settled.length
+    ? counted
+        .filter(
+          ({status, settledAt, legs}) =>
+            status === 'void' &&
+            settledAt !== null &&
+            settledAt >= bettingClosesAt &&
+            !legs.some((leg) => leg.isPastPosted),
+        )
+        .sort((a, b) => chipsOf(b) - chipsOf(a))
+        .slice(0, LATE_VOIDS_THAT_COUNT)
+    : [];
+  const all = [...settled, ...lateVoids];
+  return {settledBets: all.length, countingChips: all.reduce((sum, bet) => sum + chipsOf(bet), 0)};
+}
 
 /** a bet that never stood (or was called off) uses up nothing: not a limit, a boost, or the All In */
 export function isStanding(bet: Pick<Bet, 'status'>): boolean {

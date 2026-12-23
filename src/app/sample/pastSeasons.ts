@@ -1,5 +1,6 @@
 /* The sample's history/{memberId} documents: this season's final weeks and the two seasons before it. Mine come from my
    earlier bets (history.ts); the others' are made up from the same bets, shifted so that no two look alike. */
+import {followRecords} from '../../model/follows.ts';
 import {settledWeek, weekRecord} from '../../model/honours.ts';
 import type {KeptBet, MemberHistory, SeasonEnd, WeekRecord} from '../../model/honours.ts';
 import {isCountedWeek} from '../../model/season.ts';
@@ -19,7 +20,14 @@ function recordsOf(earlier: readonly Bet[]): Record<string, WeekRecord> {
       const weekId = 'sample-w' + number;
       const bets = earlier.filter((bet) => bet.weekId === weekId);
       const summary = settledWeek(ME, weekId, bets);
-      return [number, weekRecord(number, {...summary, isCounted: isCountedWeek(summary)}, bets)];
+      return [
+        number,
+        {
+          ...weekRecord(number, {...summary, isCounted: isCountedWeek(summary)}, bets),
+          follows: followRecords(bets),
+          timesTailed: number % 3,
+        },
+      ];
     }),
   );
 }

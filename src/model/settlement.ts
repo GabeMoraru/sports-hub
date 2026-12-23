@@ -1,7 +1,7 @@
 /* Settling: grading legs from final scores and box scores, and the ledger that turns results into chips. Everything
    here is safe to run again: the same facts give the same bet and no new ledger entries. */
-import {countingChipsOf, WEEKLY_BANKROLL} from './limits.ts';
-import {payoutOf} from './odds.ts';
+import {countedOn, WEEKLY_BANKROLL} from './limits.ts';
+import {payoutOf, pricesOf} from './odds.ts';
 import type {Bet, BetLeg, BetStatus, Game, LedgerEntry, LegResult, PlayerStats, PropSubject} from './types.ts';
 
 export interface PlayerLine {
@@ -108,19 +108,19 @@ function withOutcome({statValue: _old, ...leg}: BetLeg, {result, statValue}: Leg
   return {...leg, result, ...(statValue === undefined ? {} : {statValue})};
 }
 
-/** the bet with these outcomes: a pushed or voided leg drops out of a parlay's price */
+/** the bet with these outcomes: a pushed or voided leg drops out of a parlay's price (`pricesOf`) */
 function withOutcomes(bet: Bet, outcomes: readonly LegOutcome[], at: number): Bet {
   const isSame = ({result, statValue}: LegOutcome, index: number) =>
     result === bet.legs[index].result && statValue === bet.legs[index].statValue;
   if (outcomes.every(isSame)) return bet;
   const legs = bet.legs.map((leg, index) => withOutcome(leg, outcomes[index]));
   const status = statusFrom(legs);
-  const prices = legs.filter((leg) => leg.result !== 'push' && leg.result !== 'void').map((leg) => leg.price);
+  const counted = legs.filter((leg) => leg.result !== 'push' && leg.result !== 'void');
   return {
     ...bet,
     legs,
     status,
-    payout: payoutOf(bet.stake, prices, bet.boostPercent),
+    payout: payoutOf(bet.stake, pricesOf(bet, counted), bet.boostPercent),
     settledAt: status === 'open' ? null : status === bet.status ? bet.settledAt : at,
   };
 }
@@ -143,19 +143,29 @@ export function settleBet(bet: Bet, facts: readonly GameFacts[], at: number): Be
   return withOutcomes(bet, outcomes, at);
 }
 
-/** takes legs out of a bet, by game: a past-posted live leg, mostly. The rest of a parlay stands. */
-export function voidLegs(bet: Bet, gameIds: readonly string[], at: number): Bet {
+function voidWhere(bet: Bet, isOut: (leg: BetLeg) => boolean, at: number): Bet {
   if (!canSettle(bet)) return bet;
-  const outcomes = bet.legs.map((leg): LegOutcome => (gameIds.includes(leg.gameId) ? {result: 'void'} : leg));
+  const outcomes = bet.legs.map((leg): LegOutcome => (isOut(leg) ? {result: 'void'} : leg));
   return withOutcomes(bet, outcomes, at);
+}
+/** takes legs out of a bet, by game. The rest of a parlay stands. */
+export const voidLegs = (bet: Bet, gameIds: readonly string[], at: number): Bet =>
+  voidWhere(bet, (leg) => gameIds.includes(leg.gameId), at);
+
+/** Takes out live legs placed after a score, and says so on them: such a void never helps a week count. */
+export function voidPastPostedLegs(bet: Bet, gameIds: readonly string[], at: number): Bet {
+  const isLate = (leg: BetLeg) => gameIds.includes(leg.gameId) && !leg.isPastPosted;
+  if (!canSettle(bet) || !bet.legs.some(isLate)) return bet;
+  const legs = bet.legs.map((leg): BetLeg => (isLate(leg) ? {...leg, isPastPosted: true} : leg));
+  return voidLegs({...bet, legs}, gameIds, at);
 }
 
 /** at Tuesday 6:00: a game that never finished gives its stake back, and a bet still in its hold was never made */
 export function closeOutBet(bet: Bet, at: number): Bet {
   if (bet.status === 'pending' || bet.status === 'oddsChanged')
     return {...bet, status: 'rejected', offer: null, settledAt: at};
-  const unfinished = bet.legs.filter((leg) => leg.result === 'open').map((leg) => leg.gameId);
-  return voidLegs(bet, unfinished, at);
+  // by leg, not by game: the other pick of a same game parlay may be graded already
+  return voidWhere(bet, (leg) => leg.result === 'open', at);
 }
 
 // ---- the ledger
@@ -211,30 +221,24 @@ export function bankrollOf(ledger: readonly LedgerEntry[], memberId: string, wee
 export interface WeekSummary {
   memberId: string;
   profit: number;
-  /** won, lost or pushed; voids and practice bets aside */
+  /** the bets that count towards the five (`countedOn` in limits.ts) */
   settledBets: number;
-  /** what those bets add to the chips a week needs (`countingChips` in limits.ts), never what was staked */
+  /** what those bets add to the chips a week needs, never what was staked */
   countingChips: number;
 }
 /** a member's week in numbers. Chips on unsettled bets count as gone, so close the bets out before the final one. */
 export function summarizeWeek(
   memberId: string,
   weekId: string,
+  bettingClosesAt: number,
   bets: readonly Bet[],
   ledger: readonly LedgerEntry[],
 ): WeekSummary {
-  const counted = bets.filter(
-    (bet) =>
-      bet.memberId === memberId &&
-      bet.weekId === weekId &&
-      !bet.isPractice &&
-      ['won', 'lost', 'push'].includes(bet.status),
-  );
+  const own = bets.filter((bet) => bet.memberId === memberId && bet.weekId === weekId);
   const betEntries = ledger.filter((entry) => entry.kind !== 'weeklyBankroll');
   return {
     memberId,
     profit: bankrollOf(betEntries, memberId, weekId),
-    settledBets: counted.length,
-    countingChips: countingChipsOf(counted),
+    ...countedOn(own, bettingClosesAt),
   };
 }

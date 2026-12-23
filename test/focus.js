@@ -62,7 +62,7 @@ try {
     await page.evaluate(() => T.openTab('odds'));
     await page.locator('[data-screen="odds"]').waitFor();
     await settle(page);
-    const opener = page.locator('[data-screen="odds"] .board button:not([disabled])', {hasText: /[A-Z]{2,}/}).first();
+    const opener = page.locator('[data-screen="odds"] .board .opener').first();
     const words = await opener.evaluate((button) => button.getAttribute('aria-label') ?? button.textContent.trim());
     await opener.focus();
     await page.keyboard.press('Enter');
@@ -77,6 +77,40 @@ try {
       () => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim(),
     );
     assert.equal(back, words);
+  });
+  await check('two quick backs never leave the first screen', async (page) => {
+    await page.evaluate(() => void T.navigator.push({screen: 'slip'}));
+    await page.locator('[data-screen="slip"]').waitFor();
+    await settle(page);
+    await page.evaluate(() => (T.navigator.pop(), T.navigator.pop()));
+    await page.locator('[data-screen="home"]').waitFor();
+    assert.equal(await page.evaluate(() => T.navigator.depth), 1);
+  });
+  await check('a sheet gives the focus back to a button that never had it', async (page) => {
+    await page.evaluate(() => T.openTab('profile'));
+    await page.locator('#openSettings').waitFor();
+    await settle(page);
+    await page.evaluate(() => {
+      // as on an iPhone: a tap focuses no button, and the haptic is a click on a hidden switch
+      Object.defineProperty(navigator, 'vibrate', {value: undefined});
+      document.querySelector('#openSettings').click();
+      T.haptic();
+    });
+    await page.locator('#closeSheet').waitFor();
+    await page.evaluate(() => T.sheets.open.at(-1).close());
+    await focusOn(page, '#openSettings');
+  });
+  await check('a typed stake outlives a sheet that is flicked away', async (page) => {
+    await page.evaluate(() => {
+      const market = T.hub.boards.nfl.markets.find(
+        (one) => one.status === 'open' && T.gameById(one.gameId).state === 'scheduled',
+      );
+      T.toggleSelection(market.id, market.selections[0].side);
+      void T.openExactStake();
+    });
+    await page.locator('#exactStake').pressSequentially('75');
+    await page.evaluate(() => T.sheets.open.at(-1).close());
+    assert.equal(await page.evaluate(() => T.slip.stake), 75);
   });
   await check('the Place button keeps the focus while the bet is sent', async (page) => {
     await page.evaluate(() => {

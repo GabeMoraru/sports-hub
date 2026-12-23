@@ -4,7 +4,7 @@
   import {BETS_FOR_A_COUNTED_WEEK, CHIPS_FOR_A_COUNTED_WEEK} from '../../model/limits.ts';
   import {COUNTED_WEEKS_FOR_PLAYOFFS, REGULAR_WEEKS} from '../../model/season.ts';
   import {seasonTable} from '../../model/table.ts';
-  import {COUNTING_WORDS, FORFEIT_WORDS} from '../parts/figures.ts';
+  import {COUNTING_WORDS, FORFEIT_WORDS, LATE_VOID_WORDS} from '../parts/figures.ts';
   import {PLATE_RULE} from '../parts/plate/plateWords.ts';
 
   const others = $derived(Math.max(1, (hub.members?.length ?? 12) - 1));
@@ -24,7 +24,8 @@
     <dt>Make the week count</dt>
     <dd>
       It takes {BETS_FOR_A_COUNTED_WEEK} settled bets and {CHIPS_FOR_A_COUNTED_WEEK} chips that count. {COUNTING_WORDS} Betting
-      100 to win 20 adds 20. A week that doesn’t count is scored as {FORFEIT_WORDS}, or worse if you were losing.
+      100 to win 20 adds 20. {LATE_VOID_WORDS} A week that doesn’t count is scored as {FORFEIT_WORDS}, or worse if you
+      were losing.
     </dd>
   </div>
   <div>
@@ -36,7 +37,9 @@
   </div>
   <div>
     <dt>Playoffs are one against one</dt>
-    <dd>The bigger profit that week goes on. A tie goes to the higher seed.</dd>
+    <dd>
+      The bigger profit that week goes on, but a week that counts beats one that doesn’t. A tie goes to the higher seed.
+    </dd>
   </div>
   {#if (hub.members?.length ?? 0) >= 4}
     <div>

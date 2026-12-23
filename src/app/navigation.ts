@@ -18,10 +18,18 @@ export type AppRoute =
   | {screen: 'result'; betId?: string}
   /** a final week told in a few beats */
   | {screen: 'recap'; seasonId: string; number: number}
+  /** a ticket several members build together */
+  | {screen: 'groupParlay'; groupParlayId: string}
   | {screen: 'member'; memberId: string}
   | {screen: 'bracket'}
+  /** my seed going up on the bracket, or on to its next round */
+  | {screen: 'clinch'}
+  /** today's card: a side to pick in each of a few games, and the week's table of it */
+  | {screen: 'card'}
   /** everyone out of the bracket, playing for the Plate */
   | {screen: 'plate'}
+  /** betting has closed: everyone's bets turn face up */
+  | {screen: 'turnover'}
   /** betting is closed: the week being decided, live */
   | {screen: 'stretch'}
   /** the end of a season: its cup is engraved with whoever won it */
@@ -35,9 +43,12 @@ const FULL_SCREENS: readonly AppRoute['screen'][] = [
   'allIn',
   'result',
   'recap',
+  'turnover',
   'stretch',
+  'clinch',
   'crowning',
   'plateWon',
+  'groupParlay',
 ];
 export const isFullScreen = (route: AppRoute) => FULL_SCREENS.includes(route.screen);
 

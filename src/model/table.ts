@@ -1,6 +1,6 @@
 /* What the standings screen shows, worked out from what one member may see: the week as it stands (before and after
    betting closes), how far each member is from the playoff cutoff, and what one more week can still change. */
-import {countingChips, isUnsettled, WEEKLY_BANKROLL} from './limits.ts';
+import {countedOn, isUnsettled, WEEKLY_BANKROLL} from './limits.ts';
 import {isCountedWeek, playoffSize, playWeek} from './season.ts';
 import type {WeekSummary} from './settlement.ts';
 import type {Standing, WeekResult} from './types.ts';
@@ -43,6 +43,7 @@ export interface WeekInputs {
   /** every bet the viewer may see, theirs included; null while loading */
   bets: readonly PublicBet[] | null;
   bankrolls: Readonly<Record<string, number>>;
+  bettingClosesAt: number;
   /** betting has closed, so stakes and bankrolls are public */
   isClosed: boolean;
 }
@@ -61,17 +62,15 @@ function givePlaces(rows: WeekRow[], isLevel: (a: WeekRow, b: WeekRow) => boolea
  * The week's table, best first. While betting is open it goes by bets won less bets lost, among those the viewer may
  * see; once it closes, by profit as it stands.
  */
-export function weekTable({weekId, memberIds, bets, bankrolls, isClosed}: WeekInputs): WeekRow[] {
+export function weekTable({weekId, memberIds, bets, bankrolls, bettingClosesAt, isClosed}: WeekInputs): WeekRow[] {
+  const counted = (bets ?? []).filter((bet) => bet.weekId === weekId && !bet.isPractice);
+  const betsOf = Map.groupBy(counted, (bet) => bet.memberId);
   const rows = memberIds.map((memberId): WeekRow => {
-    const own = (bets ?? []).filter((bet) => bet.memberId === memberId && bet.weekId === weekId && !bet.isPractice);
+    const own = betsOf.get(memberId) ?? [];
     const count = (status: PublicBet['status']) => own.filter((bet) => bet.status === status).length;
     const running = own.filter(isUnsettled);
     const stakesOf = (some: readonly PublicBet[]) => some.reduce((sum, bet) => sum + (bet.stake ?? 0), 0);
-    const countingOf = (some: readonly PublicBet[]) =>
-      some.reduce((sum, {stake, legs}) => sum + countingChips({stake: stake ?? 0, legs}), 0);
     const [won, lost, pushed] = [count('won'), count('lost'), count('push')];
-    // what is still running will have settled by Tuesday
-    const standing = own.filter((bet) => ['won', 'lost', 'push', 'open'].includes(bet.status));
     const chips = bankrolls[memberId] ?? null;
     const riding = bets && running.every((bet) => bet.stake !== null) ? stakesOf(running) : null;
     const isUnknown = !bets || own.some((bet) => bet.stake === null);
@@ -88,7 +87,8 @@ export function weekTable({weekId, memberIds, bets, bankrolls, isClosed}: WeekIn
       profit: chips === null || riding === null ? null : profitAsItStands({chips, riding}),
       record: null,
       canCount:
-        !isClosed || isUnknown || isCountedWeek({settledBets: standing.length, countingChips: countingOf(standing)}),
+        // what is still running will have settled by Tuesday
+        !isClosed || isUnknown || isCountedWeek(countedOn(own, bettingClosesAt, {isLookingAhead: true})),
     };
   });
   return isClosed ? closedWeek(weekId, rows) : openWeek(rows);

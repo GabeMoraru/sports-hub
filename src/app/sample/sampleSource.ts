@@ -1,8 +1,9 @@
 /* A made-up season behind HubSource, for design, tests and trying the app without Firebase. It behaves like the server:
    the model decides bets, holds and settlement. Time is paced (kit/pace.svelte.ts), so a test can hold it still. */
 import {afterPaced} from '../../kit/pace.svelte.ts';
-import {decideBet} from '../../model/betting.ts';
+import {decideBet, freshNumbers} from '../../model/betting.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
+import {isPickOpen} from '../../model/dailyCardRules.ts';
 import {feedItemsFor, sharedBetItem} from '../../model/feed.ts';
 import {answerOffer, decideHold, holdEndsAt} from '../../model/liveHold.ts';
 import {usernameKey, usernameProblem} from '../../model/username.ts';
@@ -11,10 +12,13 @@ import {ledgerFor, settleBet} from '../../model/settlement.ts';
 import {LEAGUES} from '../../model/types.ts';
 import type {Bet, Game, LedgerEntry, Member} from '../../model/types.ts';
 import {CallError} from '../hubSource.ts';
-import type {HubSource, PriceChange, Stop} from '../hubSource.ts';
+import type {HubSource, Stop} from '../hubSource.ts';
 import {chipsAfter} from './bets.ts';
+import {buildCards, followSampleCards, sampleCardTable} from './cards.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
+import {createGroupPlay} from './groupParlays.ts';
+import {joinSampleRail} from './rail.ts';
 import {buildState, SCENARIOS} from './state.ts';
 import type {SampleState, Scenario} from './state.ts';
 
@@ -57,6 +61,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     queueMicrotask(() => watchers.has(check) && check());
     return () => void watchers.delete(check);
   }
+  const groups = createGroupPlay(state, () => publish());
   const publish = () => watchers.forEach((check) => check());
 
   // ---- my bets and what they do to my chips
@@ -125,6 +130,8 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     const tick = () => {
       if (scenario !== 'marketsSuspended') {
         playTick(world, running, random, Date.now()).forEach(settle);
+        groups.friendsMove();
+        state.cards = followSampleCards(state.cards, world, Date.now());
         publish();
       }
       afterPaced(TICK_MS, tick);
@@ -192,6 +199,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         next,
         true,
       ),
+    watchGroupParlays: (_, next) => watch(() => state.groupParlays, next, true),
     watchSeason: (seasonId, next) =>
       watch(
         () => {
@@ -205,9 +213,15 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     watchHistory: (memberId, next) =>
       watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next, false, true),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
+    watchCards: (next) => watch(() => state.cards.cards.slice(-2).reverse(), next),
+    watchMyCardPicks: (_, next) => watch(() => state.cards.sides[ME] ?? {}, next),
+    watchCardTable: (next) =>
+      watch(() => (state.cards.cards.length ? sampleCardTable(state.cards, state.week) : null), next, true),
     watchClock: () => () => {},
     watchPushKey: (next) => watch(() => (parameters.get('push') === 'notYet' ? null : 'sample'), next),
     watching: () => () => {},
+    joinRail: (gameId, next) =>
+      joinSampleRail(gameId, next, {members: state.members, gameOf: () => world.games.get(gameId)}),
     openGame: async () => {},
 
     async placeBet(input) {
@@ -224,12 +238,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         weekBets: state.myBets,
         bankroll: state.chips[ME] ?? 0,
         followed: followed && {bet: followed, games: [...world.games.values()]},
+        groupParlay: state.groupParlays.find(({id}) => id === input.groupParlayId),
       });
       if (!decision.ok) {
-        const fresh: PriceChange[] = input.legs.flatMap(({marketId, side}) => {
-          const selection = world.markets.get(marketId)?.selections.find((one) => one.side === side);
-          return selection ? [{marketId, side, line: selection.line, price: selection.price}] : [];
-        });
+        const fresh = freshNumbers(input, [...world.markets.values()]);
         throw new CallError(decision.code, {legs: decision.code === 'oddsChanged' ? fresh : []});
       }
       const before = state.myBets.find((bet) => bet.id === decision.bet.id);
@@ -270,6 +282,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       state.myBets = [];
       delete state.histories[ME];
       ledger.length = 0;
+      state.cards = buildCards('fresh', {...state, now: Date.now()});
       state.chips[ME] = WEEKLY_BANKROLL;
       state.session = {...state.session, state: 'ready', memberId: ME};
       publish();
@@ -293,6 +306,25 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       for (const [kind, ids] of Object.entries(item.reactions))
         item.reactions[kind as keyof typeof item.reactions] = ids.filter((id) => id !== ME);
       if (reaction) item.reactions[reaction] = [...(item.reactions[reaction] ?? []), ME];
+      publish();
+    },
+    async addToGroupParlay(pick) {
+      await answer();
+      return structuredClone(groups.add(ME, pick));
+    },
+    async takeBackGroupPick(id) {
+      await answer();
+      return structuredClone(groups.takeBack(id));
+    },
+    async lockGroupParlay(id) {
+      await answer();
+      return structuredClone(groups.lock(ME, id));
+    },
+    async pickCardSide(cardId, gameId, side) {
+      await answer();
+      const game = state.cards.cards.find(({id}) => id === cardId)?.games.find((one) => one.gameId === gameId);
+      if (!game || !isPickOpen(game, world.games.get(gameId)!, Date.now())) throw new CallError('pickLocked');
+      (state.cards.sides[ME] ??= {})[gameId] = side;
       publish();
     },
     savePushDevice: answer,

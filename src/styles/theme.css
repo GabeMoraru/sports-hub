@@ -57,6 +57,10 @@
   /* paper: your bet. Spent is a lost ticket; the inks are printed on both */
   --color-paper: var(--color-accent);
   --color-paper-spent: #c3c4cb;
+  /* paper that is not my bet (another's ticket, a slip thrown at the rail): plain stock, never canary */
+  --color-paper-plain: #ece6d6;
+  --color-paper-plain-wave: #d8d0ba;
+  --color-paper-plain-ink-soft: #4d4a5c;
   --color-paper-ink: var(--color-on-accent);
   --color-paper-ink-soft: #443809;
   --color-paper-wave: #e3ab0b;
@@ -100,6 +104,11 @@
   --width-condensed: 82%;
   --width-figure: 88%;
   --width-wide: 108%;
+
+  /* ---- a member's face: beside a name, at the head of a row, and at the top of their page. As tall as the text beside it */
+  --face-small: calc(24 * var(--pt));
+  --face-row: calc(34 * var(--pt));
+  --face-large: calc(68 * var(--pt));
 
   /* ---- shape: flaps and paper are nearly square; only controls are rounded */
   --radius-flap: 5px;

@@ -1,7 +1,8 @@
 // The week's recap: what is worked out from the bets and results, and the words of each beat, in plain Node.
 import assert from 'node:assert/strict';
 import {settledWeek} from '../src/model/honours.ts';
-import {newestRecap, weekRecaps} from '../src/model/recap.ts';
+import {newestRecap} from '../src/model/keptRecap.ts';
+import {weekRecaps} from '../src/model/recap.ts';
 import {MOST_BEATS, recapBeats, weekInALine} from '../src/model/recapWords.ts';
 import {payoutOf} from '../src/model/odds.ts';
 import {playWeek, rankStandings} from '../src/model/season.ts';
@@ -64,7 +65,16 @@ function tell(bets, members, more = {}) {
   );
   const results = playWeek('s1-w1', summaries);
   const standings = more.standings ?? rankStandings(members, results);
-  const inputs = {bets, results, games: GAMES, standings, bracket: [], playoffRound: null, isSeasonOver: false};
+  const inputs = {
+    bettingClosesAt: Infinity,
+    bets,
+    results,
+    games: GAMES,
+    standings,
+    bracket: [],
+    playoffRound: null,
+    isSeasonOver: false,
+  };
   return weekRecaps({...inputs, ...more});
 }
 const five = (memberId, stake, legs) => Array.from({length: 5}, () => bet(memberId, stake, legs()));
@@ -144,6 +154,18 @@ const everything = {
 same(
   recapBeats(everything, nameOf).map(({kind}) => kind),
   ['story', 'worst', 'best', 'finish', 'winner', 'season'],
+);
+// what the turnover has shown is not told again, unless there is little else
+assert.doesNotMatch(
+  recapBeats(everything, nameOf, true)
+    .map(({kind}) => kind)
+    .join(),
+  /story/,
+);
+const little = {...ben, swing: null, best: null, worst: null, winner: null, season: null};
+same(
+  recapBeats(little, nameOf, true).map(({kind}) => kind),
+  ['story', 'finish'],
 );
 
 // ---- the season, up, down and still; the tier only as good news until it is final

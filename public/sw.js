@@ -4,8 +4,9 @@
    other sites, other apps on the same origin (another repo's GitHub Pages), and requests made with cache: 'no-store'
    (src/kit/update.ts asks the server which build is live).
    - pages: the network first, revalidated past the HTTP cache (GitHub Pages says max-age=600, which would otherwise
-     relaunch the old build for 10 minutes); the last copy when offline, or when the network takes over
-     NAVIGATION_TIMEOUT_MS (it still refreshes the copy)
+     relaunch the old build for 10 minutes); the last copy when offline, when the server
+     answers with an error, or when the network takes over NAVIGATION_TIMEOUT_MS (it still refreshes the copy, once the
+     files the new page loads are saved too)
    - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are
      dropped, unless the cached page still uses them
    - everything else here (icons, launch screens, manifest): the cached copy at once, refreshed in the background
@@ -85,17 +86,34 @@ async function networkFirst(event) {
   // no-cache: the HTTP cache may answer only once the server confirms its copy (a cheap 304) or sends the new page
   const fromNetwork = fetch(new Request(event.request, {cache: 'no-cache'})).then((response) => {
     // cloned before the page reads the body; saved even when the cached copy was shown first
-    if (isCacheable(response))
-      saved = stampedWithCacheTime(response.clone()).then((copy) => cache.put(page.href, copy).then(pruneOldAssets));
+    if (isCacheable(response)) saved = keepPage(cache, page.href, response.clone());
     return response;
   });
   event.waitUntil(fromNetwork.then(() => saved).catch(() => {}));
   const cached = await cache.match(page.href, MATCH_IGNORING_VARY);
   if (!cached) return fromNetwork;
   return Promise.race([
-    fromNetwork.catch(() => cached),
+    fromNetwork.then(
+      // a redirect is the browser's to follow
+      (response) => (response.ok || response.type === 'opaqueredirect' ? response : cached),
+      () => cached,
+    ),
     new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, cached)),
   ]);
+}
+
+/** Keeps a page for the next offline launch, but never before the files it loads: until then the last one stays. */
+async function keepPage(cache, href, response) {
+  const copy = await stampedWithCacheTime(response);
+  const html = await copy.clone().text();
+  const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map(([, address]) => new URL(address, href))
+    .filter(isHashedAsset)
+    .map((url) => url.href);
+  await cacheLoaded(files);
+  for (const file of files) if (!(await cache.match(file, MATCH_IGNORING_VARY))) return;
+  await cache.put(href, copy);
+  await pruneOldAssets();
 }
 
 async function cacheFirst(event) {

@@ -19,6 +19,7 @@
     extrasLeft,
   } from '../../app/oddsBoard.svelte.ts';
   import {reorder, reveal} from '../../kit/transitions.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
@@ -74,6 +75,11 @@
         {#each {length: LOADING_ROWS}, row (row)}<BoardGame game={null} />{/each}
       {:else}
         {#if isFeatured && !isClosed && extrasLeft()}<p class="extras">{extrasLeft()}</p>{/if}
+        {#if isFeatured && hub.groupParlays?.length}
+          {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards
+              most={1}
+            />{/await}
+        {/if}
         {#each sections as section, index (section.id)}
           <section aria-labelledby="day-{index}">
             <div class="heading">
@@ -100,6 +106,7 @@
             />
           {/if}
         {/each}
+        {#if isFeatured && later.screens}<later.screens.CardLink />{/if}
       {/if}
     </div>
   {/key}

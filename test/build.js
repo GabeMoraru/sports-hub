@@ -7,7 +7,7 @@
 // Run: node test/build.js. The other tests use the test build (window.T, no service worker); this one boots the bundle
 // as published.
 import assert from 'node:assert/strict';
-import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
@@ -49,9 +49,9 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
 // import statically. Over budget: look for a static import that should be lazy before raising it (three.js once came in
 // with one constant of a scene)
 {
-  const FIRST_SCRIPTS_KB = 104,
-    FIRST_STYLES_KB = 13,
-    LATER_SCREENS_KB = 84;
+  const FIRST_SCRIPTS_KB = 93,
+    FIRST_STYLES_KB = 11,
+    LATER_SCREENS_KB = 63;
   const read = (file) => readFileSync(join(currentDir, file), 'utf8');
   const page = read('index.html');
   const scripts = new Set([...page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(([, file]) => file));
@@ -61,6 +61,7 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
       scripts.add('assets/' + name);
   const styles = [...page.matchAll(/href="\.\/(assets\/[^"]+\.css)"/g)].map(([, file]) => file);
   const kilobytesOf = (files) => [...files].reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
+  assert.ok(![...scripts, ...styles].some((file) => /WelcomeSteps/.test(file)), 'a member never fetches the way in');
   const later = precacheFiles.filter((file) => /^assets\/later-.+\.js$/.test(file));
   assert.equal(later.length, 1, 'the later screens are one chunk');
   assert.ok(!scripts.has(later[0]), 'the later screens wait for the first one');
@@ -129,9 +130,12 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 let servedDir = currentDir,
+  isServerDown = false,
   pageDelayMs = 0,
-  delayedPagesInFlight = 0;
+  delayedPagesInFlight = 0,
+  delayedPagesLanded = 0;
 const server = createServer(async (request, response) => {
+  if (isServerDown) return response.writeHead(503, {'content-type': 'text/html'}).end('Service unavailable');
   let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
   if (!path.startsWith(BASE)) return response.writeHead(404).end();
   path = path.slice(BASE.length) || 'index.html';
@@ -140,6 +144,7 @@ const server = createServer(async (request, response) => {
     delayedPagesInFlight++;
     await new Promise((resolve) => setTimeout(resolve, pageDelayMs));
     delayedPagesInFlight--;
+    delayedPagesLanded++;
   }
   const file = join(servedDir, path);
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
@@ -186,6 +191,19 @@ try {
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
 
+  // the app's own script is lost on the way (nothing of the app runs to notice): the page says so and loads itself again
+  {
+    const context = await browser.newContext({serviceWorkers: 'block'});
+    await context.addInitScript(fakeFirebase);
+    const cutOff = await context.newPage();
+    await cutOff.route(/\/assets\/index-[^/]+\.js/, (route) => route.abort('connectionreset'), {times: 1});
+    await cutOff.goto(appUrl);
+    await cutOff.getByText('Trying again').waitFor();
+    await cutOff.waitForSelector(HOME, {timeout: 15000});
+    await context.close();
+    console.log('Passed a launch whose script was lost loads itself again');
+  }
+
   // the worker precaches every built file (lazy chunks too) once installed
   await page.evaluate(() => navigator.serviceWorker.ready);
   await eventually(async () => {
@@ -206,20 +224,44 @@ try {
   await page.click('#back');
   await page.click('#tab-home');
   await page.waitForSelector(HOME, {timeout: 15000});
+  // and the way in, which this member's launch never fetched
+  await page.goto(appUrl + '?scenario=signedOut');
+  await page.waitForSelector('#signInWithGoogle', {timeout: 15000});
+  await page.goto(appUrl);
+  await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
-  console.log('Passed offline launch opens the lazy 3D bet slip');
+  console.log('Passed offline launch opens the lazy 3D bet slip and the way in');
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
-  pageDelayMs = 10_000;
-  const launchStartedAt = Date.now();
+  pageDelayMs = 5000;
   await page.reload({waitUntil: 'commit'});
-  await page.waitForSelector(HOME, {timeout: 8000});
-  assert.ok(Date.now() - launchStartedAt < 8000, 'a slow network launches from the cache');
+  await page.waitForSelector(HOME, {timeout: 15000});
+  assert.equal(delayedPagesLanded, 0, 'a slow network launches from the cache');
   pageDelayMs = 0;
   // the late page still lands (and refreshes the cached copy); the next load of that page waits for it
   await eventually(() => delayedPagesInFlight === 0, 'the late page lands');
   console.log('Passed slow network launches from the cache');
+
+  // the server answers with an error: the launch shows the cached copy
+  isServerDown = true;
+  await page.reload();
+  await page.waitForSelector(HOME, {timeout: 15000});
+  isServerDown = false;
+  console.log('Passed a server error launches from the cache');
+
+  // a new page whose files cannot be had: the last one stays for the next offline launch
+  const halfPage = 'half-deploy.html';
+  writeFileSync(join(currentDir, halfPage), '<script type="module" src="./assets/never-came.js"></script>');
+  await page.evaluate(async (address) => {
+    const frame = document.createElement('iframe');
+    frame.src = address;
+    document.body.append(frame);
+    await new Promise((loaded) => (frame.onload = loaded));
+  }, halfPage);
+  await page.waitForTimeout(500);
+  assert.ok(!(await cachedPaths(page)).some((path) => path.endsWith(halfPage)), 'a page is kept only with its files');
+  console.log('Passed a page is saved after its files');
 
   // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy chunks included)
   await page.evaluate(

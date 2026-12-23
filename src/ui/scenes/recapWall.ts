@@ -37,7 +37,7 @@ export const recapWallScene =
   (link: SceneLink<RecapWallValues>): SceneFactory =>
   async (context) => {
     await fontsForFlaps();
-    const three = createThreeRenderer(context, {transparent: true});
+    const three = await createThreeRenderer(context, {transparent: true});
     const {renderer} = three;
     renderer.toneMapping = NoToneMapping;
     const scene = new ThreeScene();

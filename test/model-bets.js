@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
 import {closestGames} from '../src/model/featured.ts';
-import {canPost, feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
+import {feedItemsFor, pickInNews, sharedBetItem} from '../src/model/feed.ts';
+import {feedStories} from '../src/model/feedStories.ts';
+import {followRecords, seasonFollowRecord, timesTailedIn} from '../src/model/follows.ts';
 import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
@@ -152,15 +154,6 @@ for (const [expected, slip, more, what] of [
   ],
   ['bothSides', one(combined, 'over'), withBets(one(points, 'under')), 'points against points + rebounds + assists'],
   ['ok', one(total, 'under'), withBets(one(spread, 'home')), 'different questions'],
-  [
-    'sameGameParlay',
-    makeSlip([
-      [spread, 'home'],
-      [total, 'over'],
-    ]),
-    {},
-    'one game twice',
-  ],
   ['tooManyLegs', makeSlip([]), {}, 'nothing'],
   ['tooManyLegs', makeSlip(Array(7).fill([spread, 'home'])), {}, 'seven'],
   ['ok', one(spread, 'home', {useBoost: true}), {}, 'a boost'],
@@ -303,6 +296,10 @@ for (const [expected, scores, moves, leg, what] of [
   [false, [NOW - 200_000], [], liveLeg, 'long ago'],
   [false, [NOW - 20_000], [], {...liveLeg, league: 'nba'}, 'a basket'],
   [false, [NOW - 5_000], [], homeBet.legs[0], 'a pregame leg'],
+  [false, [NOW - 10_000], [NOW - 3_000], {...liveLeg, league: 'nba'}, 'a basket the line had noticed before the tap'],
+  [false, [NOW - 10_000], [NOW - 4_000], {...liveLeg, league: 'ncaab'}, 'and in college'],
+  [true, [NOW - 10_000], [NOW - 8_000], {...liveLeg, league: 'nba'}, 'a move too soon to be about the basket'],
+  [true, [NOW - 10_000], [NOW - 3_000], liveLeg, 'a move too soon to be about the touchdown'],
 ])
   same(isPastPosted(timing, leg, scores, moves), expected, what);
 
@@ -400,6 +397,20 @@ for (const [facts, status, payout] of [
   const result = settled(parlay, ...facts);
   same([result.status, result.payout], [status, payout], JSON.stringify(facts));
 }
+{
+  const late = settlement.voidPastPostedLegs(parlay, ['g1'], NOW);
+  same(
+    [late.status, late.legs.map((one) => [one.result, one.isPastPosted])],
+    [
+      'open',
+      [
+        ['void', true],
+        ['open', undefined],
+      ],
+    ],
+  );
+  same(settlement.voidPastPostedLegs(late, ['g1'], NOW + 1), late, 'once');
+}
 const allVoid = voidLegs(parlay, ['g1', 'g2'], NOW);
 same([allVoid.status, settled(allVoid, push, upset) === allVoid], ['void', true], 'a void is final');
 same([closeOutBet(parlay, NOW).status, closeOutBet(pending, NOW).status], ['void', 'rejected']);
@@ -460,7 +471,72 @@ same(
   'lost Chiefs -3.5 by half a point',
 );
 same(sharedBetItem({...homeBet, isShared: true}, NOW).text, 'is on Chiefs -3.5 at -110');
-same([canPost(lost, WEEK, games, NOW), canPost(lost, WEEK, started, NOW)], [false, true]);
+same(pickInNews('is on Chiefs -3.5 at -110'), {pick: 'Chiefs -3.5', price: '-110'});
+same(pickInNews('hit a 3-leg parlay at +596'), {pick: '3-leg parlay', price: '+596'});
+same(pickInNews('lost Over 55.5 by half a point'), null);
+
+// ---- the feed as stories: several people on one pick, one bet's news, and people who joined together are told once
+{
+  const reasoned = (more) => mustBet(one(spread, 'home', {pickReason: 'gutFeel', ...more}), base).pickReason;
+  same([reasoned({isShared: true}), reasoned({isShared: false})], ['gutFeel', null], 'a reason only with a shared bet');
+  const bets = {
+    a: {legs: [{...homeBet.legs[0]}]},
+    b: {legs: [{...homeBet.legs[0], line: -4, price: -105}]},
+    c: {legs: [{...homeBet.legs[0], side: 'away'}]},
+  };
+  const news = (kind, betId, memberId = betId, reactions = {}) => ({
+    ...{id: `${betId}:${kind}`, kind, memberId, betId, text: kind, at: 1, reactions},
+  });
+  const told = feedStories(
+    [
+      news('bust', 'z'),
+      news('allIn', 'z'),
+      news('badBeat', 'z'),
+      news('memberJoined', null, 'x'),
+      news('memberJoined', null, 'y'),
+      news('sharedBet', 'b', 'ben', {fire: ['ana', 'cy']}),
+      news('sharedBet', 'c', 'cy'),
+      news('sharedBet', 'a', 'ana', {fire: ['cy']}),
+    ],
+    ({betId}) => bets[betId] ?? null,
+  );
+  same(
+    told.map(({weight, tellings}) => [weight, tellings.map(({item}) => item.memberId)]),
+    [
+      ['badBeat', ['z']],
+      ['quiet', ['y', 'x']],
+      ['pick', ['ana', 'ben']],
+      ['pick', ['cy']],
+    ],
+  );
+  same([told[0].tellings[0].isAllIn, told[0].tellings[0].isBust], [true, true]);
+  same(told[2].reactions, {fire: ['ana', 'cy']}, 'a member reacts once');
+}
+
+// ---- tails and fades after the fact
+{
+  const bet = (id, weekId, status, more) => ({
+    ...{id, weekId, status, isPractice: false, tailedBetId: null, fadedBetId: null},
+    ...more,
+  });
+  const tailed = {tailedBetId: 'ben.request-0'};
+  const older = [
+    bet('1', 's-w1', 'won', tailed),
+    bet('2', 's-w1', 'lost', {fadedBetId: 'ben.request-0'}),
+    bet('3', 's-w1', 'void', tailed),
+    bet('4', 's-w1', 'won', {...tailed, isPractice: true}),
+  ];
+  const [record, ...more] = followRecords(older);
+  same([record.memberId, record.tailed, record.faded.losses, more], ['ben', {wins: 1, losses: 0, pushes: 0}, 1, []]);
+  same(timesTailedIn(older, 'ben'), 2, 'a void is no tail; a practice bet can’t be told from any other');
+  const history = {memberId: 'ana', seasons: {s: {weeks: {1: {number: 1, follows: [record]}}, end: null}}};
+  const now = [bet('5', 's-w2', 'won', tailed), bet('6', 's-w2', 'lost', tailed), bet('7', 'r-w9', 'won', tailed)];
+  const seen = (unseenIds) =>
+    seasonFollowRecord('ben', {seasonId: 's', history, bets: [...now, ...older], unseenIds}).tailed;
+  same(seen([]), {wins: 2, losses: 1, pushes: 0}, 'a week with a record is not counted twice');
+  same(seen(['6']), {wins: 2, losses: 0, pushes: 0}, 'a result not seen yet is not in it');
+  same(seen(['1']), {wins: 1, losses: 1, pushes: 0}, 'nor one of a week that is final');
+}
 same(areOpposite(legOn(points, 'over'), legOn(total, 'under')), false);
 
 // ---- how a bet stands while the game is on: what it would grade as at this score

@@ -169,7 +169,16 @@ same(
 
 // ---- the recap: the week that put someone out is told as that, the ones after it by the Plate
 const told = (results_, round, bracket, plate, isSeasonOver) => {
-  const inputs = {bets: [], games: [], standings: regular, results: results_, playoffRound: round, bracket, plate};
+  const inputs = {
+    bettingClosesAt: Infinity,
+    bets: [],
+    games: [],
+    standings: regular,
+    results: results_,
+    playoffRound: round,
+    bracket,
+    plate,
+  };
   const recaps = weekRecaps({...inputs, isSeasonOver});
   return (id) => recapBeats(recaps.get(id), (one) => one).find(({kind}) => kind === 'plate')?.headline;
 };

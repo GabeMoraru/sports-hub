@@ -38,17 +38,6 @@ export function isCountedWeek({settledBets, countingChips}: CountedOn): boolean 
   return settledBets >= BETS_FOR_A_COUNTED_WEEK && countingChips >= CHIPS_FOR_A_COUNTED_WEEK;
 }
 
-/** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
-export const canWeekCount = (
-  settled: CountedOn,
-  {openBets, openCountingChips, canBetMore}: {openBets: number; openCountingChips: number; canBetMore: boolean},
-): boolean =>
-  canBetMore ||
-  isCountedWeek({
-    settledBets: settled.settledBets + openBets,
-    countingChips: settled.countingChips + openCountingChips,
-  });
-
 /**
  * Everyone against everyone whose week counts, by the week's profit. One summary per member, zeros for one who did not
  * play. Weeks that do not count are nobody's opponent, so empty accounts cannot pad a record.
@@ -174,6 +163,23 @@ export function headToHead(memberId: string, opponentId: string, results: readon
     record[profit > theirProfit ? 'wins' : profit < theirProfit ? 'losses' : 'ties']++;
   }
   return {memberId, opponentId, ...record};
+}
+
+/** One member's record against each other member, from a season's stored records: a pair is there once, either way round
+    (or both ways, in a season stored before that). */
+export function headToHeadOf(memberId: string, stored: readonly HeadToHead[]): HeadToHead[] {
+  const own = stored.filter((record) => record.memberId === memberId);
+  const isKnown = new Set(own.map(({opponentId}) => opponentId));
+  const turned = stored
+    .filter((record) => record.opponentId === memberId && !isKnown.has(record.memberId))
+    .map((record) => ({
+      memberId,
+      opponentId: record.memberId,
+      wins: record.losses,
+      losses: record.wins,
+      ties: record.ties,
+    }));
+  return [...own, ...turned];
 }
 
 // ---- playoffs

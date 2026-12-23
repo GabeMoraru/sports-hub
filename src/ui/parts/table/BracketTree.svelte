@@ -1,14 +1,16 @@
 <!-- The whole bracket on one phone screen, its final in the middle. My path is the one thing in canary: solid through what
      I have won, dotted over what is still ahead. `standing`: the live round with its profits and leaders so far (null
-     profits stay blank flaps). `liveProfitOf`: a profit that may be shown now. -->
+     profits stay blank flaps). `liveProfitOf`: a profit that may be shown now. `posting`: seeds still to go up; `over` is
+     drawn on top of it then, in place of my path. -->
 <script lang="ts">
+  import type {Snippet} from 'svelte';
   import {textScale} from '../textScale.ts';
   import {hub} from '../../../app/hub.svelte.ts';
   import {isInMatch, liveRound, nextMatch, pathOf, roundsOf, seedsOf} from '../../../model/bracket.ts';
   import {REGULAR_WEEKS} from '../../../model/season.ts';
   import type {PlayoffMatch} from '../../../model/types.ts';
   import {layoutOf, linkPath, type PlacedMatch} from './bracketLayout.ts';
-  import MatchPlate from './MatchPlate.svelte';
+  import MatchPlate, {type Posting} from './MatchPlate.svelte';
   import {ROUND_NAMES} from './bracketWords.ts';
 
   let {
@@ -16,11 +18,15 @@
     isProjected,
     leaderOf,
     liveProfitOf,
+    posting,
+    over,
   }: {
     bracket: PlayoffMatch[];
     isProjected: boolean;
     leaderOf: (match: PlayoffMatch) => string | null;
     liveProfitOf: (memberId: string) => number | null;
+    posting?: Posting;
+    over?: Snippet;
   } = $props();
 
   let width = $state(0);
@@ -69,7 +75,7 @@
   {#if width}
     <svg class="links" viewBox="0 0 {width} {layout.height}" aria-hidden="true">
       {#each links as link (link.id)}<path class="link" d={link.d} />{/each}
-      {#each myPath as step, index (step.id)}
+      {#each over ? [] : myPath as step, index (step.id)}
         <path
           class={['mine', step.isAhead && 'ahead']}
           d={step.d}
@@ -87,6 +93,7 @@
       {/if}
       <div
         class="place"
+        data-match={place.match.id}
         style:left="{place.x}px"
         style:top="{place.y}px"
         style:width="{place.width}px"
@@ -102,9 +109,11 @@
           leaderId={place.match.round === round ? leaderOf(place.match) : null}
           {liveProfitOf}
           {waitingFor}
+          {posting}
         />
       </div>
     {/each}
+    {@render over?.()}
   {/if}
 </div>
 

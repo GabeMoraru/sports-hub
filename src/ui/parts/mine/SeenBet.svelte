@@ -1,24 +1,28 @@
 <!-- Another member's bet, as much of it as I may see: the pick, how it is doing, the stake once it is public, and a
      button to tail it while its lines are still up. Enamel, not canary: it is theirs, not mine. -->
 <script lang="ts">
-  import {slip, tail} from '../../../app/betSlip.svelte.ts';
-  import {hub, marketById} from '../../../app/hub.svelte.ts';
+  import {isSending, slip, tail} from '../../../app/betSlip.svelte.ts';
+  import {canTail, hasOpenLines} from '../../../app/following.ts';
   import type {PublicBet} from '../../../app/hubSource.ts';
   import {navigator} from '../../../app/navigation.ts';
+  import {isBettingClosed} from '../../../app/table.svelte.ts';
   import {rise} from '../../../kit/transitions.ts';
-  import {formatPrice, parlayPrice} from '../../../model/odds.ts';
+  import {formatPrice, priceOf} from '../../../model/odds.ts';
+  import FollowLink from '../FollowLink.svelte';
+  import ReasonBadge from '../ReasonBadge.svelte';
+  import {nameOf} from '../ticketPrint.ts';
   import LegLine from './LegLine.svelte';
 
-  let {bet, canTail}: {bet: PublicBet; canTail: boolean} = $props();
+  let {bet}: {bet: PublicBet} = $props();
 
   const OUTCOMES = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'} as const;
   const outcome = $derived(bet.status in OUTCOMES ? OUTCOMES[bet.status as keyof typeof OUTCOMES] : null);
-  const price = $derived(formatPrice(parlayPrice(bet.legs.map((leg) => leg.price))));
+  const price = $derived(formatPrice(priceOf(bet)));
   const isParlay = $derived(bet.legs.length > 1);
   const chips = (count: number) => count.toLocaleString('en-US');
   const money = $derived(
     bet.stake === null || bet.payout === null
-      ? 'Stake hidden until betting closes'
+      ? `Stake hidden until ${isBettingClosed() ? 'everyone’s bets have turned over' : 'betting closes'}`
       : bet.status === 'won'
         ? `${chips(bet.stake)} paid ${chips(bet.payout)}`
         : outcome
@@ -27,12 +31,7 @@
   );
   const isTailed = $derived(slip.tailedBetId === bet.id);
   /** a line that is gone, or a leg whose market has not loaded, can't be tailed */
-  const hasLines = $derived(
-    bet.legs.every((leg) => {
-      const pregame = leg.marketId.replace(/:live$/, '');
-      return [pregame + ':live', pregame].some((id) => marketById(id)?.status === 'open');
-    }),
-  );
+  const hasLines = $derived(hasOpenLines(bet));
   let isGone = $state(false);
 
   function follow() {
@@ -43,22 +42,28 @@
 
 <article>
   <header>
-    <span class="pick">{isParlay ? `${bet.legs.length}-leg parlay` : bet.legs[0].label}</span>
+    <span class="pick">{nameOf(bet)}</span>
     <span class="pick">{price}</span>
   </header>
   <p class="money">
     <span>{bet.isAllIn ? 'All In. ' : ''}{money}</span>
     {#if outcome}<strong class={bet.status}>{outcome}</strong>{/if}
   </p>
+  {#if bet.pickReason || bet.tailedBetId || bet.fadedBetId}
+    <div class="why">
+      {#if bet.pickReason}<ReasonBadge reason={bet.pickReason} />{/if}
+      <FollowLink {bet} />
+    </div>
+  {/if}
   <div class="legs">
     {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} />{/each}
   </div>
-  {#if canTail && bet.status === 'open'}
+  {#if canTail(bet)}
     {#if isTailed}
       <button class="button" onclick={() => navigator.push({screen: 'slip'})}>On your slip</button>
     {:else}
-      <button class="button" disabled={!hasLines || hub.isOffline} onclick={follow}>
-        {hasLines ? 'Tail this pick' : 'No line to tail right now'}
+      <button class="button" disabled={!hasLines || isSending()} onclick={follow}>
+        {isSending() ? 'Sending your bet…' : hasLines ? 'Tail this pick' : 'No line to tail right now'}
       </button>
     {/if}
     {#if isGone}<p class="problem" role="alert" in:rise>That line just came down. Try again in a moment.</p>{/if}
@@ -92,6 +97,13 @@
   }
   .won {
     color: var(--color-success);
+  }
+  .why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding-top: var(--space-1);
   }
   .legs {
     margin-top: 3px;

@@ -9,7 +9,7 @@ import {BEFORE_THE_NAME, createCupMaterial, cutUpTo} from './cupMetal.ts';
 import {createCupGeometry, FOOT_Y, FULL_DETAIL} from './cupShape.ts';
 import {drawEngraving, loadEngravingFonts, onCup, type CupWords} from './cupEngraving.ts';
 import {createFrameBudget} from './frameBudget.ts';
-import {CUP_HEIGHT} from './trophyShapes.ts';
+import {CUP_HEIGHT} from './caseLayout.ts';
 
 /** where the cup stands on the screen when all is done, in CSS px */
 export interface CupPlace {
@@ -89,7 +89,7 @@ export const crowning = (options: CrowningOptions): SceneModule => ({
 async function createCrowning(context: SceneContext, options: CrowningOptions) {
   const {words, isMine, slowness, placeAt} = options;
   await loadEngravingFonts();
-  const {renderer, fit, dispose: disposeRenderer} = createThreeRenderer(context);
+  const {renderer, fit, dispose: disposeRenderer} = await createThreeRenderer(context);
   const engraving = drawEngraving(words, ENGRAVING_PIXELS);
   const {letters} = engraving;
   const cutSeconds = clamp(letters * 0.2, 1.3, 2.7);

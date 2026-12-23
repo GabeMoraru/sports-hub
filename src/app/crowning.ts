@@ -13,11 +13,12 @@ import {
   weekOfRound,
   type PlayoffBeat,
 } from '../model/crowning.ts';
+import {reducedMotion} from '../kit/motion.ts';
 import {championOf} from '../model/season.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {FeedItem} from '../model/types.ts';
 import {hub, memberById} from './hub.svelte.ts';
-import {hasWatched, markWatched} from './table.svelte.ts';
+import {areEveryonesProfitsOut, hasWatched, isBettingClosed, markWatched} from './table.svelte.ts';
 import {isMySeasonHeld, shownFeed} from './unseenResults.svelte.ts';
 
 /** the sample's seasons gone by are the first and the second */
@@ -92,20 +93,41 @@ export type Crowning = NonNullable<ReturnType<typeof crowningOf>>;
 
 export const usernameOf = (memberId: string) => memberById(memberId)?.username ?? 'Former member';
 
-/** the news, less the line that gives the champion away before the crowning has */
+/** of this week's news, what says how the others' chips are doing */
+const TELLS_CHIPS: readonly FeedItem['kind'][] = ['allIn', 'bust', 'weeklyWinner', 'rankChange'];
+/** the news, less what gives away the champion before the crowning has, or the others' chips before they have turned over */
 export function feedBeforeCrowning(): FeedItem[] | null {
-  const feed = shownFeed();
-  return crownHidden() && feed ? feed.filter((item) => !item.id.endsWith(':champion')) : feed;
+  const {week, memberId} = hub;
+  const isCrownHidden = !!crownHidden();
+  const areChipsHidden = isBettingClosed() && !areEveryonesProfitsOut();
+  const isHidden = (item: FeedItem) =>
+    (isCrownHidden && item.id.endsWith(':champion')) ||
+    (areChipsHidden && item.at > week!.opensAt && item.memberId !== memberId && TELLS_CHIPS.includes(item.kind));
+  return shownFeed()?.filter((item) => !isHidden(item)) ?? null;
 }
 
 // ---- the rounds on the way
 
 const beatMark = (beat: PlayoffBeat) => `beat ${hub.week?.seasonId} ${beatId(beat)}`;
-/** What the playoffs have just done to me, if I have not been told yet. */
-export function beatWaiting(): PlayoffBeat | null {
+/** what the playoffs have last done to me; null until my own results are seen */
+export function myBeat(): PlayoffBeat | null {
   const {week, bracket, memberId} = hub;
   if (week?.stage !== 'playoffs' || !bracket?.length || !memberId || isMySeasonHeld()) return null;
-  const beat = lastBeat(bracket, memberId);
+  return lastBeat(bracket, memberId);
+}
+/** ...if Home has not told me yet */
+export function beatWaiting(): PlayoffBeat | null {
+  const beat = myBeat();
   return beat && !hasWatched(beatMark(beat)) ? beat : null;
 }
+/** The beats with a show of their own on the bracket: getting in, and a round won. Going out has none, and nor does a
+    phone that asks for less motion: Home's words are all of it. */
+export const hasClinch = (beat: PlayoffBeat | null) => !!beat && beat.kind !== 'wentOut' && !reducedMotion.matches;
+const clinchMark = (beat: PlayoffBeat) => 'clinch ' + beatMark(beat);
+/** its show comes before Home tells it */
+export function isClinchWaiting(): boolean {
+  const beat = beatWaiting();
+  return !!beat && hasClinch(beat) && !hasWatched(clinchMark(beat));
+}
+export const markClinchWatched = (beat: PlayoffBeat) => markWatched(clinchMark(beat));
 export const markBeatWatched = (beat: PlayoffBeat) => markWatched(beatMark(beat));

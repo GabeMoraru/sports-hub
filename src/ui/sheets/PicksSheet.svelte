@@ -1,14 +1,25 @@
 <!-- The slip's picks: each with its price now and what moved, a parlay or singles, an exact stake, a boost, sharing, and
      a way to take one off. -->
 <script lang="ts">
-  import {removePick, setBoost, setMode, setShared, setStake, slip, slipView} from '../../app/betSlip.svelte.ts';
+  import {
+    removePick,
+    setBoost,
+    setMode,
+    setPickReason,
+    setShared,
+    setStake,
+    slip,
+    slipView,
+  } from '../../app/betSlip.svelte.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {fold, reorder} from '../../kit/transitions.ts';
   import {MIN_STAKE} from '../../model/limits.ts';
+  import {PICK_REASON_WORDS, PICK_REASONS} from '../../model/pickReasons.ts';
   import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
   import Icon from '../parts/Icon.svelte';
   import Switch from '../parts/Switch.svelte';
   import TabStrip, {tabPanel} from '../parts/TabStrip.svelte';
+  import {reprint} from '../parts/reprint.ts';
   import {kindOfMarket, numbersOf} from '../parts/ticketPrint.ts';
 
   let {close, isForStake = false}: SheetProps & {/** opened to type the stake */ isForStake?: boolean} = $props();
@@ -44,7 +55,7 @@
 {/if}
 
 <div {...view.canParlay ? tabPanel('picks', view.mode) : {}}>
-  <ul class="picks">
+  <ul class={['picks', view.isSameGame && 'sameGame']}>
     {#each view.picks as pick (pick.key)}
       <li animate:reorder out:fold>
         <div class="words">
@@ -72,7 +83,7 @@
                 autocomplete="off"
                 placeholder="{MIN_STAKE} or more"
                 value={pick.stake ?? ''}
-                onchange={(event) => setStake(chipsIn(event), pick.key)}
+                oninput={(event) => setStake(chipsIn(event), pick.key)}
               />
             </label>
             {#if pick.canBoost}
@@ -90,6 +101,15 @@
     {/each}
   </ul>
 
+  {#if view.isSameGame && view.parlayPrice !== null}
+    <p class="together" transition:fold>
+      <strong>Same game parlay {formatPrice(view.parlayPrice)}</strong>
+      <span class="detail">{view.words}</span>
+    </p>
+  {:else if view.apartBecause}
+    <p class="detail apart" role="status" transition:fold>{view.apartBecause}</p>
+  {/if}
+
   {#if !hasSeveralStakes}
     <label class="stake whole" transition:fold>
       <span>Exact stake</span>
@@ -100,23 +120,44 @@
         autocomplete="off"
         placeholder="{MIN_STAKE} or more"
         value={slip.stake ?? ''}
-        onchange={(event) => setStake(chipsIn(event))}
+        oninput={(event) => setStake(chipsIn(event))}
         {@attach takeFocus}
       />
     </label>
   {/if}
 </div>
 
-<div class="share">
-  <Switch
-    id="shareBet"
-    label="Share to the feed"
-    note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
-    isOn={slip.isShared}
-    onchange={setShared}
-  />
+<!-- in a sheet as tall as the screen the fields above push these down -->
+<div {@attach reprint(view.mode)}>
+  {#if !view.isGroupParlay}
+    <div class="share">
+      <Switch
+        id="shareBet"
+        label="Share to the feed"
+        note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
+        isOn={slip.isShared}
+        onchange={setShared}
+      />
+      {#if slip.isShared}
+        <div class="reasons" role="group" aria-labelledby="reasonsTitle" transition:fold>
+          <p id="reasonsTitle">Why you like it <span class="detail">Optional</span></p>
+          {#each PICK_REASONS as reason (reason)}
+            {const isOn = $derived(slip.pickReason === reason)}
+            <button
+              class={['button toggle', isOn && 'on']}
+              aria-pressed={isOn}
+              onclick={() => setPickReason(isOn ? null : reason)}
+            >
+              {PICK_REASON_WORDS[reason]}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+  {#await import('../parts/group/AddToGroup.svelte') then { default: AddToGroup }}<AddToGroup {close} />{/await}
 </div>
-<button class="button wide" id="picksDone" onclick={close}>Done</button>
+<div class="done"><button class="button" id="picksDone" onclick={close}>Done</button></div>
 
 <style>
   .picks {
@@ -133,6 +174,30 @@
   }
   li + li {
     box-shadow: var(--shadow-groove);
+  }
+  /* one bracket holds the picks of one game together */
+  .sameGame {
+    position: relative;
+    margin-bottom: var(--space-2);
+    padding-left: var(--space-4);
+  }
+  .sameGame::before {
+    content: '';
+    position: absolute;
+    inset: 24px auto 24px 0;
+    width: 9px;
+    border: 2px solid var(--color-text-muted);
+    border-right: 0;
+  }
+  .together,
+  .apart {
+    display: grid;
+    margin-bottom: var(--space-4);
+    text-wrap: pretty;
+  }
+  .together strong {
+    font: var(--font-headline);
+    font-stretch: var(--width-figure);
   }
   .words {
     flex: 1;
@@ -174,10 +239,32 @@
     background: var(--color-text);
     color: var(--color-on-accent);
   }
-  .wide {
+  .reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+  }
+  .reasons p {
     width: 100%;
+    font: var(--font-headline);
+  }
+  .reasons .button {
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3);
+    font: var(--font-team);
   }
   .share {
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-3);
+  }
+  /* at hand however long the sheet: the rest runs under it */
+  .done {
+    position: sticky;
+    bottom: calc(var(--space-5) * -1);
+    z-index: 1;
+    display: grid;
+    margin-bottom: calc(var(--space-5) * -1);
+    padding-block: var(--space-4) var(--space-3);
+    background: linear-gradient(transparent, var(--color-surface) var(--space-4));
   }
 </style>

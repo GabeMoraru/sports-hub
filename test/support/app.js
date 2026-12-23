@@ -106,6 +106,8 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   if (animationSpeed !== 1) await setAnimationSpeed(page, animationSpeed);
   await page.goto(await appUrl());
   if (!keepSaved) {
+    // a reload that cuts off the test build's hundreds of modules on a busy machine has its next connections reset (index.html)
+    await page.waitForFunction(() => window.T);
     const hadSaves = await page.evaluate(() => {
       const count = localStorage.length;
       localStorage.clear();
@@ -119,13 +121,11 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   await page.waitForFunction(
     () => window.T && (!T.hub?.isSample || (T.notifications.support && T.notifications.publicKey !== undefined)),
   );
-  // every screen but Home comes a moment after it: a scene that clicks inside one must not get there first
-  await page.evaluate(() =>
-    window.T.loadLaterScreens?.().then(
-      () => {},
-      () => {},
-    ),
-  );
+  // every screen but Home comes a moment after it, and the way in when it is needed: a scene that clicks inside one must
+  // not get there first
+  await page.evaluate(async () => {
+    await Promise.allSettled([window.T.loadEverythingLater?.(), window.T.loadWelcomeSteps?.()]);
+  });
   await page.waitForTimeout(settleMs);
 }
 

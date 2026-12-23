@@ -4,13 +4,13 @@
    `$effect(watchForRecap)`. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import type {SeasonWeek} from '../model/honours.ts';
-import {newestRecap, type KeptRecap} from '../model/recap.ts';
+import {newestRecap, type KeptRecap} from '../model/keptRecap.ts';
 import {serverNow} from './clock.svelte.ts';
 import {hub, memberById, showHistory} from './hub.svelte.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
 
 /** by then the talk is about the new week; the recap stays in Profile */
-const OFFERED_FOR_MS = 3 * 24 * 60 * 60 * 1000;
+export const OFFERED_FOR_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** the week that was new when I last opened a recap from Home, or that had none to offer */
 export const recapOffered = persisted('recapSeen', 1, (saved) => {

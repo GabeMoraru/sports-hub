@@ -9,8 +9,9 @@
   import Paper from './Paper.svelte';
   import {reprint} from './reprint.ts';
   import {TEAR} from './tear.ts';
+  import TicketDetail from './TicketDetail.svelte';
   import TicketStamp from './TicketStamp.svelte';
-  import type {TicketPrint, TicketState} from './ticketPrint.ts';
+  import {STAMPS, widthInEms, type TicketPrint} from './ticketPrint.ts';
   import {unfoldOnResize} from './unfold.ts';
 
   let {
@@ -26,15 +27,11 @@
     isStakeLocked?: boolean;
     words?: string | null;
   } = $props();
-  const STAMPS: Partial<Record<TicketState, string>> = {won: 'WON', push: 'PUSH', void: 'VOID'};
   const stamp = $derived(print.stamp ?? STAMPS[print.state]);
   const isLost = $derived(print.state === 'lost');
   // a short pick is set as large as it goes; a long one steps down and may take two lines
   const pickSize = $derived(print.pick.length <= 13 ? 'large' : print.pick.length <= 19 ? 'medium' : 'small');
-  /** a figure is set as large as both leave room for */
-  const figuresLength = $derived(
-    `${print.stake.toLocaleString('en-US')}${print.figure.toLocaleString('en-US')}`.length,
-  );
+  const [stakeEms, figureEms] = $derived([widthInEms(print.stake), widthInEms(print.figure)]);
   let lastState: string | undefined;
   /** plays an ending when it happens (or is revealed), not when an old ticket is drawn again */
   const plays = (run: (element: HTMLElement) => void) => (element: HTMLElement) => {
@@ -67,15 +64,17 @@
     >
       <span class="name">{print.pick}</span><span class="price">{print.price}</span>
     </span>
-    <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
-      <span class="market">{print.detail}</span>
-      {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
-    </span>
+    {#if print.detail || print.sameGame || print.previousPrice}
+      <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
+        <TicketDetail {...print} />
+        {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
+      </span>
+    {/if}
     {#if words}<span class="needs" {@attach reprint(words)}>{words}</span>{/if}
   </span>
   <span class="money">
     <span class="code" aria-hidden="true" {@attach reprint(print.code)}>{print.code}</span>
-    <span class={['figures', figuresLength > 9 && 'long']}>
+    <span class="figures">
       <svelte:element
         this={onstake ? 'button' : 'span'}
         class="figure"
@@ -99,14 +98,19 @@
   </span>
 {/snippet}
 
-<div class={['ticket', print.state, words !== undefined && 'short']} style:--tear={TEAR}>
+<div
+  class={['ticket', print.state, words !== undefined && 'short']}
+  style="--tear: {TEAR}; --stake-ems: {stakeEms}; --figure-ems: {figureEms}; --both-ems: {stakeEms + figureEms}"
+>
   {#if isLost}
     <div class="torn left" {@attach ripApart}>{@render printed()}</div>
     <div class="torn right" aria-hidden="true" {@attach ripApart}>{@render printed()}</div>
   {:else}
     <div class="whole" {@attach unfoldOnResize}>{@render printed()}</div>
     {#if stamp}
-      <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
+      {#key stamp}
+        <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
+      {/key}
     {/if}
   {/if}
 </div>
@@ -114,6 +118,10 @@
 <style>
   .ticket {
     --money-height: calc(112 * var(--pt));
+    /* the figures leave a stamp its room between them, before there is one: they must not shrink as it lands */
+    --stamp-room: 130px;
+    --largest-figure: calc(46 * var(--pt));
+    --figure-size: min(var(--largest-figure), (100cqi - 36px - var(--stamp-room)) / var(--both-ems));
     /* what is printed is sized by the ticket's width (cqi) once that is what limits it */
     container-type: inline-size;
     position: relative;
@@ -122,6 +130,7 @@
   }
   .short {
     --money-height: calc(88 * var(--pt));
+    --stamp-room: 24px;
   }
   /* a round bite out of each side, where the stub tears off */
   .whole,
@@ -252,14 +261,6 @@
     font-weight: 650;
     text-wrap: pretty;
   }
-  .market {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    line-height: 1.15;
-  }
   .previous {
     flex: none;
     font-weight: 700;
@@ -298,12 +299,10 @@
   }
   strong {
     font: var(--font-ticket-figure);
+    font-size: var(--figure-size);
     font-stretch: var(--width-condensed);
     letter-spacing: -0.02em;
     color: var(--color-paper-ink);
-  }
-  .long strong {
-    font-size: min(2.2em, 11cqi);
   }
   /* the results on a small screen: their figures in lamps need the room */
   @container tight (max-height: 38em) {
@@ -319,6 +318,36 @@
       .detail {
         margin-top: 2px;
       }
+    }
+    /* the slip's: the names stand beside their figures, and the height goes to the chips */
+    .short {
+      --money-height: calc(52 * var(--pt));
+    }
+    .short .stub {
+      padding-block: 9px 6px;
+    }
+    /* the figures leave no room between them: the stamp gets a line of its own, where what it needs to win was */
+    .short:has(:global(.stamp)) .stub {
+      padding-bottom: calc(40 * var(--pt));
+    }
+    .short:has(:global(.stamp)) .needs {
+      display: none;
+    }
+    .short .code {
+      font-size: 3.4em;
+    }
+    .short .figure {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: min(0.94em, 5.3cqi);
+    }
+    .short button.figure {
+      min-height: var(--tap-min);
+    }
+    .short strong {
+      /* the names beside them take their part */
+      font-size: min(33 * var(--pt), 11cqi, 36cqi / var(--both-ems));
     }
   }
   @container tight (max-height: 27em) {
@@ -336,39 +365,10 @@
   @container tight (max-height: 20em) {
     .ticket:not(.short) {
       --money-height: calc(58 * var(--pt));
+      --largest-figure: calc(30 * var(--pt));
       .detail {
         display: none;
       }
-      strong {
-        font-size: 2em;
-      }
-    }
-  }
-  /* a small screen: the names stand beside their figures, and the height goes to the chips */
-  @container tight (max-height: 38em) {
-    .short {
-      --money-height: calc(52 * var(--pt));
-    }
-    .short .stub {
-      padding-block: 9px 6px;
-    }
-    .short .code {
-      font-size: 3.4em;
-    }
-    .short .figure {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      font-size: min(0.94em, 5.3cqi);
-    }
-    .short button.figure {
-      min-height: var(--tap-min);
-    }
-    .short strong {
-      font-size: min(2.2em, 11cqi);
-    }
-    .short .long strong {
-      font-size: min(1.8em, 7.6cqi);
     }
   }
   /* smaller still, or large text on a small phone */

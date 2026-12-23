@@ -1,6 +1,6 @@
 /* Bets settled since the person last looked: `unseenResults()` is the queue to reveal, the losses and pushes first
    (quick and honest), then the wins from the smallest to the biggest, which comes last. `markSeen(betId)` as each one
-   is shown; `markAllSeen()` to skip. Seen marks follow the account.
+   is shown. Seen marks follow the account.
    Until then nothing gives them away: the bankroll and the week's profit show nothing at all, whether the results are good
    or bad (`isMyWeekHeld`, `shownChips`, `shownFeed`), a bet's own ticket stays as it was before its games ended
    (`isUnseen`), and a finished week's results hold back the season's table, my record and the bracket (`isMySeasonHeld`).
@@ -38,14 +38,16 @@ $effect.root(() => {
 
 const wonChips = (bet: Bet) => (bet.status === 'won' ? bet.payout - bet.stake : 0);
 
-export function unseenResults(): Bet[] {
-  return (hub.myBets ?? [])
+/** worked out once a change: a table of fifty asks for it at every row */
+const unseen = $derived(
+  (hub.myBets ?? [])
     .filter(
       (bet) =>
         SETTLED.includes(bet.status) && (bet.settledAt ?? 0) > seen.value.since && !seen.value.ids.includes(bet.id),
     )
-    .sort((a, b) => wonChips(a) - wonChips(b) || a.stake - b.stake || (a.settledAt ?? 0) - (b.settledAt ?? 0));
-}
+    .sort((a, b) => wonChips(a) - wonChips(b) || a.stake - b.stake || (a.settledAt ?? 0) - (b.settledAt ?? 0)),
+);
+export const unseenResults = (): readonly Bet[] => unseen;
 
 /** results of this week are waiting: what my bankroll and my profit have become would give them away */
 export const isMyWeekHeld = () =>
@@ -71,23 +73,31 @@ export const shownChips = (): number | null => (isMyWeekHeld() ? null : hub.chip
 export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): number | null {
   const isThisWeeks = (bet: Bet) => bet.weekId === hub.week?.id && !bet.isPractice;
   if (hub.chips === null || !onScreen.some(isThisWeeks)) return null;
-  const unseen = unseenResults();
   const waiting = [...unseen, ...unpaid.filter(({id}) => !unseen.some((bet) => bet.id === id))].filter(isThisWeeks);
   return Math.max(0, hub.chips - waiting.reduce((sum, bet) => sum + chipsReturned(bet), 0));
 }
+
+const waitingGroups = () => unseenResults().flatMap(({groupParlay}) => groupParlay?.id ?? []);
+/** another member's bet on a group parlay whose result I have not seen: what became of it for them is what became of mine */
+export const isOnMyWaitingTicket = ({groupParlay}: Pick<Bet, 'groupParlay'>) =>
+  !!groupParlay && waitingGroups().includes(groupParlay.id);
 
 /** the feed without news of my own bets I have not seen the end of */
 export function shownFeed(): FeedItem[] | null {
   const waiting = unseenResults().map((bet) => bet.id);
   const isHeld = isMySeasonHeld();
-  // a place taken or a week won tells what its bets did
-  const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
-    kind !== 'sharedBet' && (betId ? waiting.includes(betId) : isHeld && memberId === hub.memberId);
+  const isOnMyTicket = ({betId, text}: FeedItem) => {
+    const bet = hub.otherBets?.find((one) => one.id === betId);
+    // of a week gone by the others' bets are not here: any group parlay's news waits
+    return bet ? isOnMyWaitingTicket(bet) : text.includes('group parlay') && waitingGroups().length > 0;
+  };
+  // a place taken or a week won tells what its bets did; the daily card holds no bets, and its games' scores show anyway
+  const isSpoiler = (item: FeedItem) =>
+    !['sharedBet', 'cleanCard', 'bestEye'].includes(item.kind) &&
+    (item.betId ? waiting.includes(item.betId) || isOnMyTicket(item) : isHeld && item.memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 
 export function markSeen(betId: string) {
   if (!seen.value.ids.includes(betId)) seen.value.ids = [...seen.value.ids, betId].slice(-REMEMBERED);
 }
-
-export const markAllSeen = () => unseenResults().forEach((bet) => markSeen(bet.id));

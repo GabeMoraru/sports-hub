@@ -33,7 +33,12 @@ async function toTheEnd(page) {
 
 try {
   await tuesday(async (page) => {
-    await page.click('#seeRecap');
+    // my rival comes first, the verdict and then the draw, and both stay where they were told
+    await page.click('#skipRival');
+    assert.equal(await page.locator('#seeRecap').count(), 0, 'the draw is still to come');
+    await page.click('#seeDraw');
+    await page.click('#skipRival');
+    await page.click('.stage ~ * #seeRecap, .stage ~ #seeRecap');
     const said = await toTheEnd(page);
     assert.equal(said.length, 6);
     assert.match(said[0], /7 of 11 had the Chiefs/);
@@ -81,6 +86,7 @@ try {
 
   // results of the week wait: they come first, and nothing gives them away
   await tuesday(async (page) => {
+    await page.evaluate(() => ['verdict', 'draw'].forEach(T.markRivalShowWatched));
     await page.locator('#seeRecap').waitFor();
     await page.evaluate(() => {
       T.sampleHold.isHeld = true;
@@ -92,7 +98,7 @@ try {
     await page.evaluate(() => T.navigator.resetTo({screen: 'home'}, {screen: 'profile'}));
     await page.locator('.weeks').waitFor();
     assert.equal(await page.getByRole('button', {name: 'Week 5 recap'}).count(), 0);
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     await page.getByRole('button', {name: 'Week 5 recap'}).waitFor();
   });
 

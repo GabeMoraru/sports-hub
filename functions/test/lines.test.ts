@@ -1,6 +1,7 @@
 // The boards and the props: what is read, how often, and what is written.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {withChanges, type BoardChanges} from '../../src/model/board.ts';
 import type {Game, Market} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
 import {createBoardMemory, refreshBoard, refreshBoards} from '../src/lines/boards.ts';
@@ -27,7 +28,12 @@ import {
 import {atOnce} from './support/crowding.ts';
 
 const updatedAt = async (path: string) => (await server.firestore.doc(path).get()).updateTime?.toMillis();
-const board = () => read<StoredBoard>('boards/nba');
+const changes = async () => (await server.realtime.ref('boardChanges/nba').get()).val() as BoardChanges | null;
+/** as a phone puts it together */
+const board = async () => {
+  const stored = await read<StoredBoard>('boards/nba');
+  return stored && withChanges(stored, await changes());
+};
 
 test('a board is written when something changes and left alone when nothing does', async () => {
   await addGame('401');
@@ -46,6 +52,110 @@ test('a board is written when something changes and left alone when nothing does
   await refreshBoards(server, memory);
   assert.equal((await board())?.markets[0].selections[0].price, -120);
   assert.equal((await board())?.markets[0].movedAt, server.now());
+});
+
+test('scores and prices travel by themselves; the document is written again when they add up or its games change', async () => {
+  const start = THURSDAY - HOUR;
+  for (const id of ['401', '402', '403', '404', '405', '406']) {
+    await addGame(id, {state: 'live', startsAt: start, homeScore: 2, awayScore: 0, clockLabel: 'Q1 9:00'});
+  }
+  await addGame('407');
+  setSpread('407');
+  let memory = createBoardMemory();
+  await refreshBoard(server, 'nba', memory);
+  const written = await updatedAt('boards/nba');
+  const play = async (homeScore: number) => {
+    feeds.games.set('401', {...(feeds.games.get('401') as Game), homeScore});
+    passTime(MINUTE);
+    await refreshBoard(server, 'nba', memory);
+  };
+  await play(5);
+  assert.deepEqual((await changes())?.games, {401: {homeScore: 5}}, 'only what changed');
+  // a cold start goes on from what was sent
+  memory = createBoardMemory();
+  setSpread('407', -120);
+  passTime(31 * MINUTE);
+  await play(7);
+  assert.equal(await updatedAt('boards/nba'), written);
+  const now = await board();
+  assert.equal(now?.games.find(({id}) => id === '401')?.homeScore, 7);
+  assert.equal(now?.markets[0].selections[0].price, -120);
+  assert.equal(now?.markets[0].selections.length, 2);
+  await play(2);
+  assert.equal((await changes())?.games, undefined, 'back as the document has it: taken back');
+
+  // the seventh starts: its line leaves the board, in the changes or in a new document
+  setClock(THURSDAY + 3 * HOUR + MINUTE);
+  feeds.games.set('407', {...(feeds.games.get('407') as Game), state: 'live', homeScore: 0, awayScore: 0});
+  await play(9);
+  assert.deepEqual((await board())?.markets, []);
+  assert.equal((await board())?.games.find(({id}) => id === '407')?.state, 'live');
+  await addGame('408');
+  await play(11);
+  assert.notEqual(await updatedAt('boards/nba'), written);
+  assert.equal((await changes())?.games, undefined);
+  assert.equal((await board())?.games.length, 8);
+});
+
+/** the same values with their fields in another order, as a database may give them back */
+const reordered = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(reordered);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .toReversed()
+      .map(([key, one]) => [key, reordered(one)]),
+  );
+};
+const SIX_LIVE = ['401', '402', '403', '404', '405', '406'];
+const LIVE = {state: 'live', startsAt: THURSDAY - HOUR, homeScore: 2, awayScore: 0} as const;
+
+test('changes belong to the document that is stored, whoever wrote it and wherever a run was cut off', async () => {
+  for (const id of SIX_LIVE) await addGame(id, LIVE);
+  const score = async (homeScore: number, memory: ReturnType<typeof createBoardMemory>, hub = server) => {
+    feeds.games.set('401', {...(feeds.games.get('401') as Game), homeScore});
+    passTime(MINUTE);
+    await refreshBoard(hub, 'nba', memory);
+  };
+  const shownScore = async () => (await board())?.games.find(({id}) => id === '401')?.homeScore;
+  const older = createBoardMemory();
+  await score(4, older);
+
+  // the document is stored, and the run ends before its changes are started anew
+  const ref = (path: string) => {
+    const found = server.realtime.ref(path);
+    if (!path.startsWith('boardChanges/')) return found;
+    return Object.assign(Object.create(found) as typeof found, {set: () => Promise.reject(new Error('cut off'))});
+  };
+  const cutOff = {...server, realtime: {ref} as unknown as typeof server.realtime};
+  await addGame('407', LIVE);
+  await assert.rejects(score(5, createBoardMemory(), cutOff), /cut off/);
+  assert.equal(await shownScore(), 5);
+  const newer = createBoardMemory();
+  await score(6, newer);
+  assert.equal(await shownScore(), 6, 'after a cold start');
+
+  // two instances for a moment: the older one still goes by a document that has been replaced since
+  feeds.games.delete('407');
+  await score(7, newer);
+  await score(8, older);
+  assert.equal(await shownScore(), 8);
+  await score(9, older);
+  assert.equal(await shownScore(), 9);
+});
+
+test('a cold start does not send a board again because its fields come back in another order', async () => {
+  for (const id of SIX_LIVE) await addGame(id, LIVE);
+  await refreshBoard(server, 'nba', createBoardMemory());
+  const stored = (await read<StoredBoard>('boards/nba'))!;
+  // writing the same values over themselves would change nothing, their order included
+  await server.firestore.doc('boards/nba').delete();
+  await server.firestore.doc('boards/nba').set(reordered(stored) as StoredBoard);
+  feeds.games.set('401', {...(feeds.games.get('401') as Game), homeScore: 5});
+  passTime(MINUTE);
+  await refreshBoard(server, 'nba', createBoardMemory());
+  assert.equal((await read<StoredBoard>('boards/nba'))?.writtenAt, stored.writtenAt);
+  assert.deepEqual((await changes())?.games, {401: {homeScore: 5}});
 });
 
 test('a quiet league is read seldom, one with a game on every minute', async () => {

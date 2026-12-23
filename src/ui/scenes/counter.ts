@@ -67,7 +67,7 @@ interface CounterChip extends ChipBody {
 export const counterScene =
   (link: SceneLink<CounterValues>, onLineMoved?: (shareFromTop: number) => void): SceneFactory =>
   async (context) => {
-    const three = createThreeRenderer(context, {transparent: true});
+    const three = await createThreeRenderer(context, {transparent: true});
     const {renderer} = three;
     renderer.toneMapping = NoToneMapping;
     renderer.shadowMap.enabled = true;
@@ -220,6 +220,8 @@ export const counterScene =
     follow(link.values);
     aim();
 
+    // the shaders are compiled beside the page, not in the first frame
+    await renderer.compileAsync(scene, camera);
     return {
       resize(latest) {
         three.fit(latest);

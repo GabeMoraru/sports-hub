@@ -1,8 +1,8 @@
 /* My week and my season as the screens show them, read from the hub and worked out by src/model/. Call inside $derived. */
 import {betRecord, pastSeasons, playoffHonours, seasonHonours, seasonWeeks, settledWeek} from '../model/honours.ts';
-import {allInsLeft, boostsLeft, countingChipsOf, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
+import {allInsLeft, boostsLeft, countedOn, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
 import {isBetLive, nextStart} from '../model/progress.ts';
-import {canWeekCount, isCountedWeek} from '../model/season.ts';
+import {isCountedWeek} from '../model/season.ts';
 import type {Game} from '../model/types.ts';
 import {crownHidden} from './crowning.ts';
 import {gameById, hub} from './hub.svelte.ts';
@@ -14,9 +14,15 @@ import {isMyWeekHeld, unseenResults} from './unseenResults.svelte.ts';
 /** the store holds the newest bets only: false when older ones of this season may be missing */
 const hasEveryBet = () => (hub.myBets?.length ?? 0) < (hub.isStale ? KEPT_BETS : MY_BETS_LIMIT);
 
-const myWeekBets = () => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
+/** my bets of the week being played, whatever became of them */
+export const myWeekBets = () => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
 /** nothing left to bet with and nothing riding: the truth, for what is offered. Say it only once `myWeek().isOut`. */
 export const isOutOfChips = () => hub.chips !== null && isBroke(hub.chips, myWeekBets());
+
+/** what I put on my last bet, to bet the same again; an All In is nobody's usual stake */
+export const lastStake = (): number | null =>
+  hub.myBets?.find((bet) => bet.status !== 'rejected' && !bet.isAllIn && bet.isPractice === isOutOfChips())?.stake ??
+  null;
 
 export type MyWeek = NonNullable<ReturnType<typeof myWeek>>;
 /** null while it loads */
@@ -25,15 +31,12 @@ export function myWeek() {
   if (!week || !myBets || !memberId) return null;
   const weekBets = myWeekBets();
   const open = weekBets.filter((bet) => isUnsettled(bet) && !bet.isPractice);
-  const summary = settledWeek(memberId, week.id, weekBets);
+  const summary = settledWeek(memberId, week.id, weekBets, week.bettingClosesAt);
   const isHeld = isMyWeekHeld();
   const isOut = !isHeld && isOutOfChips();
   const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
-  const more = {
-    openBets: open.length,
-    openCountingChips: countingChipsOf(open),
-    canBetMore: week.status === 'open' && !isOut,
-  };
+  const canBetMore = week.status === 'open' && !isOut;
+  const willCount = isCountedWeek(countedOn(weekBets, week.bettingClosesAt, {isLookingAhead: true}));
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,
@@ -41,7 +44,10 @@ export function myWeek() {
     profit: isHeld ? null : summary.profit,
     isHeld,
     isCounted: isCountedWeek(summary),
-    canCount: canWeekCount(summary, more),
+    /** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
+    canCount: canBetMore || willCount,
+    /** my open bets are enough, once they settle */
+    willCount,
     openBets: open.length,
     chipsInPlay,
     boostsLeft: boostsLeft(weekBets, boostedGameId),

@@ -99,17 +99,43 @@ try {
     await row.getByRole('button', {name: 'Fire'}).click();
     await page.waitForFunction(() => T.hub.feed.some((item) => item.reactions.fire?.includes(T.hub.memberId)));
     await row.getByRole('button', {name: 'Tail'}).click();
-    await row.getByRole('button', {name: 'On your slip'}).waitFor();
+    await row.getByRole('button', {name: 'On slip'}).waitFor();
     const tailed = await page.evaluate(() => T.slip.picks.length && T.slip.tailedBetId);
     assert.ok(tailed.startsWith('sample-parlaypenguin.nba-mia-mil:spread.'), tailed);
+    // shared with a reason: it is on the bet the book takes
+    await page.evaluate(() => {
+      T.setShared(true);
+      T.setPickReason('gutFeel');
+      T.setStake(25);
+      return T.placeSlip();
+    });
+    await page.waitForFunction(() => T.hub.myBets.some((bet) => bet.pickReason === 'gutFeel' && bet.tailedBetId));
+
+    // a face is the photo its member chose to show, and never says where it is shown; without one, or when it fails,
+    // the initial
+    const photo = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+    await page.evaluate((good) => {
+      const photos = {ParlayPenguin: good, moose: 'data:image/png,broken'};
+      T.pace.scale = 1000;
+      T.hub.members = T.hub.members.map((one) => ({...one, photoUrl: photos[one.username] ?? ''}));
+      T.openTab('standings');
+    }, photo);
+    await page.locator('.face img.loaded').first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('#screen-standings .face img').length === 1);
+    assert.equal(await page.locator('.face img').getAttribute('referrerpolicy'), 'no-referrer');
   });
   await scenario('offline', async (page) => {
     const row = page.locator('.item').first();
+    const mine = () => row.locator('[aria-pressed=true]').evaluateAll((all) => all.map((one) => one.ariaLabel));
+    await row.waitFor();
+    assert.deepEqual(await mine(), ['Respect, 1']);
     await row.getByRole('button', {name: 'React'}).click();
     await row.getByRole('button', {name: 'Laugh'}).click();
+    assert.ok((await mine()).includes('Laugh, 1'), 'it lands before the server has answered');
     await row.locator('.problem').waitFor();
-    assert.equal(await row.locator('[aria-pressed=true]').count(), 0, 'the reaction goes back');
-    assert.equal(await page.getByRole('button', {name: 'Tail'}).count(), 0, 'no tailing offline');
+    await row.getByRole('button', {name: 'Laugh'}).waitFor({state: 'detached'});
+    assert.deepEqual(await mine(), ['Respect, 1'], 'and goes back when it is refused');
+    assert.equal(await page.locator('.tail').count(), 0, 'no tailing offline');
   });
   await scenario('bustedOut', async (page) => {
     assert.equal(await page.getByText('You’re out of chips for this week').count(), 1);
@@ -120,13 +146,19 @@ try {
     page.evaluate((one) => document.querySelector(one)?.getBoundingClientRect().top ?? null, selector);
   await scenario('midSeason', async (page) => {
     // a live game I have a bet on: my bets before the places. Decided as Home opens
-    assert.ok((await top(page, '.tickets')) < (await top(page, '#screen-home .board')), 'live bets lead');
+    assert.ok((await top(page, '.tickets')) < (await top(page, '#seePlace')), 'live bets lead');
 
+    // the show of a round won waits for my results
+    await page.evaluate(showScene, 'homeTuesday');
+    assert.equal(await page.evaluate(() => T.isClinchWaiting()), false);
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
+    assert.equal(await page.evaluate(() => T.isClinchWaiting()), true);
+    assert.equal(await page.evaluate(() => T.isNewsWaiting()), true, 'nothing else may talk over it');
     // Tuesday in the playoffs, everything at once: one thing asks for a tap, and nothing gives another away
     await page.evaluate(showScene, 'homeTuesdayOut');
     await page.locator('#seeResults').waitFor();
     assert.equal(await page.locator('#seeRecap, #seeBracket, #goToOdds, .beat').count(), 0, 'results come alone');
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     await page.locator('#seeRecap').waitFor();
     assert.ok((await top(page, '.beat')) < (await top(page, '#seeRecap')), 'what happened, then its story');
     assert.equal(await page.locator('#goToOdds').count(), 0, 'going out asks for no bet');
@@ -139,6 +171,16 @@ try {
     await page.locator('#screen-home').waitFor();
     const [, stays] = (await page.getByText(/^Out in the/).innerText()).match(round);
     assert.equal(stays, told);
+  });
+
+  // a round won goes up on the bracket by itself, but never before the place a tapped notification still leads to
+  await scenario('playoffs', async (page) => {
+    await page.evaluate(() => {
+      T.navigator.resetTo({screen: 'home'});
+      T.notifications.asked = 'result';
+    });
+    await page.waitForTimeout(900);
+    assert.deepEqual(await page.evaluate(() => [T.isClinchWaiting(), T.navigator.current.screen]), [true, 'home']);
   });
 
   // a live price is still there on the slip of someone with no bet on that game: the board has let go of it by then
@@ -184,22 +226,72 @@ try {
     assert.equal(await says(), before);
   });
 
-  // the Home Screen guide waits for a visit with no news in it
-  for (const [name, isOffered] of [
-    ['bigWinWaiting', false],
-    ['midSeason', true],
-  ]) {
-    const page = await newPhonePage(browser, {
-      phone: IPHONES.pro,
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  // ---- my rival: the verdict, then the draw, once each, after my results; and nothing of their chips before the closing
+  await scenario('newWeek', async (page) => {
+    const rival = () => page.evaluate(() => T.rivalIds());
+    const results = await page.evaluate(() => {
+      T.pace.scale = 1000;
+      const settled = T.hub.myBets.filter((bet) => bet.settledAt).slice(0, 2);
+      const waiting = settled.map((bet, index) => ({...bet, id: 'late-' + index, settledAt: Date.now()}));
+      T.hub.myBets = [...waiting, ...T.hub.myBets];
+      return waiting.length;
     });
-    await page.goto(`${await appUrl()}?scenario=${name}`);
-    await page.waitForFunction(() => window.T?.hub?.myBets);
-    await page.waitForTimeout(3500);
-    assert.equal(await page.locator('[role=dialog]').count(), Number(isOffered), `the guide in ${name}`);
-    await page.context().close();
-  }
+    assert.equal(await waiting(page), results);
+    await page.locator('#seeResults').waitFor();
+    assert.equal(await page.locator('.stage, #rivalHeading').count(), 0, 'my results come first');
+    assert.deepEqual(await rival(), [], 'and no table names my rival meanwhile');
+    await page.evaluate(() => T.unseenResults().forEach((one) => T.markSeen(one.id)));
+    await page.getByText('Week 5, you against moose').waitFor();
+    await page.locator('#skipRival').press('Enter');
+    await page.waitForFunction(() => document.activeElement.matches('.stage h2'));
+    await page.getByText('You beat moose').waitFor();
+    assert.deepEqual(await rival(), [], 'the draw is still to come');
+    await page.evaluate(() => (T.pace.scale = 0.02));
+    await page.click('#seeDraw');
+    await page.getByText(/^Your rival: /).waitFor();
+    const [drawn] = await rival();
+    await page.reload();
+    await page.waitForFunction(() => window.T?.hub?.myBets && T.hub.standings);
+    await page.locator('#rivalHeading').waitFor();
+    assert.equal(await page.locator('.stage').count(), 0, 'told once');
+
+    // a copy of my history from before last week was final settles nothing: the server's is on its way
+    const isKnown = await page.evaluate(() => {
+      T.watchedReveals.value.ids = [];
+      const mine = T.hub.history[T.hub.memberId];
+      const whole = {...mine.seasons.sample.weeks};
+      delete mine.seasons.sample.weeks[5];
+      const waiting = T.rivalShowWaiting();
+      T.settleVerdict();
+      const isSettled = T.hasWatched('verdict ' + T.hub.week.id);
+      mine.seasons.sample.weeks = whole;
+      T.markRivalShowWatched('draw');
+      T.markRivalShowWatched('verdict');
+      return waiting !== undefined || isSettled;
+    });
+    assert.equal(isKnown, false);
+
+    // however it got there, a number of theirs is not shown before betting closes
+    await page.evaluate((id) => (T.hub.bankrolls = {...T.hub.bankrolls, [id]: 1777}), drawn);
+    const theirs = () => page.evaluate(() => T.rivalBoard().rivals[0].profit);
+    assert.equal(await theirs(), null);
+    assert.doesNotMatch(await page.locator('#screen-home').innerText(), /777/);
+    await page.evaluate(() => (T.hub.week = {...T.hub.week, status: 'bettingClosed'}));
+    assert.equal(await theirs(), null, 'nor before everyone’s have turned over');
+    await page.evaluate(() => T.markBankrollsWatched());
+    await page.locator('section:has(#rivalHeading)').getByText('+777').first().waitFor();
+  });
+
+  // the Home Screen guide waits for a visit with no news in it (test/install.js: there it opens)
+  const safari = await newPhonePage(browser, {
+    phone: IPHONES.pro,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  });
+  await safari.goto(`${await appUrl()}?scenario=bigWinWaiting`);
+  await safari.waitForFunction(() => window.T?.hub?.myBets);
+  await safari.waitForTimeout(3500);
+  assert.equal(await safari.locator('[role=dialog]').count(), 0, 'no guide over news');
   console.log('Passed home: results shown once each, skipped without loss; reactions and tails land');
 } finally {
   await browser.close();

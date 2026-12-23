@@ -4,6 +4,8 @@ import {earlierBets} from '../src/app/sample/history.ts';
 import {betRecord, pastSeasons, seasonEnd, seasonHonours, seasonWeeks, weekRecord} from '../src/model/honours.ts';
 import {isBetLive, legProgress, pointsNeeded, pointsToSpare} from '../src/model/progress.ts';
 import {propProgress, propWords} from '../src/model/propProgress.ts';
+import {railFrom, throwsBetween} from '../src/model/rail.ts';
+import {lookForSwing, SWING_REST_MS} from '../src/model/swing.ts';
 import {downWords, isInRedZone, lineToGain, runnersBetween, spotWords, yardsToGoal} from '../src/model/situation.ts';
 
 const leg = (marketKind, side, line, result = 'open') => ({marketKind, side, line, prop: null, result});
@@ -43,6 +45,118 @@ assert.equal(propProgress(propLeg('over', 24.5, 'points'), null), null);
 assert.equal(propProgress(propLeg('over', 24.5, 'points', {statValue: 30}), {points: 18}).value, 30, 'graded');
 assert.equal(legProgress(propLeg('over', 24.5, 'points'), game('live', 1, 0), {points: 18}).state, 'behind');
 assert.equal(legProgress(propLeg('under', 24.5, 'points'), game('live', 1, 0), {points: 18}).margin, 6.5);
+
+// a swing: looks at one leg, each [state, counted, minutes in, followed?], and what each of them says
+const swingsOf = (...looks) => {
+  let before = null;
+  return looks.map(([state, counted, minutes = 0, isFollowed = true]) => {
+    const {look, swing} = lookForSwing(before, {state, counted, isFollowed, at: minutes * 60_000});
+    before = look;
+    return swing;
+  });
+};
+assert.ok(SWING_REST_MS === 120_000);
+for (const [what, looks, expected] of [
+  [
+    'a score carries it across, once',
+    [
+      ['behind', 37],
+      ['ahead', 44],
+      ['ahead', 47],
+    ],
+    [null, 'across', null],
+  ],
+  [
+    'by way of the number',
+    [
+      ['behind', 37],
+      ['level', 40],
+      ['ahead', 43],
+    ],
+    [null, null, 'across'],
+  ],
+  [
+    'the other way it only turns',
+    [
+      ['ahead', 37],
+      ['behind', 44],
+    ],
+    [null, 'turn'],
+  ],
+  ['the first look is no news', [['ahead', 44]], [null]],
+  [
+    'nor is the first basket of a level game',
+    [
+      ['level', 0],
+      ['ahead', 2],
+    ],
+    [null, null],
+  ],
+  [
+    'a close game rests between two',
+    [
+      ['behind', 80],
+      ['ahead', 82, 1],
+      ['behind', 84, 2],
+      ['ahead', 86, 2.5],
+    ],
+    [null, 'across', 'turn', 'turn'],
+  ],
+  [
+    'and is marked again later',
+    [
+      ['behind', 80],
+      ['ahead', 82, 1],
+      ['behind', 84, 2],
+      ['ahead', 86, 3],
+    ],
+    [null, 'across', 'turn', 'across'],
+  ],
+  [
+    'a score taken back and given again',
+    [
+      ['ahead', 44],
+      ['behind', 37],
+      ['ahead', 44],
+    ],
+    [null, null, null],
+  ],
+  [
+    'a gap: what happened meanwhile is old',
+    [
+      ['behind', 37],
+      ['behind', 37, 1, false],
+      ['ahead', 44, 2],
+    ],
+    [null, null, null],
+  ],
+  [
+    'a number that is not known, or a bet that is graded',
+    [
+      ['behind', 37],
+      ['unmeasured', null],
+      ['ahead', 44],
+      ['won', 44],
+    ],
+    [null, null, null, null],
+  ],
+])
+  assert.deepEqual(swingsOf(...looks), expected, what);
+
+// the rail: what flew between two looks
+const atRail = (at, reaction = null) => ({memberId: 'm' + (at % 10), at, reaction});
+assert.deepEqual(railFrom({a: {at: 5, reaction: 'fire'}, b: {at: 6, reaction: 'x'}, c: true, d: null}), [
+  {memberId: 'a', at: 5, reaction: 'fire'},
+  {memberId: 'b', at: 6, reaction: null},
+]);
+assert.deepEqual(railFrom(null), []);
+const thrownAfter = (before, after) => throwsBetween(before, after, 10_000).map(({memberId}) => memberId);
+assert.deepEqual(thrownAfter(null, [atRail(9001, 'fire')]), [], 'who comes later sees no old slips');
+assert.deepEqual(thrownAfter([atRail(9001)], [atRail(9001), atRail(9002)]), [], 'someone came');
+assert.deepEqual(thrownAfter([atRail(9001, 'fire'), atRail(8002)], [atRail(9001, 'fire'), atRail(9012, 'fire')]), [
+  'm2',
+]);
+assert.deepEqual(thrownAfter([atRail(1001)], [atRail(2001, 'fire')]), [], 'thrown while this phone was away');
 
 // a drive, read from either side of the field
 const teams = {home: {abbreviation: 'KC'}, away: {abbreviation: 'BUF'}};
@@ -95,7 +209,7 @@ assert.equal(
 // the sample member's season: five finished weeks, the sixth being played
 const bets = earlierBets(Date.now(), 6);
 const [{memberId}] = bets;
-const week = {id: 'sample-w6', seasonId: 'sample', number: 6};
+const week = {id: 'sample-w6', seasonId: 'sample', number: 6, bettingClosesAt: Infinity};
 const view = (more = {}) => seasonWeeks({memberId, week, bets, isWhole: true, ...more});
 const weeks = view();
 assert.deepEqual(

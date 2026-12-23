@@ -9,15 +9,22 @@
     WEEKLY_BANKROLL,
   } from '../../../model/limits.ts';
   import type {WeekRow} from '../../../model/table.ts';
+  import ClockFlaps from '../home/ClockFlaps.svelte';
+  import {timeLeft} from '../home/times.ts';
+  import {createTicker} from '../ticker.svelte.ts';
   import MyPlace from './MyPlace.svelte';
   import {dayAndTime, placeFace} from './tableFaces.ts';
   import {count, recordWords} from '../figures.ts';
 
-  let {rows, isClosed, isRevealing}: {rows: WeekRow[]; isClosed: boolean; isRevealing: boolean} = $props();
+  let {rows, isClosed, isRevealing}: {rows: readonly WeekRow[]; isClosed: boolean; isRevealing: boolean} = $props();
 
   const mine = $derived(rows.find((row) => row.memberId === hub.memberId));
   const isHeld = $derived(isMyWeekHeld());
   const isFinal = $derived(hub.week?.status === 'final');
+
+  const MINUTE = 60_000;
+  const ticker = createTicker(MINUTE);
+  const untilReveal = $derived(hub.week ? timeLeft(hub.week.bettingClosesAt, ticker.now) : []);
 
   const title = $derived.by(() => {
     if (isRevealing) return 'Betting is closed. Here is how everyone did.';
@@ -39,7 +46,12 @@
   {#if isRevealing}
     <p>The most profit takes first place.</p>
   {:else if !isClosed}
-    {#if hub.week}<p>Everyone’s profit is revealed {dayAndTime(hub.week.bettingClosesAt)}, when betting closes.</p>{/if}
+    {#if hub.week}
+      <div class="reveal">
+        <p>Everyone’s profit is revealed {untilReveal.length ? 'in' : 'any moment now'}</p>
+        {#if untilReveal.length}<ClockFlaps parts={untilReveal} until={hub.week.bettingClosesAt} />{/if}
+      </div>
+    {/if}
   {:else if mine}
     {#if isHeld}
       <p>Your place shows once you’ve seen them.</p>
@@ -55,3 +67,15 @@
     {#if hub.week && !isFinal}<p>Final {dayAndTime(hub.week.finalizesAt)}.</p>{:else}<p>The week is final.</p>{/if}
   {/if}
 </MyPlace>
+
+<style>
+  .reveal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .reveal p {
+    flex: 1 1 8em;
+  }
+</style>

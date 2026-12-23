@@ -10,6 +10,8 @@ export interface FlapFace {
   isPicked?: boolean;
 }
 export const BLANK_FACE: FlapFace = {upper: null, lower: ''};
+/** one figure or word by itself; null: blank */
+export const figureFace = (text: string | null): FlapFace => (text === null ? BLANK_FACE : {upper: null, lower: text});
 export const isSameFace = (a: FlapFace, b: FlapFace) =>
   a.prefix === b.prefix && a.upper === b.upper && a.lower === b.lower && !!a.isPicked === !!b.isPicked;
 
@@ -32,4 +34,11 @@ export function pricesBetween(from: number, to: number): number[] {
   for (let price = from + direction; direction && price !== to && prices.length < MOST_STEPS; price += direction)
     if (Math.abs(price) >= 100) prices.push(price);
   return prices;
+}
+
+/** the faces between two prices on one flap */
+export function riffleFigures(from: FlapFace, to: FlapFace): FlapFace[] {
+  const [before, after] = [Number(from.lower), Number(to.lower)];
+  if (!before || !after) return [];
+  return pricesBetween(before, after).map((price) => ({...to, isPicked: from.isPicked, lower: formatPrice(price)}));
 }

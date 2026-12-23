@@ -65,6 +65,8 @@ async function realtime(uid, method, path, value) {
   await response.arrayBuffer();
   return response.status;
 }
+/** the server's own time, as the phone asks for it */
+const NOW = {'.sv': 'timestamp'};
 async function check(expected, actual, what) {
   assert.equal(await actual, expected, what);
 }
@@ -97,6 +99,7 @@ await write('server', 'weeks/closed', {bettingClosesAt: Date.now() - HOUR});
 for (const week of ['open', 'closed'])
   for (const id of ['alice', 'bob']) {
     await write('server', `weeks/${week}/bankrolls/${id}`, {memberId: id, chips: 400});
+    await write('server', `weeks/${week}/cardPicks/${id}`, {memberId: id});
     await write('server', `bets/${week}-${id}`, {memberId: id, weekId: week, stake: 100});
     await write('server', `ledger/${week}-${id}:stake`, {memberId: id, weekId: week, chips: -100});
   }
@@ -109,6 +112,9 @@ const SHARED_DOCUMENTS = [
   'history/bob',
   'publicBets/b1',
   'config/push',
+  'groupParlays/open',
+  'cards/2026-10-08',
+  'cardTables/open',
   'weeks/open',
 ];
 for (const path of SHARED_DOCUMENTS.slice(0, -1)) await write('server', path, {text: 'x'});
@@ -125,13 +131,17 @@ for (const uid of [null, 'sam']) {
     'usernames/alice',
     'bets/closed-alice',
     'weeks/closed/bankrolls/alice',
+    'weeks/closed/cardPicks/alice',
   ])
     await check(REFUSED, read(uid, path), `${who} can not read ${path}`);
   await check(REFUSED, list(uid, 'members'), `${who} can not list members`);
   await check(REFUSED, list(uid, 'publicBets'), `${who} can not list bets`);
   await check(REFUSED, write(uid, `users/${uid}/docs/x`, {updatedAt: 1, j: '{}'}), `${who} can not store anything`);
   await check(REALTIME_REFUSED, realtime(uid, 'GET', 'live/401'), `${who} can not read live games`);
+  await check(REALTIME_REFUSED, realtime(uid, 'GET', 'boardChanges/nfl'), `${who} can not read the scores`);
   await check(REALTIME_REFUSED, realtime(uid, 'PUT', `watching/401/${uid}`, true), `${who} can not start the poller`);
+  await check(REALTIME_REFUSED, realtime(uid, 'GET', 'rail/401'), `${who} can not see who is at the rail`);
+  await check(REALTIME_REFUSED, realtime(uid, 'PUT', `rail/401/${uid}`, {at: NOW}), `${who} can not stand there`);
 }
 
 // ---- a member reads what is shared and writes none of it
@@ -147,6 +157,7 @@ for (const path of [
   'bets/new',
   'ledger/open-alice:payout',
   'weeks/open/bankrolls/alice',
+  'weeks/open/cardPicks/alice',
   'publicBets/open-alice',
   'server/sgoBudget',
   'settlements/401',
@@ -177,6 +188,8 @@ for (const path of [
 await check(ALLOWED, read('alice', 'bets/open-alice'), 'a bettor reads their bet');
 await check(ALLOWED, list('alice', 'bets', {memberId: 'alice'}), 'and lists their bets');
 await check(ALLOWED, read('alice', 'weeks/open/bankrolls/alice'), 'and their bankroll');
+await check(ALLOWED, read('alice', 'weeks/open/cardPicks/alice'), 'and their picks on the card');
+await check(404, read('alice', 'weeks/new/cardPicks/alice'), 'even before the first one');
 await check(ALLOWED, list('alice', 'ledger', {memberId: 'alice'}), 'and their ledger');
 for (const uid of ['bob', 'sam']) {
   await check(REFUSED, read(uid, 'bets/open-alice'), `${uid} can not read another's bet`);
@@ -185,6 +198,10 @@ for (const uid of ['bob', 'sam']) {
   await check(REFUSED, read(uid, 'ledger/open-alice:stake'), `${uid} can not read another's ledger`);
   await check(REFUSED, read(uid, 'weeks/open/bankrolls/alice'), `${uid} can not read an open bankroll`);
   await check(REFUSED, list(uid, 'bankrolls', {parent: '/weeks/open'}), `${uid} can not list open bankrolls`);
+}
+for (const week of ['open', 'closed']) {
+  await check(REFUSED, read('bob', `weeks/${week}/cardPicks/alice`), `nobody reads another's picks (${week})`);
+  await check(REFUSED, list('bob', 'cardPicks', {parent: '/weeks/' + week}), `nor everyone's (${week})`);
 }
 await check(ALLOWED, read('bob', 'weeks/closed/bankrolls/alice'), 'once betting closes, bankrolls are public');
 await check(ALLOWED, list('bob', 'bankrolls', {parent: '/weeks/closed'}), 'as a list too');
@@ -240,13 +257,46 @@ await check(REFUSED, write('alice', 'elsewhere/doc', {updatedAt: 1, j: '{}'}), '
 
 // ---- the Realtime Database
 await check(ALLOWED, realtime('alice', 'GET', 'live/401'), 'a member reads a live game');
+await check(ALLOWED, realtime('alice', 'GET', 'boardChanges/nfl'), 'and the scores of a board');
+await check(REALTIME_REFUSED, realtime('alice', 'GET', 'live'), 'but not every game at once');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', true), 'and says they are watching');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', {'.sv': 'timestamp'}), 'or since when');
 await check(ALLOWED, realtime('alice', 'DELETE', 'watching/401/alice'), 'and that they stopped');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/bob', true), 'nobody watches for someone else');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/alice', {big: 'x'}), 'or stores data there');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/x-y/alice', true), 'or watches what is not a game');
-for (const path of ['live/401', 'playing/nba/401', 'members/sam', 'server/pollerLease', 'members/alice', 'elsewhere'])
+// the rail: my own entry only, one of the four reactions, and time between two
+const rail = (value, path = 'rail/401/alice') => realtime('alice', 'PUT', path, value);
+const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'fire'}), 'nobody throws from outside');
+await check(ALLOWED, rail({at: NOW}), 'a member comes to the rail');
+await check(ALLOWED, realtime('bob', 'GET', 'rail/401'), 'another member sees them');
+await check(REALTIME_REFUSED, realtime('alice', 'GET', 'rail'), 'but not every rail at once');
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'fire'}), 'a slip waits its turn');
+await pause(2100);
+for (const [value, what] of [
+  [{at: 5, reaction: 'fire'}, 'the time is the server’s'],
+  [{reaction: 'fire'}, 'and always there'],
+  [{at: NOW, reaction: 'boo'}, 'one of the four'],
+  [{at: NOW, reaction: 'fire', text: 'hi'}, 'and nothing else'],
+  [true, 'an entry has a shape'],
+])
+  await check(REALTIME_REFUSED, rail(value), what);
+await check(ALLOWED, rail({at: NOW, reaction: 'fire'}), 'then it flies');
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'laugh'}), 'the next one waits again');
+await check(REALTIME_REFUSED, rail({at: NOW}, 'rail/401/bob'), 'nobody stands there for someone else');
+await check(REALTIME_REFUSED, rail(null, 'rail/401/bob'), 'or sends them away');
+await check(REALTIME_REFUSED, rail({at: NOW}, 'rail/x-y/alice'), 'or at what is not a game');
+await check(ALLOWED, rail(null), 'and leaves');
+for (const path of [
+  'live/401',
+  'boardChanges/nfl',
+  'playing/nba/401',
+  'members/sam',
+  'server/pollerLease',
+  'members/alice',
+  'elsewhere',
+])
   await check(REALTIME_REFUSED, realtime('alice', 'PUT', path, true), `a member can not write ${path}`);
 for (const path of ['members', 'watching', 'server/pollerLease', ''])
   await check(REALTIME_REFUSED, realtime('alice', 'GET', path), `a member can not read /${path}`);

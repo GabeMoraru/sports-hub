@@ -1,18 +1,19 @@
-<!-- My open bets: the ones with a game on first, each with its live score and how the pick stands; then the rest. A
-     single's ticket opens its game, a parlay's opens My bets. -->
+<!-- Two of my open bets: one that asks something of me first, then the ones with a game on, each with its live score and how
+     the pick stands, then the next to start. The rest are a tap away, in My bets. A single's ticket opens its game, a
+     parlay's opens My bets. -->
 <script lang="ts">
   import {gameById, showLive} from '../../../app/hub.svelte.ts';
   import {navigator, openTab} from '../../../app/navigation.ts';
   import {fold, reorder} from '../../../kit/transitions.ts';
   import type {Bet, BetLeg} from '../../../model/types.ts';
+  import {rowPrintOf} from '../followWords.ts';
   import SectionHeading from '../SectionHeading.svelte';
-  import {printOfBet} from '../ticketPrint.ts';
   import TicketRow from '../TicketRow.svelte';
   import LiveLeg from './LiveLeg.svelte';
 
   let {bets}: {bets: Bet[]} = $props();
 
-  const MOST_SHOWN = 4;
+  const MOST_SHOWN = 2;
   const isLiveLeg = (leg: BetLeg) => leg.result === 'open' && gameById(leg.gameId)?.state === 'live';
   /** a held bet's game is on, but the bet is not */
   const isLive = (bet: Bet) => bet.status === 'open' && bet.legs.some(isLiveLeg);
@@ -41,24 +42,33 @@
   });
 </script>
 
-{#snippet liveNote()}{liveCount} live now{/snippet}
-<SectionHeading title="Your open bets" aside={liveCount ? liveNote : undefined} />
+{#snippet all()}
+  <button
+    class="headingLink"
+    id="allOpenBets"
+    aria-label="All {bets.length} open bets{liveCount ? `, ${liveCount} live` : ''}"
+    onclick={() => openTab('bets')}
+  >
+    All {bets.length}{liveCount ? `, ${liveCount} live` : ''}
+  </button>
+{/snippet}
+<SectionHeading
+  title={bets.length === 1 ? 'Your open bet' : 'Your open bets'}
+  aside={bets.length > shown.length ? all : undefined}
+/>
 <div class="tickets">
   {#each shown as bet (bet.id)}
     <div class="ticket" animate:reorder out:fold>
-      <TicketRow print={printOfBet(bet)} onclick={() => open(bet)} />
+      <TicketRow print={isLive(bet) ? {...rowPrintOf(bet), detail: ''} : rowPrintOf(bet)} onclick={() => open(bet)} />
       {#if needsAnswer(bet)}
         <p class="problem">The odds changed. Accept or decline in My bets.</p>
       {/if}
       {#each bet.legs.filter(isLiveLeg) as leg (leg.marketId)}
-        <LiveLeg {leg} isNamed={bet.legs.length > 1} />
+        <LiveLeg {leg} isNamed={bet.legs.length > 1} isPlaced={bet.status === 'open'} />
       {/each}
     </div>
   {/each}
 </div>
-{#if bets.length > shown.length}
-  <button class="button all" onclick={() => openTab('bets')}>All {bets.length} open bets</button>
-{/if}
 
 <style>
   .tickets {
@@ -70,9 +80,5 @@
   }
   .problem {
     padding: var(--space-2) 0;
-  }
-  .all {
-    width: 100%;
-    margin-top: var(--space-3);
   }
 </style>

@@ -1,15 +1,16 @@
 /* placeBet and answerOddsChange. The price is read by the server just before the bet is stored; the phone's own numbers
    only say what the bettor was looking at. */
 import type {Transaction} from 'firebase-admin/firestore';
-import {betIdOf, decideBet, type BetSlip, type SlipLeg} from '../../../src/model/betting.ts';
+import {betIdOf, decideBet, freshNumbers, type BetSlip, type SlipLeg} from '../../../src/model/betting.ts';
 import {MAX_LEGS, WEEKLY_BANKROLL} from '../../../src/model/limits.ts';
+import {isPickReason} from '../../../src/model/pickReasons.ts';
 import {answerOffer} from '../../../src/model/liveHold.ts';
-import type {Bet, Game, Market, SelectionSide} from '../../../src/model/types.ts';
+import type {Bet, Game, Market} from '../../../src/model/types.ts';
 import {propsForBet} from '../lines/props.ts';
 import {badRequest, Refusal} from '../refusal.ts';
 import {
   isDocumentId,
-  isGameId,
+  isRecord,
   readGames,
   readNewestWeek,
   SECOND,
@@ -18,52 +19,66 @@ import {
   type StoredWeek,
 } from '../server.ts';
 import {changeBet} from './changeBet.ts';
+import {readGroupParlay} from './groupParlay.ts';
 import {isCalledOff, isOver} from './settlementDue.ts';
+import {isPropLeg, readSelection} from './slipInput.ts';
 import {bankrollOf, plainBet, writeBet, type Bankroll} from './writeBet.ts';
 
 /** a price older than this when the bet is stored is read again */
 const QUOTE_MAXIMUM_AGE = 12 * SECOND;
 /** nobody bets this often by hand; it bounds what one member can make the server read */
 const BETS_PER_WEEK = 200;
-const SIDES: readonly SelectionSide[] = ['home', 'away', 'over', 'under', 'yes'];
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function readLeg(value: unknown): SlipLeg {
-  if (!isRecord(value)) throw badRequest('A leg is an object');
+  const selection = readSelection(value);
   // the Realtime Database drops nulls, so a moneyline's line may arrive missing
-  const {marketId, side, seenLine = null, seenPrice} = value;
-  if (typeof marketId !== 'string' || marketId.length > 120 || !isGameId(marketId.split(':')[0]))
-    throw badRequest('marketId is not a market');
-  if (!SIDES.includes(side as SelectionSide)) throw badRequest('side is not a side');
+  const {seenLine = null, seenPrice} = value as Record<string, unknown>;
   if (seenLine !== null && typeof seenLine !== 'number') throw badRequest('seenLine is a number or null');
   if (typeof seenPrice !== 'number') throw badRequest('seenPrice is a number');
-  return {marketId, side: side as SelectionSide, seenLine, seenPrice};
+  return {...selection, seenLine, seenPrice};
 }
 
 export function readSlip(input: unknown): BetSlip {
   if (!isRecord(input)) throw badRequest('A bet is an object');
-  const {requestId, legs, stake, useBoost, isAllIn, isShared, tailedBetId = null, fadedBetId = null} = input;
+  const {
+    requestId,
+    legs,
+    stake,
+    useBoost,
+    isAllIn,
+    isShared,
+    pickReason = null,
+    seenSameGamePrice = null,
+    tailedBetId = null,
+    fadedBetId = null,
+    groupParlayId = null,
+  } = input;
   if (typeof requestId !== 'string') throw badRequest('requestId is missing');
   if (!Array.isArray(legs)) throw badRequest('legs is a list');
   if (legs.length < 1 || legs.length > MAX_LEGS) throw new Refusal('tooManyLegs');
   if (typeof stake !== 'number') throw badRequest('stake is a number');
+  if (pickReason !== null && !isPickReason(pickReason)) throw badRequest('No such reason');
+  if (seenSameGamePrice !== null && typeof seenSameGamePrice !== 'number')
+    throw badRequest('seenSameGamePrice is a number or null');
   for (const id of [tailedBetId, fadedBetId])
     if (id !== null && !isDocumentId(id)) throw badRequest('A followed bet is given by its id');
+  if (groupParlayId !== null && !isDocumentId(groupParlayId)) throw badRequest('A group parlay is given by its id');
   return {
     requestId,
     legs: legs.map(readLeg),
+    seenSameGamePrice,
     stake,
     useBoost: useBoost === true,
     isAllIn: isAllIn === true,
     isShared: isShared === true,
+    pickReason,
     tailedBetId: tailedBetId as string | null,
     fadedBetId: fadedBetId as string | null,
+    groupParlayId: groupParlayId as string | null,
   };
 }
 
 const gameIdOf = (leg: SlipLeg) => leg.marketId.split(':')[0];
-const isPropLeg = (leg: SlipLeg) => leg.marketId.split(':')[1] === 'playerProp';
 
 /** the slip's markets, read from their sources now. A source that does not answer refuses the bet. */
 async function readQuote(server: Server, memberId: string, slip: BetSlip, games: readonly Game[]): Promise<Market[]> {
@@ -120,6 +135,7 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
   if (!newest || server.now() >= newest.bettingClosesAt) throw new Refusal('bettingClosed');
   const gameIds = [...new Set(slip.legs.map(gameIdOf))];
   const quotedGames = await readGames(server, gameIds);
+  const groupParlay = slip.groupParlayId ? await readGroupParlay(server, newest.id, slip.groupParlayId) : null;
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const quotedAt = server.now();
@@ -148,7 +164,17 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
       const games = gamesFound.flatMap((game) => (game.exists ? [game.data() as Game] : []));
       const chips = (bankrollFound.data() as Bankroll | undefined)?.chips ?? null;
       const bankroll = chips ?? WEEKLY_BANKROLL;
-      const decision = decideBet(slip, {memberId, week, now, markets, games, weekBets, bankroll, followed});
+      const decision = decideBet(slip, {
+        memberId,
+        week,
+        now,
+        markets,
+        games,
+        weekBets,
+        bankroll,
+        followed,
+        groupParlay,
+      });
       if (!decision.ok) {
         const {code, marketId} = decision;
         throw new Refusal(code, {marketId, ...(code === 'oddsChanged' && {legs: freshNumbers(slip, markets)})});
@@ -170,13 +196,6 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
   }
   throw new Refusal('marketSuspended');
 }
-
-/** what the slip's legs stand at now, for the phone to show and offer again */
-const freshNumbers = (slip: BetSlip, markets: readonly Market[]) =>
-  slip.legs.flatMap(({marketId, side}) => {
-    const selection = markets.find(({id}) => id === marketId)?.selections.find((one) => one.side === side);
-    return selection ? [{marketId, side, line: selection.line, price: selection.price}] : [];
-  });
 
 async function changeOwnBet(server: Server, memberId: string, betId: unknown, change: Parameters<typeof changeBet>[2]) {
   if (!isDocumentId(betId)) throw badRequest('betId is missing');

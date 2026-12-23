@@ -115,14 +115,18 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - The usage breaker: about 180,000 of 1 million free Cloud Monitoring reads.
 - Calls: about 140,000 of 2 million. Schedules: 3, all free.
 - Firestore, counted by `npm run rehearse:cost` with five openings a person a day (what arrives while the app stays open is
-  not in it): 12 people read 15,000 on an ordinary Wednesday and 20,000 on a big Sunday; 50 people 51,000 and 99,000, of 50,000
-  free. Writes stay under 3,000 of 20,000. The server's own checks are 12,000 to 17,000 of the reads; the rest is people opening the
+  not in it): 12 people read 17,000 on an ordinary Wednesday and 21,000 on a big Sunday; 50 people 54,000 and 102,000, of 50,000
+  free. Writes stay under 3,000 of 20,000. The server's own checks are 13,000 to 18,000 of the reads; the rest is people opening the
   app: 60 to 110 reads each time with 12 people, 150 to 320 with 50, since each opening reads everyone's bets of the week.
   Over the allowance costs about $0.03 for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
   Tuesday.
 - Following players for prop bets reads a watched game's bets two or three times as it starts: a few hundred reads a day at
   most. The week's recap goes in Tuesday's write; working it out reads the games bet on, about 100, once a week, and Home
   reads a member's own history until they have opened it, for three days at most.
+- Group parlays: one document a week, read once a launch and once a phone for each change. Fifty phones and a hundred changes: 5,000
+  reads a week.
+- The daily card: about 2,000 reads and 20 writes a day for the card itself, one read a member as each of its games starts, one
+  write a pick, and 4 reads each time someone opens the app.
 - Notifications, for 30 people with one phone each: about 1,000 reads and 300 writes on an ordinary day, 2,000 reads on a big
   Sunday. That is 6 to 9 reads and one write each time a member's bets are looked at, one write for each graded bet, one read each
   time the app is opened, and about 75 a day when nothing happens: in a minute without news they read nothing. Sending takes a second or two in the minutes that
@@ -130,6 +134,8 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
   hour after a kill switch has cut the billing, nothing is sent.
 - Realtime Database: about 0.5 MB an hour for each phone on a live game, so 30 MB of 360 MB a day at two hours each. The
   situation and the players' numbers fit in that: a poll sends only what changed.
+  The rail adds about 0.5 MB a game with ten people at it (docs/architecture.md).
+  The boards' scores and prices add up to 0.25 MB an hour for each open phone on a full college Saturday.
 - Box scores and the NBA's fouls add no billed time: the poller reads them (free, 25 KB each) in seconds it already spends
   waiting.
 - The seconds are estimates from runs against the real feeds on a faster machine; check them after the first week under
@@ -170,9 +176,10 @@ app's own names; SportsGameOdds is never asked past its allowance.
 ## Working on it
 
 - `npm run test:rules` checks both rules files and `npm run test:server` the whole server, against Firebase's emulators
-  (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both and the season below at once:
-  `npm run test:emulators`. Test files run side by side, each in a project of its own; transactions wait for each other,
-  since the emulator takes seconds over two at once, except inside `atOnce` (`functions/test/support/crowding.ts`).
+  (Java 21 or newer) in a `demo-` project that can never reach the real one. CI runs both, and the season below on
+  another runner; `npm run test:emulators` runs all three at once. Test files run side by side, each in a project of its
+  own; transactions wait for each other, since the emulator takes seconds over two at once, except inside `atOnce`
+  (`functions/test/support/crowding.ts`).
 - `npm run check` includes the server's types. `firebase emulators:start` plus the dev server over Wi-Fi
   (`http://<mac>.local:5173`) runs the app against the emulators.
 - `npm run rehearse:season` plays a season of twelve people and ten weeks through the real server at speed, with

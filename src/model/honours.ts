@@ -2,11 +2,13 @@
    a `WeekRecord` (history/{memberId}); the phone works out the week being played from its own bets. Both go through the
    same functions, so a trophy never depends on which of the two it came from. */
 import {isUnsettled} from './limits.ts';
-import {parlayPrice} from './odds.ts';
+import {priceOf} from './odds.ts';
 import {plateWinnerOf, type PlateRow} from './plate.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
+import type {FollowRecord} from './follows.ts';
 import type {WeekRecap} from './recap.ts';
+import type {RivalRecord} from './rival.ts';
 import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
 /** a win at this price or longer is a longshot */
@@ -15,11 +17,18 @@ export const LONGSHOT_PRICE = 500;
 export const PARLAY_TROPHY_LEGS = 3;
 
 /** a week so far, chips on open bets left out: they are neither won nor lost yet */
-export function settledWeek(memberId: string, weekId: string, bets: readonly Bet[]): WeekSummary {
+export function settledWeek(
+  memberId: string,
+  weekId: string,
+  bets: readonly Bet[],
+  /** left out for a week whose closing the phone no longer knows: what counted there is in the server's record */
+  bettingClosesAt = Infinity,
+): WeekSummary {
   const settled = bets.filter((bet) => !isUnsettled(bet));
   return summarizeWeek(
     memberId,
     weekId,
+    bettingClosesAt,
     settled,
     settled.flatMap((bet) => ledgerFor(bet, [], 0)),
   );
@@ -47,7 +56,7 @@ function keep(bet: Bet): KeptBet[] {
   const won = bet.legs.filter((leg) => leg.result === 'won');
   if (bet.status !== 'won' || bet.isPractice || !won.length) return [];
   const {id, stake, payout, isAllIn, placedAt} = bet;
-  const price = parlayPrice(won.map((leg) => leg.price));
+  const price = priceOf(bet, won);
   return [
     {id, picks: won.map((leg) => leg.label), gameLabel: won[0].gameLabel, stake, payout, price, isAllIn, placedAt},
   ];
@@ -89,6 +98,13 @@ export interface WeekRecord {
   kept: KeptBet[];
   /** the week told to them (recap.ts); weeks from before recaps were kept have none */
   recap?: WeekRecap;
+  /** whoever they were drawn against, and how that one's week went (rival.ts); missing without one */
+  rivals?: RivalRecord[];
+  /** their picks on the week's cards (dailyCard.ts); left out when none was decided */
+  card?: {right: number; wrong: number; isBestEye: boolean};
+  /** their settled bets on others' picks, and how often theirs were tailed (follows.ts); older weeks have neither */
+  follows?: FollowRecord[];
+  timesTailed?: number;
 }
 /** how a finished season went for one member */
 export interface SeasonEnd {
@@ -162,7 +178,7 @@ export interface SeasonWeek extends Omit<WeekRecord, 'profit'> {
 }
 export interface SeasonView {
   memberId: string;
-  week: Pick<Week, 'id' | 'seasonId' | 'number'> & Partial<Pick<Week, 'status'>>;
+  week: Pick<Week, 'id' | 'seasonId' | 'number' | 'bettingClosesAt'> & Partial<Pick<Week, 'status'>>;
   /** newest first */
   bets: readonly Bet[];
   /** false: older bets of the season may be missing, so the week of the oldest one is unknown rather than wrong */
@@ -186,7 +202,7 @@ export function seasonWeeks({memberId, week, bets, isWhole, stored = {}, unseenI
     const own = bets.filter((bet) => bet.weekId === weekId);
     const seen = own.filter((bet) => !unseenIds.includes(bet.id));
     const record = (some: readonly Bet[]) => {
-      const summary = settledWeek(memberId, weekId, some);
+      const summary = settledWeek(memberId, weekId, some, weekId === week.id ? week.bettingClosesAt : undefined);
       return weekRecord(number, {...summary, isCounted: isCountedWeek(summary)}, some);
     };
     const known = stored[number] ?? (when !== 'ahead' && number >= firstWhole ? record(own) : null);

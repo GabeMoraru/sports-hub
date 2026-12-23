@@ -57,6 +57,20 @@ p {
     background: var(--color-accent-strong);
   }
 }
+/* the way on, at the right of a heading */
+.headingLink {
+  min-height: var(--tap-min);
+  margin: calc(var(--space-3) * -1) calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font: var(--font-callout);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.headingLink:active {
+  color: var(--color-text);
+}
 .button.danger {
   color: var(--color-danger);
 }
@@ -209,4 +223,33 @@ button.groupRow:active {
   box-shadow:
     var(--space-2) 0 0 var(--color-background),
     calc(var(--space-2) * -1) 0 0 var(--color-background);
+}
+
+/* a flap: the upper half falls to the hinge, then the next one's lower half swings down from it, and the last one lands
+   with a bounce (FlapCard.svelte, StatusFlap.svelte) */
+@keyframes flapFall {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flapSwing {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+@keyframes flapLand {
+  0% {
+    transform: rotateX(90deg);
+  }
+  55% {
+    transform: none;
+    animation-timing-function: var(--ease-out);
+  }
+  76% {
+    transform: rotateX(13deg);
+    animation-timing-function: var(--ease-in);
+  }
+  100% {
+    transform: none;
+  }
 }

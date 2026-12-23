@@ -1,7 +1,9 @@
 /* What must hold whatever happens. Each check does its own sums from the script, the bets and the ledger, never with the
    code it checks. */
 import assert from 'node:assert/strict';
-import type {LedgerEntry, Member, Standing, WeekResult} from '../../src/model/types.ts';
+import type {CardPicks, CardSide, CardTable, DailyCard} from '../../src/model/dailyCard.ts';
+import type {RivalRecord} from '../../src/model/rival.ts';
+import type {LedgerEntry, Member, PlayoffMatch, Standing, WeekResult} from '../../src/model/types.ts';
 import {weekTable} from '../../src/model/table.ts';
 import type {PublicBet} from '../../src/model/visibility.ts';
 import {readAll, SECOND, type StoredBet, type StoredWeek} from '../src/server.ts';
@@ -148,6 +150,42 @@ export function checkGrades(world: World, bets: readonly StoredBet[], gradedAt: 
   return pastPosted;
 }
 
+/** The week's cards graded from the script, and its table counted by hand; how many cards there were. */
+export async function checkCards(world: World, week: StoredWeek, gradedAt: number): Promise<number> {
+  const cards = await readAll<DailyCard>(ofWeek('cards', week.id));
+  if (!cards.length) return 0;
+  const {isFinal, rows, carried} = (await firestore.doc('cardTables/' + week.id).get()).data() as CardTable;
+  assert.ok(isFinal, `${week.id}'s cards are closed`);
+  const picks = await readAll<CardPicks>(firestore.collection(`weeks/${week.id}/cardPicks`));
+  const runs = new Map(carried.map(({memberId, run}) => [memberId, run]));
+  const right = new Map<string, number>();
+  for (const {id, games} of cards)
+    for (const {gameId, homeLine, result, takers} of games) {
+      const game = world.games.get(gameId)!;
+      const {home, away} = world.scoreOf(game, gradedAt);
+      const margin = home - away + (homeLine ?? 0);
+      const byHand =
+        game.trouble && game.trouble.until > gradedAt ? 'off' : ['away', 'off', 'home'][Math.sign(margin) + 1];
+      assert.equal(result, byHand, `${gameId} on the card of ${id}`);
+      if (!takers) continue;
+      for (const {memberId, sides} of picks) {
+        const shown: CardSide[] = (['home', 'away'] as const).filter((side) => takers[side].includes(memberId));
+        assert.deepEqual(shown, sides[gameId] ? [sides[gameId]] : [], `${memberId}'s side of ${gameId}`);
+        if (byHand === 'off' || !shown.length) continue;
+        const isRight = shown[0] === byHand;
+        runs.set(memberId, isRight ? (runs.get(memberId) ?? 0) + 1 : 0);
+        right.set(memberId, (right.get(memberId) ?? 0) + Number(isRight));
+      }
+    }
+  for (const {memberId, run, right: counted} of rows)
+    assert.deepEqual(
+      [run, counted],
+      [runs.get(memberId), right.get(memberId) ?? 0],
+      `${memberId}'s cards in ${week.id}`,
+    );
+  return cards.length;
+}
+
 /** what a bet adds to the 600 chips a week needs: its stake, or what it would have won at the prices it took if less */
 function countingByHand({stake, legs}: StoredBet): number {
   const decimal = legs.reduce((product, {price}) => product * (1 + paidOn(price)), 1);
@@ -161,8 +199,16 @@ export function checkResults(week: StoredWeek, {bets, ledger}: WeekNow, members:
   assert.deepEqual(results.map(({memberId}) => memberId).toSorted(), members.map(({id}) => id).toSorted());
   const profitOf = (id: string) =>
     sum(ledger.filter((one) => one.memberId === id && one.kind !== 'weeklyBankroll').map(({chips}) => chips));
-  const settled = (id: string) =>
-    bets.filter((bet) => bet.memberId === id && !bet.isPractice && ['won', 'lost', 'push'].includes(bet.status));
+  // the two biggest bets voided once betting had closed count as well, unless placed after the score
+  const settled = (id: string) => {
+    const own = bets.filter((bet) => bet.memberId === id && !bet.isPractice);
+    const decided = own.filter(({status}) => ['won', 'lost', 'push'].includes(status));
+    const lateVoids = own
+      .filter(({status, settledAt}) => status === 'void' && settledAt! >= week.bettingClosesAt)
+      .filter(({legs}) => !legs.some(({phase, isPastPosted}) => phase === 'live' && isPastPosted))
+      .toSorted((a, b) => countingByHand(b) - countingByHand(a));
+    return decided.length ? [...decided, ...lateVoids.slice(0, 2)] : [];
+  };
   const field = members.filter(({id}) => isCounted(settled(id)));
   for (const result of results) {
     const {memberId} = result;
@@ -178,6 +224,27 @@ export function checkResults(week: StoredWeek, {bets, ledger}: WeekNow, members:
     };
     assert.deepEqual({wins, losses, ties}, byHand, `${memberId}'s record in ${week.id}`);
   }
+}
+
+/** the week's draw: everyone in it once, by twos and at most one three, and nobody who has a playoff match */
+export function checkPairings({id, pairings}: StoredWeek, bracket: readonly PlayoffMatch[], here: ReadonlySet<string>) {
+  const drawn = pairings!.flatMap(({memberIds}) => memberIds);
+  assert.equal(new Set(drawn).size, drawn.length, `someone is drawn twice in ${id}`);
+  assert.equal(pairings!.filter(({memberIds}) => memberIds.length !== 2).length, drawn.length % 2, `${id}'s draw`);
+  const isPlaying = (memberId: string) =>
+    bracket.some((match) => !match.winnerId && [match.higherSeedId, match.lowerSeedId].includes(memberId));
+  for (const memberId of drawn) assert.ok(here.has(memberId) && !isPlaying(memberId), `${memberId} is drawn in ${id}`);
+  // the regulars bet every week
+  assert.ok(drawn.length > 1, `nobody is drawn in ${id}`);
+}
+
+/** what a member's history says of their rivals is those rivals' own result */
+export function checkRivals({id, pairings, results}: StoredWeek, memberId: string, rivals: readonly RivalRecord[]) {
+  const group = pairings!.find(({memberIds}) => memberIds.includes(memberId))?.memberIds ?? [];
+  const stillHere = group.filter((one) => one !== memberId && results!.some((result) => result.memberId === one));
+  assert.deepEqual(rivals.map((one) => one.memberId).toSorted(), stillHere.toSorted(), `${memberId}'s rivals in ${id}`);
+  for (const rival of rivals)
+    assert.equal(rival.profit, results!.find((one) => one.memberId === rival.memberId)!.profit, `${id}, ${memberId}`);
 }
 
 /** the season's order, from the weeks' results alone */
@@ -220,6 +287,7 @@ export async function checkPhoneTable(world: World, week: StoredWeek, viewerId: 
     memberIds: members.map(({id}) => id),
     bets: [...others.filter(({memberId}) => memberId !== viewerId), ...own],
     bankrolls: Object.fromEntries(bankrolls.map(({memberId, chips}) => [memberId, chips])),
+    bettingClosesAt: week.bettingClosesAt,
     isClosed: true,
   });
   for (const row of rows) {

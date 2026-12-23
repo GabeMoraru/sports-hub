@@ -2,6 +2,8 @@
    that writes `hub`. */
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
+import type {DailyCard} from '../model/dailyCard.ts';
+import {whenBack} from '../kit/platform.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
 import {serverNow, setClockOffset} from './clock.svelte.ts';
@@ -17,9 +19,15 @@ const OPEN_STATUSES: Bet['status'][] = ['pending', 'oddsChanged', 'open'];
 const LIVE_PRICES_LAST_MS = 75_000;
 
 async function loadSource(): Promise<HubSource> {
-  if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
+  if (hasDataBackend()) {
+    const [{createFirebaseSource}, backend] = await Promise.all([import('./firebaseSource.ts'), loadDataBackend()]);
+    return createFirebaseSource(backend);
+  }
   return (await import('./sample/sampleSource.ts')).createSampleSource(new URLSearchParams(location.search));
 }
+
+/** Safari never fetches a module again once it has failed: only a new page can */
+export const loadAgain = () => location.reload();
 
 export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   let source: HubSource;
@@ -103,6 +111,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   const historyWatches = refCounted((memberId) =>
     source.watchHistory(memberId, (history) => (hub.history[memberId] = history)),
   );
+  const cardTableWatch = refCounted(() => source.watchCardTable((table) => (hub.cardTable = table)));
   const seasonWatches = refCounted((seasonId) =>
     source.watchSeason(seasonId, ({standings, bracket, plate}) => {
       hub.finishedSeasons[seasonId] = {standings, bracket, plate};
@@ -131,6 +140,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         hub.chips = hub.bankrolls[hub.memberId ?? ''] ?? null;
       }),
       source.watchOtherBets(weekId, (bets) => (hub.otherBets = bets)),
+      source.watchGroupParlays(weekId, (parlays) => (hub.groupParlays = parlays)),
       source.watchSeason(seasonId, (season) => {
         hub.standings = season.standings;
         hub.bracket = season.bracket;
@@ -162,6 +172,18 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     previous.forEach((stop) => stop());
   }
 
+  let stopCardPicks: Stop = () => {};
+  let cardWeekId = '';
+  function followCards(cards: DailyCard[]) {
+    hub.cards = cards;
+    const weekId = cards[0]?.weekId ?? '';
+    if (weekId === cardWeekId) return;
+    cardWeekId = weekId;
+    stopCardPicks();
+    hub.cardPicks = {};
+    stopCardPicks = weekId ? source.watchMyCardPicks(weekId, (sides) => (hub.cardPicks = sides)) : () => {};
+  }
+
   let watchingHub = false;
   let stopClock: Stop | null = null;
   function watchHub() {
@@ -173,7 +195,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       source.watchWeek((week) => {
         hub.week = week;
         if (!week) {
-          hub.standings = hub.bracket = hub.plate = hub.headToHead = hub.otherBets = [];
+          hub.standings = hub.bracket = hub.plate = hub.headToHead = hub.otherBets = hub.groupParlays = [];
           return;
         }
         const everyone = week.status !== 'open';
@@ -199,6 +221,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         followBetGames(bets);
       }),
       source.watchFeed((feed) => (hub.feed = feed)),
+      source.watchCards(followCards),
     ];
   }
 
@@ -206,17 +229,20 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     watchingHub = hasHeardPrices = false;
     stopClock?.();
     stopClock = null;
-    watchedBetGames = '';
+    watchedBetGames = cardWeekId = '';
+    stopCardPicks();
+    stopCardPicks = () => {};
     [...stops, ...weekStops, ...gameStops].forEach((stop) => stop());
     stops = weekStops = gameStops = [];
   }
 
+  // before Firebase's code is even here: a member's launch opens on what they saw last
+  if (hasDataBackend()) restoreCopy(hub);
   const started = loadSource().then(
     (loaded) => {
       source = loaded;
       onSource(loaded);
       hub.isSample = loaded.isSample;
-      if (!loaded.isSample) restoreCopy(hub);
       loaded.watchSession((session) => {
         const wasMember = hub.memberId;
         if (session.state === 'loading') return void (hub.isOffline = session.isOffline);
@@ -234,11 +260,10 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       if (!loaded.isSample) keepCopy(hub);
     },
     (error: unknown) => {
-      // the lazy chunk or the SDK failed to load: show the last copy, try again when the connection returns
+      // the lazy chunk or the SDK failed to load: the last copy stays up until it can be tried again
       console.warn('The data could not load', error);
-      hub.isOffline = true;
-      restoreCopy(hub);
-      addEventListener('online', () => location.reload(), {once: true});
+      hub.isOffline = hub.hasLoadFailed = true;
+      whenBack(loadAgain);
       throw error;
     },
   );
@@ -270,6 +295,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         .catch((error: unknown) => console.warn('Could not refresh ' + gameId, error));
       return holding(() => [propWatches.hold(gameId), liveWatches.hold(gameId), presence.hold(gameId)]);
     },
+    showCardTable: () => holding(() => [cardTableWatch.hold('newest')]),
     showHistory: (memberId: string) => holding(() => [historyWatches.hold(memberId)]),
     showSeason: (seasonId: string) => holding(() => [seasonWatches.hold(seasonId)]),
     showLive: (gameId: string) => holding(() => [liveWatches.hold(gameId), presence.hold(gameId)]),

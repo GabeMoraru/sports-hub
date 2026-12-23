@@ -7,8 +7,12 @@ import {
   rankStandings,
   REGULAR_WEEKS,
 } from '../../../src/model/season.ts';
+import type {CardRow} from '../../../src/model/dailyCard.ts';
+import {bestEyes} from '../../../src/model/dailyCardRules.ts';
+import {followRecords, timesTailedIn} from '../../../src/model/follows.ts';
 import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
 import {isPlayoffWeek, plateStandings, plateWinnerOf, type PlateRow} from '../../../src/model/plate.ts';
+import {rivalRecords} from '../../../src/model/rival.ts';
 import {weekRecaps, type RecapInputs, type WeekRecap} from '../../../src/model/recap.ts';
 import type {
   FeedItem,
@@ -27,6 +31,7 @@ import {formatChips} from '../words.ts';
 export interface StoredSeason {
   seasonId: string;
   standings: Standing[];
+  /** each pair once, whichever way round; seasons from before that hold both ways */
   headToHead: HeadToHead[];
   bracket: PlayoffMatch[];
   /** who made the playoffs, best first */
@@ -84,9 +89,9 @@ export function advanceSeason(
   const hasPlayed = new Set(everyResult.filter(({isCounted}) => isCounted).map(({memberId}) => memberId));
   const ranked = standings.map(({memberId}) => memberId).filter((id) => hasPlayed.has(id));
   const players = ranked.slice(0, HEAD_TO_HEAD_MEMBERS);
-  const records = players.flatMap((memberId) =>
-    players.flatMap((opponentId) => {
-      if (memberId === opponentId) return [];
+  // each pair once, from the better placed: the phone turns its own around (`headToHeadOf`)
+  const records = players.flatMap((memberId, index) =>
+    players.slice(index + 1).flatMap((opponentId) => {
       const record = headToHead(memberId, opponentId, everyResult);
       return record.wins + record.losses + record.ties ? [record] : [];
     }),
@@ -139,14 +144,17 @@ const historyOf = (server: Server, memberId: string) => server.firestore.doc('hi
 /** Everyone's week in a few beats. Reads the games that were bet on (a hundred or so, once a week): how each one ended. */
 export async function recapsOf(
   server: Server,
-  week: Pick<StoredWeek, 'number' | 'stage'>,
+  week: Pick<StoredWeek, 'number' | 'stage' | 'bettingClosesAt'>,
   season: StoredSeason,
   inputs: Pick<RecapInputs, 'results' | 'tiers'> & {bets: readonly StoredBet[]},
 ): Promise<Map<string, WeekRecap>> {
   const games = await readGames(server, [...new Set(inputs.bets.flatMap(({gameIds}) => gameIds))]);
   const {standings, bracket, plate, isFinished} = season;
   const playoffRound = week.stage === 'playoffs' ? week.number - REGULAR_WEEKS : null;
-  return weekRecaps({...inputs, games, standings, bracket, plate, playoffRound, isSeasonOver: isFinished});
+  const {bettingClosesAt} = week;
+  return weekRecaps({
+    ...{...inputs, bettingClosesAt, games, standings, bracket, plate, playoffRound, isSeasonOver: isFinished},
+  });
 }
 
 /** Written with the results, so it says nothing before they are final. One write a member, no reads. */
@@ -160,6 +168,7 @@ export function writeHistory(
     members,
     endOf,
     recaps,
+    cardRows = [],
   }: {
     week: StoredWeek;
     bets: readonly StoredBet[];
@@ -167,15 +176,32 @@ export function writeHistory(
     members: readonly Member[];
     endOf: (memberId: string) => SeasonEnd | null;
     recaps: ReadonlyMap<string, WeekRecap>;
+    /** left out when a week is corrected: what it says of the cards stays */
+    cardRows?: readonly CardRow[];
   },
 ): void {
   const betsOf = Map.groupBy(bets, ({memberId}) => memberId);
   const isHere = new Set(members.map(({id}) => id));
+  const best = new Set(bestEyes(cardRows).map(({memberId}) => memberId));
   for (const result of results) {
     const {memberId} = result;
     if (!isHere.has(memberId)) continue;
-    const record = weekRecord(week.number, result, betsOf.get(memberId) ?? []);
-    const weeks = {[week.number]: {...record, recap: recaps.get(memberId)}};
+    const own = betsOf.get(memberId) ?? [];
+    const record = weekRecord(week.number, result, own);
+    const follows = followRecords(own);
+    const timesTailed = timesTailedIn(bets, memberId);
+    const {right = 0, wrong = 0} = cardRows.find((row) => row.memberId === memberId) ?? {};
+    const card = right + wrong > 0 ? {card: {right, wrong, isBestEye: best.has(memberId)}} : {};
+    const rivals = rivalRecords(week, memberId, results);
+    const kept = {
+      ...record,
+      recap: recaps.get(memberId),
+      follows,
+      timesTailed,
+      ...card,
+      ...(rivals.length ? {rivals} : {}),
+    };
+    const weeks = {[week.number]: kept};
     const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
     batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
   }

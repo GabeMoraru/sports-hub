@@ -1,4 +1,6 @@
 /* How long until, and how long ago, in the fewest words. */
+import {dayKey} from '../../../app/days.ts';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -33,3 +35,11 @@ export function timeAgo(at: number, now: number): string {
 /** "Monday 8:15 PM" */
 export const dayAndTime = (at: number) =>
   new Date(at).toLocaleString([], {weekday: 'long', hour: 'numeric', minute: '2-digit'});
+
+/** "8:15 PM" today, "Mon 8:15 PM" on another day */
+export const timeOrDay = (at: number, now: number) =>
+  new Date(at).toLocaleString([], {
+    ...(dayKey(at) === dayKey(now) ? {} : {weekday: 'short'}),
+    hour: 'numeric',
+    minute: '2-digit',
+  });

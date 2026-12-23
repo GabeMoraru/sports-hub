@@ -10,7 +10,8 @@
   import {LIVE_HOLD_MS, OFFER_MS} from '../../model/liveHold.ts';
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT} from '../../model/odds.ts';
 
-  import {COUNTING_WORDS} from '../parts/figures.ts';
+  import {GAMES_FOR_A_CLEAN_CARD} from '../../model/dailyCard.ts';
+  import {COUNTING_WORDS, LATE_VOID_WORDS} from '../parts/figures.ts';
 
   const seconds = (milliseconds: number) => Math.round(milliseconds / 1000);
   const holds = Object.values(LIVE_HOLD_MS).map(seconds);
@@ -24,6 +25,11 @@
         ['Moneyline', 'Who wins, by any margin.'],
         ['Player prop', 'One player’s own number, such as 25 points or more.'],
         ['Parlay', `Two to ${MAX_LEGS} picks on one ticket. All must win, and it pays more for that.`],
+        ['Group parlay', 'A parlay several people build, a pick each. Once it’s locked, each of them can bet it.'],
+        [
+          'Same game parlay',
+          'Two picks from one game, both to win. It has its own price: when two things tend to happen together, they pay less than two separate games would. If one is a push or void, the other stands alone at its own odds.',
+        ],
       ],
     ],
     [
@@ -56,6 +62,12 @@
       [
         ['Boost', `Adds ${BOOST_PERCENT}% to what a single wins, on its first ${BOOST_STAKE_LIMIT} chips.`],
         ['All In', 'Your whole bankroll on one bet, once a week. If it loses, you’re out until next week.'],
+        [
+          'Daily card',
+          'A few of the day’s games, one side to pick in each. No chips ride on it. A push or a called-off game doesn’t count.',
+        ],
+        ['Clean card', `Every game on a day’s card right, ${GAMES_FOR_A_CLEAN_CARD} or more.`],
+        ['Best eye', 'The most right picks on the week’s cards. If that ties, the higher share right.'],
         ['Tail', 'Make the same bet as someone else.'],
         ['Fade', 'Bet against someone else’s pick.'],
         [
@@ -63,8 +75,12 @@
           `${GAME_LIMIT} chips on any one game, ${LIVE_GAME_LIMIT} of them live. An All In can pass the ${GAME_LIMIT}.`,
         ],
         [
+          'Rival of the week',
+          'A neighbour in the standings, drawn on Tuesday. The higher profit that week wins, and a counted week beats one that isn’t. For pride only.',
+        ],
+        [
           'Counted week',
-          `${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips that count. ${COUNTING_WORDS}`,
+          `${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips that count. ${COUNTING_WORDS} ${LATE_VOID_WORDS}`,
         ],
       ],
     ],

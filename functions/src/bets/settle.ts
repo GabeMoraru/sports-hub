@@ -1,7 +1,7 @@
 /* Grading: a finished game's bets, from its final score and box score, again when a statistic is corrected, until the
    week is final. Also the past-posting audit and showing bets whose games have started. */
 import {isPastPosted} from '../../../src/model/liveHold.ts';
-import {settleBet, voidLegs, type GameFacts} from '../../../src/model/settlement.ts';
+import {settleBet, voidPastPostedLegs, type GameFacts} from '../../../src/model/settlement.ts';
 import type {Bet, Game, League} from '../../../src/model/types.ts';
 import {
   HOUR,
@@ -55,7 +55,7 @@ function voidPastPosted(bet: StoredBet, scoredAt: ReadonlyMap<string, readonly n
     isPastPosted(bet, leg, scoredAt.get(leg.gameId) ?? [], [bet.lineMovedAt[index] ?? 0]),
   );
   return late.length
-    ? voidLegs(
+    ? voidPastPostedLegs(
         bet,
         late.map((leg) => leg.gameId),
         now,
@@ -137,13 +137,18 @@ export async function settleGame(server: Server, settlement: Settlement): Promis
       return;
     }
   }
-  const hasLiveBets = gameBets.some((bet) => bet.hasLiveLeg);
+  const isLiveOnGame = (bet: StoredBet) => bet.legs.some((leg) => leg.phase === 'live' && leg.gameId === gameId);
+  const hasLiveBets = gameBets.some(isLiveOnGame);
   const scoredAt = hasLiveBets ? await readScoredAt(server, [game]) : new Map<string, number[]>();
-  if (hasLiveBets && !scoredAt.has(gameId)) throw new Error('its plays cannot be read');
+  const areLiveBetsWaiting = hasLiveBets && !scoredAt.has(gameId);
   const grade = (bet: StoredBet, now: number) => settleBet(voidPastPosted(bet, scoredAt, now), [facts], now);
   // most looks find nothing new, and each bet opened costs several reads. A hidden one is opened to be shown.
-  const changed = gameBets.filter((bet) => !bet.isPublic || grade(bet, server.now()) !== bet);
+  const changed = gameBets
+    .filter((bet) => !areLiveBetsWaiting || !isLiveOnGame(bet))
+    .filter((bet) => !bet.isPublic || grade(bet, server.now()) !== bet);
   await forEachBet(changed, ({id}) => changeBet(server, id, (bet, {now}) => grade(bet, now), {facts: [facts]}));
+  // asked for again in five minutes (settleDueGames); the bets that need no play-by-play are graded already
+  if (areLiveBetsWaiting) throw new Error('its plays cannot be read');
   // some games never get a box score: 2, 4, 8 … 64 minutes
   const boxScoreAt = server.now() + 2 ** Math.min(checks + 1, 6) * MINUTE;
   const dueAt = isWaitingForBoxScore ? boxScoreAt : await nextLook(server, checks, gameBets);

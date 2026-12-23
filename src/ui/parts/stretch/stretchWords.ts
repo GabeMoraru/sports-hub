@@ -1,17 +1,18 @@
 /* The home stretch in words: what a member is chasing, how an open bet stands and what it still needs, and what a score
    has just done to the places. "Now" and "as it stands" are always said: nothing here is a result yet. */
-import {memberById, statsOf, gameById, hub} from '../../../app/hub.svelte.ts';
+import {statsOf, gameById, hub} from '../../../app/hub.svelte.ts';
 import type {StretchGame} from '../../../app/stretch.svelte.ts';
 import {placeChanges, type BetNowState, type PlaceChange, type Runner} from '../../../model/stretch.ts';
 import {propProgress, propWords} from '../../../model/propProgress.ts';
 import {legStandingNow} from '../../../model/reasons.ts';
 import type {BetLeg, Game, Team} from '../../../model/types.ts';
 import {count, ordinal, signed} from '../figures.ts';
+import {usernameOrSomeone as nameOf} from '../names.ts';
 import {luminance} from '../../../kit/contrast.ts';
 import {litTeamColor} from '../../scenes/arenaBoard.ts';
 import type {Show} from './show.svelte.ts';
 
-export const nameOf = (memberId: string) => memberById(memberId)?.username ?? 'Someone';
+export {nameOf};
 const isMe = (memberId: string) => memberId === hub.memberId;
 const placeOf = ({place, isTied}: Pick<Runner, 'place' | 'isTied'>) =>
   place === null ? null : (isTied ? 'tied for ' : '') + ordinal(place);

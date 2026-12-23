@@ -40,7 +40,8 @@ interface Ring {
   strength: number;
 }
 
-/** the figures as they are lit: a win with its plus sign, dropped before the size is */
+/** The figures as they are lit, a win with its plus sign. Only four figures or more go without it to keep their size: on no
+    phone do both fit. */
 export function wallFigures(
   {value, size, isLarge}: Pick<WallCount, 'value' | 'size' | 'isLarge'>,
   columns: number,
@@ -49,7 +50,7 @@ export function wallFigures(
   const withPlus = size ? '+' + bare : bare;
   if (isLarge) {
     if (lampColumnsFor(withPlus.length) * 2 <= columns - SIDE_COLUMNS * 2) return {text: withPlus, scale: 2};
-    if (lampColumnsFor(bare.length) * 2 <= columns) return {text: bare, scale: 2};
+    if ((!size || bare.length > 3) && lampColumnsFor(bare.length) * 2 <= columns) return {text: bare, scale: 2};
   }
   return {text: lampColumnsFor(withPlus.length) <= columns ? withPlus : bare, scale: 1};
 }

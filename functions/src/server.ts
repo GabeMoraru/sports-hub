@@ -57,6 +57,8 @@ export interface StoredBoard {
   games: Game[];
   markets: Market[];
   checkedAt: number;
+  /** what boardChanges/{league} names (src/model/board.ts) */
+  writtenAt?: number;
 }
 
 /** props/{gameId} */
@@ -68,6 +70,9 @@ export interface StoredProps {
 
 /** ESPN's ids are digits: anything else from the phone is refused before it reaches a path */
 export const isGameId = (value: unknown): value is string => typeof value === 'string' && /^\d{1,20}$/.test(value);
+/** an object with fields, never a list */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 export const isDocumentId = (value: unknown): value is string =>
   typeof value === 'string' && /^[\w.:-]{1,200}$/.test(value) && !/^\.{1,2}$|^__.*__$/.test(value);
 

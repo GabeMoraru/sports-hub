@@ -1,14 +1,14 @@
-<!-- My playoff match: both players, their seeds and their week. The other side's week is a blank flap until betting closes. -->
+<!-- My playoff match: both players, their seeds and their week. The other side's week is a blank flap until betting has
+     closed and everyone's bets have turned over. -->
 <script lang="ts">
   import type {MyMatch} from '../../../app/homeWeek.ts';
   import {navigator} from '../../../app/navigation.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {BLANK_FACE} from '../flapFaces.ts';
+  import {figureFace} from '../flapFaces.ts';
   import {signed} from '../figures.ts';
 
   let {match, isPosting}: {match: MyMatch; isPosting: boolean} = $props();
 
-  const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
   const profitOf = (player: MyMatch['players'][number]) => (player.profit === null ? null : signed(player.profit));
   const delayOf = (index: number) => (isPosting ? 260 + index * 140 : undefined);
 </script>
@@ -16,7 +16,7 @@
 <div class="match">
   <div class="top">
     <h3>{match.roundName}</h3>
-    <button class="bracketLink" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
+    <button class="headingLink" id="seeBracket" onclick={() => navigator.push({screen: 'bracket'})}>
       See the bracket
     </button>
   </div>
@@ -24,7 +24,7 @@
     <div class="player">
       <span class="seed">
         <span class="srOnly">{player.seed ? `Seed ${player.seed}` : ''}</span>
-        <FlapCard size="final" face={face(player.seed ? String(player.seed) : null)} postDelay={delayOf(index)} />
+        <FlapCard size="final" face={figureFace(player.seed ? String(player.seed) : null)} postDelay={delayOf(index)} />
       </span>
       <span class="who">
         <span class={['name', player.isMe && 'mine']}>{player.username ?? 'To be decided'}</span>
@@ -34,7 +34,7 @@
       </span>
       <span class="week">
         <span class="srOnly">{profitOf(player) ?? 'Hidden'} this week</span>
-        <FlapCard size="final" face={face(profitOf(player))} postDelay={delayOf(index + 1)} />
+        <FlapCard size="final" face={figureFace(profitOf(player))} postDelay={delayOf(index + 1)} />
       </span>
     </div>
   {/each}
@@ -43,7 +43,7 @@
 <style>
   .match {
     container-type: inline-size;
-    margin-top: var(--space-3);
+    margin-top: var(--space-5);
   }
   .top {
     display: flex;
@@ -52,19 +52,6 @@
   }
   h3 {
     font: var(--font-headline);
-  }
-  .bracketLink {
-    min-height: var(--tap-min);
-    padding: 0 var(--space-2);
-    margin-right: calc(var(--space-2) * -1);
-    border: 0;
-    background: none;
-    font: var(--font-callout);
-    font-weight: 600;
-    color: var(--color-text-muted);
-  }
-  .bracketLink:active {
-    color: var(--color-text);
   }
   .player {
     display: grid;

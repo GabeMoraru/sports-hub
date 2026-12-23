@@ -3,6 +3,7 @@
 <script lang="ts">
   import type {Bet} from '../../../model/types.ts';
   import {openTicket} from '../../sheets/index.ts';
+  import {followWords, pickerWords} from '../followWords.ts';
   import Paper from '../Paper.svelte';
   import TicketLine from '../TicketLine.svelte';
   import {printOfBet} from '../ticketPrint.ts';
@@ -11,6 +12,8 @@
   let {bet}: {bet: Bet} = $props();
   const print = $derived(printOfBet(bet));
   const isAlone = $derived(bet.legs.length === 1);
+  const follows = $derived(followWords(bet));
+  const detail = $derived(isAlone ? print.detail : `${bet.legs.length} picks, all must win`);
   const extras = $derived(
     [bet.isAllIn && 'All In', bet.boostPercent > 0 && `${bet.boostPercent}% boost`, bet.isPractice && 'Practice']
       .filter(Boolean)
@@ -22,10 +25,15 @@
   <button onclick={() => openTicket(bet.id)}>
     <span class="stub">
       <Paper edges="left" />
-      <TicketLine {print} detail={isAlone ? print.detail : `${bet.legs.length} picks, all must win`} note={extras} />
+      <TicketLine {print} detail={follows ? `${detail}, ${follows}` : detail} note={extras} />
     </span>
     <span class="board">
-      {#each bet.legs as leg (leg.marketId)}<LegLine {leg} {isAlone} />{/each}
+      {#each bet.legs as leg, index (leg.marketId)}<LegLine
+          {leg}
+          {isAlone}
+          isMineOpen
+          whose={pickerWords(bet, index)}
+        />{/each}
     </span>
   </button>
 </article>

@@ -2,7 +2,7 @@
    settled (`profitAsItStands`, where a riding chip is neither won nor lost), and what it would be if every game ended on
    the score it has now. Also what one more score would do to the places, and how the week got here. */
 import {isUnsettled} from './limits.ts';
-import {payoutOf} from './odds.ts';
+import {payoutOf, pricesOf} from './odds.ts';
 import {legProgress} from './progress.ts';
 import type {WeekRow} from './table.ts';
 import type {BetLeg, Game, League, PlayerStats} from './types.ts';
@@ -33,7 +33,10 @@ export function betIfEndedNow(bet: PublicBet, {gameOf, statsOf}: GamesNow): BetN
   // a leg on the number drops out of the price, as it would at the final
   const ahead = legs.filter(({state}) => state === 'ahead' || state === 'won');
   if (!ahead.length) return {state: 'level', returns: stake};
-  const prices = ahead.map(({leg}) => leg.price);
+  const prices = pricesOf(
+    bet,
+    ahead.map(({leg}) => leg),
+  );
   return {state: 'winning', returns: payoutOf(stake, prices, bet.boostPercent)};
 }
 

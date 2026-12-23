@@ -4,6 +4,7 @@
   import {gameById, hub, showGame} from '../../app/hub.svelte.ts';
   import {hasOwnBoost} from '../../app/mySeason.ts';
   import {navigator} from '../../app/navigation.ts';
+  import {shownOtherBets} from '../../app/table.svelte.ts';
   import {isUnseen} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {fold, reveal} from '../../kit/transitions.ts';
@@ -17,6 +18,7 @@
   import GameTicket from '../parts/game/GameTicket.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
+  import Rail from '../parts/rail/Rail.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
   import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
@@ -38,7 +40,7 @@
   const onThisGame = <One extends {legs: {gameId: string}[]}>(bets: One[] | null) =>
     (bets ?? []).filter((bet) => bet.legs.some((leg) => leg.gameId === gameId));
   const mine = $derived(onThisGame(hub.myBets));
-  const others = $derived(onThisGame(hub.otherBets));
+  const others = $derived(onThisGame(shownOtherBets()));
   const standing = $derived(
     mine.filter((bet) => bet.status !== 'pending' && bet.status !== 'oddsChanged' && bet.status !== 'rejected'),
   );
@@ -89,6 +91,7 @@
   <Screen id="game" title={game ? barTitle(game) : 'Game'} onback={() => navigator.pop()} {sections}>
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
+      {#if game.state === 'live' && !hub.isOffline}<div transition:fold><Rail {gameId} /></div>{/if}
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
       {#if hasOwnBoost(gameId)}
         <p class="news" transition:fold>Boosted game: an extra {BOOST_PERCENT}% boost, only here.</p>

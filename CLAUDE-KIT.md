@@ -83,7 +83,8 @@ the column like a phone.
   open untouched; never with a sheet open, a field focused, right after a tap, or while a guard says no
   (`addReloadGuard`: sync vetoes it mid sign-in). Nothing is lost: saves are written on every change and the
   account's copy catches up after the reload, and the reload lands on the same screen (`onReloadForNewBuild`). State
-  that must survive one lives in `persisted()`, never only in memory.
+  that must survive one lives in `persisted()`, never only in memory. A launch whose own script or styles never came
+  (a dropped connection) has nothing running to notice: a few lines in `index.html` say so and load the page again.
 - Add to Home Screen: a first visit in iPhone Safari opens `HomeScreenGuide.svelte` once (a miniature iPhone acting out
   each tap with the app's own icon and name); Settings reopens it anywhere but on Android, where
   `addThisApp` opens Chrome's own question. `platform.ts` tells a page inside another app (`isInAppBrowser`: Google
@@ -111,7 +112,7 @@ the column like a phone.
 
 Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` taps every
 kind of control in the scenes of `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
-or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`glide`/`viewTransition`
+or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`viewTransition`
 (`src/kit/motion.ts`) and `popIn`, `popOut`, `rise`, `fold`, `reorder`, `pulse`, `reveal`, `slideOnResize`
 (`src/kit/transitions.ts`). Svelte transitions are local: one inside a block created with its parent needs `|global`.
 Something that disappears gets an exit, or what it leaves behind jumps. Every button gets a press pulse
@@ -124,7 +125,8 @@ on `context.canvas`, draws in `frame()` (return true to keep animating, false to
 `pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
 the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
 motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`),
-which draws again when iOS has taken the GPU's memory back;
+which draws again when iOS has taken the GPU's memory back
+(await it: the renderer is a task of its own, so making a scene never blocks a tap for long);
 `src/ui/scenes/` holds the app's own. Colors come from theme tokens (`cssColor`). Tests run WebGL in
 software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
 
@@ -155,7 +157,9 @@ for a few scenes). Playwright files open the test build
 `test/support/app.js` (animations 10× fast; `setAnimationSpeed(page, 1)` where motion is measured) and reach every
 module's exports through `window.T` (`T.navigator`, `T.pace`). A suite that never looks at a 3D scene launches with
 `launch({webgl: false})` (stages show their fallback; much lighter on CI); the three above go without it too, but for the
-few `WEBGL_SCENES` with a control only 3D shows. Sign-in and sync run against
+few `WEBGL_SCENES` with a control only 3D shows, one page at a time: software 3D is one GPU for all pages. A scene costs
+nine page layouts and a look by two crawls: add one for a control, part or state no other scene shows, not for other
+words in the same parts. Sign-in and sync run against
 `test/support/firebase.js`, an in-memory Firebase with failure switches (refused or hanging writes, a slow server, a
 failing popup or sign-out). Wait on what the page shows, not a fixed time. A new test file goes in a group in
 `test/support/groups.js` (one in none fails CI); keep the jobs' times even. `test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
@@ -168,10 +172,10 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
   `npm ci` in a fresh one). Open a PR to `main`; never push to `main` directly. Edited files are Prettier-formatted by a
   hook (`.claude/hooks/`); the gate commands run without asking (`.claude/settings.json`).
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
-  exactly the commit CI tested, deletes the branch, then runs `warm-caches.yml` and `deploy-site.yml`). Keep a PR a draft to hold it. A conflict
+  exactly the commit CI tested, deletes the branch, then starts `warm-caches.yml` and runs `deploy-site.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
 - CI (`ci.yml`): `check` lints and builds; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs
-  `test:emulators` (the server's tests, the rules and a rehearsed season, at once on one start of the emulators).
+  what `test:emulators` does on two runners: a rehearsed season on one, the server's tests and the rules on the other.
   `warm-caches.yml` keeps the `node_modules`, Chromium and emulator caches warm on `main`. `deploy-site.yml` publishes the
   site after each merge, unless the server or the rules changed: then it fails, and `npm run deploy:server` puts out both
   (BACKEND.md).

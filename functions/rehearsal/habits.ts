@@ -1,8 +1,11 @@
 /* Twelve people and how they bet: what each does in a week, as moments and actions. Everything goes through the calls the
    phone makes, and some of it is meant to be refused. */
 import type {BetSlip, SlipLeg} from '../../src/model/betting.ts';
+import type {DailyCard} from '../../src/model/dailyCard.ts';
 import type {Bet, Market, SelectionSide} from '../../src/model/types.ts';
+import {addToGroupParlay, lockGroupParlay, takeBackGroupPick} from '../src/bets/groupParlay.ts';
 import {answerOddsChange, placeBet, shareBet} from '../src/bets/placeBet.ts';
+import {pickCardSide} from '../src/cards/pickCardSide.ts';
 import {openGame} from '../src/lines/props.ts';
 import {createProfile} from '../src/members/profile.ts';
 import type {Refusal} from '../src/refusal.ts';
@@ -57,6 +60,16 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
   }
   const join = ({id}: Person) =>
     ask(() => createProfile(server, {uid: id, googleId: 'google-' + id}, {username: id + '_plays'}, 100));
+
+  /** a side for every game on the newest card, whether it is still open or not */
+  async function playCard(memberId: string) {
+    const {docs} = await server.firestore.collection('cards').orderBy('postedAt', 'desc').limit(1).get();
+    for (const card of docs.map((one) => one.data() as DailyCard))
+      for (const {gameId} of card.games) {
+        const side = random.pick(['home', 'away'] as const);
+        await ask(() => pickCardSide(server, memberId, {cardId: card.id, gameId, side}));
+      }
+  }
 
   /** what a phone would show now: the price as the feed has it */
   async function look(gameId: string, kind: 'spread' | 'total' | 'moneyline', side: SelectionSide, isLive = false) {
@@ -242,6 +255,44 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
     },
   });
 
-  return {heard, join, plan, sameWeek, plainWeek, badWeek, bet, look};
+  /** four build one ticket, all at once where they can, and bet it; one follows, one has no part in it, one is too late */
+  function groupParlay(games: readonly ScriptedGame[]): Moment[] {
+    const [first, ...others] = ['ana', 'ben', 'cleo', 'eli'];
+    const theirs = games.slice(2, 6);
+    let groupParlayId: string | null = null;
+    const add = (memberId: string, {id}: ScriptedGame) =>
+      ask(() => addToGroupParlay(server, memberId, {groupParlayId, marketId: id + ':moneyline', side: 'home'}));
+    const take = async (memberId: string, change: Partial<BetSlip> = {groupParlayId}) =>
+      bet(memberId, await Promise.all(theirs.map(({id}) => look(id, 'moneyline', 'home'))), 25, change);
+    return [
+      {
+        // the feed lists a day's basketball that day
+        at: theirs[0].startsAt - 3 * HOUR,
+        act: async () => {
+          groupParlayId = (await add(first, theirs[0]))!.id;
+          await Promise.all(others.map((id, index) => add(id, theirs[index + 1])));
+          await take(first);
+          await ask(() => takeBackGroupPick(server, 'eli', {groupParlayId}));
+          await add('eli', theirs[3]);
+          await ask(() => lockGroupParlay(server, first, {groupParlayId}));
+          for (const id of [first, ...others]) {
+            const placed = await take(id);
+            if (!placed) continue;
+            note('group parlay bet');
+            if (await take('june', {tailedBetId: placed.id})) note('group parlay tailed');
+          }
+          await take('hana');
+        },
+      },
+      {
+        at: theirs[0].startsAt + 3 * MINUTE,
+        act: async () => {
+          if (await take(first)) throw new Error('a group parlay was bet after its first game had started');
+        },
+      },
+    ];
+  }
+
+  return {heard, join, playCard, groupParlay, plan, sameWeek, plainWeek, badWeek, bet, look};
 }
 export type Crowd = ReturnType<typeof createCrowd>;

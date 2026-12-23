@@ -169,7 +169,12 @@ export interface BetLeg {
   result: LegResult;
   /** a graded player prop: the player's final number. Bets settled before it was kept have none. */
   statValue?: number;
+  /** a live leg voided because it was placed after a score its price had not noticed: the bettor's own doing */
+  isPastPosted?: true;
 }
+
+/** why the bettor likes a pick they shared (pickReasons.ts has the words) */
+export type PickReason = 'gutFeel' | 'didTheMath' | 'myTeam' | 'longShot' | 'fadingThePublic';
 
 export interface BetOffer {
   legs: {line: number | null; price: AmericanPrice}[];
@@ -183,6 +188,8 @@ export interface Bet {
   weekId: string;
   /** one leg is a single, 2 to 6 a parlay */
   legs: BetLeg[];
+  /** a same game parlay's one price, as taken: both legs are on one game. Every other bet goes by its legs' prices. */
+  sameGamePrice?: AmericanPrice;
   stake: number;
   /** what the bet pays on a win, stake included, boost included */
   payout: number;
@@ -197,8 +204,12 @@ export interface Bet {
   offer: BetOffer | null;
   /** everyone sees it before the game starts because the bettor chose to */
   isShared: boolean;
+  /** only on a shared bet; bets from before there were reasons have none */
+  pickReason?: PickReason | null;
   tailedBetId: string | null;
   fadedBetId: string | null;
+  /** the group parlay it is (groupParlay.ts), and whose pick each leg was, in order; '' for someone who has left */
+  groupParlay?: {id: string; pickedBy: string[]};
   placedAt: number;
   acceptedAt: number | null;
   settledAt: number | null;
@@ -239,6 +250,13 @@ export interface Week {
   finalizesAt: number;
   boostedGameId: string | null;
   status: 'open' | 'bettingClosed' | 'final';
+  /** the rivals of the week, drawn as it opened (rival.ts). Weeks from before there were any have none */
+  pairings?: Pairing[];
+}
+
+/** two members, or three when the count is odd */
+export interface Pairing {
+  memberIds: string[];
 }
 
 export interface WeekResult {
@@ -246,7 +264,7 @@ export interface WeekResult {
   weekId: string;
   profit: number;
   settledBets: number;
-  /** five settled bets and 600 chips that count (`countingChips` in limits.ts), voids aside */
+  /** five settled bets and 600 chips that count (`countedOn` in limits.ts) */
   isCounted: boolean;
   /** against everyone else that week */
   wins: number;
@@ -287,7 +305,17 @@ export interface HeadToHead {
 }
 
 export type FeedKind =
-  'bigWin' | 'bust' | 'allIn' | 'rankChange' | 'badBeat' | 'sharedBet' | 'weeklyWinner' | 'memberJoined';
+  | 'bigWin'
+  | 'bust'
+  | 'allIn'
+  | 'rankChange'
+  | 'badBeat'
+  | 'sharedBet'
+  | 'weeklyWinner'
+  | 'memberJoined'
+  /** today's card (dailyCard.ts): every game on it right, and the most right in a final week */
+  | 'cleanCard'
+  | 'bestEye';
 export type Reaction = 'fire' | 'laugh' | 'skull' | 'respect';
 
 export interface FeedItem {

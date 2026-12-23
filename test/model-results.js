@@ -5,6 +5,7 @@ import {isPhotoFinish, legCover} from '../src/model/legCover.ts';
 import {payoutOf} from '../src/model/odds.ts';
 import {dealResults, MOST_SHOWN_ONE_BY_ONE, MOST_SHOWS_IN_A_RUN} from '../src/model/resultsDeal.ts';
 import {gradeLeg} from '../src/model/settlement.ts';
+import {placedSizeOf} from '../src/model/placedSize.ts';
 import {betProfit, eventWords, ridingAfter, winSizeOf} from '../src/model/winSize.ts';
 import {makeGame} from './support/model.js';
 
@@ -36,6 +37,18 @@ for (const [one, size, why] of [
   [bet(500, [900], {status: 'push'}), null, 'a push'],
 ])
   assert.equal(winSizeOf(one), size, why);
+// ---- a bet as it is placed, by the same marks: what it risks, or what it would win
+for (const [stake, price, size, why, isAllIn = false] of [
+  [25, -110, 'small', 'the smallest single'],
+  [75, 120, 'small', 'less than a hundred at stake and to win'],
+  [100, -400, 'solid', 'a tenth of the week, whatever it wins'],
+  [50, 220, 'solid', 'a hundred to win'],
+  [200, -110, 'big', 'a fifth of the week'],
+  [25, 2973, 'big', 'small chips on a long parlay'],
+  [1000, -110, 'allIn', 'its own show', true],
+])
+  assert.equal(placedSizeOf({stake, price, isAllIn}), size, why);
+
 assert.equal(betProfit(bet(110, [-110])), 100);
 assert.equal(betProfit(bet(50, [900], {status: 'lost'})), -50);
 assert.equal(betProfit(bet(50, [900], {status: 'void'})), 0);

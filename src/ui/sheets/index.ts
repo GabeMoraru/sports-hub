@@ -16,8 +16,8 @@ export const openPicks = () => openSheet('Your picks', laterSheet('PicksSheet'),
 export const openExactStake = () => openSheet('Your picks', laterSheet('PicksSheet'), {isForStake: true});
 /** how the standings are scored */
 export const openScoring = () => openSheet('How the season works', laterSheet('ScoringSheet'), {});
-/** spread, push, live hold: a line for each */
-export const openTerms = () => openSheet('Betting terms', laterSheet('TermsSheet'), {});
+/** spread, push, live hold: a line for each (lazy: all words) */
+export const openTerms = () => openSheet('Betting terms', () => import('./TermsSheet.svelte'), {});
 /** one of my bets in full */
 export const openTicket = (betId: string) =>
   openSheet('Ticket', laterSheet('TicketSheet'), {

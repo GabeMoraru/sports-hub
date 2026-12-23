@@ -76,7 +76,7 @@ try {
   const coveredFrames = await framesOf(page);
   await page.waitForTimeout(400);
   assert.equal(await framesOf(page), coveredFrames, 'no frames under a sheet');
-  await page.evaluate(() => T.closeTopSheet());
+  await page.evaluate(() => T.sheets.open.at(-1).close());
   await framesPass(page, coveredFrames, 'frames come back when the sheet closes');
   console.log('Passed stage: animates, sleeps while hidden or under a sheet');
 
@@ -124,6 +124,8 @@ try {
     'no lost or leaked WebGL contexts',
   );
   assert.deepEqual(page.errors, []);
+  // its chips never lie still: left open, it takes the software GPU from every page below
+  await page.context().close();
   console.log('Passed stage: scenes dispose with their screens');
 
   // reduced motion: it draws, then sleeps until touched
@@ -145,6 +147,7 @@ try {
   await still.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 60, {steps: 4});
   await still.mouse.up();
   await framesPass(still, stillFrames, 'reduced motion: a push still moves the chips');
+  await still.context().close();
   console.log('Passed stage: reduced motion draws on demand');
 
   // the GPU's memory taken back while the app was away (iOS does this), then returned: every scene is drawn again as it was,
@@ -176,17 +179,19 @@ try {
     await canvas.waitFor();
     await waitForStillness(lost);
     await canvas.scrollIntoViewIfNeeded();
-    // until it rests: no frame for a while. All In draws 91 first, a few a second in software on CI
-    await lost.waitForFunction(
-      () => {
-        const frames = document.querySelector('[data-screen] canvas.stage').framesDrawn;
-        const isResting = frames > 0 && frames === window.lastFrames;
-        window.lastFrames = frames;
-        return isResting;
-      },
-      null,
-      {polling: 700, timeout: 60000},
-    );
+    // until it rests: nothing drawn in two looks running, each of 700 ms and ten of the page's frames (an animating scene
+    // draws in every one, but a busy GPU can leave seconds between them: a picture taken there is of chips in the air)
+    const giveUpRestAt = Date.now() + 60000;
+    for (let drawn = 0, equalLooks = 0; equalLooks < 2;) {
+      assert.ok(Date.now() < giveUpRestAt, `${scene} comes to rest`);
+      await lost.waitForTimeout(700);
+      await lost.evaluate(async () => {
+        for (let frame = 0; frame < 10; frame++) await new Promise(requestAnimationFrame);
+      });
+      const drawnNow = await framesOf(lost);
+      equalLooks = drawnNow && drawnNow === drawn ? equalLooks + 1 : 0;
+      drawn = drawnNow;
+    }
     const before = await looksOf(canvas);
     if (scene === 'profile') {
       const megabytes = (await lost.evaluate(() => window.textureBytes())) / 1e6;

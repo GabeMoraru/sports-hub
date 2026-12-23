@@ -7,6 +7,7 @@
     answerOffer,
     clearSlip,
     declineChanges,
+    dropSentBets,
     placeSlip,
     removePick,
     setAllIn,
@@ -16,19 +17,20 @@
     slipView,
   } from '../../app/betSlip.svelte.ts';
   import {hub} from '../../app/hub.svelte.ts';
+  import {isOutOfChips, lastStake} from '../../app/mySeason.ts';
   import {navigator, openTab, replaceScreen} from '../../app/navigation.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import TopBar from '../../kit/ui/TopBar.svelte';
   import {popIn, popOut, rise, slideOnResize} from '../../kit/transitions.ts';
   import {betInWords} from '../../model/betWords.ts';
-  import {GAME_LIMIT, isBroke, isUnsettled, MIN_STAKE} from '../../model/limits.ts';
+  import {GAME_LIMIT, isUnsettled, MIN_STAKE} from '../../model/limits.ts';
   import {BOOST_PERCENT, BOOST_STAKE_LIMIT, formatPrice} from '../../model/odds.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import {reprint} from '../parts/reprint.ts';
   import StakeLane from '../parts/StakeLane.svelte';
-  import Ticket from '../parts/Ticket.svelte';
+  import PlacedTicket from '../parts/PlacedTicket.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {kindOfMarket, numbersOf, printOfPlaced, printOfSlip} from '../parts/ticketPrint.ts';
   import {openExactStake, openPicks} from '../sheets/index.ts';
@@ -45,13 +47,7 @@
   const print = $derived(placed ? printOfPlaced(placed) : printOfSlip(view));
   const words = $derived(placed ? betInWords(placed.legs) : view.words);
   // out for the week: from here every bet is a practice bet, on chips that count for nothing
-  const isPractice = $derived(
-    hub.chips !== null &&
-      isBroke(
-        hub.chips,
-        (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id),
-      ),
-  );
+  const isPractice = $derived(isOutOfChips());
   const chips = $derived(isPractice ? GAME_LIMIT : (hub.chips ?? 0));
   const isEditing = $derived(view.phase === 'editing' || view.phase === 'rejected');
   const isShort = $derived(chips < MIN_STAKE);
@@ -79,6 +75,13 @@
   const stuckPick = $derived(isEditing ? view.picks.find((pick) => pick.problem) : undefined);
   const room = $derived(view.room && !slip.isAllIn ? view.room : null);
   const mostNow = $derived(Math.min(chips, room?.chips ?? chips));
+
+  /** The stake of my last bet, offered while there is none, on a single bet or a parlay that can take it. It has the
+      boost's place: that means nothing before there is a stake. */
+  const sameAgain = $derived.by(() => {
+    const last = lastStake();
+    return isEditing && !stake && !stuckPick && view.room && last !== null && last <= mostNow ? last : null;
+  });
 
   function push(next: number) {
     if (next >= chips && chips > 0 && view.canAllIn) {
@@ -119,7 +122,7 @@
 
   const action = $derived.by((): {label: string; run?: () => void} => {
     if (view.phase === 'placing') return {label: 'Sending your bet…'};
-    if (view.phase === 'accepted') return {label: 'Done', run: finish};
+    if (view.phase === 'accepted') return {label: 'Done', run: leave};
     if (view.phase === 'pending') return {label: 'See my bets', run: leaveForBets};
     if (view.phase === 'oddsChanged' || view.needsAccept)
       return {label: `Accept ${newOdds ?? 'the new odds'}`, run: acceptChanges};
@@ -127,11 +130,16 @@
     const label = slip.isAllIn
       ? `Go all in: ${number(view.totalStake)}`
       : `Place ${number(view.totalStake)} ${isPractice ? 'practice ' : ''}chips`;
-    return {label, run: view.canPlace ? () => void placeSlip() : undefined};
+    return {label, run: view.canPlace ? () => void placeSlip().then(dropIfLeft) : undefined};
   });
 
-  function finish() {
-    navigator.pop(clearSlip);
+  /** a bet the book has is not left behind on the dock, where it would look unplaced */
+  function leave() {
+    navigator.pop(dropSentBets);
+  }
+  /** the answer came after I had left */
+  function dropIfLeft() {
+    if (navigator.current.screen !== 'slip') dropSentBets();
   }
   function leaveForBets() {
     clearSlip();
@@ -153,8 +161,8 @@
   const hasBoost = $derived(view.canBoost && view.picks.length === 1 && isEditing && !stuckPick && !isAsked);
 </script>
 
-<Screen id="slip" title="Bet slip" immersive onback={() => navigator.pop()}>
-  <TopBar title="Bet slip" onback={() => navigator.pop()}>
+<Screen id="slip" title="Bet slip" immersive onback={leave}>
+  <TopBar title="Bet slip" onback={leave}>
     {#snippet actions()}
       {#if print && isEditing}
         <button class="edit" id="openPicks" onclick={openPicks} {@attach reprint(view.picks.length)}>
@@ -174,9 +182,16 @@
   {:else}
     <div class="slip">
       {#if heldBet && heldState}
-        <div in:rise><HeldBet bet={heldBet} state={heldState} now={ticker.now} onanswer={answerOffer} /></div>
+        <div in:rise>
+          <HeldBet
+            bet={heldBet}
+            state={heldState}
+            now={ticker.now}
+            onanswer={(accept) => answerOffer(accept).then(dropIfLeft)}
+          />
+        </div>
       {:else}
-        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} {words} />
+        <PlacedTicket {print} bet={placed} onstake={() => void openExactStake()} isStakeLocked={!isEditing} {words} />
       {/if}
       <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />
@@ -212,7 +227,18 @@
           </div>
         {/if}
         <div class="actions">
-          {#if hasBoost}
+          {#if sameAgain !== null}
+            <button
+              class="button"
+              id="sameStake"
+              in:popIn
+              out:popOut
+              aria-label="Last stake: {number(sameAgain)}, the same again"
+              onclick={() => setStake(sameAgain)}
+            >
+              Last stake: {number(sameAgain)}
+            </button>
+          {:else if hasBoost}
             <button
               class={['button boost', slip.boostOn && 'on']}
               id="boost"
@@ -314,10 +340,6 @@
     min-height: 46px;
     padding: 0;
     font-stretch: var(--width-figure);
-  }
-  .allIn:enabled {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--color-text);
   }
   .allIn.on,
   .boost.on {

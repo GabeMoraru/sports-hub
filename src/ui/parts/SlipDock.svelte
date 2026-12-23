@@ -2,22 +2,32 @@
 <script lang="ts">
   import {slipView} from '../../app/betSlip.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
-  import {pulse, rise} from '../../kit/transitions.ts';
+  import {popIn, pulse, rise} from '../../kit/transitions.ts';
   import {formatPrice} from '../../model/odds.ts';
+  import FlapCard from './FlapCard.svelte';
+  import {riffleFigures} from './flapFaces.ts';
   import Icon from './Icon.svelte';
   import Paper from './Paper.svelte';
+  import {HELD_WORDS, parlayName} from './ticketPrint.ts';
 
   const view = $derived(slipView());
   const first = $derived(view.picks[0]);
   const isParlay = $derived(view.mode === 'parlay' && view.picks.length > 1);
   const price = $derived(isParlay ? view.parlayPrice : view.picks.length === 1 ? (first?.price ?? null) : null);
   const title = $derived(
-    view.picks.length === 1 ? (first?.label ?? '') : `${view.picks.length}${isParlay ? '-leg parlay' : ' single bets'}`,
+    view.picks.length === 1
+      ? (first?.label ?? '')
+      : isParlay
+        ? parlayName(view.picks.length, view.isSameGame)
+        : `${view.picks.length} single bets`,
   );
   // a pick that can't be bet as it stands says so here too
   const isStopped = $derived(view.needsAccept || view.picks.some((pick) => pick.problem));
+  // sent from here on: it must not read as a bet still to be placed
+  const PHASES: Partial<Record<typeof view.phase, string>> = {accepted: 'Placed', pending: HELD_WORDS};
   const detail = $derived(
-    (isStopped && view.message) ||
+    PHASES[view.phase] ||
+      (isStopped && view.message) ||
       (view.picks.length === 1 ? first?.gameLabel : view.picks.map((pick) => pick.label).join(', ')),
   );
 </script>
@@ -36,7 +46,12 @@
       <span class="title">{title}</span>
       <span class="detail">{detail}</span>
     </span>
-    {#if price !== null}<span class="price" {@attach pulse(price)}>{formatPrice(price)}</span>{/if}
+    {#if price !== null && view.isSameGame}
+      <!-- the book's own price for the pair, not the two multiplied: posted on a flap as the second pick joins -->
+      <span class="posted" in:popIn>
+        <FlapCard face={{upper: null, lower: formatPrice(price)}} riffle={riffleFigures} postDelay={90} />
+      </span>
+    {:else if price !== null}<span class="price" in:popIn {@attach pulse(price)}>{formatPrice(price)}</span>{/if}
     <Icon name="chevronUp" />
   </span>
 </button>
@@ -75,6 +90,10 @@
   .words {
     flex: 1;
     min-width: 0;
+  }
+  .posted {
+    flex: none;
+    width: calc(66 * var(--pt));
   }
   .title,
   .price {
