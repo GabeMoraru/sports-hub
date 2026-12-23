@@ -3,8 +3,7 @@
 import {isBroke} from './limits.ts';
 import {formatPrice, parlayPrice} from './odds.ts';
 import {type GameFacts, legMargin} from './settlement.ts';
-import type {Bet, BetLeg, FeedItem, FeedKind, Game, Week} from './types.ts';
-import {betVisibility} from './visibility.ts';
+import type {Bet, BetLeg, FeedItem, FeedKind} from './types.ts';
 
 /** a win worth telling has a price this long; the amount never decides, for the item alone would give the stake away */
 export const BIG_WIN_PRICE = 300;
@@ -97,14 +96,4 @@ export function feedItemsFor(bet: Bet, {facts, bankroll, weekBets, at, isClosed}
 export function sharedBetItem(bet: Bet, at: number): FeedItem | null {
   if (!bet.isShared || bet.status !== 'open') return null;
   return itemFor(bet, 'sharedBet', `is on ${describe(bet)}`, at);
-}
-
-/** may a settled bet's items go out yet? A parlay lost on Thursday with a leg on Sunday must not give Sunday away. */
-export function canPost(
-  bet: Bet,
-  week: Pick<Week, 'bettingClosesAt'>,
-  games: readonly Pick<Game, 'id' | 'state'>[],
-  now: number,
-) {
-  return betVisibility(bet, week, games, now) !== 'hidden';
 }

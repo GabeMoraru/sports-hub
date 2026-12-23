@@ -120,7 +120,8 @@ test('Tuesday’s results, standings, records and news', async () => {
       settledBets,
     ]),
     [
-      [680, 1, 0, true, 5],
+      // the sixth was voided after betting closed: it counts too
+      [680, 1, 0, true, 6],
       [-750, 0, 1, true, 5],
     ],
   );
@@ -131,7 +132,7 @@ test('Tuesday’s results, standings, records and news', async () => {
       ['ben', 2],
     ],
   );
-  assert.deepEqual(after?.headToHead[0], {memberId: 'ann', opponentId: 'ben', wins: 1, losses: 0, ties: 0});
+  assert.deepEqual(after?.headToHead, [{memberId: 'ann', opponentId: 'ben', wins: 1, losses: 0, ties: 0}]);
   assert.equal((await read<{text: string}>('feed/s1-w1:weeklyWinner'))?.text, 'won the week with +680 chips');
   assert.equal((await week())?.status, 'final');
   assert.equal((await week('s1-w2'))?.status, 'open');
@@ -142,7 +143,7 @@ test('Tuesday’s results, standings, records and news', async () => {
   assert.deepEqual(numbers, {
     number: 1,
     profit: 680,
-    settledBets: 5,
+    settledBets: 6,
     isCounted: true,
     wins: 5,
     losses: 0,

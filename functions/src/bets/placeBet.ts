@@ -10,6 +10,7 @@ import {badRequest, Refusal} from '../refusal.ts';
 import {
   isDocumentId,
   isGameId,
+  isRecord,
   readGames,
   readNewestWeek,
   SECOND,
@@ -26,8 +27,6 @@ const QUOTE_MAXIMUM_AGE = 12 * SECOND;
 /** nobody bets this often by hand; it bounds what one member can make the server read */
 const BETS_PER_WEEK = 200;
 const SIDES: readonly SelectionSide[] = ['home', 'away', 'over', 'under', 'yes'];
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function readLeg(value: unknown): SlipLeg {
   if (!isRecord(value)) throw badRequest('A leg is an object');

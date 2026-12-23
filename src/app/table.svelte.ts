@@ -50,7 +50,8 @@ export function weekRows(isClosed = isBettingClosed(), isWatching = false): Week
     if (chips === null) delete bankrolls[hub.memberId];
     else bankrolls[hub.memberId] = chips;
   }
-  return weekTable({weekId: hub.week.id, memberIds, bets, bankrolls, isClosed});
+  const {id: weekId, bettingClosesAt} = hub.week;
+  return weekTable({weekId, memberIds, bets, bankrolls, bettingClosesAt, isClosed});
 }
 
 /** a member's profit this week out of `weekRows()`, the one number every screen says; null: hidden, held or not known */

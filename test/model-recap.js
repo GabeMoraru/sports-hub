@@ -64,7 +64,16 @@ function tell(bets, members, more = {}) {
   );
   const results = playWeek('s1-w1', summaries);
   const standings = more.standings ?? rankStandings(members, results);
-  const inputs = {bets, results, games: GAMES, standings, bracket: [], playoffRound: null, isSeasonOver: false};
+  const inputs = {
+    bettingClosesAt: Infinity,
+    bets,
+    results,
+    games: GAMES,
+    standings,
+    bracket: [],
+    playoffRound: null,
+    isSeasonOver: false,
+  };
   return weekRecaps({...inputs, ...more});
 }
 const five = (memberId, stake, legs) => Array.from({length: 5}, () => bet(memberId, stake, legs()));

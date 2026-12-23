@@ -4,8 +4,10 @@ import {afterPaced} from '../kit/pace.svelte.ts';
 import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
+import {isChangeOf, wholeMarket, withChanges, type BoardChanges} from '../model/board.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
+import {headToHeadOf} from '../model/season.ts';
 import type {
   Bet,
   FeedItem,
@@ -19,7 +21,7 @@ import type {
   Week,
 } from '../model/types.ts';
 import {CALL_CODES, CallError, MY_BETS_LIMIT} from './hubSource.ts';
-import type {CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
+import type {Board, CallCode, HubSource, PriceChange, PublicBet, Session, Stop} from './hubSource.ts';
 
 /** how long a cache-only answer may be "still connecting" before it is called offline */
 const OFFLINE_AFTER_MS = 4000;
@@ -37,13 +39,6 @@ const listOf = <Value>(stored: unknown): Value[] =>
   Array.isArray(stored) ? (stored as Value[]) : Object.values((stored ?? {}) as Record<string, Value>);
 const fieldsOf = (stored: unknown) => (stored ?? {}) as Record<string, unknown>;
 const withId = <Value>({id, data}: {id: string; data: unknown}) => ({...fieldsOf(data), id}) as Value;
-
-/** the Realtime Database drops nulls and may key a list: a live market comes back whole */
-const wholeMarket = (market: Market): Market => ({
-  ...market,
-  selections: listOf<Market['selections'][number]>(market.selections).map((one) => ({...one, line: one.line ?? null})),
-  prop: market.prop ?? null,
-});
 
 /** numeric keys may come back as a list with holes in it */
 const playersFrom = (stored: unknown) =>
@@ -206,8 +201,25 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     },
     watchBoard(league, next) {
       let stopGames: Stop = () => {};
+      let stopChanges: Stop | null = null;
+      let changes: BoardChanges | null = null;
+      let board: Board | null = null;
       let markets: Market[] = [];
-      type Stored = {games?: unknown; gameIds?: string[]; markets?: unknown; checkedAt?: number};
+      type Stored = {games?: unknown; gameIds?: string[]; markets?: unknown; checkedAt?: number; writtenAt?: number};
+      // the scores and prices since the document was written: after it, so that they never hold up the first ones
+      const watchChanges = () =>
+        lasting('the changes of ' + league, (heard, fail) =>
+          backend.watchValue(
+            'boardChanges/' + league,
+            (value) => {
+              heard();
+              changes = value as BoardChanges | null;
+              // of a newer document that is still on its way: what is shown stays until it is here
+              if (board && isChangeOf(board, changes)) next(withChanges(board, changes));
+            },
+            fail,
+          ),
+        );
       const stop = document<Stored>('boards/' + league, (stored, isSaved) => {
         // nothing saved is not an empty board
         if (!stored && isSaved) return;
@@ -216,13 +228,16 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
         stopGames = () => {};
         markets = listOf<Market>(stored?.markets);
         const games = listOf<Game>(stored?.games);
-        if (games.length || !stored) return next({league, games, markets, checkedAt}, isSaved);
+        stopChanges ??= watchChanges();
+        board = {league, games, markets, checkedAt, writtenAt: stored?.writtenAt};
+        if (games.length || !stored) return next(withChanges(board, changes), isSaved);
         const ids = stored.gameIds ?? [...new Set(markets.map((market) => market.gameId))];
         if (!ids.length) return next({league, games: [], markets, checkedAt}, isSaved);
         stopGames = watchGames(ids, (found) => next({league, games: found, markets, checkedAt}, isSaved));
       });
       return () => {
         stop();
+        stopChanges?.();
         stopGames();
       };
     },
@@ -271,7 +286,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           seasonId,
           standings: listOf<Standing>(stored?.standings),
           bracket: listOf<PlayoffMatch>(stored?.bracket),
-          headToHead: listOf<HeadToHead>(stored?.headToHead),
+          headToHead: headToHeadOf(user?.uid ?? '', listOf<HeadToHead>(stored?.headToHead)),
           plate: listOf<PlateRow>(stored?.plate),
           plateHolderId: typeof stored?.plateHolderId === 'string' ? stored.plateHolderId : null,
         }),

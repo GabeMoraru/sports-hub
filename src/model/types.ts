@@ -169,6 +169,8 @@ export interface BetLeg {
   result: LegResult;
   /** a graded player prop: the player's final number. Bets settled before it was kept have none. */
   statValue?: number;
+  /** a live leg voided because it was placed after a score its price had not noticed: the bettor's own doing */
+  isPastPosted?: true;
 }
 
 export interface BetOffer {
@@ -246,7 +248,7 @@ export interface WeekResult {
   weekId: string;
   profit: number;
   settledBets: number;
-  /** five settled bets and 600 chips that count (`countingChips` in limits.ts), voids aside */
+  /** five settled bets and 600 chips that count (`countedOn` in limits.ts) */
   isCounted: boolean;
   /** against everyone else that week */
   wins: number;

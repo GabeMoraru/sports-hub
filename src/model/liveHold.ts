@@ -100,8 +100,19 @@ export function answerOffer(bet: Bet, accept: boolean, week: Pick<Week, 'betting
 
 // ---- past posting
 
-/** a line move sooner than this after a score is about something else (measured reactions: 14 to 19 seconds) */
-const FASTEST_REACTION_MS = 10 * SECOND;
+/**
+ * A line move sooner than this after a score is about something else. From the reactions measured (docs/architecture.md):
+ * football 13 to 19 seconds; basketball half within 6 or 7 and nearly all within 11, so the quickest about 3. A
+ * basketball move this early that was about something else gives nothing away: the hold outlasts the real reaction, and a
+ * price that got worse comes back as changed odds. Baseball is not measured yet.
+ */
+const FASTEST_REACTION_MS: Record<League, number> = {
+  nfl: 10 * SECOND,
+  ncaaf: 10 * SECOND,
+  mlb: 10 * SECOND,
+  nba: 3 * SECOND,
+  ncaab: 3 * SECOND,
+};
 /** how long after a score a line that has not moved is taken for one that has not noticed. A basket often leaves the
     line where it was, and the hold already outlasts the reaction; a touchdown or a run always moves it. */
 const UNNOTICED_MS: Record<League, number> = {
@@ -132,6 +143,6 @@ export function isPastPosted(
     (score) =>
       score <= placedAt &&
       acceptedAt - score < unnoticed &&
-      !lineMovedAt.some((move) => move >= score + FASTEST_REACTION_MS && move <= acceptedAt),
+      !lineMovedAt.some((move) => move >= score + FASTEST_REACTION_MS[leg.league] && move <= acceptedAt),
   );
 }

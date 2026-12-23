@@ -9,9 +9,9 @@ import type {
   League,
   Team,
 } from '../../../src/model/types.ts';
+import {isRecord} from '../server.ts';
 
 type Raw = Record<string, unknown>;
-const isRecord = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value);
 const wholeIn = (value: unknown, least: number, most: number): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value >= least && value <= most ? value : null;
 
