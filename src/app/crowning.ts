@@ -18,7 +18,7 @@ import {championOf} from '../model/season.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {FeedItem} from '../model/types.ts';
 import {hub, memberById} from './hub.svelte.ts';
-import {hasWatched, markWatched} from './table.svelte.ts';
+import {areEveryonesProfitsOut, hasWatched, isBettingClosed, markWatched} from './table.svelte.ts';
 import {isMySeasonHeld, shownFeed} from './unseenResults.svelte.ts';
 
 /** the sample's seasons gone by are the first and the second */
@@ -93,10 +93,17 @@ export type Crowning = NonNullable<ReturnType<typeof crowningOf>>;
 
 export const usernameOf = (memberId: string) => memberById(memberId)?.username ?? 'Former member';
 
-/** the news, less the line that gives the champion away before the crowning has */
+/** of this week's news, what says how the others' chips are doing */
+const TELLS_CHIPS: readonly FeedItem['kind'][] = ['allIn', 'bust', 'weeklyWinner', 'rankChange'];
+/** the news, less what gives away the champion before the crowning has, or the others' chips before they have turned over */
 export function feedBeforeCrowning(): FeedItem[] | null {
-  const feed = shownFeed();
-  return crownHidden() && feed ? feed.filter((item) => !item.id.endsWith(':champion')) : feed;
+  const {week, memberId} = hub;
+  const isCrownHidden = !!crownHidden();
+  const areChipsHidden = isBettingClosed() && !areEveryonesProfitsOut();
+  const isHidden = (item: FeedItem) =>
+    (isCrownHidden && item.id.endsWith(':champion')) ||
+    (areChipsHidden && item.at > week!.opensAt && item.memberId !== memberId && TELLS_CHIPS.includes(item.kind));
+  return shownFeed()?.filter((item) => !isHidden(item)) ?? null;
 }
 
 // ---- the rounds on the way

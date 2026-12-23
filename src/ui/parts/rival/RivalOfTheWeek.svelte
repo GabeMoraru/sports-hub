@@ -10,6 +10,7 @@
     type RivalShow,
   } from '../../../app/rival.svelte.ts';
   import {viewTransition} from '../../../kit/motion.ts';
+  import {focusNext} from '../../../kit/screenFocus.ts';
   import RivalBoard from './RivalBoard.svelte';
 
   let {isHeldBack}: {isHeldBack: boolean} = $props();
@@ -30,7 +31,10 @@
     if (!show && waiting && !isHeldBack) tellNext();
   });
   /** from the verdict to the draw: a shorter board, so what is under it moves too */
-  const goOn = () => void viewTransition('fade', tellNext);
+  const goOn = () => {
+    const change = viewTransition('fade', tellNext);
+    void Promise.resolve(change?.finished).then(() => focusNext('#screen-home .stage h2'));
+  };
   const board = $derived(waiting === null ? rivalBoard() : null);
 </script>
 

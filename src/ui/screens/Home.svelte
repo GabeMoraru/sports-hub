@@ -18,6 +18,7 @@
   import {feedUntold, plateWaiting} from '../../app/plate.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
   import {currentPhase, isStretchOn} from '../../app/stretch.svelte.ts';
+  import {areEveryonesProfitsOut} from '../../app/table.svelte.ts';
   import {isTurnoverWaiting} from '../../app/turnover.svelte.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
@@ -125,7 +126,7 @@
       isRecapWaiting: !!recap,
       isBettingOpen: isOpen,
       isTurnoverWaiting: isTurnoverWaiting(),
-      isStretchOn: isStretchOn() && currentPhase() !== null,
+      isStretchOn: isStretchOn() && areEveryonesProfitsOut() && currentPhase() !== null,
       isOutOfChips: !!mine?.isOut,
       playoffs: playoffStand,
       openBets: !openBets.length ? 'none' : liveNight?.during === during && liveNight.isOn ? 'live' : 'upcoming',

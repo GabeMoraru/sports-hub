@@ -1,6 +1,6 @@
 /* The Plate as the member may see it: the table while it is played, its winner once the crowning has been watched, and
    whose name is on the nameplate this season. It tells how my weeks went, so it waits for my results like the standings,
-   and until betting closes it says no more than last week's table did. The rule is src/model/plate.ts. */
+   and until everyone's profits have turned over it says no more than last week's table did. The rule is src/model/plate.ts. */
 import {untrack} from 'svelte';
 import {plateAsItStands, plateWinnerOf, type PlateRow} from '../model/plate.ts';
 import type {FeedItem} from '../model/types.ts';
@@ -13,7 +13,7 @@ import {
   seasonNumber,
 } from './crowning.ts';
 import {hub, showSeason} from './hub.svelte.ts';
-import {hasWatched, isBettingClosed, markWatched, weekRows} from './table.svelte.ts';
+import {areEveryonesProfitsOut, hasWatched, markWatched, weekRows} from './table.svelte.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
 
 const plateId = (seasonId: string) => 'plate ' + seasonId;
@@ -86,14 +86,14 @@ export function feedUntold(): FeedItem[] | null {
 
 // ---- while it is played
 
-/** The table: as it stands once betting has closed, else as last week left it. Null while loading, held back, or without
+/** The table: as it stands once everyone's profits are out, else as last week left it. Null while loading, held back, or without
     a Plate. */
 export function plateTable(): {rows: PlateRow[]; isLive: boolean} | null {
   const {week, plate} = hub;
   if (week?.stage !== 'playoffs' || !plate?.length || isMySeasonHeld()) return null;
   // the last week's table is the winner's name
   if (plateHidden() === week.seasonId) return null;
-  const live = isBettingClosed() && week.status !== 'final' ? plateAsItStands(plate, weekRows()) : null;
+  const live = areEveryonesProfitsOut() && week.status !== 'final' ? plateAsItStands(plate, weekRows()) : null;
   return {rows: live ?? plate, isLive: !!live};
 }
 export const isInPlate = (memberId: string | null) => !!hub.plate?.some((row) => row.memberId === memberId);

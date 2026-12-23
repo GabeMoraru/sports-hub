@@ -1,8 +1,9 @@
 /* How the interface names people in a sentence. */
 import {hub, memberById} from '../../app/hub.svelte.ts';
 
-export const nameOf = (memberId: string) =>
-  memberId === hub.memberId ? 'You' : (memberById(memberId)?.username ?? 'Someone');
+/** never "You": beside my own name, or where the sentence is made for a third person */
+export const usernameOrSomeone = (memberId: string) => memberById(memberId)?.username ?? 'Someone';
+export const nameOf = (memberId: string) => (memberId === hub.memberId ? 'You' : usernameOrSomeone(memberId));
 
 const meFirst = (memberIds: readonly string[]) =>
   [...new Set(memberIds)].sort((a, b) => Number(b === hub.memberId) - Number(a === hub.memberId));

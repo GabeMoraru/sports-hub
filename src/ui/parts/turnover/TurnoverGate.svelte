@@ -4,6 +4,7 @@
   import {hub} from '../../../app/hub.svelte.ts';
   import {navigator, openTab} from '../../../app/navigation.ts';
   import {turnoverBets} from '../../../app/turnover.svelte.ts';
+  import {isBettingClosed} from '../../../app/table.svelte.ts';
   import {isMyWeekHeld} from '../../../app/unseenResults.svelte.ts';
   import Screen from '../../../kit/ui/Screen.svelte';
   import EmptyState from '../EmptyState.svelte';
@@ -16,7 +17,7 @@
   $effect(() => {
     if (!isHeld && turnoverBets()?.length) hasStarted = true;
   });
-  const loading = $derived(hub.week === undefined || !hub.myBets || !hub.otherBets);
+  const loading = $derived(hub.week === undefined || (isBettingClosed() && !turnoverBets() && !hub.isOffline));
   const back = () => navigator.pop();
 </script>
 
