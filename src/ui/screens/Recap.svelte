@@ -12,7 +12,7 @@
   import {rise} from '../../kit/transitions.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {addReloadGuard} from '../../kit/update.ts';
-  import type {KeptRecap} from '../../model/recap.ts';
+  import type {KeptRecap} from '../../model/keptRecap.ts';
   import {recapBeats, type RecapBeat} from '../../model/recapWords.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import Icon from '../parts/Icon.svelte';

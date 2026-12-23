@@ -15,7 +15,8 @@
   import type {CaseControls, CasePiece} from '../../scenes/trophyCase.ts';
   import SharePictureButton from '../share/SharePictureButton.svelte';
   import {textScale} from '../textScale.ts';
-  import {HELD_FOOT, layoutCase, OUTLINES, type CaseCounts} from '../../scenes/trophyShapes.ts';
+  import {HELD_FOOT, layoutCase, type CaseCounts} from '../../scenes/caseLayout.ts';
+  import {OUTLINES} from '../../scenes/trophyShapes.ts';
   import {openTicket} from '../../sheets/index.ts';
   import CupArriving from './CupArriving.svelte';
   import {takeHandedOver} from './handedOver.ts';
