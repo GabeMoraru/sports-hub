@@ -95,7 +95,7 @@ assert.equal(
 // the sample member's season: five finished weeks, the sixth being played
 const bets = earlierBets(Date.now(), 6);
 const [{memberId}] = bets;
-const week = {id: 'sample-w6', seasonId: 'sample', number: 6};
+const week = {id: 'sample-w6', seasonId: 'sample', number: 6, bettingClosesAt: Infinity};
 const view = (more = {}) => seasonWeeks({memberId, week, bets, isWhole: true, ...more});
 const weeks = view();
 assert.deepEqual(

@@ -149,6 +149,7 @@ export function myRecap(
     ({id, tier}) => ({id, from: tier, to: id === ME && number === 5 ? 'platinum' : tier}) as const,
   );
   return weekRecaps({
+    bettingClosesAt: Infinity,
     ...{bets, results, games, tiers, standings: places, bracket: [], playoffRound: null, isSeasonOver: false},
   }).get(ME);
 }

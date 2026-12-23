@@ -161,8 +161,16 @@ export function checkResults(week: StoredWeek, {bets, ledger}: WeekNow, members:
   assert.deepEqual(results.map(({memberId}) => memberId).toSorted(), members.map(({id}) => id).toSorted());
   const profitOf = (id: string) =>
     sum(ledger.filter((one) => one.memberId === id && one.kind !== 'weeklyBankroll').map(({chips}) => chips));
-  const settled = (id: string) =>
-    bets.filter((bet) => bet.memberId === id && !bet.isPractice && ['won', 'lost', 'push'].includes(bet.status));
+  // the two biggest bets voided once betting had closed count as well, unless placed after the score
+  const settled = (id: string) => {
+    const own = bets.filter((bet) => bet.memberId === id && !bet.isPractice);
+    const decided = own.filter(({status}) => ['won', 'lost', 'push'].includes(status));
+    const lateVoids = own
+      .filter(({status, settledAt}) => status === 'void' && settledAt! >= week.bettingClosesAt)
+      .filter(({legs}) => !legs.some(({phase, isPastPosted}) => phase === 'live' && isPastPosted))
+      .toSorted((a, b) => countingByHand(b) - countingByHand(a));
+    return decided.length ? [...decided, ...lateVoids.slice(0, 2)] : [];
+  };
   const field = members.filter(({id}) => isCounted(settled(id)));
   for (const result of results) {
     const {memberId} = result;
@@ -220,6 +228,7 @@ export async function checkPhoneTable(world: World, week: StoredWeek, viewerId: 
     memberIds: members.map(({id}) => id),
     bets: [...others.filter(({memberId}) => memberId !== viewerId), ...own],
     bankrolls: Object.fromEntries(bankrolls.map(({memberId, chips}) => [memberId, chips])),
+    bettingClosesAt: week.bettingClosesAt,
     isClosed: true,
   });
   for (const row of rows) {

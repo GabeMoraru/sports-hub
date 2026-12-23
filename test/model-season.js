@@ -106,10 +106,13 @@ same(
   [595, 600],
 );
 /** the same bets through the server's total and the closed week's table */
+const CLOSES_AT = 1000;
 const isCounted = (bets) => {
   const own = bets.map((bet, id) => ({...bet, id: String(id), memberId: 'a', weekId: 'w'}));
-  const summary = summarizeWeek('a', 'w', own, []);
-  const [row] = weekTable({weekId: 'w', memberIds: ['a'], bets: own, bankrolls: {a: 1000}, isClosed: true});
+  const summary = summarizeWeek('a', 'w', CLOSES_AT, own, []);
+  const [row] = weekTable({
+    ...{weekId: 'w', memberIds: ['a'], bets: own, bankrolls: {a: 1000}, bettingClosesAt: CLOSES_AT, isClosed: true},
+  });
   same(row.canCount, season.isCountedWeek(summary), 'the table and the server agree');
   return [season.isCountedWeek(summary), summary.settledBets, summary.countingChips];
 };
@@ -124,6 +127,19 @@ same(
   [false, 4, 522],
   'a void',
 );
+// voided once betting had closed: nobody could replace it. Two a week at most, and never one placed after the score
+const [first, ...rest] = ordinary;
+const voided = (bets, more = {}) => ended('void', bets, {settledAt: CLOSES_AT, ...more});
+const pastPosted = {...first, legs: [{...first.legs[0], isPastPosted: true}]};
+same(isCounted([...ended('lost', rest), ...voided([first])]), [true, 5, 658], 'voided on Monday night');
+same(isCounted([...ended('lost', rest), ...voided([first], {settledAt: CLOSES_AT - 1})]), [false, 4, 522], 'before');
+same(isCounted([...ended('lost', rest), ...voided([pastPosted])]), [false, 4, 522], 'placed after the score');
+same(isCounted([...ended('lost', rest), ...voided([first], {status: 'rejected'})]), [false, 4, 522], 'turned away');
+same(isCounted([...ended('lost', rest), ...voided([first], {isPractice: true})]), [false, 4, 522], 'practice');
+const [small, big] = [priced(25, -110), priced(250, -110)];
+same(isCounted([...ended('won', [big, big]), ...voided([small, big, big])])[1], 4, 'three risks at the least');
+same(isCounted([...ended('won', [big]), ...voided([small, big, big])])[2], 681, 'the biggest voids count');
+same(isCounted(voided([big, big, big, big, big])), [false, 0, 0], 'only voids: a missed week, not a short one');
 same(isCounted(ended('won', ordinary, {isPractice: true}))[2], 0, 'practice');
 const oneLongshot = [priced(25, 2000), ...Array(4).fill(priced(243, -5000))];
 same(isCounted(ended('won', oneLongshot)), [false, 5, 41], 'a longshot does not carry favorites');
@@ -260,6 +276,14 @@ const meetings = [
   ...playWeek('w4', [summary('a', 5), summary('b', 1, 4)]),
 ];
 same(season.headToHead('a', 'b', meetings), {memberId: 'a', opponentId: 'b', wins: 1, losses: 1, ties: 1});
+{
+  const record = (memberId, opponentId, wins, losses) => ({memberId, opponentId, wins, losses, ties: 1});
+  const once = [record('a', 'b', 3, 1), record('c', 'a', 2, 4), record('b', 'c', 5, 0)];
+  const mine = [record('a', 'b', 3, 1), record('a', 'c', 4, 2)];
+  same(season.headToHeadOf('a', once), mine, 'a pair stored once reads the same from either side');
+  const bothWays = [...mine, record('b', 'a', 1, 3), record('c', 'a', 2, 4)];
+  same(season.headToHeadOf('a', bothWays), mine, 'and a season stored both ways is not counted twice');
+}
 
 // ---- joining on the way: the weeks gone, and whether four are left to count
 const joinedIn = (number, {after = 1, stage = 'regular'} = {}) =>

@@ -214,6 +214,25 @@ test('a baseball game cut short voids what it left undecided, after an hour of s
   assert.equal(await chipsOf('ann'), 1000);
 });
 
+test('plays that cannot be read hold up only the live bets on that game', async () => {
+  await setUp();
+  const pregame = await placeBet(server, 'ann', slip('401'));
+  await addGame('401', {state: 'live', startsAt: THURSDAY - HOUR, homeScore: 1, awayScore: 0});
+  setSpread('401', -110, {live: true});
+  const live = await placeBet(server, 'ann', slip('401', {stake: 50}, {marketId: '401:spread:live'}));
+  await server.firestore.doc('bets/' + live.id).update({status: 'open', acceptedAt: server.now()});
+  setClock(THURSDAY + 9 * HOUR);
+  finish('401', 110, 100);
+  feeds.brokenPlays.add('401');
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  assert.equal((await storedBet(pregame.id)).status, 'won');
+  assert.equal((await storedBet(live.id)).status, 'open');
+  feeds.brokenPlays.clear();
+  await watchFor(6);
+  assert.equal((await storedBet(live.id)).status, 'won', 'and is asked for again');
+});
+
 test('nothing changes once the week is final', async () => {
   await setUp();
   const bet = await placeBet(server, 'ann', slip('401'));

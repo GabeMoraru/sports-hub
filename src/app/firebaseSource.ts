@@ -6,6 +6,7 @@ import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
+import {headToHeadOf} from '../model/season.ts';
 import type {
   Bet,
   FeedItem,
@@ -271,7 +272,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
           seasonId,
           standings: listOf<Standing>(stored?.standings),
           bracket: listOf<PlayoffMatch>(stored?.bracket),
-          headToHead: listOf<HeadToHead>(stored?.headToHead),
+          headToHead: headToHeadOf(user?.uid ?? '', listOf<HeadToHead>(stored?.headToHead)),
           plate: listOf<PlateRow>(stored?.plate),
           plateHolderId: typeof stored?.plateHolderId === 'string' ? stored.plateHolderId : null,
         }),

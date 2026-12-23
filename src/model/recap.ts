@@ -3,7 +3,7 @@
    writes the results, and keeps it in the member's history: the phone reads nothing more to show it. Only what every
    member may see by then is in it. src/model/recapWords.ts says it. */
 import type {SeasonEnd} from './honours.ts';
-import {countingChipsOf, WEEKLY_BANKROLL} from './limits.ts';
+import {countedOn, WEEKLY_BANKROLL} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {scoringUnit, statNoun} from './labels.ts';
 import type {PlateRow} from './plate.ts';
@@ -248,6 +248,7 @@ function matchOf(memberId: string, bracket: readonly PlayoffMatch[], round: numb
 }
 
 export interface RecapInputs {
+  bettingClosesAt: number;
   /** everyone's bets of the week, closed out */
   bets: readonly Bet[];
   results: readonly WeekResult[];
@@ -277,6 +278,7 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
   const gameById: GameById = (id) => games.get(id) ?? null;
   const decided = inputs.bets.filter(isDecided);
   const betsOf = groupBy(decided, ({memberId}) => memberId);
+  const allBetsOf = groupBy(inputs.bets, ({memberId}) => memberId);
   const counted = results.filter(({isCounted}) => isCounted).toSorted((a, b) => b.profit - a.profit);
   const field = counted.map(({profit}) => profit);
   const storyFor = commonPick(decided, gameById);
@@ -307,7 +309,7 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
         profit,
         record: {wins, losses, ties},
         settledBets,
-        countingChips: countingChipsOf(own),
+        countingChips: countedOn(allBetsOf.get(memberId) ?? [], inputs.bettingClosesAt).countingChips,
         field,
         beat: isCounted
           ? others

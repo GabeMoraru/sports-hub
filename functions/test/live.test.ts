@@ -179,6 +179,7 @@ test('a bet placed after a score its price had not noticed is void; one before i
   await auditLiveBets(server);
   assert.equal((await storedBet(before.id)).status, 'open');
   assert.equal((await storedBet(after.id)).status, 'void');
+  assert.equal((await storedBet(after.id)).legs[0].isPastPosted, true, 'so that it never helps a week count');
   assert.equal(await chipsOf('ann'), 950);
   assert.equal(((await storedBet(before.id)) as StoredBet).auditAt, null);
 });

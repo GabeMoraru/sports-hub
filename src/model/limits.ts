@@ -17,6 +17,8 @@ export const BETS_FOR_A_COUNTED_WEEK = 5;
  * whole stakes, five bets on huge favorites risk next to nothing and win too often (scripts/simulate-season.js).
  */
 export const CHIPS_FOR_A_COUNTED_WEEK = 600;
+/** how many bets voided after betting closed may stand in for settled ones, a week */
+export const LATE_VOIDS_THAT_COUNT = 2;
 export {BOOST_PERCENT};
 
 /**
@@ -36,6 +38,40 @@ export function countingChips({stake, legs}: {stake: number; legs: readonly Pick
 }
 export const countingChipsOf = (bets: readonly Parameters<typeof countingChips>[0][]): number =>
   bets.reduce((sum, bet) => sum + countingChips(bet), 0);
+
+const DECIDED: readonly BetStatus[] = ['won', 'lost', 'push'];
+type CountableBet = Pick<Bet, 'status' | 'settledAt' | 'legs'> & {stake: number | null; isPractice: boolean | null};
+
+/**
+ * What a week has towards its five bets and 600 chips: every bet won, lost or pushed, and up to two voided once betting
+ * had closed, which nobody could replace. Two, the biggest, because a void risks nothing: a week needs three bets that did.
+ * A bet placed after the score is never one of them, nor a rejected or practice one. `isLookingAhead`: also what is still
+ * running, as if it had settled. The server, the week's table and the counter on Home all ask here.
+ */
+export function countedOn(
+  weekBets: readonly CountableBet[],
+  bettingClosesAt: number,
+  {isLookingAhead = false} = {},
+): {settledBets: number; countingChips: number} {
+  const chipsOf = ({stake, legs}: CountableBet) => countingChips({stake: stake ?? 0, legs});
+  const counted = weekBets.filter((bet) => !bet.isPractice);
+  const settled = counted.filter((bet) => DECIDED.includes(bet.status) || (isLookingAhead && isUnsettled(bet)));
+  // with nothing else settled the week is a missed one, as it was before the void
+  const lateVoids = settled.length
+    ? counted
+        .filter(
+          ({status, settledAt, legs}) =>
+            status === 'void' &&
+            settledAt !== null &&
+            settledAt >= bettingClosesAt &&
+            !legs.some((leg) => leg.isPastPosted),
+        )
+        .sort((a, b) => chipsOf(b) - chipsOf(a))
+        .slice(0, LATE_VOIDS_THAT_COUNT)
+    : [];
+  const all = [...settled, ...lateVoids];
+  return {settledBets: all.length, countingChips: all.reduce((sum, bet) => sum + chipsOf(bet), 0)};
+}
 
 /** a bet that never stood (or was called off) uses up nothing: not a limit, a boost, or the All In */
 export function isStanding(bet: Pick<Bet, 'status'>): boolean {

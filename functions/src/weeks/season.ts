@@ -27,6 +27,7 @@ import {formatChips} from '../words.ts';
 export interface StoredSeason {
   seasonId: string;
   standings: Standing[];
+  /** each pair once, whichever way round; seasons from before that hold both ways */
   headToHead: HeadToHead[];
   bracket: PlayoffMatch[];
   /** who made the playoffs, best first */
@@ -84,9 +85,9 @@ export function advanceSeason(
   const hasPlayed = new Set(everyResult.filter(({isCounted}) => isCounted).map(({memberId}) => memberId));
   const ranked = standings.map(({memberId}) => memberId).filter((id) => hasPlayed.has(id));
   const players = ranked.slice(0, HEAD_TO_HEAD_MEMBERS);
-  const records = players.flatMap((memberId) =>
-    players.flatMap((opponentId) => {
-      if (memberId === opponentId) return [];
+  // each pair once, from the better placed: the phone turns its own around (`headToHeadOf`)
+  const records = players.flatMap((memberId, index) =>
+    players.slice(index + 1).flatMap((opponentId) => {
       const record = headToHead(memberId, opponentId, everyResult);
       return record.wins + record.losses + record.ties ? [record] : [];
     }),
@@ -139,14 +140,17 @@ const historyOf = (server: Server, memberId: string) => server.firestore.doc('hi
 /** Everyone's week in a few beats. Reads the games that were bet on (a hundred or so, once a week): how each one ended. */
 export async function recapsOf(
   server: Server,
-  week: Pick<StoredWeek, 'number' | 'stage'>,
+  week: Pick<StoredWeek, 'number' | 'stage' | 'bettingClosesAt'>,
   season: StoredSeason,
   inputs: Pick<RecapInputs, 'results' | 'tiers'> & {bets: readonly StoredBet[]},
 ): Promise<Map<string, WeekRecap>> {
   const games = await readGames(server, [...new Set(inputs.bets.flatMap(({gameIds}) => gameIds))]);
   const {standings, bracket, plate, isFinished} = season;
   const playoffRound = week.stage === 'playoffs' ? week.number - REGULAR_WEEKS : null;
-  return weekRecaps({...inputs, games, standings, bracket, plate, playoffRound, isSeasonOver: isFinished});
+  const {bettingClosesAt} = week;
+  return weekRecaps({
+    ...{...inputs, bettingClosesAt, games, standings, bracket, plate, playoffRound, isSeasonOver: isFinished},
+  });
 }
 
 /** Written with the results, so it says nothing before they are final. One write a member, no reads. */

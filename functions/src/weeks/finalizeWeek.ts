@@ -78,7 +78,7 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
   const memberIds = members.map(({id}) => id);
   const results = playWeek(
     weekId,
-    memberIds.map((id) => summarizeWeek(id, weekId, bets, ledger)),
+    memberIds.map((id) => summarizeWeek(id, weekId, week.bettingClosesAt, bets, ledger)),
   );
   const earlier = weeks.filter(({id}) => id !== weekId);
   const seasonResults = regularResultsOf(week.seasonId, [...earlier, {...week, results}]);

@@ -154,7 +154,8 @@ or a refusal.
 3. Same line and the same or a better price: `open`, at the new price. A worse price or another line: `oddsChanged`; the new terms
    are in `offer` for 30 seconds, and accepting starts a second hold of 20 seconds. Suspended: `rejected`, stake returned.
 4. Later, when the play-by-play catches up, a bet placed after a scoring play that the accepted price had not yet
-   reflected is `void` ("placed after the score"). Sportsbooks call this past posting. When the server was not yet following
+   reflected is `void` ("placed after the score"). Sportsbooks call this past posting. A line move counts as the reaction
+   from 3 seconds after a basket on, 10 after any other score (`FASTEST_REACTION_MS`): earlier, it was about something else. When the server was not yet following
    the game, a line that still stood as it did at the tap counts as not having moved since.
 
 ## Notifications
@@ -221,8 +222,15 @@ week, exempt from the per-game limit. Three 30% boosts a week, on the first 100 
 and one more on the boosted game.
 Parlays 2 to 6 legs, one per game. A week counts with five settled bets and 600 chips that count. A bet adds the smaller
 of its stake and what it would win at the price it was taken at, rounded down: 100 chips at -500 add 20, at -110 90, at
-+150 100. A win, a loss and a push add the same, a void nothing, a boost nothing; a parlay is one bet at its combined
++150 100. A win, a loss and a push add the same, a boost nothing; a parlay is one bet at its combined
 price, as taken (`countingChips` in `src/model/limits.ts`, the only place that says it).
+
+A void counts for nothing while it can still be replaced. One that comes once betting has closed (a player who sat out on
+Monday night, a game that never finished) counts as if it had settled, two a week at most (`countedOn`, the same file: the
+server, the week's table and the counter on Home all ask it). Two, because a void risks nothing: otherwise late bets on
+doubtful players would make a week count for free. A bet placed after the score never counts (`isPastPosted` on its leg),
+nor does a rejected or practice one. With nothing else settled the week is a missed one. A void is final and keeps its
+time (`settledAt`), so a corrected week comes out the same.
 
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
 bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +

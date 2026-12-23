@@ -15,11 +15,18 @@ export const LONGSHOT_PRICE = 500;
 export const PARLAY_TROPHY_LEGS = 3;
 
 /** a week so far, chips on open bets left out: they are neither won nor lost yet */
-export function settledWeek(memberId: string, weekId: string, bets: readonly Bet[]): WeekSummary {
+export function settledWeek(
+  memberId: string,
+  weekId: string,
+  bets: readonly Bet[],
+  /** left out for a week whose closing the phone no longer knows: what counted there is in the server's record */
+  bettingClosesAt = Infinity,
+): WeekSummary {
   const settled = bets.filter((bet) => !isUnsettled(bet));
   return summarizeWeek(
     memberId,
     weekId,
+    bettingClosesAt,
     settled,
     settled.flatMap((bet) => ledgerFor(bet, [], 0)),
   );
@@ -162,7 +169,7 @@ export interface SeasonWeek extends Omit<WeekRecord, 'profit'> {
 }
 export interface SeasonView {
   memberId: string;
-  week: Pick<Week, 'id' | 'seasonId' | 'number'> & Partial<Pick<Week, 'status'>>;
+  week: Pick<Week, 'id' | 'seasonId' | 'number' | 'bettingClosesAt'> & Partial<Pick<Week, 'status'>>;
   /** newest first */
   bets: readonly Bet[];
   /** false: older bets of the season may be missing, so the week of the oldest one is unknown rather than wrong */
@@ -186,7 +193,7 @@ export function seasonWeeks({memberId, week, bets, isWhole, stored = {}, unseenI
     const own = bets.filter((bet) => bet.weekId === weekId);
     const seen = own.filter((bet) => !unseenIds.includes(bet.id));
     const record = (some: readonly Bet[]) => {
-      const summary = settledWeek(memberId, weekId, some);
+      const summary = settledWeek(memberId, weekId, some, weekId === week.id ? week.bettingClosesAt : undefined);
       return weekRecord(number, {...summary, isCounted: isCountedWeek(summary)}, some);
     };
     const known = stored[number] ?? (when !== 'ahead' && number >= firstWhole ? record(own) : null);

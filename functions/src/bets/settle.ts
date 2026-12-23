@@ -1,7 +1,7 @@
 /* Grading: a finished game's bets, from its final score and box score, again when a statistic is corrected, until the
    week is final. Also the past-posting audit and showing bets whose games have started. */
 import {isPastPosted} from '../../../src/model/liveHold.ts';
-import {settleBet, voidLegs, type GameFacts} from '../../../src/model/settlement.ts';
+import {settleBet, voidPastPostedLegs, type GameFacts} from '../../../src/model/settlement.ts';
 import type {Bet, Game, League} from '../../../src/model/types.ts';
 import {
   HOUR,
@@ -55,7 +55,7 @@ function voidPastPosted(bet: StoredBet, scoredAt: ReadonlyMap<string, readonly n
     isPastPosted(bet, leg, scoredAt.get(leg.gameId) ?? [], [bet.lineMovedAt[index] ?? 0]),
   );
   return late.length
-    ? voidLegs(
+    ? voidPastPostedLegs(
         bet,
         late.map((leg) => leg.gameId),
         now,

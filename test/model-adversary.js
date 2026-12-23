@@ -198,7 +198,7 @@ for (let round = 0; round < 1500; round++) {
     return bet.status === 'lost' ? sum - bet.stake : sum;
   }, 0);
   assert.equal(bankroll(), 1000 + gain, 'chips from nowhere');
-  const week = summarizeWeek('ana', WEEK.id, [...bets.values()], ledger);
+  const week = summarizeWeek('ana', WEEK.id, WEEK.bettingClosesAt, [...bets.values()], ledger);
   assert.equal(week.profit, gain);
 }
 function ledgerTotalAfter(bets, facts) {

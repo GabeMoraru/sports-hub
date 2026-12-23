@@ -35,7 +35,8 @@ const bet = (memberId, status, stake = 200, more = {}) => ({
 const five = (memberId, status) => Array.from({length: 5}, () => bet(memberId, status));
 const placesOf = (rows) => rows.map((row) => `${row.memberId}${row.isTied ? 'T' : ''}${row.place ?? '-'}`).join(' ');
 const memberIds = ['a', 'b', 'c', 'd'];
-const open = (bets) => weekTable({weekId: 'w', memberIds, bets, bankrolls: {a: 900}, isClosed: false});
+const open = (bets) =>
+  weekTable({weekId: 'w', memberIds, bets, bankrolls: {a: 900}, bettingClosesAt: Infinity, isClosed: false});
 same(placesOf(open([])), 'a- b- c- d-', 'nothing settled: nobody has a place');
 same(placesOf(open([bet('b', 'won', null), bet('c', 'lost', null), bet('d', 'open', null)])), 'b1 aT2 dT2 c4');
 same(placesOf(open([bet('b', 'won', null, {isPractice: true}), bet('b', 'won', null, {weekId: 'v'})])), 'a- b- c- d-');
@@ -50,6 +51,7 @@ const closed = weekTable({
   memberIds,
   bets: [...five('a', 'won'), ...five('b', 'lost'), ...five('c', 'open'), bet('d', 'won')],
   bankrolls: {a: 1200, b: 300, c: 200, d: 5000},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(placesOf(closed), 'aT1 cT1 b3 d-', 'a week that cannot count takes no place, whatever its chips');
@@ -64,6 +66,7 @@ const riding = weekTable({
   memberIds: ['a', 'b'],
   bets: [...five('a', 'lost'), ...five('b', 'lost'), bet('b', 'open', 250)],
   bankrolls: {a: 500, b: 420},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(placesOf(riding), 'b1 a2', 'the bigger profit leads, whoever holds more chips');
@@ -76,6 +79,7 @@ const secretStake = weekTable({
   memberIds: ['a'],
   bets: [bet('a', 'open', null)],
   bankrolls: {a: 500},
+  bettingClosesAt: Infinity,
   isClosed: true,
 });
 same(secretStake[0].profit, null, 'a stake still hidden: no profit is made up');

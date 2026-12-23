@@ -119,7 +119,7 @@ function playMemberWeek(member, schedule) {
   }
   const settled = bets.map((bet) => settleBet(bet, schedule.facts, NOW));
   for (const bet of settled) ledger.push(...ledgerFor(bet, ledger, NOW));
-  return summarizeWeek(memberId, WEEK.id, settled, ledger);
+  return summarizeWeek(memberId, WEEK.id, WEEK.bettingClosesAt, settled, ledger);
 }
 
 function playSeason(members) {

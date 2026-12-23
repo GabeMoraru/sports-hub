@@ -1,8 +1,8 @@
 /* My week and my season as the screens show them, read from the hub and worked out by src/model/. Call inside $derived. */
 import {betRecord, pastSeasons, playoffHonours, seasonHonours, seasonWeeks, settledWeek} from '../model/honours.ts';
-import {allInsLeft, boostsLeft, countingChipsOf, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
+import {allInsLeft, boostsLeft, countedOn, isBroke, isGameBoostLeft, isUnsettled} from '../model/limits.ts';
 import {isBetLive, nextStart} from '../model/progress.ts';
-import {canWeekCount, isCountedWeek} from '../model/season.ts';
+import {isCountedWeek} from '../model/season.ts';
 import type {Game} from '../model/types.ts';
 import {crownHidden} from './crowning.ts';
 import {gameById, hub} from './hub.svelte.ts';
@@ -25,15 +25,11 @@ export function myWeek() {
   if (!week || !myBets || !memberId) return null;
   const weekBets = myWeekBets();
   const open = weekBets.filter((bet) => isUnsettled(bet) && !bet.isPractice);
-  const summary = settledWeek(memberId, week.id, weekBets);
+  const summary = settledWeek(memberId, week.id, weekBets, week.bettingClosesAt);
   const isHeld = isMyWeekHeld();
   const isOut = !isHeld && isOutOfChips();
   const chipsInPlay = open.reduce((sum, bet) => sum + bet.stake, 0);
-  const more = {
-    openBets: open.length,
-    openCountingChips: countingChipsOf(open),
-    canBetMore: week.status === 'open' && !isOut,
-  };
+  const canBetMore = week.status === 'open' && !isOut;
   const boostedGameId = week.boostedGameId ?? null;
   return {
     ...summary,
@@ -41,7 +37,8 @@ export function myWeek() {
     profit: isHeld ? null : summary.profit,
     isHeld,
     isCounted: isCountedWeek(summary),
-    canCount: canWeekCount(summary, more),
+    /** false once nothing can bring the week to both: every bet still running settles, and no more can be placed */
+    canCount: canBetMore || isCountedWeek(countedOn(weekBets, week.bettingClosesAt, {isLookingAhead: true})),
     openBets: open.length,
     chipsInPlay,
     boostsLeft: boostsLeft(weekBets, boostedGameId),

@@ -404,6 +404,20 @@ for (const [facts, status, payout] of [
   const result = settled(parlay, ...facts);
   same([result.status, result.payout], [status, payout], JSON.stringify(facts));
 }
+{
+  const late = settlement.voidPastPostedLegs(parlay, ['g1'], NOW);
+  same(
+    [late.status, late.legs.map((one) => [one.result, one.isPastPosted])],
+    [
+      'open',
+      [
+        ['void', true],
+        ['open', undefined],
+      ],
+    ],
+  );
+  same(settlement.voidPastPostedLegs(late, ['g1'], NOW + 1), late, 'once');
+}
 const allVoid = voidLegs(parlay, ['g1', 'g2'], NOW);
 same([allVoid.status, settled(allVoid, push, upset) === allVoid], ['void', true], 'a void is final');
 same([closeOutBet(parlay, NOW).status, closeOutBet(pending, NOW).status], ['void', 'rejected']);
