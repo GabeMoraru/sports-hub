@@ -130,7 +130,8 @@ const TYPES = {
 };
 let servedDir = currentDir,
   pageDelayMs = 0,
-  delayedPagesInFlight = 0;
+  delayedPagesInFlight = 0,
+  delayedPagesLanded = 0;
 const server = createServer(async (request, response) => {
   let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
   if (!path.startsWith(BASE)) return response.writeHead(404).end();
@@ -140,6 +141,7 @@ const server = createServer(async (request, response) => {
     delayedPagesInFlight++;
     await new Promise((resolve) => setTimeout(resolve, pageDelayMs));
     delayedPagesInFlight--;
+    delayedPagesLanded++;
   }
   const file = join(servedDir, path);
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
@@ -211,11 +213,10 @@ try {
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
-  pageDelayMs = 10_000;
-  const launchStartedAt = Date.now();
+  pageDelayMs = 5000;
   await page.reload({waitUntil: 'commit'});
-  await page.waitForSelector(HOME, {timeout: 8000});
-  assert.ok(Date.now() - launchStartedAt < 8000, 'a slow network launches from the cache');
+  await page.waitForSelector(HOME, {timeout: 15000});
+  assert.equal(delayedPagesLanded, 0, 'a slow network launches from the cache');
   pageDelayMs = 0;
   // the late page still lands (and refreshes the cached copy); the next load of that page waits for it
   await eventually(() => delayedPagesInFlight === 0, 'the late page lands');
