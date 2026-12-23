@@ -3,7 +3,7 @@
 // control once (a click event from page JS, so a button's own :active press never counts), on a fresh copy of the scene,
 // and reports what changed and what animated. Two controls are of one kind when the same markup, in the same state and
 // place on the same screen or sheet, draws them: fifty prices on a board are one tap, not fifty. The first scene that
-// has a kind is where it is tapped. TAPS_VERBOSE=1 prints every tap.
+// has a kind is where it is tapped. The tab bar and Back are of one kind on every screen. TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
 import {availableParallelism} from 'node:os';
 import open, {launch, newPhonePage} from './app.js';
@@ -120,12 +120,15 @@ export function pageTools() {
   };
   // what makes two controls the same to the crawler (the top of this file)
   const kindOf = (el, label) => {
-    const place = [];
-    for (let node = el; node; node = node.parentElement)
-      place.push(node.tagName + '.' + [...node.classList].sort().join('.'));
-    const state = ['pressed', 'selected', 'checked', 'expanded', 'disabled'].map((name) =>
+    const state = ['pressed', 'selected', 'checked', 'expanded', 'disabled', 'current'].map((name) =>
       el.getAttribute('aria-' + name),
     );
+    // the tab bar and Back are one part, wherever they stand
+    if (/^(tab-\w+|back)$/.test(el.id)) return JSON.stringify([el.id, state]);
+    const place = [];
+    for (let node = el; node; node = node.parentElement)
+      // the app's frame says what is around the screen (a dock, a foot), not what the control is
+      if (!node.classList.contains('shell')) place.push(node.tagName + '.' + [...node.classList].sort().join('.'));
     const screen = document.querySelector('[data-screen]')?.dataset.screen;
     // one of its own (it has an id) may say another thing in another state: Skip, then Done
     return JSON.stringify([screen, el.id && el.id + label.replace(/[\d,.+-]+/g, '#'), state, place]);
@@ -250,12 +253,12 @@ export function pageTools() {
   };
 }
 
-/** Runs `work(page, item)` for every item, on up to WORKERS pages side by side. Page errors fail it. */
-async function onPages(browser, items, reducedMotion, work) {
+/** Runs `work(page, item)` for every item, on up to `workers` pages side by side. Page errors fail it. */
+async function onPages(browser, {items, workers, reducedMotion}, work) {
   const waiting = [...items],
     errors = [];
   await Promise.all(
-    Array.from({length: Math.min(WORKERS, waiting.length)}, async () => {
+    Array.from({length: Math.min(workers, waiting.length)}, async () => {
       const page = await newPhonePage(browser, {reducedMotion});
       await page.addInitScript(pageTools);
       await page.addInitScript(HOLD_STILL);
@@ -283,15 +286,18 @@ async function controlsOf(page, scene) {
 export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
   const seenKinds = new Set();
   let taps = 0;
-  for (const [scenes, webgl] of [
-    [SCENES, false],
-    [WEBGL_SCENES, true],
-  ]) {
+  // with reduced motion a scene of WebGL is a still, with nothing to skip or watch again
+  const rounds = reducedMotion === 'reduce' ? [SCENES] : [SCENES, WEBGL_SCENES];
+  for (const scenes of rounds) {
+    const webgl = scenes === WEBGL_SCENES;
+    // One 3D page at a time: software 3D is one GPU for all pages, so side by side they take as long in all, and on a busy
+    // machine each waits so long for its frames that it seems never to settle
+    const how = {reducedMotion, workers: webgl ? 1 : WORKERS};
     const browser = await launch({webgl});
     try {
       const found = new Map(),
         openPages = new Set();
-      await onPages(browser, scenes, reducedMotion, async (page, scene) => {
+      await onPages(browser, {...how, items: scenes}, async (page, scene) => {
         // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
         // must have the control too
         if (!openPages.has(page)) await openForScene(page);
@@ -307,7 +313,7 @@ export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
           .filter(({kind}) => !seenKinds.has(kind) && seenKinds.add(kind))
           .map((control) => ({scene, control})),
       );
-      await onPages(browser, jobs, reducedMotion, async (page, {scene, control}) => {
+      await onPages(browser, {...how, items: jobs}, async (page, {scene, control}) => {
         await openForScene(page);
         // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
         const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
