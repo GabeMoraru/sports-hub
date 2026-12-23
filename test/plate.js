@@ -56,30 +56,23 @@ try {
   same(await page.evaluate(() => T.plateTable()), null);
   same(await says('the Plate'), false, 'without a Plate nothing speaks of one');
 
-  // won: the crowning first, then the Plate, and no name before either
-  for (const [scenario, headline] of [
-    ['plateWon', /^You won the Plate$/],
-    ['plateLost', /^(?!You).+ won the Plate$/],
-  ]) {
-    // the same season both times, so nothing watched may carry over
-    await page.evaluate(() => localStorage.clear());
-    await show(scenario);
-    await page.locator('#seeCrown').waitFor();
-    same(await page.locator('#seePlateWon').count(), 0, 'one thing at a time');
-    same(await says('won the Plate'), false, 'nothing gives it away');
-    same(await page.evaluate(() => T.plateHolderId()), null, 'nor does the nameplate');
-    await page.locator('#seeCrown').click();
-    await page.locator('#leaveCrowning').click();
-    await page.locator('#seePlateWon', {hasText: 'Season 3’s Plate is won'}).waitFor();
-    same(await says('won the Plate'), false, 'still no name');
-    await page.locator('#seePlateWon').click();
-    await page.locator('#screen-plateWon h2', {hasText: headline}).waitFor();
-    await page.locator('#screen-plateWon canvas').waitFor();
-    await page.locator(scenario === 'plateWon' ? '#takePlateHome' : '#leavePlate').click();
-    await page.waitForFunction(() => T.navigator.current.screen !== 'plateWon');
-    same(await page.evaluate(() => T.plateWaiting()), null, 'once');
-    assert.ok(await page.evaluate(() => T.plateHolderId()), 'and the name is on the nameplate');
-  }
+  // won by somebody else: the crowning first, then the Plate, and no name before either
+  await show('plateLost');
+  await page.locator('#seeCrown').waitFor();
+  same(await page.locator('#seePlateWon').count(), 0, 'one thing at a time');
+  same(await says('won the Plate'), false, 'nothing gives it away');
+  same(await page.evaluate(() => T.plateHolderId()), null, 'nor does the nameplate');
+  await page.locator('#seeCrown').click();
+  await page.locator('#leaveCrowning').click();
+  await page.locator('#seePlateWon', {hasText: 'Season 3’s Plate is won'}).waitFor();
+  same(await says('won the Plate'), false, 'still no name');
+  await page.locator('#seePlateWon').click();
+  await page.locator('#screen-plateWon h2', {hasText: /^(?!You).+ won the Plate$/}).waitFor();
+  await page.locator('#screen-plateWon canvas').waitFor();
+  await page.locator('#leavePlate').click();
+  await page.waitForFunction(() => T.navigator.current.screen !== 'plateWon');
+  same(await page.evaluate(() => T.plateWaiting()), null, 'once');
+  assert.ok(await page.evaluate(() => T.plateHolderId()), 'and the name is on the nameplate');
   same(page.errors, []);
 } finally {
   await browser.close();

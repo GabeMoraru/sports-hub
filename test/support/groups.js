@@ -1,5 +1,6 @@
 // How CI (.github/workflows/ci.yml) splits the test files over its runners, which run side by side: each group gets a
-// runner. Keep the jobs' CI times even (node --test prints each file's time) when adding a file or one gets slower.
+// runner. Keep the jobs' CI times even (node --test prints each file's time) when adding a file or one gets slower: it is
+// processor time that adds up, most of it in the three crawls, build.js, stage.js and turnover.js (3D in software).
 // node test/support/groups.js 2/5    prints CI job 2's files, checking CI runs 5 jobs
 // node test/support/groups.js quick  prints every file but the ones that visit every scene (npm run test:quick)
 // A test file in no group, in two, or listed but gone fails every CI test job: a new file can't be skipped.
@@ -9,20 +10,15 @@ import {fileURLToPath} from 'node:url';
 /** the slow ones, which visit every scene: left out of `npm run test:quick` */
 const CRAWLERS = ['test/taps.js', 'test/motion.js', 'test/mobile.js'];
 const GROUPS = [
-  ['test/taps.js'],
-  ['test/motion.js'],
+  ['test/taps.js', 'test/focus.js', 'test/table.js'],
+  ['test/motion.js', 'test/turnover.js', 'test/gestures.js', 'test/home.js', 'test/connection.js'],
   [
     'test/mobile.js',
     'test/docs.js',
     'test/history.js',
-    'test/stretch.js',
-    'test/connection.js',
-    'test/focus.js',
     'test/contrast.js',
-    'test/table.js',
     'test/plate.js',
-    'test/rail.js',
-    'test/group-parlay.js',
+    'test/card.js',
   ],
   [
     'test/build.js',
@@ -50,16 +46,7 @@ const GROUPS = [
     'test/store.js',
     'test/push.js',
   ],
-  [
-    'test/stage.js',
-    'test/welcome.js',
-    'test/home.js',
-    'test/card.js',
-    'test/recap.js',
-    'test/turnover.js',
-    'test/gestures.js',
-    'test/push-worker.js',
-  ],
+  ['test/stage.js', 'test/welcome.js', 'test/recap.js', 'test/push-worker.js'],
 ];
 
 const testDir = fileURLToPath(new URL('..', import.meta.url));

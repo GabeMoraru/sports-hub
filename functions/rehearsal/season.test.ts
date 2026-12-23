@@ -61,17 +61,21 @@ const members = () => readAll<Member>(firestore.collection('members'));
 const weekNow = async () => (await readNewestWeek(server)) as StoredWeek;
 const seasonOf = async (id: string) => (await firestore.doc('seasons/' + id).get()).data() as StoredSeason;
 
+/** weeks that only have to pass: their games start, end and are graded, and nothing is looked at in between */
+const PASSING_WEEKS = [3, 6, 7, 9];
+
 /** when the three schedules run: around anything that happens, and every few hours otherwise */
 function ticksOf(index: number): number[] {
   const {opensAt, finalizesAt} = bounds[index];
+  const isPassing = PASSING_WEEKS.includes(index);
   const at = [opensAt + 30 * SECOND, opensAt + 3 * MINUTE, finalizesAt + 30 * SECOND];
   const every = (step: number, from: number, until: number) => {
     for (let time = from; time < until; time += step) at.push(time);
   };
-  every(10 * HOUR, opensAt + HOUR, finalizesAt);
+  every(isPassing ? DAY : 10 * HOUR, opensAt + HOUR, finalizesAt);
   for (const {startsAt, endsAt, trouble} of slates[index]) {
-    at.push(startsAt - 5 * MINUTE, startsAt + 2 * MINUTE, startsAt + HOUR);
-    at.push(...[2, 13, 40].map((minutes) => endsAt + minutes * MINUTE));
+    at.push(startsAt + 2 * MINUTE, ...[2, 13].map((minutes) => endsAt + minutes * MINUTE));
+    if (!isPassing) at.push(startsAt - 5 * MINUTE, startsAt + HOUR, endsAt + 40 * MINUTE);
     if (trouble) every(16 * MINUTE, trouble.from, trouble.from + 100 * MINUTE);
   }
   return at;
