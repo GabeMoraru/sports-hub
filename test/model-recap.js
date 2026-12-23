@@ -155,6 +155,18 @@ same(
   recapBeats(everything, nameOf).map(({kind}) => kind),
   ['story', 'worst', 'best', 'finish', 'winner', 'season'],
 );
+// what the turnover has shown is not told again, unless there is little else
+assert.doesNotMatch(
+  recapBeats(everything, nameOf, true)
+    .map(({kind}) => kind)
+    .join(),
+  /story/,
+);
+const little = {...ben, swing: null, best: null, worst: null, winner: null, season: null};
+same(
+  recapBeats(little, nameOf, true).map(({kind}) => kind),
+  ['story', 'finish'],
+);
 
 // ---- the season, up, down and still; the tier only as good news until it is final
 const season = (rank, previousRank, tier = null) =>

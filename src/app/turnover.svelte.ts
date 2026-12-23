@@ -6,7 +6,8 @@ import {hub} from './hub.svelte.ts';
 import {hasWatched, isBettingClosed, markBankrollsWatched, markWatched, visibleBets} from './table.svelte.ts';
 import {isMyWeekHeld} from './unseenResults.svelte.ts';
 
-const showId = () => 'turnover ' + hub.week?.id;
+const showId = (weekId = hub.week?.id) => 'turnover ' + weekId;
+export const hasWatchedTurnoverOf = (weekId: string) => hasWatched(showId(weekId));
 
 /** the week's bets, once everything they say is public; null while loading, and before betting closes */
 export function turnoverBets(): PublicBet[] | null {

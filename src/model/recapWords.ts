@@ -18,6 +18,7 @@ export interface RecapBeat {
   figure: string;
 }
 export const MOST_BEATS = 6;
+const FEWEST_BEATS = 2;
 const LEADS: Record<BeatKind, string> = {
   story: 'What everyone was on',
   worst: 'The one that got away',
@@ -217,8 +218,9 @@ function plateWords(recap: WeekRecap): Words | null {
   };
 }
 
-/** At most six. The bet that swung it takes the place of telling it twice, as the best bet or the worst beat. */
-export function recapBeats(recap: WeekRecap, nameOf: (memberId: string) => string): RecapBeat[] {
+/** At most six. The bet that swung it takes the place of telling it twice, as the best bet or the worst beat.
+    `hasSeenStory`: the turnover has shown what everyone was on, so it is told again only when there is little else. */
+export function recapBeats(recap: WeekRecap, nameOf: (memberId: string) => string, hasSeenStory = false): RecapBeat[] {
   const {swing, best, worst, match} = recap;
   const beats: [BeatKind, Words | null][] = [
     ['story', storyWords(recap)],
@@ -231,7 +233,9 @@ export function recapBeats(recap: WeekRecap, nameOf: (memberId: string) => strin
     ['match', match && matchWords(recap, match, nameOf)],
     ['plate', plateWords(recap)],
   ];
-  const told = beats.flatMap(([kind, words]) => (words ? [{kind, lead: LEADS[kind], ...words}] : []));
+  const all = beats.flatMap(([kind, words]) => (words ? [{kind, lead: LEADS[kind], ...words}] : []));
+  const isStoryLeftOut = hasSeenStory && all.length > FEWEST_BEATS && all[0].kind === 'story';
+  const told = isStoryLeftOut ? all.slice(1) : all;
   if (told.length <= MOST_BEATS) return told;
   // neither the best nor the worst swung it: those two say more
   return told.filter(({kind}) => kind !== 'swing').slice(0, MOST_BEATS);

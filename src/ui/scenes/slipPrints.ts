@@ -143,7 +143,16 @@ export async function printSlips(slips: readonly PrintedSlip[], pixelRatio: numb
         context.lineTo(width - edge, line * 1.08);
         context.stroke();
         context.globalAlpha = 1;
-        write(pick, edge, line + (height - line) * 0.5, height * 0.25, 800, width - edge * 2, 'left');
+        // a large one lies half under the next
+        write(
+          pick,
+          edge,
+          print === 'large' ? height * 0.45 : line + (height - line) * 0.5,
+          height * 0.25,
+          800,
+          width - edge * 2,
+          'left',
+        );
       }
     }
     context.restore();
