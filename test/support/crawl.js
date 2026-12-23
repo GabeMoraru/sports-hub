@@ -304,9 +304,13 @@ export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
       );
       await onPages(browser, jobs, reducedMotion, async (page, {scene, control}) => {
         await openForScene(page);
-        const controls = await controlsOf(page, scene);
-        if (!controls.some((c) => c.index === control.index && c.label === control.label))
-          throw new Error(`${scene}: control "${control.label}" is not there on a fresh copy of the scene`);
+        // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
+        const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
+        for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
+          assert.ok(
+            Date.now() < giveUpAt,
+            `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
+          );
         const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
         taps++;
         if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
