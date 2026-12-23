@@ -92,6 +92,7 @@ Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, fol
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
 (its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone
 while it shows a live board (removed on disconnect). The live poller reads only games someone watches or has a live bet on.
+A phone may read one game of `live/` at a time, and a node goes a day after it was last read (`forgetOldLiveGames`).
 
 - `game.situation` (`GameSituation`) is only here, never on a board: it changes with every play. No situation, no key.
 - `players/{playerId}` is `PlayerStats`, for players somebody has an open prop bet on and only the statistics bet on, never

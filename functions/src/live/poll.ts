@@ -4,7 +4,7 @@
 import type {Game, League, Market} from '../../../src/model/types.ts';
 import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
 import {carryOver} from '../feeds/index.ts';
-import {isGameId, readAll, readGames, runAll, SECOND, type Server, type StoredBet} from '../server.ts';
+import {DAY, isGameId, readAll, readGames, runAll, SECOND, type Server, type StoredBet} from '../server.ts';
 import {followBonus, withBonus, type BonusMemory} from './bonus.ts';
 import {finishSending} from '../push/sender.ts';
 import {endHolds} from './holds.ts';
@@ -30,6 +30,14 @@ export interface LiveNode {
 }
 /** the Realtime Database drops nulls and empty lists */
 type StoredLiveNode = Partial<LiveNode> | null;
+
+/** Once an hour: live/ holds a game from its first watcher on. A day after it was last read its bets are graded (their
+    numbers stay with them) and the week's last hours are over. Asks only for the old ones (`.indexOn` in the rules). */
+export async function forgetOldLiveGames(server: Server): Promise<void> {
+  const old = server.realtime.ref('live').orderByChild('checkedAt').endAt(server.now() - DAY).limitToFirst(100);
+  const gameIds = Object.keys(((await old.get()).val() as Record<string, unknown> | null) ?? {});
+  if (gameIds.length) await server.realtime.ref('live').update(Object.fromEntries(gameIds.map((id) => [id, null])));
+}
 
 const liveBets = (server: Server) => server.firestore.collection('bets');
 const waitingBets = (server: Server) =>

@@ -240,6 +240,7 @@ await check(REFUSED, write('alice', 'elsewhere/doc', {updatedAt: 1, j: '{}'}), '
 
 // ---- the Realtime Database
 await check(ALLOWED, realtime('alice', 'GET', 'live/401'), 'a member reads a live game');
+await check(REALTIME_REFUSED, realtime('alice', 'GET', 'live'), 'but not every game at once');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', true), 'and says they are watching');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', {'.sv': 'timestamp'}), 'or since when');
 await check(ALLOWED, realtime('alice', 'DELETE', 'watching/401/alice'), 'and that they stopped');

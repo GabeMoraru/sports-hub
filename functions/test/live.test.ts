@@ -6,7 +6,7 @@ import type {Game, Market} from '../../src/model/types.ts';
 import {answerOddsChange, placeBet} from '../src/bets/placeBet.ts';
 import {auditLiveBets} from '../src/bets/settle.ts';
 import {holdLease} from '../src/live/lease.ts';
-import {pollLive, type LiveNode} from '../src/live/poll.ts';
+import {forgetOldLiveGames, pollLive, type LiveNode} from '../src/live/poll.ts';
 import {DAY, HOUR, MINUTE, SECOND, type StoredBet} from '../src/server.ts';
 import {
   addGame,
@@ -68,6 +68,19 @@ test('a watched game is read about every ten seconds for a minute, and only chan
   assert.ok(stored.markets[0].checkedAt === START, 'and an unchanged market is not written again');
   assert.equal(stored.checkedAt, START + 50 * SECOND);
   assert.equal((await server.realtime.ref('server/pollerLease').get()).val(), null, 'the lease is given back');
+});
+
+test('a live game is forgotten a day after it was last read, and only then', async () => {
+  await setUp();
+  await watch();
+  await pollLive(server, 'a');
+  await server.realtime.ref('live/402').set({gameId: '402', checkedAt: server.now() - 23 * HOUR});
+  passTime(2 * HOUR);
+  await forgetOldLiveGames(server);
+  assert.deepEqual(Object.keys((await server.realtime.ref('live').get()).val() as object), ['401']);
+  passTime(DAY);
+  await forgetOldLiveGames(server);
+  assert.equal((await server.realtime.ref('live').get()).val(), null);
 });
 
 test('watching a game that is not being played reads nothing', async () => {

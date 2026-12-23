@@ -3,7 +3,10 @@
     ".read": false,
     ".write": false,
     "live": {
-      ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
+      ".indexOn": ["checkedAt"],
+      "$gameId": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
+      }
     },
     "watching": {
       "$gameId": {
