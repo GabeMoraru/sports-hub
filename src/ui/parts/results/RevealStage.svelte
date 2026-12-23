@@ -26,7 +26,6 @@
   import LineRun from './LineRun.svelte';
   import {companyWords, punchedNamesOf} from './companyWords.ts';
   import {leave, printOut} from './paperMoves.ts';
-  import PunchedStub from './PunchedStub.svelte';
   import type {Reveal} from './reveal.svelte.ts';
   import {COUNT_MS, legsToShow} from './revealMoments.ts';
 
@@ -194,7 +193,10 @@
           {#if isOver}
             {#if hasStub(one.bet, one.followers)}
               <div class="stub">
-                <PunchedStub names={punchedNamesOf(one.followers)} isStill={one.startsAtEnd || one.wasCutShort} />
+                <!-- code of its own: few wins need it, and it is on the phone before one does -->
+                {#await import('./PunchedStub.svelte') then { default: PunchedStub }}
+                  <PunchedStub names={punchedNamesOf(one.followers)} isStill={one.startsAtEnd || one.wasCutShort} />
+                {/await}
               </div>
               <p class="company" in:rise={{y: 10, delay: 420}}>{companyWords(one.bet, one.followers)}</p>
             {/if}
@@ -271,6 +273,8 @@
     padding-top: var(--space-4);
   }
   .stub {
+    /* its room, before it comes */
+    min-height: 32px;
     /* out from under the ticket, against its edge */
     margin: calc(var(--space-4) * -1 - 3px) 0 var(--space-3);
   }
@@ -301,6 +305,8 @@
     }
     /* the names in words are enough where the winnings need the room */
     .stub {
+      /* its room, before it comes */
+      min-height: 32px;
       display: none;
     }
   }

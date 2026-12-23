@@ -27,7 +27,7 @@
         };
 </script>
 
-<div class="stub" aria-hidden="true" bind:clientWidth={width} in:comeOut>
+<div class="stub" aria-hidden="true" bind:clientWidth={width} in:comeOut|global>
   <Paper edges="top" />
   <svg
     class={[isAnimated && 'punching']}
