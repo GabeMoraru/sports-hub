@@ -20,9 +20,8 @@ export function drawTitle(names: readonly string[]): string {
 }
 export function drawText(names: readonly string[], show: Extract<RivalShow, {kind: 'draw'}>): string {
   const series = show.rivals.map((rival, index) => seriesWith(names[index], rival.series)).filter(Boolean);
-  const [first] = series;
-  if (!first) return 'You haven’t both counted a week before. The higher profit takes the first one.';
-  return `${together(series)}. The higher profit takes the week.`;
+  if (!series.length) return 'You haven’t both counted a week before. The higher profit takes the first one.';
+  return `${series.join('. ')}. The higher profit takes the week.`;
 }
 
 /** `isLeadShown`: the series has just turned over to a lead of mine */
