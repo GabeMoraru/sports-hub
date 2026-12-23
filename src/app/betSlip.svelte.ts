@@ -21,7 +21,7 @@ import {marketForLeg} from './following.ts';
 import {gameIdOf, isLiveMarket} from './marketIds.ts';
 import type {Bet, Market, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
-import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
+import {currentNumbers, inputFor, sameGameOf, unitsOf, viewOf, type Unit} from './slipView.ts';
 
 export type {PickView, Slip, SlipPhase, SlipPick, SlipView, Ticket, TicketPhase} from './slipTypes.ts';
 
@@ -95,7 +95,7 @@ export function takeUpSlip(kept: ReturnType<typeof slipToKeep>) {
   Object.assign(awaited, kept.awaited);
 }
 
-const sharesNoGame = () => new Set(slip.picks.map((pick) => gameIdOf(pick.marketId))).size === slip.picks.length;
+const canShareTicket = () => sameGameOf(slip.picks, context())?.ok !== false;
 
 function pickFor(market: Market, side: SelectionSide): SlipPick | null {
   const selection = market.selections.find((one) => one.side === side);
@@ -127,12 +127,12 @@ export function toggleSelection(marketId: string, side: SelectionSide) {
   if (isOnSlip(marketId, side)) return removePick(`${marketId}:${side}`);
   const pick = pickFor(market, side);
   if (!pick || market.status !== 'open' || !editing()) return;
-  const couldParlay = slip.picks.length > 0 && sharesNoGame();
+  const couldParlay = slip.picks.length > 0 && canShareTicket();
   // the other side of the same market replaces this one
   slip.picks = [...slip.picks.filter((one) => one.marketId !== marketId), pick];
   slip.tailedBetId = slip.fadedBetId = null;
-  // like a sportsbook: a second game makes it a parlay, a second pick from one game makes it singles
-  if (!sharesNoGame()) slip.mode = 'singles';
+  // like a sportsbook: a second pick makes it a parlay, unless the two can't share a ticket
+  if (!canShareTicket()) slip.mode = 'singles';
   else if (slip.picks.length === 2 && couldParlay) slip.mode = 'parlay';
   syncAllIn();
 }
@@ -253,6 +253,7 @@ const ticketFor = (key: string, bet: Bet): Ticket => ({
         ? 'rejected'
         : 'accepted',
   code: bet.status === 'rejected' ? 'marketSuspended' : null,
+  sameGamePrice: bet.sameGamePrice,
   placedAt: bet.placedAt,
 });
 
@@ -351,9 +352,9 @@ export async function placeSlip() {
       const {code, legs} = error instanceof CallError ? error : new CallError('unknown', {cause: error});
       isCutOff ||= code === 'offline';
       if (!(error instanceof CallError)) console.error('Placing a bet failed', error);
-      for (const change of legs) {
-        const pick = slip.picks.find((one) => one.key === `${change.marketId}:${change.side}`);
-        if (pick) pick.offered = {line: change.line, price: change.price, seenAt: serverNow()};
+      for (const {marketId, side, line, price, otherPrice} of legs) {
+        const pick = slip.picks.find((one) => one.key === `${marketId}:${side}`);
+        if (pick) pick.offered = {line, price, otherPrice, seenAt: serverNow()};
       }
       setTicket({key: unit.key, betId: null, phase: code === 'oddsChanged' ? 'oddsChanged' : 'rejected', code});
     }

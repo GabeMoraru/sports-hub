@@ -63,6 +63,16 @@ export function pickInWords(pick: WordedPick): string {
 export const parlayInWords = (picks: number) =>
   `${picks === 2 ? 'Both picks' : `All ${picks} picks`} must win. A push drops off and the rest decide.`;
 
+/** from this correlation on, two picks are said to go together rather than only to be able to */
+const TEND_TO = 0.2;
+/** `together`: what `priceSameGame` counted on. Why a same game parlay does not pay the two prices multiplied. */
+export const sameGameInWords = (together: number) =>
+  together === 0
+    ? parlayInWords(2)
+    : together >= TEND_TO
+      ? 'Both must win. These two tend to go together, so it pays less.'
+      : 'Both must win. They can go together, so it pays a little less.';
+
 /** a whole ticket: its one pick, or how a parlay wins */
 export function betInWords(legs: readonly WordedPick[]): string {
   if (legs.length === 1) return pickInWords(legs[0]);

@@ -4,7 +4,7 @@
    member may see by then is in it. src/model/recapWords.ts says it. */
 import type {SeasonEnd} from './honours.ts';
 import {countedOn, WEEKLY_BANKROLL} from './limits.ts';
-import {parlayPrice} from './odds.ts';
+import {priceOf} from './odds.ts';
 import {scoringUnit, statNoun} from './labels.ts';
 import type {PlateRow} from './plate.ts';
 import {betReason} from './reasons.ts';
@@ -143,7 +143,7 @@ function recapBet(bet: Bet, gameById: GameById): RecapBet {
     id: bet.id,
     picks: legs.map(({label}) => label),
     gameLabel: legs[0].gameLabel,
-    price: parlayPrice(legs.map(({price}) => price)),
+    price: priceOf(bet, legs),
     stake: bet.stake,
     payout: bet.payout,
     isAllIn: bet.isAllIn,
@@ -192,7 +192,7 @@ function swingOf(bets: readonly Bet[], profit: number, others: readonly number[]
   const from = Math.max(0, Math.min(at - MOST_POINTS / 2, bankroll.length - MOST_POINTS));
   const picks = bet.legs.map(({label}) => label);
   return {
-    bet: {id: bet.id, picks, price: parlayPrice(bet.legs.map(({price}) => price))},
+    bet: {id: bet.id, picks, price: priceOf(bet)},
     isWon: bet.status === 'won',
     otherPlace,
     bankroll: bankroll.slice(from, from + MOST_POINTS),

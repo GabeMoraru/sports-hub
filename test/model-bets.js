@@ -152,15 +152,6 @@ for (const [expected, slip, more, what] of [
   ],
   ['bothSides', one(combined, 'over'), withBets(one(points, 'under')), 'points against points + rebounds + assists'],
   ['ok', one(total, 'under'), withBets(one(spread, 'home')), 'different questions'],
-  [
-    'sameGameParlay',
-    makeSlip([
-      [spread, 'home'],
-      [total, 'over'],
-    ]),
-    {},
-    'one game twice',
-  ],
   ['tooManyLegs', makeSlip([]), {}, 'nothing'],
   ['tooManyLegs', makeSlip(Array(7).fill([spread, 'home'])), {}, 'seven'],
   ['ok', one(spread, 'home', {useBoost: true}), {}, 'a boost'],

@@ -6,14 +6,15 @@
   import type {PublicBet} from '../../../app/hubSource.ts';
   import {navigator} from '../../../app/navigation.ts';
   import {rise} from '../../../kit/transitions.ts';
-  import {formatPrice, parlayPrice} from '../../../model/odds.ts';
+  import {formatPrice, priceOf} from '../../../model/odds.ts';
+  import {nameOf} from '../ticketPrint.ts';
   import LegLine from './LegLine.svelte';
 
   let {bet}: {bet: PublicBet} = $props();
 
   const OUTCOMES = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'} as const;
   const outcome = $derived(bet.status in OUTCOMES ? OUTCOMES[bet.status as keyof typeof OUTCOMES] : null);
-  const price = $derived(formatPrice(parlayPrice(bet.legs.map((leg) => leg.price))));
+  const price = $derived(formatPrice(priceOf(bet)));
   const isParlay = $derived(bet.legs.length > 1);
   const chips = (count: number) => count.toLocaleString('en-US');
   const money = $derived(
@@ -38,7 +39,7 @@
 
 <article>
   <header>
-    <span class="pick">{isParlay ? `${bet.legs.length}-leg parlay` : bet.legs[0].label}</span>
+    <span class="pick">{nameOf(bet)}</span>
     <span class="pick">{price}</span>
   </header>
   <p class="money">

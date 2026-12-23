@@ -193,6 +193,48 @@ test('a prop waits for the final box score; a player who sat out gives the stake
   assert.equal(await chipsOf('ann'), 1090);
 });
 
+test('a same game parlay is priced by the server, stored once under its game, and falls back to the leg that is left', async () => {
+  await setUp();
+  setSpread('401', -110, {line: -3});
+  const id = '401:total';
+  const total: Market = {
+    id,
+    gameId: '401',
+    kind: 'total',
+    phase: 'pregame',
+    status: 'open',
+    selections: [
+      {id: id + ':over', side: 'over', line: 200.5, price: -110},
+      {id: id + ':under', side: 'under', line: 200.5, price: -110},
+    ],
+    prop: null,
+    checkedAt: 0,
+    movedAt: 0,
+  };
+  feeds.markets.set('401', [...(feeds.markets.get('401') ?? []), total]);
+  const request = (seenSameGamePrice?: number) => {
+    const base = slip('401', {seenSameGamePrice}, {seenLine: -3});
+    return {...base, legs: [...base.legs, {marketId: id, side: 'over', seenLine: 200.5, seenPrice: -110}]};
+  };
+  // two bets at a price nobody offers, and by a phone that cannot say what it showed
+  for (const seen of [264 * 2, undefined])
+    assert.equal(await codeOf(placeBet(server, 'ann', request(seen))), 'oddsChanged');
+  const bet = await placeBet(server, 'ann', request(100));
+  const price = bet.sameGamePrice!;
+  assert.ok(price > 100 && price <= 264, `${price}`);
+  assert.equal(bet.payout, 200 + price - 100);
+  assert.deepEqual((await read<StoredBet>('bets/' + bet.id))?.gameIds, ['401']);
+  assert.equal(await chipsOf('ann'), 900);
+  setClock(THURSDAY + 9 * HOUR);
+  // by exactly three: the spread pushes
+  finish('401', 103, 100);
+  await findOverdueGames(server);
+  await settleDueGames(server);
+  const settled = await storedBet(bet.id);
+  assert.deepEqual([settled.status, settled.payout, settled.sameGamePrice], ['won', 190, price]);
+  assert.equal(await chipsOf('ann'), 1090);
+});
+
 test('a baseball game cut short voids what it left undecided, after an hour of saying so', async () => {
   await setUp();
   const spread = await placeBet(server, 'ann', slip('401'));

@@ -13,7 +13,8 @@ import {
   MAX_LEGS,
   MIN_STAKE,
 } from './limits.ts';
-import {BOOST_PERCENT, isBoostable, isSameOrBetterPrice, isValidPrice, payoutOf} from './odds.ts';
+import {BOOST_PERCENT, isBoostable, isSameOrBetterPrice, isValidPrice, payoutOf, pricesOf} from './odds.ts';
+import {priceSameGame} from './sameGame.ts';
 import type {Bet, BetLeg, Game, Market, Selection, SelectionSide, Week} from './types.ts';
 import {betVisibility} from './visibility.ts';
 
@@ -27,6 +28,8 @@ export const REFUSAL_CODES = [
   'liveGameLimit',
   'bothSides',
   'sameGameParlay',
+  'sameGameTied',
+  'sameGameUnpriced',
   'tooManyLegs',
   'noBoostsLeft',
   'allInUsed',
@@ -47,6 +50,8 @@ export interface SlipLeg {
 export interface BetSlip {
   requestId: string;
   legs: SlipLeg[];
+  /** a same game parlay's price on screen: it also moves with the sides not picked */
+  seenSameGamePrice?: number | null;
   stake: number;
   useBoost: boolean;
   isAllIn: boolean;
@@ -131,7 +136,6 @@ function legsOf(slip: BetSlip, {markets, games, week, now}: BettingContext): Bet
     const game = games.find((candidate) => candidate.id === market?.gameId);
     const refusal = marketRefusal(market, game, week, now);
     if (refusal || !market || !game) return refuse(refusal ?? 'marketClosed', slipLeg.marketId);
-    if (legs.some((leg) => leg.gameId === game.id)) return refuse('sameGameParlay', market.id);
     const selection = market.selections.find((candidate) => candidate.side === slipLeg.side);
     // a prop priced one way only has no other side to bet; on any other market a missing side is a locked one
     if (!selection && market.kind === 'playerProp' && market.selections.length === 1)
@@ -145,6 +149,28 @@ function legsOf(slip: BetSlip, {markets, games, week, now}: BettingContext): Bet
     legs.push(legFrom(slipLeg, market, game, selection));
   }
   return legs;
+}
+
+/** the one price of a slip with two picks from one game; undefined for any other */
+function sameGamePriceOf(
+  slip: BetSlip,
+  legs: BetLeg[],
+  {markets, games}: BettingContext,
+): number | undefined | (BetDecision & {ok: false}) {
+  const [{gameId}] = legs;
+  if (new Set(legs.map((leg) => leg.gameId)).size === legs.length) return undefined;
+  const game = games.find(({id}) => id === gameId);
+  // with a pick from another game beside them the ticket would need two kinds of price
+  if (!game || legs.some((leg) => leg.gameId !== gameId)) return refuse('sameGameParlay');
+  const picks = legs.map(({marketId, side, price}) => ({
+    market: markets.find(({id}) => id === marketId)!,
+    side,
+    price,
+  }));
+  const answer = priceSameGame(picks, game);
+  if (!answer.ok) return refuse(answer.code);
+  const seen = slip.seenSameGamePrice;
+  return isValidPrice(seen) && isSameOrBetterPrice(answer.price, seen) ? answer.price : refuse('oddsChanged');
 }
 
 function limitRefusal(slip: BetSlip, legs: BetLeg[], sameKindBets: readonly Bet[]): (BetDecision & {ok: false}) | null {
@@ -180,8 +206,11 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
 
   const legs = legsOf(slip, context);
   if (!Array.isArray(legs)) return legs;
-  const prices = legs.map((leg) => leg.price);
-  const canBoost = isBoostable(prices) && boostsLeftOn(legs[0].gameId, weekBets, week.boostedGameId ?? null) > 0;
+  const sameGamePrice = sameGamePriceOf(slip, legs, context);
+  if (typeof sameGamePrice === 'object') return sameGamePrice;
+  const priced = {legs, ...(sameGamePrice === undefined ? {} : {sameGamePrice})};
+  const canBoost =
+    isBoostable(legs.map((leg) => leg.price)) && boostsLeftOn(legs[0].gameId, weekBets, week.boostedGameId ?? null) > 0;
   if (slip.useBoost && (isPractice || !canBoost)) return refuse('noBoostsLeft');
   // practice bets and counted ones never share a limit
   const refusal = limitRefusal(
@@ -198,9 +227,9 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
     id,
     memberId,
     weekId: week.id,
-    legs,
+    ...priced,
     stake: slip.stake,
-    payout: payoutOf(slip.stake, prices, boostPercent),
+    payout: payoutOf(slip.stake, pricesOf(priced), boostPercent),
     boostPercent,
     isAllIn: slip.isAllIn,
     isPractice,
@@ -216,6 +245,22 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
   };
   return {ok: true, bet};
 }
+
+export interface FreshNumbers {
+  marketId: string;
+  side: SelectionSide;
+  line: number | null;
+  price: number;
+  /** the other side's price, which a same game parlay's own price rests on too */
+  otherPrice?: number;
+}
+/** what a slip's legs stand at now, for the phone to show and offer again */
+export const freshNumbers = ({legs}: Pick<BetSlip, 'legs'>, markets: readonly Market[]): FreshNumbers[] =>
+  legs.flatMap(({marketId, side}) => {
+    const selections = markets.find(({id}) => id === marketId)?.selections ?? [];
+    const [own, other] = [true, false].map((isOwn) => selections.find((one) => (one.side === side) === isOwn));
+    return own ? [{marketId, side, line: own.line, price: own.price, ...(other && {otherPrice: other.price})}] : [];
+  });
 
 // ---- tails and fades
 

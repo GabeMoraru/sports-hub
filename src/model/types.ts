@@ -185,6 +185,8 @@ export interface Bet {
   weekId: string;
   /** one leg is a single, 2 to 6 a parlay */
   legs: BetLeg[];
+  /** a same game parlay's one price, as taken: both legs are on one game. Every other bet goes by its legs' prices. */
+  sameGamePrice?: AmericanPrice;
   stake: number;
   /** what the bet pays on a win, stake included, boost included */
   payout: number;

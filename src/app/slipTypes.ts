@@ -13,7 +13,7 @@ export interface SlipPick {
   /** singles only: this pick's own stake, when it differs from the slip's */
   stake: number | null;
   /** fresh numbers the server sent with a refusal, used until the market's own copy catches up */
-  offered: {line: number | null; price: number; seenAt: number} | null;
+  offered: {line: number | null; price: number; otherPrice?: number; seenAt: number} | null;
   /** once placed, the bet's own leg: its numbers are fixed, whatever the market does next */
   placed: BetLeg | null;
 }
@@ -26,6 +26,8 @@ export interface Ticket {
   phase: TicketPhase;
   betId: string | null;
   code: CallCode | null;
+  /** the price a same game parlay was taken at */
+  sameGamePrice?: number;
   /** of the bet as the server answered it: an older copy still on its way here says nothing new */
   placedAt?: number;
 }
@@ -78,8 +80,12 @@ export interface SlipView {
   picks: PickView[];
   phase: SlipPhase;
   mode: 'singles' | 'parlay';
-  /** false when two picks share a game: singles only */
+  /** may they share a ticket? Two picks from one game, only when they can be priced together */
   canParlay: boolean;
+  /** why these picks can only be singles; null when they need not be, or there is one */
+  apartBecause: string | null;
+  /** two picks from one game on one ticket, at one price */
+  isSameGame: boolean;
   /** the parlay's price, null in singles or with one pick */
   parlayPrice: number | null;
   /** the whole slip */

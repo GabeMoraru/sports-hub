@@ -1,7 +1,7 @@
 /* placeBet and answerOddsChange. The price is read by the server just before the bet is stored; the phone's own numbers
    only say what the bettor was looking at. */
 import type {Transaction} from 'firebase-admin/firestore';
-import {betIdOf, decideBet, type BetSlip, type SlipLeg} from '../../../src/model/betting.ts';
+import {betIdOf, decideBet, freshNumbers, type BetSlip, type SlipLeg} from '../../../src/model/betting.ts';
 import {MAX_LEGS, WEEKLY_BANKROLL} from '../../../src/model/limits.ts';
 import {answerOffer} from '../../../src/model/liveHold.ts';
 import type {Bet, Game, Market, SelectionSide} from '../../../src/model/types.ts';
@@ -43,15 +43,19 @@ function readLeg(value: unknown): SlipLeg {
 export function readSlip(input: unknown): BetSlip {
   if (!isRecord(input)) throw badRequest('A bet is an object');
   const {requestId, legs, stake, useBoost, isAllIn, isShared, tailedBetId = null, fadedBetId = null} = input;
+  const {seenSameGamePrice = null} = input;
   if (typeof requestId !== 'string') throw badRequest('requestId is missing');
   if (!Array.isArray(legs)) throw badRequest('legs is a list');
   if (legs.length < 1 || legs.length > MAX_LEGS) throw new Refusal('tooManyLegs');
   if (typeof stake !== 'number') throw badRequest('stake is a number');
+  if (seenSameGamePrice !== null && typeof seenSameGamePrice !== 'number')
+    throw badRequest('seenSameGamePrice is a number or null');
   for (const id of [tailedBetId, fadedBetId])
     if (id !== null && !isDocumentId(id)) throw badRequest('A followed bet is given by its id');
   return {
     requestId,
     legs: legs.map(readLeg),
+    seenSameGamePrice,
     stake,
     useBoost: useBoost === true,
     isAllIn: isAllIn === true,
@@ -169,13 +173,6 @@ export async function placeBet(server: Server, memberId: string, input: unknown)
   }
   throw new Refusal('marketSuspended');
 }
-
-/** what the slip's legs stand at now, for the phone to show and offer again */
-const freshNumbers = (slip: BetSlip, markets: readonly Market[]) =>
-  slip.legs.flatMap(({marketId, side}) => {
-    const selection = markets.find(({id}) => id === marketId)?.selections.find((one) => one.side === side);
-    return selection ? [{marketId, side, line: selection.line, price: selection.price}] : [];
-  });
 
 async function changeOwnBet(server: Server, memberId: string, betId: unknown, change: Parameters<typeof changeBet>[2]) {
   if (!isDocumentId(betId)) throw badRequest('betId is missing');

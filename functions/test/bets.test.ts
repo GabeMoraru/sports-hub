@@ -87,7 +87,7 @@ test('a price that moved: worse is refused with the new numbers, better is taken
   assert.deepEqual(refused.details, {
     code: 'oddsChanged',
     marketId: '401:spread',
-    legs: [{marketId: '401:spread', side: 'home', line: -3.5, price: -125}],
+    legs: [{marketId: '401:spread', side: 'home', line: -3.5, price: -125, otherPrice: -110}],
   });
   setSpread('401', -110, {line: -4.5});
   assert.equal(await codeOf(placeBet(server, 'ann', slip('401'))), 'oddsChanged');

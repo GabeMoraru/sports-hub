@@ -2,7 +2,7 @@
    a `WeekRecord` (history/{memberId}); the phone works out the week being played from its own bets. Both go through the
    same functions, so a trophy never depends on which of the two it came from. */
 import {isUnsettled} from './limits.ts';
-import {parlayPrice} from './odds.ts';
+import {priceOf} from './odds.ts';
 import {plateWinnerOf, type PlateRow} from './plate.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
@@ -54,7 +54,7 @@ function keep(bet: Bet): KeptBet[] {
   const won = bet.legs.filter((leg) => leg.result === 'won');
   if (bet.status !== 'won' || bet.isPractice || !won.length) return [];
   const {id, stake, payout, isAllIn, placedAt} = bet;
-  const price = parlayPrice(won.map((leg) => leg.price));
+  const price = priceOf(bet, won);
   return [
     {id, picks: won.map((leg) => leg.label), gameLabel: won[0].gameLabel, stake, payout, price, isAllIn, placedAt},
   ];

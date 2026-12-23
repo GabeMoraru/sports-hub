@@ -16,7 +16,6 @@
   import {boardHeight, postingMs, rowsThatFit, type BoardLine} from '../parts/welcome/letterBoard.ts';
   import Opening from '../parts/welcome/Opening.svelte';
   import Posted from '../parts/welcome/Posted.svelte';
-  import PracticeTicket from '../parts/welcome/PracticeTicket.svelte';
   import {FEWEST_PITCH_ROWS, pitchOn} from '../parts/welcome/pitch.ts';
 
   /** how long a wait goes without a word */
@@ -145,7 +144,9 @@
           {/if}
         </div>
       {:else if step === 'practice'}
-        <div class="practice" in:rise={{delay: 80}}><PracticeTicket bind:isOver={isPracticeOver} /></div>
+        {#await import('../parts/welcome/PracticeTicket.svelte') then { default: PracticeTicket }}
+          <div class="practice" in:rise={{delay: 80}}><PracticeTicket bind:isOver={isPracticeOver} /></div>
+        {/await}
       {:else}
         <div
           class={['boardRoom', step === 'choosing' && 'closed']}

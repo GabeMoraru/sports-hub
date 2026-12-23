@@ -1,0 +1,705 @@
+{
+  "nba": {
+    "opponents:assists+assists": {
+      "games": 497,
+      "pairs": 15300,
+      "correlation": -0.006,
+      "low": -0.027,
+      "high": 0.015
+    },
+    "opponents:assists+points": {
+      "games": 497,
+      "pairs": 39530,
+      "correlation": -0.012,
+      "low": -0.04,
+      "high": 0.017
+    },
+    "opponents:assists+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 32238,
+      "correlation": -0.001,
+      "low": -0.017,
+      "high": 0.015
+    },
+    "opponents:assists+rebounds": {
+      "games": 497,
+      "pairs": 36937,
+      "correlation": -0.031,
+      "low": -0.051,
+      "high": -0.015
+    },
+    "opponents:assists+threes": {
+      "games": 497,
+      "pairs": 32239,
+      "correlation": -0.003,
+      "low": -0.02,
+      "high": 0.013
+    },
+    "opponents:points+points": {
+      "games": 497,
+      "pairs": 25867,
+      "correlation": 0.003,
+      "low": -0.016,
+      "high": 0.03
+    },
+    "opponents:points+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 41718,
+      "correlation": 0.001,
+      "low": -0.026,
+      "high": 0.037
+    },
+    "opponents:points+rebounds": {
+      "games": 497,
+      "pairs": 48241,
+      "correlation": -0.021,
+      "low": -0.04,
+      "high": -0.006
+    },
+    "opponents:points+threes": {
+      "games": 497,
+      "pairs": 41932,
+      "correlation": -0.001,
+      "low": -0.017,
+      "high": 0.012
+    },
+    "opponents:pointsReboundsAssists+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 17033,
+      "correlation": 0.001,
+      "low": -0.027,
+      "high": 0.048
+    },
+    "opponents:pointsReboundsAssists+rebounds": {
+      "games": 497,
+      "pairs": 38935,
+      "correlation": -0.023,
+      "low": -0.039,
+      "high": 0.005
+    },
+    "opponents:pointsReboundsAssists+threes": {
+      "games": 497,
+      "pairs": 34012,
+      "correlation": -0.007,
+      "low": -0.023,
+      "high": 0.011
+    },
+    "opponents:rebounds+rebounds": {
+      "games": 497,
+      "pairs": 22505,
+      "correlation": 0.017,
+      "low": -0.012,
+      "high": 0.049
+    },
+    "opponents:rebounds+threes": {
+      "games": 497,
+      "pairs": 39141,
+      "correlation": -0.024,
+      "low": -0.037,
+      "high": -0.01
+    },
+    "opponents:threes+threes": {
+      "games": 496,
+      "pairs": 17072,
+      "correlation": -0.009,
+      "low": -0.032,
+      "high": 0.014
+    },
+    "side+assists": {
+      "games": 495,
+      "pairs": 10854,
+      "correlation": 0.141,
+      "low": 0.094,
+      "high": 0.23
+    },
+    "side+points": {
+      "games": 495,
+      "pairs": 14262,
+      "correlation": 0.139,
+      "low": 0.1,
+      "high": 0.203
+    },
+    "side+pointsReboundsAssists": {
+      "games": 495,
+      "pairs": 11462,
+      "correlation": 0.18,
+      "low": 0.141,
+      "high": 0.257
+    },
+    "side+rebounds": {
+      "games": 495,
+      "pairs": 13298,
+      "correlation": 0.107,
+      "low": 0.065,
+      "high": 0.151
+    },
+    "side+threes": {
+      "games": 495,
+      "pairs": 11540,
+      "correlation": 0.119,
+      "low": 0.083,
+      "high": 0.155
+    },
+    "side+total": {
+      "games": 960,
+      "pairs": 1920,
+      "correlation": 0.095,
+      "low": 0.001,
+      "high": 0.189
+    },
+    "teammates:assists+assists": {
+      "games": 497,
+      "pairs": 13164,
+      "correlation": -0.036,
+      "low": -0.072,
+      "high": -0.007
+    },
+    "teammates:assists+points": {
+      "games": 497,
+      "pairs": 34351,
+      "correlation": 0.052,
+      "low": 0.031,
+      "high": 0.08
+    },
+    "teammates:assists+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 27781,
+      "correlation": 0.024,
+      "low": 0,
+      "high": 0.047
+    },
+    "teammates:assists+rebounds": {
+      "games": 497,
+      "pairs": 31924,
+      "correlation": -0.022,
+      "low": -0.041,
+      "high": 0.009
+    },
+    "teammates:assists+threes": {
+      "games": 497,
+      "pairs": 27864,
+      "correlation": 0.061,
+      "low": 0.042,
+      "high": 0.083
+    },
+    "teammates:points+points": {
+      "games": 497,
+      "pairs": 22597,
+      "correlation": -0.063,
+      "low": -0.077,
+      "high": -0.043
+    },
+    "teammates:points+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 36286,
+      "correlation": -0.041,
+      "low": -0.057,
+      "high": -0.011
+    },
+    "teammates:points+rebounds": {
+      "games": 497,
+      "pairs": 42058,
+      "correlation": -0.005,
+      "low": -0.026,
+      "high": 0.022
+    },
+    "teammates:points+threes": {
+      "games": 497,
+      "pairs": 36563,
+      "correlation": -0.041,
+      "low": -0.058,
+      "high": -0.027
+    },
+    "teammates:pointsReboundsAssists+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 14738,
+      "correlation": -0.032,
+      "low": -0.069,
+      "high": 0.023
+    },
+    "teammates:pointsReboundsAssists+rebounds": {
+      "games": 497,
+      "pairs": 33692,
+      "correlation": -0.008,
+      "low": -0.039,
+      "high": 0.013
+    },
+    "teammates:pointsReboundsAssists+threes": {
+      "games": 497,
+      "pairs": 29455,
+      "correlation": -0.022,
+      "low": -0.039,
+      "high": -0.005
+    },
+    "teammates:rebounds+rebounds": {
+      "games": 497,
+      "pairs": 19561,
+      "correlation": -0.023,
+      "low": -0.044,
+      "high": 0.004
+    },
+    "teammates:rebounds+threes": {
+      "games": 497,
+      "pairs": 34040,
+      "correlation": 0.002,
+      "low": -0.013,
+      "high": 0.018
+    },
+    "teammates:threes+threes": {
+      "games": 496,
+      "pairs": 14701,
+      "correlation": -0.04,
+      "low": -0.065,
+      "high": -0.016
+    },
+    "total+assists": {
+      "games": 497,
+      "pairs": 5444,
+      "correlation": 0.101,
+      "low": 0.039,
+      "high": 0.146
+    },
+    "total+points": {
+      "games": 497,
+      "pairs": 7155,
+      "correlation": 0.139,
+      "low": 0.097,
+      "high": 0.205
+    },
+    "total+pointsReboundsAssists": {
+      "games": 497,
+      "pairs": 5748,
+      "correlation": 0.139,
+      "low": 0.102,
+      "high": 0.189
+    },
+    "total+rebounds": {
+      "games": 497,
+      "pairs": 6672,
+      "correlation": -0.09,
+      "low": -0.128,
+      "high": -0.051
+    },
+    "total+threes": {
+      "games": 497,
+      "pairs": 5788,
+      "correlation": 0.128,
+      "low": 0.072,
+      "high": 0.18
+    }
+  },
+  "nfl": {
+    "opponents:passingTouchdowns+passingTouchdowns": {
+      "games": 228,
+      "pairs": 228,
+      "correlation": 0.295,
+      "low": 0.103,
+      "high": 0.486
+    },
+    "opponents:passingTouchdowns+passingYards": {
+      "games": 228,
+      "pairs": 454,
+      "correlation": 0.282,
+      "low": 0.098,
+      "high": 0.444
+    },
+    "opponents:passingTouchdowns+receivingYards": {
+      "games": 228,
+      "pairs": 2808,
+      "correlation": 0.126,
+      "low": 0.067,
+      "high": 0.185
+    },
+    "opponents:passingTouchdowns+receptions": {
+      "games": 228,
+      "pairs": 2796,
+      "correlation": 0.088,
+      "low": 0.02,
+      "high": 0.148
+    },
+    "opponents:passingTouchdowns+rushingYards": {
+      "games": 228,
+      "pairs": 1367,
+      "correlation": 0.039,
+      "low": -0.047,
+      "high": 0.124
+    },
+    "opponents:passingYards+passingYards": {
+      "games": 226,
+      "pairs": 226,
+      "correlation": 0.133,
+      "low": -0.079,
+      "high": 0.447
+    },
+    "opponents:passingYards+receivingYards": {
+      "games": 228,
+      "pairs": 2795,
+      "correlation": 0.029,
+      "low": -0.034,
+      "high": 0.098
+    },
+    "opponents:passingYards+receptions": {
+      "games": 228,
+      "pairs": 2783,
+      "correlation": 0.022,
+      "low": -0.041,
+      "high": 0.085
+    },
+    "opponents:passingYards+rushingYards": {
+      "games": 228,
+      "pairs": 1362,
+      "correlation": 0,
+      "low": -0.082,
+      "high": 0.081
+    },
+    "opponents:receivingYards+receivingYards": {
+      "games": 228,
+      "pairs": 8700,
+      "correlation": -0.009,
+      "low": -0.044,
+      "high": 0.026
+    },
+    "opponents:receivingYards+receptions": {
+      "games": 228,
+      "pairs": 17322,
+      "correlation": -0.019,
+      "low": -0.05,
+      "high": 0.012
+    },
+    "opponents:receivingYards+rushingYards": {
+      "games": 228,
+      "pairs": 8456,
+      "correlation": 0.021,
+      "low": -0.023,
+      "high": 0.069
+    },
+    "opponents:receptions+receptions": {
+      "games": 228,
+      "pairs": 8622,
+      "correlation": -0.012,
+      "low": -0.049,
+      "high": 0.037
+    },
+    "opponents:receptions+rushingYards": {
+      "games": 228,
+      "pairs": 8420,
+      "correlation": 0.014,
+      "low": -0.039,
+      "high": 0.062
+    },
+    "opponents:rushingYards+rushingYards": {
+      "games": 228,
+      "pairs": 2052,
+      "correlation": -0.122,
+      "low": -0.229,
+      "high": -0.054
+    },
+    "side+passingTouchdowns": {
+      "games": 225,
+      "pairs": 886,
+      "correlation": 0.298,
+      "low": 0.17,
+      "high": 0.416
+    },
+    "side+passingYards": {
+      "games": 225,
+      "pairs": 882,
+      "correlation": 0.196,
+      "low": 0.057,
+      "high": 0.328
+    },
+    "side+receivingYards": {
+      "games": 225,
+      "pairs": 5458,
+      "correlation": -0.051,
+      "low": -0.15,
+      "high": 0.049
+    },
+    "side+receptions": {
+      "games": 225,
+      "pairs": 5433,
+      "correlation": -0.059,
+      "low": -0.126,
+      "high": 0.004
+    },
+    "side+rushingYards": {
+      "games": 225,
+      "pairs": 2659,
+      "correlation": 0.202,
+      "low": 0.053,
+      "high": 0.414
+    },
+    "side+total": {
+      "games": 946,
+      "pairs": 1873,
+      "correlation": -0.023,
+      "low": -0.118,
+      "high": 0.073
+    },
+    "teammates:passingTouchdowns+receivingYards": {
+      "games": 228,
+      "pairs": 2808,
+      "correlation": 0.092,
+      "low": 0.033,
+      "high": 0.167
+    },
+    "teammates:passingTouchdowns+receptions": {
+      "games": 228,
+      "pairs": 2796,
+      "correlation": 0.077,
+      "low": -0.013,
+      "high": 0.227
+    },
+    "teammates:passingTouchdowns+rushingYards": {
+      "games": 228,
+      "pairs": 919,
+      "correlation": 0.05,
+      "low": -0.137,
+      "high": 0.27
+    },
+    "teammates:passingYards+receivingYards": {
+      "games": 228,
+      "pairs": 2794,
+      "correlation": 0.322,
+      "low": 0.202,
+      "high": 0.523
+    },
+    "teammates:passingYards+receptions": {
+      "games": 228,
+      "pairs": 2782,
+      "correlation": 0.265,
+      "low": 0.207,
+      "high": 0.356
+    },
+    "teammates:passingYards+rushingYards": {
+      "games": 228,
+      "pairs": 915,
+      "correlation": -0.08,
+      "low": -0.176,
+      "high": 0.016
+    },
+    "teammates:receivingYards+receivingYards": {
+      "games": 228,
+      "pairs": 7520,
+      "correlation": 0.004,
+      "low": -0.034,
+      "high": 0.042
+    },
+    "teammates:receivingYards+receptions": {
+      "games": 228,
+      "pairs": 14964,
+      "correlation": 0.006,
+      "low": -0.032,
+      "high": 0.038
+    },
+    "teammates:receivingYards+rushingYards": {
+      "games": 228,
+      "pairs": 7765,
+      "correlation": -0.046,
+      "low": -0.084,
+      "high": -0.008
+    },
+    "teammates:receptions+receptions": {
+      "games": 228,
+      "pairs": 7445,
+      "correlation": 0.014,
+      "low": -0.027,
+      "high": 0.056
+    },
+    "teammates:receptions+rushingYards": {
+      "games": 228,
+      "pairs": 7740,
+      "correlation": -0.064,
+      "low": -0.12,
+      "high": -0.004
+    },
+    "teammates:rushingYards+rushingYards": {
+      "games": 228,
+      "pairs": 1438,
+      "correlation": 0.029,
+      "low": -0.053,
+      "high": 0.116
+    },
+    "total+passingTouchdowns": {
+      "games": 228,
+      "pairs": 456,
+      "correlation": 0.597,
+      "low": 0.488,
+      "high": 0.706
+    },
+    "total+passingYards": {
+      "games": 228,
+      "pairs": 454,
+      "correlation": 0.436,
+      "low": 0.311,
+      "high": 0.566
+    },
+    "total+receivingYards": {
+      "games": 228,
+      "pairs": 2808,
+      "correlation": 0.129,
+      "low": 0.075,
+      "high": 0.195
+    },
+    "total+receptions": {
+      "games": 228,
+      "pairs": 2796,
+      "correlation": 0.097,
+      "low": 0.035,
+      "high": 0.153
+    },
+    "total+rushingYards": {
+      "games": 228,
+      "pairs": 1367,
+      "correlation": 0.091,
+      "low": 0.014,
+      "high": 0.208
+    }
+  },
+  "mlb": {
+    "opponents:hits+hits": {
+      "games": 1014,
+      "pairs": 81307,
+      "correlation": 0.001,
+      "low": -0.014,
+      "high": 0.017
+    },
+    "opponents:hits+strikeouts": {
+      "games": 1007,
+      "pairs": 16761,
+      "correlation": -0.128,
+      "low": -0.159,
+      "high": -0.096
+    },
+    "opponents:hits+totalBases": {
+      "games": 1013,
+      "pairs": 78277,
+      "correlation": -0.013,
+      "low": -0.045,
+      "high": 0.01
+    },
+    "opponents:strikeouts+strikeouts": {
+      "games": 864,
+      "pairs": 864,
+      "correlation": 0.034,
+      "low": -0.071,
+      "high": 0.139
+    },
+    "opponents:strikeouts+totalBases": {
+      "games": 1002,
+      "pairs": 7970,
+      "correlation": -0.127,
+      "low": -0.163,
+      "high": -0.09
+    },
+    "opponents:totalBases+totalBases": {
+      "games": 957,
+      "pairs": 19635,
+      "correlation": -0.011,
+      "low": -0.036,
+      "high": 0.015
+    },
+    "side+hits": {
+      "games": 1014,
+      "pairs": 36320,
+      "correlation": 0.222,
+      "low": 0.201,
+      "high": 0.246
+    },
+    "side+strikeouts": {
+      "games": 1007,
+      "pairs": 3742,
+      "correlation": 0.211,
+      "low": 0.147,
+      "high": 0.278
+    },
+    "side+total": {
+      "games": 964,
+      "pairs": 1928,
+      "correlation": 0.073,
+      "low": -0.047,
+      "high": 0.257
+    },
+    "side+totalBases": {
+      "games": 1013,
+      "pairs": 17480,
+      "correlation": 0.243,
+      "low": 0.213,
+      "high": 0.272
+    },
+    "teammates:hits+hits": {
+      "games": 1014,
+      "pairs": 72289,
+      "correlation": 0.062,
+      "low": 0.047,
+      "high": 0.077
+    },
+    "teammates:hits+strikeouts": {
+      "games": 1007,
+      "pairs": 16758,
+      "correlation": 0.003,
+      "low": -0.026,
+      "high": 0.031
+    },
+    "teammates:hits+totalBases": {
+      "games": 1013,
+      "pairs": 69599,
+      "correlation": 0.044,
+      "low": 0.028,
+      "high": 0.06
+    },
+    "teammates:strikeouts+totalBases": {
+      "games": 1006,
+      "pairs": 8115,
+      "correlation": 0.022,
+      "low": -0.019,
+      "high": 0.075
+    },
+    "teammates:totalBases+totalBases": {
+      "games": 1009,
+      "pairs": 18480,
+      "correlation": 0.055,
+      "low": 0.022,
+      "high": 0.082
+    },
+    "total+hits": {
+      "games": 964,
+      "pairs": 17263,
+      "correlation": 0.231,
+      "low": 0.207,
+      "high": 0.258
+    },
+    "total+strikeouts": {
+      "games": 957,
+      "pairs": 1775,
+      "correlation": -0.184,
+      "low": -0.256,
+      "high": -0.112
+    },
+    "total+totalBases": {
+      "games": 964,
+      "pairs": 8319,
+      "correlation": 0.221,
+      "low": 0.18,
+      "high": 0.253
+    }
+  },
+  "ncaab": {
+    "side+total": {
+      "games": 513,
+      "pairs": 1026,
+      "correlation": 0.013,
+      "low": -0.116,
+      "high": 0.141
+    }
+  },
+  "ncaaf": {
+    "side+total": {
+      "games": 665,
+      "pairs": 1319,
+      "correlation": 0.04,
+      "low": -0.154,
+      "high": 0.25
+    }
+  }
+}
