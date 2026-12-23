@@ -1,4 +1,4 @@
-/* Who was on a settled bet with me, in a line: "3 rode with you. HalftimeHero faded you. You tailed ChalkWitch." */
+/* Who was on a settled bet with me, in a line: "3 tailed you. HalftimeHero faded you. You tailed ChalkWitch." */
 import {followedBy} from '../../../app/follows.ts';
 import type {Followers} from '../../../model/follows.ts';
 import type {Bet} from '../../../model/types.ts';
@@ -10,7 +10,7 @@ const who = (memberIds: readonly string[]) =>
 export function companyWords(bet: Bet, {tailed, faded}: Followers): string {
   const followed = followedBy(bet);
   return [
-    tailed.length > 0 && `${who(tailed)} rode with you.`,
+    tailed.length > 0 && `${who(tailed)} tailed you.`,
     faded.length > 0 && `${who(faded)} faded you.`,
     followed && `You ${followed.verb === 'Tailing' ? 'tailed' : 'faded'} ${nameOf(followed.memberId)}.`,
   ]

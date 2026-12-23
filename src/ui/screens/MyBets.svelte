@@ -94,7 +94,7 @@
     <div class="panel" {...tabPanel('tickets', tab)} {@attach turnIn(0)}>
       {#if held.length}
         <section transition:fold>
-          <SectionHeading title="Not placed yet" />
+          <SectionHeading title="Held" />
           <ul>
             {#each held as { bet, state } (bet.id)}
               <li transition:fold><HeldBet {bet} {state} now={ticker.now} /></li>

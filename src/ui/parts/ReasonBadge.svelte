@@ -10,14 +10,7 @@
 
 <style>
   .reason {
-    display: inline-block;
-    justify-self: start;
-    width: fit-content;
-    padding: 2px 7px;
-    border-radius: var(--radius-flap);
-    background: var(--color-flap);
     font: var(--font-caption);
-    white-space: nowrap;
-    color: var(--color-text);
+    color: var(--color-text-muted);
   }
 </style>

@@ -33,7 +33,6 @@
     gap: var(--space-1);
     margin-top: var(--space-4);
     font: var(--font-callout);
-    text-align: center;
     text-wrap: balance;
   }
   p:last-child {

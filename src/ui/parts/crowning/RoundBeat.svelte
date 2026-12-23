@@ -118,7 +118,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: var(--color-accent-strong);
+    background: var(--color-lamp);
     opacity: 0;
   }
   .lit::after,

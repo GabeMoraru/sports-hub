@@ -74,8 +74,8 @@ export const groupInWords = (picks: number) =>
 export const sameGameInWords = (link: SameGameLink) =>
   ({
     none: parlayInWords(2),
-    possible: 'Both must win. They can go together, so it pays a little less.',
-    usual: 'Both must win. These two tend to go together, so it pays less.',
+    possible: 'Both must win. If one does, the other is a bit likelier, so it pays a little less.',
+    usual: 'Both must win. If one does, the other usually does too, so it pays less.',
   })[link];
 
 /** a whole ticket: its one pick, or how a parlay wins */

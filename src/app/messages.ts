@@ -15,7 +15,8 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   bothSides: 'You already have the other side of this one.',
   sameGameParlay:
     'A same game parlay is two picks from one game, before it starts. Take one off, or bet them as singles.',
-  sameGameTied: 'One of these all but decides the other. Swap one for a parlay, or bet them as singles.',
+  sameGameTied:
+    'These two nearly always win or lose together, so they can’t share a parlay. Swap one, or keep them as singles.',
   sameGameUnpriced: 'These two can’t be priced together. Swap one for a parlay, or bet them as singles.',
   tooManyLegs: 'A parlay holds 6 picks at most.',
   noBoostsLeft: 'You’ve used all your boosts this week.',
