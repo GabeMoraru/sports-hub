@@ -355,6 +355,9 @@ export const turnoverScene =
       context.invalidate();
     });
 
+    // the shaders are compiled beside the page, not in the first frame
+    await renderer.compileAsync(slipScene, camera);
+    await renderer.compileAsync(chipScene, camera);
     return {
       resize(latest) {
         three.fit(latest);
