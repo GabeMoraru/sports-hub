@@ -105,14 +105,17 @@ function playRandomWeek() {
     now += whole(1, 60) * 1000;
     const markets = GAME_IDS.flatMap((id) => movedMarkets(id, now));
     const legCount = chance(0.6) ? 1 : whole(2, 4);
+    // now and then a same game parlay
+    const oneGame = legCount === 2 && chance(0.5) ? pick(GAME_IDS) : null;
+    const offered = oneGame ? markets.filter(({gameId}) => gameId === oneGame) : markets;
     const picks = Array.from({length: legCount}, () => {
-      const market = pick(markets);
+      const market = pick(offered);
       return [market, pick(market.selections).side];
     });
     const chips = bankroll();
     const isAllIn = chance(0.05);
     const stake = isAllIn && chance(0.8) ? chips : pick([25, 26, 49, 100, 250, chips, whole(-5, 2000)]);
-    const slip = makeSlip(picks, {stake, isAllIn, useBoost: chance(0.4)});
+    const slip = makeSlip(picks, {stake, isAllIn, useBoost: chance(0.4), seenSameGamePrice: -100_000});
     const weekBets = [...bets.values()];
     const decision = decideBet(slip, makeContext({week: BOOSTED_WEEK, now, markets, games, weekBets, bankroll: chips}));
     if (decision.ok) save(decision.bet);
@@ -139,6 +142,7 @@ let accepted = 0;
 let holds = 0;
 let corrections = 0;
 let extraBoosts = 0;
+let sameGames = 0;
 for (let round = 0; round < 1500; round++) {
   const {bets, ledger, save, bankroll} = playRandomWeek();
   for (const bet of bets.values()) {
@@ -147,6 +151,7 @@ for (let round = 0; round < 1500; round++) {
   }
   const standing = [...bets.values()].filter((bet) => isStanding(bet) && !bet.isPractice);
   accepted += standing.length;
+  sameGames += standing.filter((bet) => bet.sameGamePrice !== undefined).length;
 
   // the limits held, whatever the order
   for (const id of GAME_IDS) {
@@ -207,6 +212,7 @@ function ledgerTotalAfter(bets, facts) {
   return bankrollOf(ledger, 'ana', WEEK.id);
 }
 assert.ok(accepted > 5000 && holds > 1000, `the attack got ${accepted} bets and ${holds} holds in`);
+assert.ok(sameGames > 100, `the attack got ${sameGames} same game parlays in`);
 assert.ok(extraBoosts > 20, `the boosted game's extra boost was used ${extraBoosts} times`);
 
 // ---- a short week never beats sitting out, and sitting out never beats 40%

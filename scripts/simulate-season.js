@@ -2,6 +2,7 @@
 //   node scripts/simulate-season.js [seasons=2000] [members=12] [seed=1]
 // Every bet goes through decideBet, settleBet and the ledger. What is assumed, not measured: how members bet (createMember)
 // and how often a line is wrong (createSchedule). The rest follows from the rules.
+import {readFileSync} from 'node:fs';
 import {decideBet} from '../src/model/betting.ts';
 import {
   BETS_FOR_A_COUNTED_WEEK,
@@ -34,6 +35,9 @@ const bell = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI *
 const MARGIN_SPREAD = 12.5;
 /** how far off a line is, in points: what a sharp bettor can use */
 const LINE_ERROR = 1.5;
+const FAVORITE_WITH_OVER = JSON.parse(
+  readFileSync(new URL('../test/fixtures/same-game-correlations.json', import.meta.url), 'utf8'),
+).nfl['side+total'].high;
 const normalShare = (z) => 1 / (1 + Math.exp(-1.702 * z));
 const priceFor = (share) => {
   const withCut = Math.min(0.97, share * 1.045);
@@ -51,7 +55,11 @@ function createSchedule() {
     const error = bell() * LINE_ERROR;
     const totalError = bell() * LINE_ERROR;
     const margin = Math.round(-line + error + bell() * MARGIN_SPREAD);
-    const sum = Math.max(Math.abs(margin), Math.round(total + totalError + bell() * MARGIN_SPREAD));
+    // a favorite that covers and a high score go together as much as they were at most measured to
+    const swing = ((margin + line) / MARGIN_SPREAD) * (line < 0 ? 1 : -1);
+    const ownSwing = Math.sqrt(1 - FAVORITE_WITH_OVER ** 2) * bell();
+    const totalSwing = (FAVORITE_WITH_OVER * swing + ownSwing) * MARGIN_SPREAD;
+    const sum = Math.max(Math.abs(margin), Math.round(total + totalError + totalSwing));
     const homeScore = Math.round((sum + margin) / 2);
     const homeShare = normalShare(-line / MARGIN_SPREAD);
     schedule.games.push(makeGame(id));
@@ -130,6 +138,23 @@ const planStopAhead = (target) => (member) => (now) => {
   const stake = isAllIn ? bankroll : Math.min(GAME_LIMIT, bankroll, Math.max(LEAST_STAKE, needed));
   const useBoost = boostsUsed < BOOSTS_PER_WEEK && stake >= 100;
   return {picks: [sideFor(own[0], member.eye)], stake, isAllIn, useBoost};
+};
+
+/** the same in same game parlays, on the favorite and the over */
+const planSameGames = (target) => (member) => {
+  const next = planStopAhead(target)(member);
+  return (now) => {
+    const slip = next(now);
+    if (!slip || slip.isAllIn) return slip;
+    const [spread, , points] = now.own;
+    const favorite = spread.market.selections.find(({line, side}) => line < 0 || (line === 0 && side === 'home'));
+    const picks = [
+      [spread.market, favorite.side],
+      [points.market, 'over'],
+    ];
+    // any price will do
+    return {...slip, picks, useBoost: false, seenSameGamePrice: -100_000};
+  };
 };
 
 /** a week game by game: what a bet pays is there for the next one */
@@ -234,6 +259,7 @@ const PLANS = [
   {what: `${GAME_LIMIT} on favorites, no more than a week needs`, planWeek: planFavorites, most: 0.2},
   {what: 'three boosts, and stop once 200 up', planWeek: planStopAhead(200), most: 0.36},
   {what: 'three boosts, and stop once 200 up', planWeek: planStopAhead(200), followers: 4, most: 0.22},
+  {what: 'same game parlays, and stop once 200 up', planWeek: planSameGames(200), most: 0.36},
 ];
 const planSeasons = Math.ceil(seasons / 4);
 for (const {what, planWeek, most, followers = 1} of PLANS) {

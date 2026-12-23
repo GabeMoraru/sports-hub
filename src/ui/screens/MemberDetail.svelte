@@ -6,8 +6,8 @@
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
-  import MemberCard from '../parts/card/MemberCard.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
   import FollowTally from '../parts/mine/FollowTally.svelte';
@@ -123,7 +123,7 @@
       </div>
     </dl>
 
-    <MemberCard {memberId} />
+    {#if later.screens}<later.screens.MemberCard {memberId} />{/if}
 
     {#if season && hasWeeks}
       <SectionHeading title="Profit by week" />

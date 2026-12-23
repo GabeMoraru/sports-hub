@@ -412,6 +412,21 @@ export function showScene(name) {
       T.setStake(100);
       break;
     }
+    // two picks from one game: at one price on the game screen, on the slip and in its picks, and two that can't share a ticket
+    case 'gameSameGame':
+    case 'slipSameGame':
+    case 'picksSameGame':
+    case 'slipSameGameTied':
+    case 'picksSameGameTied': {
+      if (name === 'gameSameGame') navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-dal-phi'});
+      else navigator.resetTo(home, {screen: 'slip'});
+      toggleSelection('nfl-dal-phi:spread', 'home');
+      if (name.endsWith('Tied')) toggleSelection('nfl-dal-phi:moneyline', 'home');
+      else toggleSelection('nfl-dal-phi:total', 'over');
+      T.setStake(100);
+      if (name.startsWith('picks')) void T.openPicks();
+      break;
+    }
     // a heavy favorite on a fresh week: the slip says how little of it counts
     case 'slipFavorite': {
       navigator.resetTo(home, {screen: 'slip'});
@@ -978,6 +993,11 @@ const ALL_SCENES = [
   'slip',
   'slipAccepted',
   'slipParlay',
+  'gameSameGame',
+  'slipSameGame',
+  'picksSameGame',
+  'slipSameGameTied',
+  'picksSameGameTied',
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',

@@ -19,8 +19,8 @@
     extrasLeft,
   } from '../../app/oddsBoard.svelte.ts';
   import {reorder, reveal} from '../../kit/transitions.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import BoardGame from '../parts/BoardGame.svelte';
-  import CardLink from '../parts/card/CardLink.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
   import Icon from '../parts/Icon.svelte';
@@ -101,7 +101,7 @@
             />
           {/if}
         {/each}
-        {#if isFeatured}<CardLink />{/if}
+        {#if isFeatured && later.screens}<later.screens.CardLink />{/if}
       {/if}
     </div>
   {/key}

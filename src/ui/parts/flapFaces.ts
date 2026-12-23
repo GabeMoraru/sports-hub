@@ -33,3 +33,10 @@ export function pricesBetween(from: number, to: number): number[] {
     if (Math.abs(price) >= 100) prices.push(price);
   return prices;
 }
+
+/** the faces between two prices on one flap */
+export function riffleFigures(from: FlapFace, to: FlapFace): FlapFace[] {
+  const [before, after] = [Number(from.lower), Number(to.lower)];
+  if (!before || !after) return [];
+  return pricesBetween(before, after).map((price) => ({...to, isPicked: from.isPicked, lower: formatPrice(price)}));
+}

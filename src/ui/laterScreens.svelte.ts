@@ -7,13 +7,9 @@ import {swapScreen} from '../kit/navigation.svelte.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {reloadAfterMissingChunk} from '../kit/update.ts';
 
-/** the daily card has a chunk of its own beside the rest */
 const fetchScreens = async () => {
-  const [others, {default: DailyCard}] = await Promise.all([
-    import('./screens/later.ts'),
-    import('./screens/DailyCard.svelte'),
-  ]);
-  return {...others, DailyCard};
+  const [others, card] = await Promise.all([import('./screens/later.ts'), import('./screens/laterCard.ts')]);
+  return {...others, ...card};
 };
 type LaterScreens = Awaited<ReturnType<typeof fetchScreens>>;
 /** how long after the way in failed to load it is asked for again */
