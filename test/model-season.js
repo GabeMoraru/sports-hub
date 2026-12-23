@@ -6,7 +6,7 @@ import {countingChips, countingChipsOf} from '../src/model/limits.ts';
 import {summarizeWeek} from '../src/model/settlement.ts';
 import {weekTable} from '../src/model/table.ts';
 import {usernameKey, usernameLook, usernameProblem} from '../src/model/username.ts';
-import {bettingClosesAt, createWeek, weekBoundsAt, weekStatusAt} from '../src/model/week.ts';
+import {bettingClosesAt, createWeek, weekBoundsAt} from '../src/model/week.ts';
 
 const {playWeek, rankStandings} = season;
 let cases = 0;
@@ -39,8 +39,6 @@ const week = createWeek({seasonId: 's1', number: 2, stage: 'regular', boostedGam
   game('2026-10-26T23:00Z'),
 ]);
 same([week.id, iso(week.bettingClosesAt)], ['s1-w2', '2026-10-26T23:00']);
-const statuses = [week.opensAt, week.bettingClosesAt, week.finalizesAt].map((at) => weekStatusAt(week, at));
-same(statuses, ['open', 'bettingClosed', 'final']);
 
 // ---- all-play weeks
 const summary = (memberId, profit, settledBets = 5, countingChips = settledBets * 150) => ({

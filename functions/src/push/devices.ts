@@ -5,7 +5,7 @@ import type {DocumentSnapshot} from 'firebase-admin/firestore';
 import {HttpsError} from 'firebase-functions/https';
 import {PUSH_KINDS, type PushChoices, type PushDevice} from '../../../src/model/push.ts';
 import {badRequest, Refusal} from '../refusal.ts';
-import {DAY, isDocumentId, MINUTE, SECOND, type Server} from '../server.ts';
+import {DAY, isDocumentId, isRecord, MINUTE, SECOND, type Server} from '../server.ts';
 import {TEST_MESSAGE} from './messages.ts';
 import {isTimeZone} from './quietHours.ts';
 import {isPushEndpoint, isSendingStopped, sendTo, type Push} from './sender.ts';
@@ -29,7 +29,6 @@ export interface FoundDevice {
 export const devicesOf = (server: Server, memberId: string) =>
   server.firestore.collection(`pushDevices/${memberId}/devices`);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function isPublicKey(value: unknown): value is string {
   if (typeof value !== 'string' || !/^[\w-]{87}$/.test(value)) return false;

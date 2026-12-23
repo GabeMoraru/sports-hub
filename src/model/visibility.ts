@@ -39,13 +39,3 @@ export function publicCopy(
   if (visibility === 'hidden') return null;
   return visibility === 'full' ? {...bet} : {...bet, stake: null, payout: null, isAllIn: null, isPractice: null};
 }
-
-/** remaining chips are private until betting closes; everyone's are public after */
-export function canSeeBankroll(
-  viewerId: string,
-  memberId: string,
-  week: Pick<Week, 'bettingClosesAt'>,
-  now: number,
-): boolean {
-  return viewerId === memberId || now >= week.bettingClosesAt;
-}

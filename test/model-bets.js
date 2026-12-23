@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
 import {closestGames} from '../src/model/featured.ts';
-import {canPost, feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
+import {feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
 import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
@@ -303,6 +303,10 @@ for (const [expected, scores, moves, leg, what] of [
   [false, [NOW - 200_000], [], liveLeg, 'long ago'],
   [false, [NOW - 20_000], [], {...liveLeg, league: 'nba'}, 'a basket'],
   [false, [NOW - 5_000], [], homeBet.legs[0], 'a pregame leg'],
+  [false, [NOW - 10_000], [NOW - 3_000], {...liveLeg, league: 'nba'}, 'a basket the line had noticed before the tap'],
+  [false, [NOW - 10_000], [NOW - 4_000], {...liveLeg, league: 'ncaab'}, 'and in college'],
+  [true, [NOW - 10_000], [NOW - 8_000], {...liveLeg, league: 'nba'}, 'a move too soon to be about the basket'],
+  [true, [NOW - 10_000], [NOW - 3_000], liveLeg, 'a move too soon to be about the touchdown'],
 ])
   same(isPastPosted(timing, leg, scores, moves), expected, what);
 
@@ -460,7 +464,6 @@ same(
   'lost Chiefs -3.5 by half a point',
 );
 same(sharedBetItem({...homeBet, isShared: true}, NOW).text, 'is on Chiefs -3.5 at -110');
-same([canPost(lost, WEEK, games, NOW), canPost(lost, WEEK, started, NOW)], [false, true]);
 same(areOpposite(legOn(points, 'over'), legOn(total, 'under')), false);
 
 // ---- how a bet stands while the game is on: what it would grade as at this score

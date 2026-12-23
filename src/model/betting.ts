@@ -226,9 +226,6 @@ const OPPOSITE: Record<SelectionSide, SelectionSide | null> = {
   under: 'over',
   yes: null,
 };
-export function oppositeSide(side: SelectionSide): SelectionSide | null {
-  return OPPOSITE[side];
-}
 
 /** what to bet to fade a pick; null when the market is only offered one way */
 export function oppositeSelection(market: Market, side: SelectionSide): Selection | null {

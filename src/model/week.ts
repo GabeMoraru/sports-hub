@@ -84,9 +84,3 @@ export function createWeek(
     status: 'open',
   };
 }
-
-/** where a week stands by the clock. Final also takes every bet closed out, so the server still sets that itself. */
-export function weekStatusAt(week: Pick<Week, 'bettingClosesAt' | 'finalizesAt'>, now: number): Week['status'] {
-  if (now >= week.finalizesAt) return 'final';
-  return now >= week.bettingClosesAt ? 'bettingClosed' : 'open';
-}
