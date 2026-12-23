@@ -43,6 +43,13 @@ service cloud.firestore {
     match /history/{memberId} {
       allow get: if isMember();
     }
+    // today's card and the week's table of it: neither names a side before its game has started
+    match /cards/{day} {
+      allow read: if isMember();
+    }
+    match /cardTables/{weekId} {
+      allow read: if isMember();
+    }
     match /feed/{itemId} {
       allow read: if isMember();
     }
@@ -56,6 +63,10 @@ service cloud.firestore {
       match /bankrolls/{memberId} {
         allow get: if isMember() && (isSelf(memberId) || isClosed(weekId));
         allow list: if isMember() && isClosed(weekId);
+      }
+      // a member's sides on the week's cards, even before there are any. The card itself shows everyone's as a game starts
+      match /cardPicks/{memberId} {
+        allow get: if isMember() && isSelf(memberId);
       }
     }
 
@@ -74,7 +85,7 @@ service cloud.firestore {
       allow read: if isSelf(uid) && isMember();
       allow create, update: if isSelf(uid)
         && isMember()
-        && key.matches('sports-hub[.](firstRun|lastSeen|oddsBoard|recapSeen|seenResults|watchedReveals)[.]v[1-9][0-9]?')
+        && key.matches('sports-hub[.](cardRead|firstRun|lastSeen|oddsBoard|recapSeen|seenResults|watchedReveals)[.]v[1-9][0-9]?')
         && request.resource.data.keys().hasOnly(['updatedAt', 'j'])
         && request.resource.data.updatedAt is number
         && request.resource.data.j is string

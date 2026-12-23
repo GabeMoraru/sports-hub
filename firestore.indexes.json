@@ -36,6 +36,11 @@
   "fieldOverrides": [
     {"collectionGroup": "boards", "fieldPath": "games", "indexes": []},
     {"collectionGroup": "boards", "fieldPath": "markets", "indexes": []},
+    {"collectionGroup": "cardPicks", "fieldPath": "sides", "indexes": []},
+    {"collectionGroup": "cards", "fieldPath": "games", "indexes": []},
+    {"collectionGroup": "cards", "fieldPath": "runsBefore", "indexes": []},
+    {"collectionGroup": "cardTables", "fieldPath": "rows", "indexes": []},
+    {"collectionGroup": "cardTables", "fieldPath": "carried", "indexes": []},
     {
       "collectionGroup": "devices",
       "fieldPath": "endpoint",

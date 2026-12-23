@@ -32,11 +32,28 @@ function newYorkClock(at: number) {
 /** the moment New York's clocks show 6:00 on this date (a day past the month's end rolls over) */
 function sixInTheMorning(year: number, month: number, day: number): number {
   const asIfUtc = Date.UTC(year, month - 1, day, TURNOVER_HOUR);
-  const clock = newYorkClock(asIfUtc);
+  // 6:00 or 7:00 there: past 2:00, when the clocks change, so New York is as far behind UTC as it is at 6:00
+  const soonAfter = asIfUtc + 5 * 60 * 60 * 1000;
+  const clock = newYorkClock(soonAfter);
   const shown = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
-  // New York is behind UTC by the same amount at both moments: its clocks change at 2:00, never between 1:00 and 6:00
-  // of the days this is asked about (Mondays and Tuesdays)
-  return asIfUtc + (asIfUtc - shown);
+  return asIfUtc + (soonAfter - shown);
+}
+
+/** one day of games, from 6:00 to 6:00: what tips off after midnight still belongs to the evening before */
+export interface SportsDay {
+  /** "2026-10-08" */
+  id: string;
+  startsAt: number;
+  endsAt: number;
+}
+export function sportsDayAt(at: number): SportsDay {
+  const clock = newYorkClock(at);
+  const day = clock.hour < TURNOVER_HOUR ? clock.day - 1 : clock.day;
+  return {
+    id: new Date(Date.UTC(clock.year, clock.month - 1, day)).toISOString().slice(0, 10),
+    startsAt: sixInTheMorning(clock.year, clock.month, day),
+    endsAt: sixInTheMorning(clock.year, clock.month, day + 1),
+  };
 }
 
 export interface WeekBounds {

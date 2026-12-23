@@ -97,6 +97,7 @@ await write('server', 'weeks/closed', {bettingClosesAt: Date.now() - HOUR});
 for (const week of ['open', 'closed'])
   for (const id of ['alice', 'bob']) {
     await write('server', `weeks/${week}/bankrolls/${id}`, {memberId: id, chips: 400});
+    await write('server', `weeks/${week}/cardPicks/${id}`, {memberId: id});
     await write('server', `bets/${week}-${id}`, {memberId: id, weekId: week, stake: 100});
     await write('server', `ledger/${week}-${id}:stake`, {memberId: id, weekId: week, chips: -100});
   }
@@ -109,6 +110,8 @@ const SHARED_DOCUMENTS = [
   'history/bob',
   'publicBets/b1',
   'config/push',
+  'cards/2026-10-08',
+  'cardTables/open',
   'weeks/open',
 ];
 for (const path of SHARED_DOCUMENTS.slice(0, -1)) await write('server', path, {text: 'x'});
@@ -125,6 +128,7 @@ for (const uid of [null, 'sam']) {
     'usernames/alice',
     'bets/closed-alice',
     'weeks/closed/bankrolls/alice',
+    'weeks/closed/cardPicks/alice',
   ])
     await check(REFUSED, read(uid, path), `${who} can not read ${path}`);
   await check(REFUSED, list(uid, 'members'), `${who} can not list members`);
@@ -148,6 +152,7 @@ for (const path of [
   'bets/new',
   'ledger/open-alice:payout',
   'weeks/open/bankrolls/alice',
+  'weeks/open/cardPicks/alice',
   'publicBets/open-alice',
   'server/sgoBudget',
   'settlements/401',
@@ -178,6 +183,8 @@ for (const path of [
 await check(ALLOWED, read('alice', 'bets/open-alice'), 'a bettor reads their bet');
 await check(ALLOWED, list('alice', 'bets', {memberId: 'alice'}), 'and lists their bets');
 await check(ALLOWED, read('alice', 'weeks/open/bankrolls/alice'), 'and their bankroll');
+await check(ALLOWED, read('alice', 'weeks/open/cardPicks/alice'), 'and their picks on the card');
+await check(404, read('alice', 'weeks/new/cardPicks/alice'), 'even before the first one');
 await check(ALLOWED, list('alice', 'ledger', {memberId: 'alice'}), 'and their ledger');
 for (const uid of ['bob', 'sam']) {
   await check(REFUSED, read(uid, 'bets/open-alice'), `${uid} can not read another's bet`);
@@ -186,6 +193,10 @@ for (const uid of ['bob', 'sam']) {
   await check(REFUSED, read(uid, 'ledger/open-alice:stake'), `${uid} can not read another's ledger`);
   await check(REFUSED, read(uid, 'weeks/open/bankrolls/alice'), `${uid} can not read an open bankroll`);
   await check(REFUSED, list(uid, 'bankrolls', {parent: '/weeks/open'}), `${uid} can not list open bankrolls`);
+}
+for (const week of ['open', 'closed']) {
+  await check(REFUSED, read('bob', `weeks/${week}/cardPicks/alice`), `nobody reads another's picks (${week})`);
+  await check(REFUSED, list('bob', 'cardPicks', {parent: '/weeks/' + week}), `nor everyone's (${week})`);
 }
 await check(ALLOWED, read('bob', 'weeks/closed/bankrolls/alice'), 'once betting closes, bankrolls are public');
 await check(ALLOWED, list('bob', 'bankrolls', {parent: '/weeks/closed'}), 'as a list too');
