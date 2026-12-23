@@ -187,6 +187,21 @@
     padding-top: var(--space-4);
     background: linear-gradient(transparent, var(--color-background) var(--space-4));
   }
+  /* nothing shows through between them and the foot */
+  .actions::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: calc(var(--bottom-clear) + var(--space-6));
+    background: var(--color-background);
+  }
+  /* words to read before the button would cover a small screen */
+  .actions:has(.hint) {
+    position: static;
+  }
+  .actions:has(.hint)::after {
+    content: none;
+  }
   .problem {
     font: var(--font-callout);
     font-weight: 600;

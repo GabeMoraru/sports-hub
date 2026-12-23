@@ -131,7 +131,8 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
-a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them;
+a group parlay being built is one row above them.
 
 ## The feed
 

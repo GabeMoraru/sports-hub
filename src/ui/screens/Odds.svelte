@@ -67,9 +67,6 @@
     <p class="closed" role="status">Betting is closed for week {hub.week?.number}. It reopens with the next one.</p>
   {/if}
 
-  {#if hub.groupParlays?.length}
-    {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards most={1} />{/await}
-  {/if}
   {#key tab}
     <div class="board" {...tabPanel('board', tab)} {@attach turnIn(BOARD_TABS.indexOf(tab), reveal)}>
       {#if sections === null && hub.isOffline}
@@ -78,6 +75,11 @@
         {#each {length: LOADING_ROWS}, row (row)}<BoardGame game={null} />{/each}
       {:else}
         {#if isFeatured && !isClosed && extrasLeft()}<p class="extras">{extrasLeft()}</p>{/if}
+        {#if isFeatured && hub.groupParlays?.length}
+          {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards
+              most={1}
+            />{/await}
+        {/if}
         {#each sections as section, index (section.id)}
           <section aria-labelledby="day-{index}">
             <div class="heading">

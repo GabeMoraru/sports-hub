@@ -197,8 +197,10 @@
             <span>{one.label}</span> <span class="price">{formatPrice(one.price)}</span>
           </p>
           <p class="whose">
-            {#if leg.memberId}<Face memberId={leg.memberId} size="small" />{/if}
-            <strong>{leg.memberId ? nameOf(leg.memberId) : 'Someone who left'}</strong>
+            <span class="who">
+              {#if leg.memberId}<Face memberId={leg.memberId} size="small" />{/if}
+              <strong>{leg.memberId ? nameOf(leg.memberId) : 'Someone who left'}</strong>
+            </span>
             <span class="game">{leg.gameLabel}, {timeOrDay(leg.gameStartsAt, now)}</span>
           </p>
         </li>
@@ -320,6 +322,12 @@
     gap: 2px var(--space-2);
     font: var(--font-callout);
     color: var(--ink-soft);
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
   }
   .whose strong {
     min-width: 0;
