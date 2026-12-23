@@ -8,7 +8,7 @@ materials mean is in DESIGN.md.
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
 - `StatusFlap`: how my open live bet stands, over a row of lamps; it marks the moment a score carries it across its line.
-- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank), the dock's price of a same game parlay.
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
 
@@ -23,6 +23,7 @@ materials mean is in DESIGN.md.
 
 - `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void (`TicketStamp`). With `words`, the bet slip's short
   one. Inside a container named `tight` it is printed shorter on a short screen.
+- `TicketDetail`: the line under a ticket's pick; a same game parlay's two picks in a bracket.
 - `TicketRow`: a bet in a list.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.

@@ -1,8 +1,8 @@
 /* What a ticket says, in the words and numbers it prints: from a placed bet, or from a slip still being filled. */
-import {formatPrice, formatSpread, parlayPrice} from '../../model/odds.ts';
+import {formatPrice, formatSpread, priceOf} from '../../model/odds.ts';
 import {signed} from './figures.ts';
 import type {SlipView} from '../../app/betSlip.svelte.ts';
-import type {Bet, BetLeg, MarketKind, SelectionSide} from '../../model/types.ts';
+import type {Bet, MarketKind, SelectionSide} from '../../model/types.ts';
 
 export type TicketState = 'draft' | 'pending' | 'open' | 'won' | 'lost' | 'push' | 'void';
 
@@ -12,6 +12,8 @@ export interface TicketPrint {
   price: string;
   /** under it: "Spread, NE @ KC", or a parlay's picks */
   detail: string;
+  /** two picks from one game: printed under each other, bracketed to the game */
+  sameGame?: {picks: string[]; gameLabel: string};
   /** the last price, while the ticket shows a new one */
   previousPrice?: string;
   /** the machine's line at the top */
@@ -82,19 +84,29 @@ function figureOf(bet: Pick<Bet, 'stake' | 'payout'>, state: TicketState) {
 /** the last six of the bet's id: enough to tell two tickets apart */
 const serialOf = (bet: Pick<Bet, 'id'>) => 'No. ' + bet.id.replace(/\W/g, '').slice(-6).toUpperCase();
 
-const priceOf = (legs: readonly BetLeg[]) =>
-  formatPrice(legs.length === 1 ? legs[0].price : parlayPrice(legs.map((leg) => leg.price)));
+/** "3-leg parlay", "Same game parlay" */
+export const parlayName = (legs: number, isSameGame: boolean) =>
+  isSameGame ? 'Same game parlay' : `${legs}-leg parlay`;
+/** a bet's big line: its pick, or what kind of parlay it is */
+export const nameOf = ({legs, sameGamePrice}: Pick<Bet, 'legs' | 'sameGamePrice'>) =>
+  legs.length === 1 ? legs[0].label : parlayName(legs.length, sameGamePrice !== undefined);
 
 /** a bet of mine, or another member's once its stake may be seen */
-export function printOfBet(bet: Pick<Bet, 'id' | 'legs' | 'stake' | 'payout' | 'status'>): TicketPrint {
+export function printOfBet(
+  bet: Pick<Bet, 'id' | 'legs' | 'sameGamePrice' | 'stake' | 'payout' | 'status'>,
+): TicketPrint {
   const [first] = bet.legs;
   if (!first) throw new Error(`Bet ${bet.id} has no legs`);
   const state = stateOfBet(bet);
   const isParlay = bet.legs.length > 1;
   return {
-    pick: isParlay ? `${bet.legs.length}-leg parlay` : first.label,
-    price: priceOf(bet.legs),
+    pick: nameOf(bet),
+    price: formatPrice(priceOf(bet)),
     detail: isParlay ? bet.legs.map((leg) => leg.label).join(', ') : detailOf(first.marketKind, first.gameLabel),
+    sameGame:
+      bet.sameGamePrice === undefined
+        ? undefined
+        : {picks: bet.legs.map((leg) => leg.label), gameLabel: first.gameLabel},
     serial: serialOf(bet),
     code: isParlay ? String(bet.legs.length) : codeOf(first.marketKind, first.side),
     stake: bet.stake,
@@ -130,9 +142,14 @@ export function printOfSlip(view: SlipView): TicketPrint | null {
   const isSingle = view.picks.length === 1;
   const isMoved = isSingle && !!first.change;
   return {
-    pick: isSingle ? first.label : isParlay ? `${view.picks.length}-leg parlay` : `${view.picks.length} single bets`,
+    pick: isSingle
+      ? first.label
+      : isParlay
+        ? parlayName(view.picks.length, view.isSameGame)
+        : `${view.picks.length} single bets`,
     price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
     detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),
+    sameGame: view.isSameGame ? {picks: view.picks.map((pick) => pick.label), gameLabel: first.gameLabel} : undefined,
     previousPrice: isMoved ? numbersOf(kind, first.change!.line, first.change!.price) : undefined,
     serial: view.phase === 'accepted' ? 'Placed' : 'Not placed',
     code: isSingle ? codeOf(kind, first.side) : String(view.picks.length),

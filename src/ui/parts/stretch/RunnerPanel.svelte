@@ -5,6 +5,7 @@
   import {arrive, DURATION} from '../../../kit/motion.ts';
   import {signed} from '../figures.ts';
   import {reprint} from '../reprint.ts';
+  import {nameOf} from '../ticketPrint.ts';
   import {legWords, standingWords, stateWords} from './stretchWords.ts';
 
   let {
@@ -27,7 +28,7 @@
       <ul>
         {#each runner.bets as { bet, now } (bet.id)}
           <li>
-            <span class="pick">{bet.legs.length > 1 ? `${bet.legs.length}-leg parlay` : bet.legs[0].label}</span>
+            <span class="pick">{nameOf(bet)}</span>
             <span class="money">{chips(bet.stake)} to win {chips((bet.payout ?? 0) - (bet.stake ?? 0))}</span>
             <span class={['state', now.state]} {@attach reprint(stateWords(now.state, !!changed))}>
               <svg viewBox="0 0 10 10" aria-hidden="true">

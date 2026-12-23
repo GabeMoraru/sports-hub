@@ -109,6 +109,27 @@ try {
   await until(page, () => T.hub.myBets.some((bet) => bet.stake === 40 && bet.isShared));
   assert.equal(await page.evaluate(() => T.hub.chips), contents.chips - 40);
 
+  // ---- a second pick from the same game joins at the server's own price; one that can't stays a single, and says why
+  const sameGame = await page.evaluate(async () => {
+    T.clearSlip();
+    T.toggleSelection('nfl-dal-phi:moneyline', 'home');
+    T.toggleSelection('nfl-dal-phi:spread', 'home');
+    const apart = T.slipView();
+    T.toggleSelection('nfl-dal-phi:moneyline', 'home');
+    T.toggleSelection('nfl-dal-phi:total', 'over');
+    T.setStake(25);
+    const shown = T.slipView();
+    await T.placeSlip();
+    const bet = T.hub.myBets.find((one) => one.sameGamePrice !== undefined);
+    return {apart, shown, bet, after: T.slipView()};
+  });
+  assert.equal(sameGame.apart.mode, 'singles');
+  assert.match(sameGame.apart.words, /Swap one/);
+  assert.equal(sameGame.shown.mode, 'parlay');
+  assert.equal(sameGame.bet?.sameGamePrice, sameGame.shown.parlayPrice, 'the price on screen');
+  assert.equal(sameGame.bet.payout, sameGame.shown.payout);
+  assert.equal(sameGame.after.parlayPrice, sameGame.shown.parlayPrice, 'and it keeps it once placed');
+
   // ---- a live bet goes through its hold
   const answered = await page.evaluate(async () => {
     T.clearSlip();

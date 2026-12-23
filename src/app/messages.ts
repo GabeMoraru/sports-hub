@@ -13,7 +13,10 @@ export const CALL_MESSAGES: Record<CallCode, string> = {
   gameLimit: 'That goes over the limit for one game: 250 chips.',
   liveGameLimit: 'That goes over the live limit for one game: 100 chips.',
   bothSides: 'You already have the other side of this one.',
-  sameGameParlay: 'A parlay takes one pick per game.',
+  sameGameParlay:
+    'A same game parlay is two picks from one game, before it starts. Take one off, or bet them as singles.',
+  sameGameTied: 'One of these all but decides the other. Swap one for a parlay, or bet them as singles.',
+  sameGameUnpriced: 'These two can’t be priced together. Swap one for a parlay, or bet them as singles.',
   tooManyLegs: 'A parlay holds 6 picks at most.',
   noBoostsLeft: 'You’ve used all your boosts this week.',
   allInUsed: 'You’ve used your All In this week.',

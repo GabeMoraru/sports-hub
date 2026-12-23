@@ -55,6 +55,21 @@ export function parlayPrice(prices: readonly AmericanPrice[]): AmericanPrice {
   return prices.length === 1 ? prices[0] : toAmerican(parlayDecimal(prices));
 }
 
+/** what a bet is priced by. A same game parlay has one price for its legs together: they are not worth their product. */
+export interface PricedBet<Leg extends {price: AmericanPrice} = {price: AmericanPrice}> {
+  legs: readonly Leg[];
+  sameGamePrice?: AmericanPrice;
+}
+/** The prices a bet multiplies, by the legs that count. Once a leg of a same game parlay has dropped out, the other stands
+    at its own. */
+export function pricesOf({legs, sameGamePrice}: PricedBet, counted: PricedBet['legs'] = legs): AmericanPrice[] {
+  if (sameGamePrice !== undefined && counted.length === legs.length) return [sameGamePrice];
+  return counted.map((leg) => leg.price);
+}
+/** the same as one number */
+export const priceOf = (bet: PricedBet, counted?: PricedBet['legs']): AmericanPrice =>
+  parlayPrice(pricesOf(bet, counted));
+
 /** the chance the price stands for, the house's cut included: -110 is 0.524 */
 export function impliedChance(price: AmericanPrice): number {
   return 1 / toDecimal(price);
