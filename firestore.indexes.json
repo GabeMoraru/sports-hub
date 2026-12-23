@@ -49,6 +49,7 @@
         {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}
       ]
     },
+    {"collectionGroup": "groupParlays", "fieldPath": "parlays", "indexes": []},
     {"collectionGroup": "history", "fieldPath": "seasons", "indexes": []},
     {"collectionGroup": "props", "fieldPath": "markets", "indexes": []},
     {"collectionGroup": "pushQueue", "fieldPath": "devices", "indexes": []},
