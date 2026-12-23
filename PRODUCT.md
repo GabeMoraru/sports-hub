@@ -28,7 +28,8 @@ winning never makes the next win easier.
 - The week runs Tuesday to Monday. Monday's first game closes betting; the last games decide the week.
 - One link for everyone. Anyone who opens it signs in with Google, picks a username and is in: no groups, invites or
   approval. Everyone competes against everyone.
-- NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, and live lines.
+- NBA, NFL, MLB, college basketball and college football: spread, total, moneyline, player props, parlays, same game
+  parlays (two picks from one game, at a price of their own), and live lines.
 - Prices come from ESPN (DraftKings lines) and SportsGameOdds.
 
 ## Capabilities and Constraints

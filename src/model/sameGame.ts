@@ -18,7 +18,9 @@ export interface SameGamePick {
  * `sameGameUnpriced`: no two-sided price to work from, or too little known of how the two go together.
  */
 export type SameGameRefusal = 'sameGameParlay' | 'sameGameTied' | 'sameGameUnpriced';
-export type SameGameAnswer = {ok: true; price: AmericanPrice; together: number} | {ok: false; code: SameGameRefusal};
+/** how the two go together: not at all (it pays the two prices multiplied), as far as is known not much, or usually */
+export type SameGameLink = 'none' | 'possible' | 'usual';
+export type SameGameAnswer = {ok: true; price: AmericanPrice; link: SameGameLink} | {ok: false; code: SameGameRefusal};
 
 /** correlations: with both picks pointing the same way (a player over, his team), and pointing apart */
 type Together = readonly [same: number, apart: number];
@@ -140,6 +142,8 @@ function zOf(chance: number): number {
   return (2.515517 + t * (0.802853 + t * 0.010328)) / (1 + t * (1.432788 + t * (0.189269 + t * 0.001308))) - t;
 }
 
+/** from this bound on, what was measured is a tendency and not only room for error */
+const USUAL = 0.3;
 const INTEGRATION_STEPS = 16;
 /**
  * The chance that both come in, two results on one bell surface: p1 p2 plus the surface's height at (z1, z2) added up
@@ -187,5 +191,7 @@ export function priceSameGame(picks: readonly SameGamePick[], game: Game): SameG
   const price = isSameOrBetterPrice(priced, apart) ? apart : priced;
   // no longer than one of its picks alone: the other is as good as decided by it
   if (picks.some((pick) => isSameOrBetterPrice(pick.price, price))) return refuse('sameGameTied');
-  return {ok: true, price, together};
+  // a side and the total hardly do: their bounds are wide only because each game says it once
+  const isUsual = together >= USUAL && picks.some(({market}) => market.prop);
+  return {ok: true, price, link: together === 0 ? 'none' : isUsual ? 'usual' : 'possible'};
 }

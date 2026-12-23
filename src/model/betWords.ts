@@ -1,6 +1,7 @@
 /* What a pick needs, in one line a newcomer can follow: "Eagles must win by 5 or more." The same rules as settlement.ts,
    said before the game instead of after it (reasons.ts). A whole-number line can push, so it says when. */
 import {firstOver, lastUnder, scoringUnit, statNoun} from './labels.ts';
+import type {SameGameLink} from './sameGame.ts';
 import type {BetLeg, League, PropStat} from './types.ts';
 
 export type WordedPick = Pick<BetLeg, 'marketKind' | 'side' | 'line' | 'prop' | 'league' | 'label'>;
@@ -63,15 +64,13 @@ export function pickInWords(pick: WordedPick): string {
 export const parlayInWords = (picks: number) =>
   `${picks === 2 ? 'Both picks' : `All ${picks} picks`} must win. A push drops off and the rest decide.`;
 
-/** from this correlation on, two picks are said to go together rather than only to be able to */
-const TEND_TO = 0.2;
-/** `together`: what `priceSameGame` counted on. Why a same game parlay does not pay the two prices multiplied. */
-export const sameGameInWords = (together: number) =>
-  together === 0
-    ? parlayInWords(2)
-    : together >= TEND_TO
-      ? 'Both must win. These two tend to go together, so it pays less.'
-      : 'Both must win. They can go together, so it pays a little less.';
+/** a same game parlay on the slip, and why it does not pay the two prices multiplied */
+export const sameGameInWords = (link: SameGameLink) =>
+  ({
+    none: parlayInWords(2),
+    possible: 'Both must win. They can go together, so it pays a little less.',
+    usual: 'Both must win. These two tend to go together, so it pays less.',
+  })[link];
 
 /** a whole ticket: its one pick, or how a parlay wins */
 export function betInWords(legs: readonly WordedPick[]): string {

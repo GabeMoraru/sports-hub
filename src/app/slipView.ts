@@ -263,7 +263,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
           : !isParlay
             ? picks[0].words
             : sameGame?.ok
-              ? sameGameInWords(sameGame.together)
+              ? sameGameInWords(sameGame.link)
               : parlayInWords(picks.length),
     room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
     countingChips: isWorthSaying ? counting : null,
