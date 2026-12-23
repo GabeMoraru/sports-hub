@@ -66,6 +66,8 @@
     <later.screens.MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}
     <later.screens.Bracket />
+  {:else if route.screen === 'card'}
+    <later.screens.DailyCard />
   {:else if route.screen === 'plate'}
     <later.screens.Plate />
   {:else if route.screen === 'stretch'}

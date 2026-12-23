@@ -7,10 +7,14 @@ import {swapScreen} from '../kit/navigation.svelte.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {reloadAfterMissingChunk} from '../kit/update.ts';
 
+const fetchScreens = async () => {
+  const [others, card] = await Promise.all([import('./screens/later.ts'), import('./screens/laterCard.ts')]);
+  return {...others, ...card};
+};
+type LaterScreens = Awaited<ReturnType<typeof fetchScreens>>;
 /** how long after the way in failed to load it is asked for again */
 const RELOAD_AFTER_MS = 5000;
 
-type LaterScreens = typeof import('./screens/later.ts');
 type WelcomeSteps = typeof import('./parts/welcome/WelcomeSteps.svelte');
 
 let screens = $state.raw<LaterScreens | null>(null);
@@ -36,7 +40,7 @@ export const later = {
 };
 
 export function loadLaterScreens(): Promise<LaterScreens> {
-  loading ??= import('./screens/later.ts').then(
+  loading ??= fetchScreens().then(
     (loaded) => {
       const show = () => void ((screens = loaded), (hasFailed = false));
       // a slide under way takes the real screen along; one already waiting at rest fades over to it

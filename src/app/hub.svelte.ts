@@ -30,6 +30,9 @@
    A SEASON GONE BY. `showSeason(seasonId)` fills `hub.finishedSeasons[seasonId]` the same way; its champion, how they got
    there and whether the crowning still waits to be watched are in crowning.ts.
 
+   TODAY'S CARD. dailyCard.svelte.ts: `todaysCard()`, `unreadCard()`, `sideOn(game)`, `pickSide(card, gameId, side)`.
+   `$effect(showCardTable)` fills `hub.cardTable`, the week's table and everyone's runs.
+
    BETTING. betSlip.svelte.ts: `toggleSelection(marketId, side)` from an odds button; `slip` and `slipView()` drive the
    sheet; `placeSlip()`. See the top of that file.
 
@@ -43,7 +46,8 @@
    SAMPLE DATA. `?scenario=` firstWeek | bustedOut | bigWinWaiting | playoffs | signedOut | choosingUsername |
    emptyFeed | offline | longNames | marketsSuspended | bettingClosed | playoffsClosed | championship |
    championshipLost | seasonOver | seasonOverLost | fourMembers | fiftyMembers | mondayNight | mondayNightTwo |
-   mondayNightFifty | mondayNightPlayoffs. `&push=` decline | blocked | notYet | notOnHomeScreen | tooOld |
+   mondayNightFifty | mondayNightPlayoffs |
+   cardFresh | cardClean | noCard. `&push=` decline | blocked | notYet | notOnHomeScreen | tooOld |
    unsupported: notifications on such a phone (sample/samplePush.ts). `&seed=7` changes the dice. Hold it still with pace.scale. */
 import type {BetLeg, Game, HeadToHead, Market, PlayerStats, Reaction} from '../model/types.ts';
 import type {HubSource} from './hubSource.ts';
@@ -115,6 +119,7 @@ const wiring = startHub(hub, (loaded) => {
 export const hubStarted = wiring.started;
 export const showGame = (gameId: string) => wiring.showGame(gameId);
 export const showHistory = (memberId: string) => wiring.showHistory(memberId);
+export const showCardTable = () => wiring.showCardTable();
 export const showSeason = (seasonId: string) => wiring.showSeason(seasonId);
 export const showLive = (gameId: string) => wiring.showLive(gameId);
 

@@ -5,6 +5,7 @@ import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} fr
 import type {Session} from '../hubSource.ts';
 import {chipsAfter, myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
 import type {Picks} from './bets.ts';
+import {buildCards, type CardShape, type SampleCards} from './cards.ts';
 import {feed} from './feed.ts';
 import {earlierBets} from './history.ts';
 import {memberHistories} from './pastSeasons.ts';
@@ -51,6 +52,9 @@ export const SCENARIOS = [
   'mondayNightTwo',
   'mondayNightFifty',
   'mondayNightPlayoffs',
+  'cardFresh',
+  'cardClean',
+  'noCard',
   'turnover',
   'turnoverQuiet',
   'followedWin',
@@ -75,6 +79,7 @@ export interface SampleState {
   plate: PlateRow[];
   plateHolderId: string | null;
   feed: FeedItem[];
+  cards: SampleCards;
   /** by member */
   histories: Record<string, MemberHistory>;
   /** seasons gone by, by id */
@@ -112,6 +117,7 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     plate: [],
     plateHolderId: PLATE_HOLDER,
     feed: [],
+    cards: {cards: [], sides: {}, carried: [], rows: []},
     histories: {},
     finishedSeasons: {},
   };
@@ -126,6 +132,7 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
   const standingsThen = state.standings;
   if (isOver) openNextSeason(state);
   countChips();
+  state.cards = buildCards(CARD_SHAPES[scenario] ?? 'underWay', state);
   // a season that has begun has a past; the first week has none
   if (state.myBets.length || scenario === 'newWeek' || isOver) {
     const earlier = earlierBets(now, 6);
@@ -136,6 +143,15 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
   drawRivals(state);
   return state;
 }
+
+/** today's card, where it is not the usual one */
+const CARD_SHAPES: Partial<Record<Scenario, CardShape>> = {
+  firstWeek: 'fresh',
+  newWeek: 'fresh',
+  cardFresh: 'fresh',
+  cardClean: 'clean',
+  noCard: 'none',
+};
 
 /** the same two, a day later: the next season has opened, as it does within moments of a final */
 const SEASON_ENDS: Partial<Record<Scenario, (state: SampleState) => void>> = {

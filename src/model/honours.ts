@@ -100,6 +100,8 @@ export interface WeekRecord {
   recap?: WeekRecap;
   /** whoever they were drawn against, and how that one's week went (rival.ts); missing without one */
   rivals?: RivalRecord[];
+  /** their picks on the week's cards (dailyCard.ts); left out when none was decided */
+  card?: {right: number; wrong: number; isBestEye: boolean};
   /** their settled bets on others' picks, and how often theirs were tailed (follows.ts); older weeks have neither */
   follows?: FollowRecord[];
   timesTailed?: number;

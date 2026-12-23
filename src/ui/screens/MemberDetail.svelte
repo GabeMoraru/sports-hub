@@ -6,6 +6,7 @@
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
@@ -128,6 +129,8 @@
         <dd class="bankroll"><FlapCard face={figure(chips === undefined ? '' : chips.toLocaleString('en-US'))} /></dd>
       </div>
     </dl>
+
+    {#if later.screens}<later.screens.MemberCard {memberId} />{/if}
 
     {#if season && hasWeeks}
       <SectionHeading title="Profit by week" />

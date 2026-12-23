@@ -1,6 +1,7 @@
 /* Takes one person out: their sign-in, profile, name, bets and settings. Run by the owner from
    functions/scripts/remove-account.js, never by the app. Finished weeks keep the results others earned against them. */
 import type {Auth} from 'firebase-admin/auth';
+import type {CardTable, DailyCard} from '../../../src/model/dailyCard.ts';
 import type {Member} from '../../../src/model/types.ts';
 import {usernameKey} from '../../../src/model/username.ts';
 import {devicesOf} from '../push/devices.ts';
@@ -45,6 +46,7 @@ export async function removeAccount(
   const references = [
     ...(await Promise.all(own)).flatMap(({docs}) => docs.map(({ref}) => ref)),
     ...weeks.docs.map(({ref}) => ref.collection('bankrolls').doc(memberId)),
+    ...weeks.docs.map(({ref}) => ref.collection('cardPicks').doc(memberId)),
     ...(await firestore.collection(`users/${memberId}/docs`).listDocuments()),
     ...(await devicesOf(server, memberId).listDocuments()),
     queueOf(server, memberId),
@@ -55,9 +57,37 @@ export async function removeAccount(
     server,
     references.map((reference) => (batch) => batch.delete(reference)),
   );
+  await leaveCards(server, memberId);
   // the name last: until it goes, the script can be run again
   await nameReference.delete();
   return memberId;
+}
+
+/** takes them off every card and out of its tables, which name members in lists no query finds. After their picks are
+    deleted, so that no game starting meanwhile puts them back */
+async function leaveCards({firestore}: Server, memberId: string): Promise<void> {
+  const isOther = (one: string | {memberId: string}) => (typeof one === 'string' ? one : one.memberId) !== memberId;
+  const change = async <Stored extends object>(name: string, without: (stored: Stored) => Stored) => {
+    const {docs} = await firestore.collection(name).get();
+    for (const {ref} of docs.filter((one) => JSON.stringify(one.data()).includes(`"${memberId}"`)))
+      await firestore.runTransaction(async (transaction) => {
+        const found = await transaction.get(ref);
+        transaction.set(ref, without(found.data() as Stored));
+      });
+  };
+  await change<DailyCard>('cards', (card) => ({
+    ...card,
+    runsBefore: Object.fromEntries(Object.entries(card.runsBefore).filter(([id]) => isOther(id))),
+    games: card.games.map((game) => ({
+      ...game,
+      takers: game.takers && {home: game.takers.home.filter(isOther), away: game.takers.away.filter(isOther)},
+    })),
+  }));
+  await change<CardTable>('cardTables', (table) => ({
+    ...table,
+    rows: table.rows.filter(isOther),
+    carried: table.carried.filter(isOther),
+  }));
 }
 
 /** typed so that a caller can show who is about to go */
