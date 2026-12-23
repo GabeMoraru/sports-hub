@@ -3,10 +3,11 @@
 import {afterPaced} from '../kit/pace.svelte.ts';
 import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
-import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
+import {SERVER_TIME, type DataBackend, type DataUser} from '../kit/backend/backend.ts';
 import {isChangeOf, wholeMarket, withChanges, type BoardChanges} from '../model/board.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
+import {railFrom} from '../model/rail.ts';
 import {headToHeadOf} from '../model/season.ts';
 import type {
   Bet,
@@ -305,6 +306,21 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
         () => next(null),
       ),
     watching: (gameId) => (user ? backend.setWhileConnected(`watching/${gameId}/${user.uid}`) : () => {}),
+    joinRail(gameId, next) {
+      if (!user) throw new Error('Only a member can be at the rail');
+      const path = `rail/${gameId}/${user.uid}`;
+      const goAway = backend.setWhileConnected(path, {at: SERVER_TIME});
+      const stopLooking = lasting('the rail of ' + gameId, (heard, fail) =>
+        backend.watchValue('rail/' + gameId, (stored) => (heard(), next(railFrom(stored))), fail),
+      );
+      return {
+        throwSlip: (reaction) => backend.setValue(path, {at: SERVER_TIME, reaction}),
+        leave() {
+          stopLooking();
+          goAway();
+        },
+      };
+    },
     openGame: async (gameId) => void (await call('openGame', {gameId})),
     placeBet: async (input) => (await call('placeBet', input)) as Bet,
     answerOddsChange: async (betId, accept) => (await call('answerOddsChange', {betId, accept})) as Bet,

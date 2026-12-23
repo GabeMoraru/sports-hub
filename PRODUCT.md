@@ -40,6 +40,8 @@ winning never makes the next win easier.
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
 - A week counts with five settled bets and 600 chips that count: a bet adds the chips put on it, or what it would win if
   that is less, so safe favorites alone do not make a week.
+- A live game has a rail: whoever has its screen open is seen by the others there, and says so on the screen. They can throw one
+  of four reactions that all of them see at once. No text, no history, and a bet never puts anyone there.
 - Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
 - Going broke ends the week; practice bets do not count.

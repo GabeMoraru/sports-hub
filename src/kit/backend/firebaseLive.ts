@@ -12,7 +12,7 @@ import {
 } from 'firebase/database';
 import type {DataBackend} from './backend.ts';
 
-export type LiveDatabase = Pick<DataBackend, 'watchValue' | 'watchClock' | 'setWhileConnected'>;
+export type LiveDatabase = Pick<DataBackend, 'watchValue' | 'watchClock' | 'setWhileConnected' | 'setValue'>;
 
 export function createLiveDatabase(app: FirebaseApp, emulatorHost: string | null): LiveDatabase {
   const database = getDatabase(app);
@@ -22,21 +22,40 @@ export function createLiveDatabase(app: FirebaseApp, emulatorHost: string | null
     // the SDK measures it from the server's greeting, each time it connects: nothing is read or billed
     watchClock: (next, fail) =>
       onValue(ref(database, '.info/serverTimeOffset'), (snapshot) => next(Number(snapshot.val()) || 0), fail),
-    setWhileConnected(path) {
+    setValue: (path, value) => set(ref(database, path), value),
+    setWhileConnected(path, value) {
       const target = ref(database, path);
       let isStopped = false;
-      const stopListening = onValue(ref(database, '.info/connected'), (connected) => {
-        if (connected.val() !== true) return;
+      let isConnected = false;
+      let isThere = false;
+      const put = () =>
         // the removal is registered before the value exists, so a lost phone never leaves it behind
         onDisconnect(target)
           .remove()
           // left meanwhile: set now, it would come after the removal below and stay
-          .then(() => (isStopped ? undefined : set(target, serverTimestamp())))
+          .then(() => (isStopped ? undefined : set(target, value ?? serverTimestamp())))
+          .then(() => void (isThere = true))
           .catch((error: unknown) => console.warn('Could not mark ' + path, error));
+      const stopListening = onValue(ref(database, '.info/connected'), (connected) => {
+        isConnected = connected.val() === true;
+        isThere = false;
+        if (isConnected) void put();
       });
+      const stopLooking = value
+        ? onValue(
+            target,
+            (snapshot) => {
+              if (snapshot.exists() || !isThere || !isConnected) return;
+              isThere = false;
+              void put();
+            },
+            (error) => console.warn('Could not look after ' + path, error),
+          )
+        : () => {};
       return () => {
         isStopped = true;
         stopListening();
+        stopLooking();
         remove(target).catch((error: unknown) => console.warn('Could not clear ' + path, error));
       };
     },

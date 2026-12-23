@@ -1,6 +1,6 @@
 /* How a bet reads on a slip: "Chiefs -3.5", "Over 47.5", "Jalen Brunson 25+ Points". */
 import {formatSpread} from './odds.ts';
-import type {BetLeg, Game, MarketKind, PropStat, PropSubject, SelectionSide} from './types.ts';
+import type {BetLeg, Game, MarketKind, PropStat, PropSubject, Reaction, SelectionSide} from './types.ts';
 
 export const STAT_NAMES: Record<PropStat, string> = {
   points: 'Points',
@@ -19,6 +19,14 @@ export const STAT_NAMES: Record<PropStat, string> = {
   totalBases: 'Total Bases',
   homeRuns: 'Home Runs',
 };
+
+export const REACTION_NAMES: Record<Reaction, string> = {
+  fire: 'Fire',
+  laugh: 'Laugh',
+  skull: 'Skull',
+  respect: 'Respect',
+};
+export const REACTIONS = Object.keys(REACTION_NAMES) as Reaction[];
 
 /** a statistic after a number: "24 points", "1 rebound" */
 export function statNoun(stat: PropStat, value: number): string {

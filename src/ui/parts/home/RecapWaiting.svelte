@@ -2,7 +2,7 @@
 <script lang="ts">
   import {navigator} from '../../../app/navigation.ts';
   import {fold} from '../../../kit/transitions.ts';
-  import type {KeptRecap} from '../../../model/recap.ts';
+  import type {KeptRecap} from '../../../model/keptRecap.ts';
   import Icon from '../Icon.svelte';
   import {createFlapGrid, fontsForFlaps, GRID_COLUMNS, INK} from '../recap/flapGrid.ts';
   import {drawWall} from '../recap/stillWall.ts';

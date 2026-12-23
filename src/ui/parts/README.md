@@ -7,6 +7,7 @@ materials mean is in DESIGN.md.
 
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
+- `StatusFlap`: how my open live bet stands, over a row of lamps; it marks the moment a score carries it across its line.
 - `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
@@ -68,6 +69,9 @@ playoffs, won a round or went out. `crownWords.ts` holds the sentences. The cham
 stands beside the bracket's card on Standings, and `PlateTable` is the screen `Plate.svelte`. `PlateWaiting` says that it is won,
 never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
 and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
+
+**`rail/`: who else is watching a live game now.** `Rail` stands under the arena with their names and four slips to throw; what is
+thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen reader, one sentence every few seconds.
 
 **`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
 `sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.

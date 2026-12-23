@@ -51,7 +51,7 @@
         <p class="problem">The odds changed. Accept or decline in My bets.</p>
       {/if}
       {#each bet.legs.filter(isLiveLeg) as leg (leg.marketId)}
-        <LiveLeg {leg} isNamed={bet.legs.length > 1} />
+        <LiveLeg {leg} isNamed={bet.legs.length > 1} isPlaced={bet.status === 'open'} />
       {/each}
     </div>
   {/each}

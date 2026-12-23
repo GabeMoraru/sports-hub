@@ -62,11 +62,9 @@
   --color-paper-wave: #e3ab0b;
   --color-paper-perforation: #8a6d00;
   --color-stamp: #2a35b8;
-  /* the house's copy: everyone else's slips once betting has closed. White stock, and the tint on every slip's back */
-  --color-paper-house: #f5f2ea;
-  --color-paper-house-wave: #d5d1c6;
-  --color-paper-house-back: #a9b0d6;
-  --color-paper-house-back-wave: #8189bb;
+  /* a slip thrown at the rail: plain stock, since it is nobody's bet */
+  --color-slip: #f3efe4;
+  --color-slip-back: #cfcabb;
   /* chips on the counter, by worth: 5, 25, 100 */
   --color-chip-5: #f3efe4;
   --color-chip-25: #4b63e6;

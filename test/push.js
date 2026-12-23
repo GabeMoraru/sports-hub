@@ -94,6 +94,8 @@ const done = async (page, what) => {
 
 try {
   for (const place of appConfig.notificationPlaces) assert.equal(pathFromAddress('?open=' + place)?.screen, place);
+  for (const value of ['nowhere', 'https://example.com', '', 'constructor'])
+    assert.equal(pathFromAddress('?open=' + encodeURIComponent(value)), null, value);
 
   // ---- turning them on, choosing, testing, renewing
   let page = await openHub();
@@ -288,13 +290,11 @@ try {
   await isAt('home standings turnover');
   assert.equal(await page.evaluate(() => T.notifications.note), null);
   await done(page, 'everyone’s bets');
-  for (const value of ['nowhere', 'https://example.com', '', 'constructor']) {
-    await arrive('?open=' + encodeURIComponent(value));
-    await page.waitForTimeout(200);
-    assert.deepEqual([await screen(page), new URL(page.url()).search], ['home', ''], value);
-    assert.deepEqual(page.errors, []);
-    await page.context().close();
-  }
+  await arrive('?open=' + encodeURIComponent('https://example.com'));
+  await page.waitForTimeout(200);
+  assert.deepEqual([await screen(page), new URL(page.url()).search], ['home', '']);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
   console.log('Passed an unknown place opens the app as always');
 
   // too late: said kindly, on the tab, until it is left

@@ -25,7 +25,7 @@
       <TicketLine {print} detail={isAlone ? print.detail : `${bet.legs.length} picks, all must win`} note={extras} />
     </span>
     <span class="board">
-      {#each bet.legs as leg (leg.marketId)}<LegLine {leg} {isAlone} />{/each}
+      {#each bet.legs as leg (leg.marketId)}<LegLine {leg} {isAlone} isMineOpen />{/each}
     </span>
   </button>
 </article>
