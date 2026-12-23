@@ -140,6 +140,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         hub.chips = hub.bankrolls[hub.memberId ?? ''] ?? null;
       }),
       source.watchOtherBets(weekId, (bets) => (hub.otherBets = bets)),
+      source.watchGroupParlays(weekId, (parlays) => (hub.groupParlays = parlays)),
       source.watchSeason(seasonId, (season) => {
         hub.standings = season.standings;
         hub.bracket = season.bracket;
@@ -194,7 +195,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       source.watchWeek((week) => {
         hub.week = week;
         if (!week) {
-          hub.standings = hub.bracket = hub.plate = hub.headToHead = hub.otherBets = [];
+          hub.standings = hub.bracket = hub.plate = hub.headToHead = hub.otherBets = hub.groupParlays = [];
           return;
         }
         const everyone = week.status !== 'open';

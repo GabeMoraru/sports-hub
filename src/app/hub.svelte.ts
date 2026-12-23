@@ -10,6 +10,7 @@
      hub.members, hub.week, hub.chips (my bankroll left), hub.bankrolls (everyone's, once betting closes)
      hub.boards.nfl?.games / .markets        pregame lines per league (LEAGUES in model/types.ts)
      hub.myBets (newest first, open and settled; status says which), hub.otherBets (stake and payout null = hidden)
+     hub.groupParlays (through groupParlays.ts, which also adds a pick, takes one back and locks)
      hub.standings, hub.bracket, hub.feed (newest first), recordAgainst(memberId) (my head-to-head: wins, losses, ties)
      me(), memberById(id), gameById(id), marketById(id) (newest copy), marketsOfGame(id),
      liveGames()

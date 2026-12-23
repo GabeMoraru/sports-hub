@@ -30,6 +30,7 @@ function describe(bet: Bet): string {
   const legs = counted.length ? counted : bet.legs;
   const price = formatPrice(priceOf(bet, legs));
   if (legs.length === 1) return `${legs[0].label} at ${price}`;
+  if (bet.groupParlay) return `the group parlay at ${price}`;
   return `a ${bet.sameGamePrice === undefined ? `${legs.length}-leg` : 'same game'} parlay at ${price}`;
 }
 
@@ -48,8 +49,8 @@ function badBeatText(bet: Bet, facts: readonly GameFacts[]): string | null {
 
 /** the pick and its price in the words of a shared bet or a win ("is on Chiefs -3.5 at -110"), to set apart; null in any other */
 export function pickInNews(text: string): {pick: string; price: string} | null {
-  const [, pick, price] = /^(?:is on|hit) (?:a )?(.+) at (\S+)$/.exec(text) ?? [];
-  return pick ? {pick, price} : null;
+  const [, pick, price] = /^(?:is on|hit) (?:a |the )?(.+) at (\S+)$/.exec(text) ?? [];
+  return pick ? {pick: pick[0].toUpperCase() + pick.slice(1), price} : null;
 }
 
 export interface FeedContext {

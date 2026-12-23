@@ -11,6 +11,7 @@
   import {betReason} from '../../model/reasons.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import {signed} from '../parts/figures.ts';
+  import {pickerWords} from '../parts/followWords.ts';
   import FollowLink from '../parts/FollowLink.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
@@ -92,7 +93,12 @@
       <ResultsLink count={1} {betId} onopen={close} />
     {:else}
       <div class="legs">
-        {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} withPrice={isParlay} />{/each}
+        {#each bet.legs as leg, index (leg.marketId)}<LegLine
+            {leg}
+            whose={pickerWords(bet, index)}
+            isAlone={!isParlay}
+            withPrice={isParlay}
+          />{/each}
       </div>
     {/if}
     <dl>

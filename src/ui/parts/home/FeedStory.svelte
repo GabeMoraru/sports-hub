@@ -13,7 +13,7 @@
   import Face from '../Face.svelte';
   import {followWords} from '../followWords.ts';
   import Icon from '../Icon.svelte';
-  import {nameOf, namesOf} from '../names.ts';
+  import {allNamesOf, nameOf, namesOf} from '../names.ts';
   import ReasonBadge from '../ReasonBadge.svelte';
   import {reprint} from '../reprint.ts';
   import Reactions from './Reactions.svelte';
@@ -25,7 +25,6 @@
   const MOST_NAMED = 4;
   const lead = $derived(story.tellings[0]);
   const memberIds = $derived([...new Set(story.tellings.map(({item}) => item.memberId))]);
-  const names = $derived(namesOf(memberIds));
   const isMany = $derived(story.tellings.length > 1);
   const hasList = $derived(isMany && story.weight === 'pick');
   const news = $derived(story.weight === 'win' || story.weight === 'pick' ? pickInNews(lead.item.text) : null);
@@ -34,6 +33,8 @@
   const verb = $derived(isPlural ? 'are' : 'is');
   const text = $derived(lead.item.text.replace(/^is /, verb + ' '));
   const bet = $derived(betOfItem(lead.item));
+  // a group parlay is everyone's who had it
+  const names = $derived((bet?.groupParlay ? allNamesOf : namesOf)(memberIds));
   const legs = $derived(bet && bet.legs.length > 1 ? bet.legs.map((leg) => leg.label).join(', ') : '');
   /** each one's own numbers where the line had moved, reason and whose pick they followed */
   const riders = $derived(

@@ -1,12 +1,12 @@
 <!-- Canary ticket stock: punched edges and the wave a ticket machine prints under everything. It fills its parent, which
-     lays the print on top. `edges`: which sides are punched; `spent`: a lost ticket's gray; `plain`: the
+     lays the print on top. `edges`: which sides are punched ('none': a length in the middle of one); `spent`: a lost ticket's gray; `plain`: the
      stock of a ticket that is somebody else's. -->
 <script lang="ts">
   let {
     edges = 'both',
     spent = false,
     plain = false,
-  }: {edges?: 'both' | 'top' | 'left'; spent?: boolean; plain?: boolean} = $props();
+  }: {edges?: 'both' | 'top' | 'left' | 'none'; spent?: boolean; plain?: boolean} = $props();
   const patternId = $props.id();
 </script>
 

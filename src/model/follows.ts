@@ -97,3 +97,17 @@ export function seasonFollowRecord(
   }
   return {tailed: total.tailed, faded: total.faded};
 }
+
+// ---- group parlays: here and not in groupParlay.ts, whose rules only its own screens load
+
+/** who had this group parlay, from the bets one may see. A held or refused bet never was one. */
+export const holdersOf = (
+  groupParlayId: string,
+  bets: readonly Pick<Bet, 'memberId' | 'groupParlay' | 'status'>[],
+): string[] => [
+  ...new Set(
+    bets
+      .filter(({groupParlay, status}) => groupParlay?.id === groupParlayId && status !== 'rejected')
+      .map(({memberId}) => memberId),
+  ),
+];

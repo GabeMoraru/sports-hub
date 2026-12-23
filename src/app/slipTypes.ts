@@ -45,6 +45,8 @@ export interface Slip {
   pickReason: PickReason | null;
   tailedBetId: string | null;
   fadedBetId: string | null;
+  /** these picks, as a parlay, are this locked group parlay: placing it shares it, whatever `isShared` says */
+  groupParlayId: string | null;
   /** what was sent and how it went; empty while editing */
   tickets: Ticket[];
 }
@@ -88,6 +90,8 @@ export interface SlipView {
   apartBecause: string | null;
   /** two picks from one game on one ticket, at one price */
   isSameGame: boolean;
+  /** the slip is a group parlay: everyone will see the pick */
+  isGroupParlay: boolean;
   /** the parlay's price, null in singles or with one pick */
   parlayPrice: number | null;
   /** the whole slip */

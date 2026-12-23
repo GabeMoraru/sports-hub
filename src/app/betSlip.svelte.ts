@@ -7,6 +7,7 @@
      placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
                              'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
      answerOffer(accept)     a live bet held on a worse price (phase 'oddsChanged', ticket has a betId)
+     takeGroupParlay(parlay) the same from a locked group parlay (groupParlays.ts)
      tail(bet) / fade(bet)   fill the slip from another member's bet (false when its lines are gone, or while `isSending()`);
                              following.ts says when to offer them
    A bet the book has leaves with the next change to the slip; call dropSentBets() on the way out of its screen. */
@@ -17,9 +18,10 @@ import {serverNow} from './clock.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {CallError} from './hubSource.ts';
 import {hub, loadedSource, marketById, showLive} from './hub.svelte.ts';
-import {marketForLeg} from './following.ts';
+import {marketForLeg, pregameMarketFor} from './following.ts';
 import {gameIdOf, isLiveMarket} from './marketIds.ts';
-import type {Bet, Market, PickReason, SelectionSide} from '../model/types.ts';
+import type {GroupParlay} from '../model/groupParlay.ts';
+import type {Bet, BetLeg, Market, PickReason, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, sameGameOf, unitsOf, viewOf, type Unit} from './slipView.ts';
 
@@ -35,6 +37,7 @@ const emptySlip = (): Slip => ({
   pickReason: null,
   tailedBetId: null,
   fadedBetId: null,
+  groupParlayId: null,
   tickets: [],
 });
 
@@ -116,6 +119,7 @@ function pickFor(market: Market, side: SelectionSide): SlipPick | null {
 export function removePick(key: string) {
   if (!editing()) return;
   slip.picks = slip.picks.filter((pick) => pick.key !== key);
+  slip.groupParlayId = null;
   if (slip.boostOn === key) slip.boostOn = null;
   if (slip.picks.length < 2) slip.mode = 'singles';
   if (!slip.picks.length) clearSlip();
@@ -131,7 +135,7 @@ export function toggleSelection(marketId: string, side: SelectionSide) {
   const couldParlay = slip.picks.length > 0 && canShareTicket();
   // the other side of the same market replaces this one
   slip.picks = [...slip.picks.filter((one) => one.marketId !== marketId), pick];
-  slip.tailedBetId = slip.fadedBetId = null;
+  slip.tailedBetId = slip.fadedBetId = slip.groupParlayId = null;
   // like a sportsbook: a second pick makes it a parlay, unless the two can't share a ticket
   if (!canShareTicket()) slip.mode = 'singles';
   else if (slip.picks.length === 2 && couldParlay) slip.mode = 'parlay';
@@ -206,20 +210,28 @@ export function declineChanges() {
   for (const {key, change} of slipView().picks) if (change?.needsAccept) removePick(key);
 }
 
-export function tail(bet: Bet | PublicBet): boolean {
+/** fills the slip with these picks as they can be taken now; false when one can't, or while a bet is sent */
+function takeLegs(
+  legs: readonly BetLeg[],
+  marketFor: (leg: BetLeg) => Market | null,
+  link: Pick<Partial<Slip>, 'tailedBetId' | 'groupParlayId'>,
+): boolean {
   if (isSending()) return false;
-  const picks = bet.legs.map((leg) => {
-    const market = marketForLeg(leg);
+  const picks = legs.map((leg) => {
+    const market = marketFor(leg);
     return market && pickFor(market, leg.side);
   });
   if (picks.some((pick) => !pick)) return false;
   clearSlip();
   slip.picks = picks as SlipPick[];
   slip.mode = picks.length > 1 ? 'parlay' : 'singles';
-  slip.tailedBetId = bet.id;
+  Object.assign(slip, link);
   haptic();
   return true;
 }
+export const tail = (bet: Bet | PublicBet) => takeLegs(bet.legs, marketForLeg, {tailedBetId: bet.id});
+/** a locked group parlay, for someone with a pick on it */
+export const takeGroupParlay = ({id, legs}: GroupParlay) => takeLegs(legs, pregameMarketFor, {groupParlayId: id});
 
 export function fade(bet: Bet | PublicBet): boolean {
   if (isSending()) return false;

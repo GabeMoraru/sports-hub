@@ -8,8 +8,12 @@ import {afterPaced} from '../kit/pace.svelte.ts';
 import {reloadAfterMissingChunk} from '../kit/update.ts';
 
 const fetchScreens = async () => {
-  const [others, card] = await Promise.all([import('./screens/later.ts'), import('./screens/laterCard.ts')]);
-  return {...others, ...card};
+  const [others, card, {default: GroupParlay}] = await Promise.all([
+    import('./screens/later.ts'),
+    import('./screens/laterCard.ts'),
+    import('./screens/GroupParlay.svelte'),
+  ]);
+  return {...others, ...card, GroupParlay};
 };
 type LaterScreens = Awaited<ReturnType<typeof fetchScreens>>;
 /** how long after the way in failed to load it is asked for again */
