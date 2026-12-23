@@ -57,6 +57,8 @@ export interface StoredBoard {
   games: Game[];
   markets: Market[];
   checkedAt: number;
+  /** what boardChanges/{league} names (src/model/board.ts) */
+  writtenAt?: number;
 }
 
 /** props/{gameId} */

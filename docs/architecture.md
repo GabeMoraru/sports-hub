@@ -47,7 +47,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `usernames/{lowercaseUsername}`       | who holds it: no two that look the same (I, l, 1). `freeAt`: dropped, and kept from others for 30 days                        | nobody                                    |
 | `members/{memberId}`                  | `Member`                                                                                                                      | members                                   |
 | `games/{gameId}`                      | `Game`                                                                                                                        | members                                   |
-| `boards/{league}`                     | today's games and their pregame game lines, one small document                                                                | members                                   |
+| `boards/{league}`                     | today's games and their pregame game lines, but for the changes since it was written ("Boards", below)                        | members                                   |
 | `props/{gameId}`                      | that game's prop markets                                                                                                      | members                                   |
 | `weeks/{weekId}`                      | `Week`, and at the end `results`                                                                                              | members                                   |
 | `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                                                                                    | that member; everyone once betting closes |
@@ -65,7 +65,7 @@ The server keeps notes of its own that nobody can read: `server/{note}` (the Spo
 game's props were read), `settlements/{gameId}` (games to grade, and when to look again) and `identities/{hash}` (which member a
 Google account became, or that the owner keeps it out, under a SHA-256 of Google's account number; never the email). A stored bet also carries a few
 fields for the server's queries (`StoredBet` in `functions/src/server.ts`); no answer or public copy has them. `games/{gameId}`
-changes when a game's state, start or final score does; the running score is on the board and in `live/`.
+changes when a game's state, start or final score does; the running score is in the board's changes and in `live/`.
 
 A member's `history` is written in the same batch as the week's `results`, so it says nothing before the week is final. The
 phone holds only the member's newest 100 bets: weeks and trophies come from the history first, and from those bets for the
@@ -100,6 +100,16 @@ A phone may read one game of `live/` at a time, and a node goes a day after it w
   looked up once a game and noted in `server/propSubjects/{gameId}`: props close at the start.
 - A graded prop keeps its number with the bet (`BetLeg.statValue`), so its reason needs no box score. A bet without it, or
   a live node without either field, shows what it showed before.
+
+### Boards
+
+Firestore sends a changed document whole, and a college Saturday's board is 200 KB that changes every minute. So
+`boards/{league}` is written only now and then, and `boardChanges/{league}` in the Realtime Database holds what differs
+since: `{since, checkedAt, games, markets}`, of a game only the changed fields. `since` is the document's `writtenAt`:
+changes that name another copy are left alone, so the two may arrive in any order. `withChanges` (`src/model/board.ts`)
+puts them together, on the phone and on a server that starts cold. The document is written again when a game comes or
+goes, or when the changes pass a quarter of its size. A Saturday of 132 games, simulated: 6.7 MB an hour for each open
+phone before, 0.4 after.
 
 ## What the phone can ask
 

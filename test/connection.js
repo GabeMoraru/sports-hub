@@ -305,6 +305,29 @@ try {
     assert.equal(await page.evaluate(clock), 'Q3 7:55', 'while it comes, the live copy is the newer one');
   });
 
+  await check(
+    'the scores since a board was written are shown with it, whichever of the two comes first',
+    async (page) => {
+      await page.evaluate(() => {
+        const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));
+        const live = {...board.games[0], state: 'live', homeScore: 3, awayScore: 0, clockLabel: 'Q1 5:00'};
+        window.sayDocument = (writtenAt, homeScore) =>
+          standIn.set('boards/nfl', {...board, writtenAt, checkedAt: writtenAt, games: [{...live, homeScore}]});
+        window.sayChanges = (since, homeScore) =>
+          standIn.setValue('boardChanges/nfl', {since, checkedAt: since + 1, games: {401: {homeScore}}});
+        window.sayDocument(1000, 3);
+        window.sayChanges(1000, 10);
+      });
+      await until(page, () => T.hub.games['401'].homeScore === 10);
+      // the changes of a document that is still on its way
+      await page.evaluate(() => window.sayChanges(2000, 24));
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => T.hub.games['401'].homeScore), 10);
+      await page.evaluate(() => window.sayDocument(2000, 17));
+      await until(page, () => T.hub.games['401'].homeScore === 24);
+    },
+  );
+
   await check('the first to open a live game is told why its lines are locked', async (page) => {
     await page.evaluate(() => {
       const board = JSON.parse(JSON.stringify(T.hub.boards.nfl));

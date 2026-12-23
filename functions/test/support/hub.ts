@@ -2,6 +2,7 @@
 import {deleteApp, initializeApp} from 'firebase-admin/app';
 import {getDatabase} from 'firebase-admin/database';
 import {getFirestore} from 'firebase-admin/firestore';
+import {readFile} from 'node:fs/promises';
 import {after, beforeEach} from 'node:test';
 import type {PlayerLine} from '../../../src/model/settlement.ts';
 import type {Bet, Game, GameSituation, Market, PlayerStats, SelectionSide} from '../../../src/model/types.ts';
@@ -21,6 +22,12 @@ const projectId = `${emulatorProject}-${process.pid}`;
 const app = initializeApp({projectId, databaseURL: `http://${databaseHost}?ns=${projectId}-default-rtdb`});
 const firestore = getFirestore(app);
 const realtime = getDatabase(app);
+// for their indexes: a query without one is refused
+await fetch(`http://${databaseHost}/.settings/rules.json?ns=${projectId}-default-rtdb`, {
+  method: 'PUT',
+  headers: {authorization: 'Bearer owner'},
+  body: await readFile(new URL('../../../database.rules.json', import.meta.url), 'utf8'),
+});
 
 /** Thursday, October 8, 2026, noon in New York */
 export const THURSDAY = Date.parse('2026-10-08T16:00:00Z');

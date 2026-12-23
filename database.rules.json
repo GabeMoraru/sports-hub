@@ -8,6 +8,11 @@
         ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
       }
     },
+    "boardChanges": {
+      "$league": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
+      }
+    },
     "watching": {
       "$gameId": {
         "$memberId": {

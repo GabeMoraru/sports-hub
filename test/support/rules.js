@@ -131,6 +131,7 @@ for (const uid of [null, 'sam']) {
   await check(REFUSED, list(uid, 'publicBets'), `${who} can not list bets`);
   await check(REFUSED, write(uid, `users/${uid}/docs/x`, {updatedAt: 1, j: '{}'}), `${who} can not store anything`);
   await check(REALTIME_REFUSED, realtime(uid, 'GET', 'live/401'), `${who} can not read live games`);
+  await check(REALTIME_REFUSED, realtime(uid, 'GET', 'boardChanges/nfl'), `${who} can not read the scores`);
   await check(REALTIME_REFUSED, realtime(uid, 'PUT', `watching/401/${uid}`, true), `${who} can not start the poller`);
 }
 
@@ -240,6 +241,7 @@ await check(REFUSED, write('alice', 'elsewhere/doc', {updatedAt: 1, j: '{}'}), '
 
 // ---- the Realtime Database
 await check(ALLOWED, realtime('alice', 'GET', 'live/401'), 'a member reads a live game');
+await check(ALLOWED, realtime('alice', 'GET', 'boardChanges/nfl'), 'and the scores of a board');
 await check(REALTIME_REFUSED, realtime('alice', 'GET', 'live'), 'but not every game at once');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', true), 'and says they are watching');
 await check(ALLOWED, realtime('alice', 'PUT', 'watching/401/alice', {'.sv': 'timestamp'}), 'or since when');
@@ -247,7 +249,15 @@ await check(ALLOWED, realtime('alice', 'DELETE', 'watching/401/alice'), 'and tha
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/bob', true), 'nobody watches for someone else');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/alice', {big: 'x'}), 'or stores data there');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/x-y/alice', true), 'or watches what is not a game');
-for (const path of ['live/401', 'playing/nba/401', 'members/sam', 'server/pollerLease', 'members/alice', 'elsewhere'])
+for (const path of [
+  'live/401',
+  'boardChanges/nfl',
+  'playing/nba/401',
+  'members/sam',
+  'server/pollerLease',
+  'members/alice',
+  'elsewhere',
+])
   await check(REALTIME_REFUSED, realtime('alice', 'PUT', path, true), `a member can not write ${path}`);
 for (const path of ['members', 'watching', 'server/pollerLease', ''])
   await check(REALTIME_REFUSED, realtime('alice', 'GET', path), `a member can not read /${path}`);

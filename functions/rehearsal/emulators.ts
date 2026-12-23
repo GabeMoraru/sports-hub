@@ -34,6 +34,13 @@ export async function loadRulesOnScriptedClock() {
   const body = JSON.stringify({rules: {files: [{name: 'firestore.rules', content}]}});
   const response = await fetch(address, {method: 'PUT', body});
   if (!response.ok) throw new Error('The emulator refused the rules: ' + (await response.text()));
+  // for their indexes: a query without one is refused
+  const databaseRules = await fetch(`http://${databaseHost}/.settings/rules.json?ns=${projectId}-default-rtdb`, {
+    method: 'PUT',
+    headers: {authorization: 'Bearer owner'},
+    body: await readFile(new URL('../../database.rules.json', import.meta.url), 'utf8'),
+  });
+  if (!databaseRules.ok) throw new Error('The emulator refused the rules: ' + (await databaseRules.text()));
 }
 export const setRulesClock = (now: number) => firestore.doc('server/clock').set({now});
 

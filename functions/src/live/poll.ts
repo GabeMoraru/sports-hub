@@ -1,6 +1,7 @@
 /* The one live poller. A run every minute leaves at once when nobody is watching and no live bet is out; otherwise it
    reads every such game about every 10 seconds, writes what changed to the Realtime Database, ends the holds that are
    over and follows an NBA game's fouls (bonus.ts) and the players bet on (propProgress.ts), until the next run takes over. */
+import {wholeMarket} from '../../../src/model/board.ts';
 import type {Game, League, Market} from '../../../src/model/types.ts';
 import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
 import {carryOver} from '../feeds/index.ts';
@@ -34,7 +35,11 @@ type StoredLiveNode = Partial<LiveNode> | null;
 /** Once an hour: live/ holds a game from its first watcher on. A day after it was last read its bets are graded (their
     numbers stay with them) and the week's last hours are over. Asks only for the old ones (`.indexOn` in the rules). */
 export async function forgetOldLiveGames(server: Server): Promise<void> {
-  const old = server.realtime.ref('live').orderByChild('checkedAt').endAt(server.now() - DAY).limitToFirst(100);
+  const old = server.realtime
+    .ref('live')
+    .orderByChild('checkedAt')
+    .endAt(server.now() - DAY)
+    .limitToFirst(100);
   const gameIds = Object.keys(((await old.get()).val() as Record<string, unknown> | null) ?? {});
   if (gameIds.length) await server.realtime.ref('live').update(Object.fromEntries(gameIds.map((id) => [id, null])));
 }
@@ -70,14 +75,7 @@ async function findLiveGames(server: Server, gameIds: ReadonlySet<string>, memor
   for (const game of await readGames(server, unknown)) {
     if (game.state !== 'live') continue;
     const stored = (await server.realtime.ref('live/' + game.id).get()).val() as StoredLiveNode;
-    const markets = Object.values(stored?.markets ?? {}).map((market) => ({
-      ...market,
-      selections: Object.values(market.selections ?? {}).map((selection) => ({
-        ...selection,
-        line: selection.line ?? null,
-      })),
-      prop: market.prop ?? null,
-    }));
+    const markets = Object.values(stored?.markets ?? {}).map(wholeMarket);
     const isFollowed = server.now() - (stored?.checkedAt ?? 0) <= LONGEST_GAP;
     const followedSince = isFollowed ? (stored?.followedSince ?? 0) : 0;
     memory.nodes.set(game.id, {gameId: game.id, game, markets, checkedAt: 0, followedSince});
@@ -93,12 +91,12 @@ function followMarket(previous: Market | undefined, fresh: Market): Market {
 }
 
 /** What changed of a game, field by field: a clock is a few bytes, the whole game half a kilobyte. Null takes one away. */
-function changedFields(before: Game, now: Game): Record<string, unknown> {
+export function changedFields(path: string, before: Game, now: Game): Record<string, unknown> {
   const fields = [...new Set([...Object.keys(before), ...Object.keys(now)])] as (keyof Game)[];
   return Object.fromEntries(
     fields
       .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(now[field]))
-      .map((field) => ['game/' + field, now[field] ?? null]),
+      .map((field) => [`${path}/${field}`, now[field] ?? null]),
   );
 }
 
@@ -140,7 +138,7 @@ async function readGame(
   const update: Record<string, unknown> = {gameId: game.id, checkedAt: node.checkedAt};
   if (before.checkedAt === 0 || before.followedSince !== node.followedSince) update.followedSince = node.followedSince;
   if (before.checkedAt === 0) update.game = current;
-  else Object.assign(update, changedFields(before.game, current));
+  else Object.assign(update, changedFields('game', before.game, current));
   if (before.checkedAt === 0 || before.markets.length !== node.markets.length) update.markets = node.markets;
   else
     node.markets.forEach((market, index) => {
