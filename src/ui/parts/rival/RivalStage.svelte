@@ -1,7 +1,7 @@
 <!-- What is told of my rival once, on a board set into Home. The draw: two flaps turned to each other, the other one running
      through everybody's names and faces, slower and slower, while the lamps under them close in from both ends. Blank for a
-     moment, then the name; the two swing round and lock, and the lamps meet and flash. The
-     verdict: the week's profits turn over, the loser's flap drops a notch and the series moves on; brief for a loss, theirs
+     moment, then the name; the two swing round and lock, and the lamps meet and flash.
+     The verdict: the week's profits turn over, the loser's flap drops a notch and the series moves on; brief for a loss, theirs
      last for a win, and the series itself steps forward when the win put me ahead in it.
      It starts once it is in sight. A tap ends it; reduced motion shows the end. `onnext`: the draw waits behind a verdict. -->
 <script lang="ts">
@@ -18,7 +18,7 @@
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
   import DrawLamps from './DrawLamps.svelte';
-  import {DRAW, planOf, VERDICT, type Moment} from './rivalMoments.ts';
+  import {at, DRAW, planOf, VERDICT, type Moment} from './rivalMoments.ts';
   import {DRAW_RULE, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
 
   let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: () => void} = $props();
@@ -59,7 +59,6 @@
   /** the names a flap runs through at full speed on its way to the next one */
   let running: string[] = [];
 
-  const at = <Value,>(values: Value[], index: number, value: Value) => values.with(index, value);
   const idFrom = (turn: number) => everyoneElse[turn % everyoneElse.length];
 
   function planDraw() {
@@ -160,15 +159,13 @@
   );
   const text = told.kind === 'verdict' ? verdictText(names, told) : DRAW_RULE;
   function scoreOf(index: number): [mine: string | null, theirs: string | null] {
-    const rival = told.rivals[index];
-    const moment = now.seriesUp[index];
+    const [rival, moment] = [told.rivals[index], now.seriesUp[index]];
     if (moment === 'blank') return [null, null];
     const {wins, losses} = 'series' in rival ? rival.series : rival[moment];
     return [String(wins), String(losses)];
   }
   const profitOf = (isUp: boolean, profit = 0) => face(isUp ? signed(profit) : null);
   const areAllLocked = $derived(now.areLocked.every(Boolean));
-  const open = (memberId: string) => navigator.push({screen: 'member', memberId});
 </script>
 
 <section
@@ -208,7 +205,7 @@
         ]}
         disabled={!now.isOver}
         aria-label={now.isOver ? `Open ${names[index]}` : undefined}
-        onclick={() => open(rival.memberId)}
+        onclick={() => navigator.push({screen: 'member', memberId: rival.memberId})}
       >
         <span class="swing">
           {const shownId = $derived(now.theirIds[index])}

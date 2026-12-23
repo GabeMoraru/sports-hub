@@ -120,7 +120,7 @@
   }
   .name {
     display: block;
-    height: calc(40 * var(--pt));
+    height: calc(44 * var(--pt));
   }
   .profit {
     display: block;
@@ -130,7 +130,7 @@
     display: grid;
     grid-template-columns: repeat(2, calc(26 * var(--pt)));
     gap: 2px;
-    height: calc(40 * var(--pt));
+    height: calc(44 * var(--pt));
   }
   p {
     overflow: hidden;

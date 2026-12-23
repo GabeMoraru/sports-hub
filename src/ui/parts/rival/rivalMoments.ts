@@ -48,6 +48,9 @@ export interface Moment {
   isOver: boolean;
 }
 
+/** a list of a moment with one rival's entry changed */
+export const at = <Value>(values: Value[], index: number, value: Value) => values.with(index, value);
+
 /** steps one after another; `moments` says when each comes, counted from the start */
 export function planOf() {
   let after = 0;

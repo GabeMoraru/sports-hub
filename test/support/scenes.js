@@ -113,6 +113,8 @@ export function showScene(name) {
     asked: null,
     note: null,
   });
+  // the feed's scene leaves Home scrolled down
+  document.querySelector('#screen-home .scroller')?.scrollTo(0, 0);
   loadSample(null);
   /** puts another sample scenario's season (T.buildState) on screen; null: back to the one the page opened with */
   function loadSample(scenario) {
@@ -295,6 +297,8 @@ export function showScene(name) {
         ...hub.feed,
       ];
       withPhotos();
+      // its row comes a moment later, and would move the feed after it was scrolled to
+      hub.groupParlays = [];
       navigator.resetTo(home);
       const showFeed = (triesLeft = 60) =>
         requestAnimationFrame(() => {
