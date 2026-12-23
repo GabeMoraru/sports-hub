@@ -194,7 +194,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /[gG]roup|Closed|Fifty|[sS]tretch|[tT]urnover|Fortune|Waiting|Late|^home.|^bracket|^clinch|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /[gG]roup|Closed|Fifty|[sS]tretch|[tT]urnover|Fortune|Waiting|Late|^home.|^bracket|^clinch|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide|^card|CardIn/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -281,6 +281,13 @@ export function showScene(name) {
     const photos = {ParlayPenguin: 'data:image/svg+xml,' + encodeURIComponent(portrait), zed: 'data:image/png,none'};
     hub.members = hub.members.map((one) => ({...one, photoUrl: photos[one.username] ?? ''}));
   };
+  /** the picks sheet with its way to a group parlay unfolded */
+  const unfoldGroup = (triesLeft = 60) =>
+    requestAnimationFrame(() => {
+      const row = document.querySelector('#useInGroup');
+      if (row) row.click();
+      else if (triesLeft) unfoldGroup(triesLeft - 1);
+    });
   switch (name) {
     // every weight a story of the feed can have, from its head
     case 'homeFeed': {
@@ -465,6 +472,7 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'slip'});
       toggleSelection('ncaab-duke-unc:spread', 'home');
       void T.openPicks();
+      unfoldGroup();
       break;
     case 'slipGroup':
       loadSample('groupParlayLocked');
@@ -488,6 +496,7 @@ export function showScene(name) {
       else toggleSelection('nfl-dal-phi:total', 'over');
       T.setStake(100);
       if (name.startsWith('picks')) void T.openPicks();
+      if (name === 'picksSameGame') unfoldGroup();
       break;
     }
     // a heavy favorite on a fresh week: the slip says how little of it counts

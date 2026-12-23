@@ -3,13 +3,13 @@
   import {tick} from 'svelte';
   import {animate} from '../../../kit/motion.ts';
   import {hub, memberById} from '../../../app/hub.svelte.ts';
-  import {fold, rise} from '../../../kit/transitions.ts';
+  import {fold} from '../../../kit/transitions.ts';
   import {reprint} from '../reprint.ts';
   import type {CardGame, CardSide} from '../../../model/dailyCard.ts';
 
   let {game}: {game: CardGame} = $props();
 
-  const SHOWN = 8;
+  const SHOWN = 3;
   let isWhole = $state(false);
   const namesOf = (side: CardSide) =>
     (game.takers?.[side] ?? [])
@@ -17,7 +17,6 @@
       .sort((a, b) => Number(b === 'You') - Number(a === 'You') || a.localeCompare(b));
   const away = $derived(namesOf('away'));
   const home = $derived(namesOf('home'));
-  const hidden = $derived(Math.max(0, away.length - SHOWN) + Math.max(0, home.length - SHOWN));
   /** the names are there at once and the games below slide to make room */
   async function toggle({currentTarget}: MouseEvent) {
     const rows = [...(currentTarget as HTMLElement).closest('ol')!.children];
@@ -32,8 +31,15 @@
   }
 </script>
 
-{#snippet list(names: string[])}
-  <p><strong>{names.length}</strong> {names.slice(0, SHOWN).join(', ')}</p>
+{#snippet lists()}
+  {#each [away, home] as names, side (side)}
+    {const left = $derived(names.length - SHOWN)}
+    <span {@attach reprint(isWhole)}>
+      <strong>{names.length}</strong>
+      {names.slice(0, isWhole ? undefined : SHOWN).join(', ')}
+      {#if left > 0}<strong class="more">{isWhole ? 'Show fewer' : `and ${left} more`}</strong>{/if}
+    </span>
+  {/each}
 {/snippet}
 
 <div class="takers" transition:fold>
@@ -45,20 +51,11 @@
     >
       <i style:flex-grow={away.length}></i><i class="home" style:flex-grow={home.length}></i>
     </div>
-    <div class="names">
-      {@render list(away)}
-      {@render list(home)}
-    </div>
-    {#if isWhole}
-      <div class="names" in:rise>
-        <p>{away.slice(SHOWN).join(', ')}</p>
-        <p>{home.slice(SHOWN).join(', ')}</p>
-      </div>
-    {/if}
-    {#if hidden}
-      <button aria-expanded={isWhole} onclick={toggle}>
-        <span {@attach reprint(isWhole)}>{isWhole ? 'Show fewer' : `Show ${hidden} more`}</span>
-      </button>
+    {#if Math.max(away.length, home.length) > SHOWN}
+      <!-- all of it is the button: one of its own under every game would be most of the card -->
+      <button class="names" aria-expanded={isWhole} onclick={toggle}>{@render lists()}</button>
+    {:else}
+      <div class="names">{@render lists()}</div>
     {/if}
   {:else}
     <p>Nobody picked this one.</p>
@@ -87,14 +84,12 @@
   }
   .names {
     display: grid;
+    align-items: start;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
     padding-top: var(--space-1);
   }
-  .names p:last-child {
-    text-align: right;
-  }
-  p {
+  .names span {
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -102,18 +97,21 @@
     font-weight: 800;
     color: var(--color-paper-ink);
   }
+  .more {
+    white-space: nowrap;
+  }
   button {
-    display: block;
+    width: 100%;
     min-height: var(--tap-min);
-    margin-inline: auto;
-    padding: 0 var(--space-4);
+    padding: 0 0 var(--space-1);
     border: 0;
     background: none;
     font: inherit;
-    font-weight: 700;
-    color: var(--color-paper-ink);
+    font-stretch: inherit;
+    color: inherit;
+    text-align: left;
   }
   button:active {
-    color: var(--color-stamp);
+    color: var(--color-paper-ink);
   }
 </style>

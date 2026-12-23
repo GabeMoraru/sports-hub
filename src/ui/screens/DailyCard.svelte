@@ -32,7 +32,8 @@
     return waiting ? [waiting, ...rest] : rest;
   });
   const myRow = $derived(hub.cardTable?.rows.find(({memberId}) => memberId === hub.memberId));
-  const run = $derived(reading && !reading.isOver ? reading.run : (myRow?.run ?? reading?.run ?? 0));
+  // what was counted up stays up until the screen is left: today's games have moved the table's number on
+  const run = $derived(reading?.run ?? myRow?.run ?? 0);
   const isNew = $derived(hub.cardTable !== undefined && !myRow && !hub.cards?.some((card) => card.games.some(sideOn)));
   const readWords = $derived(
     reading &&
