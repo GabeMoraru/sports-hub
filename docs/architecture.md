@@ -49,7 +49,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `games/{gameId}`                      | `Game`                                                                                                                        | members                                   |
 | `boards/{league}`                     | today's games and their pregame game lines, but for the changes since it was written ("Boards", below)                        | members                                   |
 | `props/{gameId}`                      | that game's prop markets                                                                                                      | members                                   |
-| `weeks/{weekId}`                      | `Week`, and at the end `results`                                                                                              | members                                   |
+| `weeks/{weekId}`                      | `Week` with its `pairings`, and at the end `results`                                                                          | members                                   |
 | `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                                                                                    | that member; everyone once betting closes |
 | `bets/{betId}`                        | `Bet`                                                                                                                         | the bettor                                |
 | `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then)    | members                                   |
@@ -328,6 +328,26 @@ time (`settledAt`), so a corrected week comes out the same.
 An All In is still held to 100 live chips, and must be every chip left. Backing opposite sides is refused at any line, across
 bets and parlays; the moneyline and the spread count as one question, and so do a player's points and points + rebounds +
 assists. Payouts round down to a whole chip and stop at 1,000,000.
+
+## The rival of the week
+
+Drawn by the server in the write that opens the week (`pairRivals`, `src/model/rival.ts`): `pairings` on the week, each two
+member ids, or three once when the count is odd. For pride only: no chips, odds or standings come of it.
+
+- **Who.** Members with a settled bet in the last two weeks, or who joined since last week opened, so nobody draws an empty
+  account. Whoever joins later has a rival from the next Tuesday on. In the playoffs only those out of the bracket.
+- **With whom.** The nearest in the standings, looked for up to four places down, and not one of last week's rivals unless
+  nobody else is there. A season's first week is a draw by a number made of the week's and the member's id. The same
+  members and results always give the same pairs.
+- **Who wins.** A week that counts beats one that does not, as in the playoffs; then the higher profit; the same is a tie.
+- **What is kept.** `rivals` in each member's `history` for the week: `{memberId, profit, isCounted}` of whoever they were
+  drawn against. The running series is the season's head-to-head record, where only weeks both counted are; nothing else is
+  stored. `correctWeek.ts` writes `rivals` again with the week, and leaves later draws as they were played.
+- **Someone who left** stays in the week's `pairings`. The phone and the results pass over them, so the other one of a pair
+  has no rival that week. Weeks and histories without either field are from before there were rivals.
+- **On the phone** (`src/app/rival.svelte.ts`) nothing names a rival while results of a final week wait to be seen: being
+  drawn in the playoffs tells that I am out. Nor before the draw has been watched, or betting has closed. Until betting
+  closes neither profit is in what the screen gets. In the home stretch both are what `src/model/stretch.ts` works out.
 
 ## Same game parlays
 

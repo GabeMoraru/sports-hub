@@ -2,7 +2,8 @@
    code it checks. */
 import assert from 'node:assert/strict';
 import type {CardPicks, CardSide, CardTable, DailyCard} from '../../src/model/dailyCard.ts';
-import type {LedgerEntry, Member, Standing, WeekResult} from '../../src/model/types.ts';
+import type {RivalRecord} from '../../src/model/rival.ts';
+import type {LedgerEntry, Member, PlayoffMatch, Standing, WeekResult} from '../../src/model/types.ts';
 import {weekTable} from '../../src/model/table.ts';
 import type {PublicBet} from '../../src/model/visibility.ts';
 import {readAll, SECOND, type StoredBet, type StoredWeek} from '../src/server.ts';
@@ -223,6 +224,27 @@ export function checkResults(week: StoredWeek, {bets, ledger}: WeekNow, members:
     };
     assert.deepEqual({wins, losses, ties}, byHand, `${memberId}'s record in ${week.id}`);
   }
+}
+
+/** the week's draw: everyone in it once, by twos and at most one three, and nobody who has a playoff match */
+export function checkPairings({id, pairings}: StoredWeek, bracket: readonly PlayoffMatch[], here: ReadonlySet<string>) {
+  const drawn = pairings!.flatMap(({memberIds}) => memberIds);
+  assert.equal(new Set(drawn).size, drawn.length, `someone is drawn twice in ${id}`);
+  assert.equal(pairings!.filter(({memberIds}) => memberIds.length !== 2).length, drawn.length % 2, `${id}'s draw`);
+  const isPlaying = (memberId: string) =>
+    bracket.some((match) => !match.winnerId && [match.higherSeedId, match.lowerSeedId].includes(memberId));
+  for (const memberId of drawn) assert.ok(here.has(memberId) && !isPlaying(memberId), `${memberId} is drawn in ${id}`);
+  // the regulars bet every week
+  assert.ok(drawn.length > 1, `nobody is drawn in ${id}`);
+}
+
+/** what a member's history says of their rivals is those rivals' own result */
+export function checkRivals({id, pairings, results}: StoredWeek, memberId: string, rivals: readonly RivalRecord[]) {
+  const group = pairings!.find(({memberIds}) => memberIds.includes(memberId))?.memberIds ?? [];
+  const stillHere = group.filter((one) => one !== memberId && results!.some((result) => result.memberId === one));
+  assert.deepEqual(rivals.map((one) => one.memberId).toSorted(), stillHere.toSorted(), `${memberId}'s rivals in ${id}`);
+  for (const rival of rivals)
+    assert.equal(rival.profit, results!.find((one) => one.memberId === rival.memberId)!.profit, `${id}, ${memberId}`);
 }
 
 /** the season's order, from the weeks' results alone */

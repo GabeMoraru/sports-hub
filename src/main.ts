@@ -9,6 +9,7 @@ import {hubStarted} from './app/hub.svelte.ts';
 import {navigator as screens} from './app/navigation.ts';
 import {isNewsWaiting} from './app/news.ts';
 import {hearNotifications} from './app/notifications.svelte.ts';
+import {rivalShowWaiting} from './app/rival.svelte.ts';
 import {startCloudSync} from './kit/backend/cloud.svelte.ts';
 import './kit/installPrompt.svelte.ts';
 import {trackKeyboardInset} from './kit/keyboard.ts';
@@ -51,7 +52,9 @@ function offerHomeScreenGuide() {
   if (welcomeStep() !== null || firstRunSaved.value.hasSeenHomeScreenGuide) return;
   if (screens.current.screen !== 'home') return;
   const isWaiting = isNewsWaiting();
-  if (isWaiting === null) return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
+  // the rival's draw plays by itself on Home, and is over in seconds
+  if (isWaiting === null || (!isWaiting && rivalShowWaiting()))
+    return void setTimeout(offerHomeScreenGuide, HOME_SCREEN_GUIDE_DELAY_MS);
   if (isWaiting) return;
   // saved first: a reload mid-guide doesn't bring it back
   save(HOME_SCREEN_GUIDE_OFFERED_KEY, true);

@@ -92,7 +92,6 @@
       left: x + 8,
       top: middle - box.height / 2,
       middle: [x + 8 + box.width / 2, middle] as Point,
-      across,
     };
   };
   const slot = $derived(slotOf(place));

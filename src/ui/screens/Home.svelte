@@ -1,6 +1,6 @@
 <!-- Home: the week at a glance, one thing first. Results waiting come before anything and nothing else asks for a tap
      meanwhile. Then a season's crowning, and the Plate after it; or what the playoffs have just done to me and, under it, the recap of the week that
-     did it (never before the crowning, which it would give away). Then the week: everyone's bets, face down, once betting has closed; my open bets while one of them is live,
+     did it (never before the crowning, which it would give away). Then the week: everyone's bets, face down, once betting has closed; my rival; my open bets while one of them is live,
      else where I stand (my match in the playoffs, or my place for the Plate) with my bets under it, what the week still needs to count, the boosted
      game, an invite while few are in, and what everyone else is up to. -->
 <script lang="ts" module>
@@ -47,6 +47,7 @@
   import {isFewMembers} from '../parts/invite/inviteWords.ts';
   import PlateBoard from '../parts/plate/PlateBoard.svelte';
   import PlateWaiting from '../parts/plate/PlateWaiting.svelte';
+  import RivalOfTheWeek from '../parts/rival/RivalOfTheWeek.svelte';
   import StretchLink from '../parts/stretch/StretchLink.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
@@ -165,7 +166,9 @@
         text="Turn over everyone’s bets"
         onopen={() => navigator.push({screen: 'turnover'})}
       />
-    {:else}<StretchLink />{/if}
+    {/if}
+    <RivalOfTheWeek isHeldBack={!!beat || isClinchWaiting()} />
+    {#if !isTurnoverWaiting()}<StretchLink />{/if}
     {#if doBetsLead && openBets.length}<MyTickets bets={openBets} />{/if}
 
     {#if isClinchWaiting()}

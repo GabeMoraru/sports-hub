@@ -1,5 +1,6 @@
 /* The week's clock: opens a week, closes betting at Monday's first game and hands over to finalizeWeek.ts on Tuesday at
    6:00. Every step can be cut off anywhere and run again: what a step is for is written last. */
+import {pairRivals} from '../../../src/model/rival.ts';
 import {REGULAR_WEEKS} from '../../../src/model/season.ts';
 import {LEAGUES, type Game, type Member} from '../../../src/model/types.ts';
 import {bettingClosesAt, createWeek, weekBoundsAt, type WeekBounds} from '../../../src/model/week.ts';
@@ -19,7 +20,7 @@ import {
 } from '../server.ts';
 import {queueRevealed} from '../push/queue.ts';
 import {finalizeWeek} from './finalizeWeek.ts';
-import {newSeason, type StoredSeason} from './season.ts';
+import {newSeason, resultsOf, type StoredSeason} from './season.ts';
 
 /** what the one warm instance remembers between runs */
 export interface WeekMemory {
@@ -111,6 +112,16 @@ async function openWeek(server: Server, previous: StoredWeek | null): Promise<vo
   const week: StoredWeek = createWeek({seasonId, number, stage, boostedGameId}, now, mondayGames);
   // started on a Monday night: nothing left to bet on, so the week waits for Tuesday
   if (now >= week.bettingClosesAt) return;
+
+  const lastTwoWeeks = await firestore.collection('weeks').orderBy('opensAt', 'desc').limit(2).get();
+  week.pairings = pairRivals({
+    week,
+    members: await readAll<Member>(firestore.collection('members')),
+    standings: season?.standings ?? [],
+    bracket: isNewSeason ? [] : season.bracket,
+    lastWeek: previous,
+    recentResults: resultsOf(lastTwoWeeks.docs.map((found) => found.data() as StoredWeek)),
+  });
 
   // the chips first: once the week exists, people bet
   await giveBankrolls(server, week.id);

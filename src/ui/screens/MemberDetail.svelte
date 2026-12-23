@@ -23,7 +23,7 @@
   const member = $derived(memberById(memberId));
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
-  const meetings = $derived(record.wins + record.losses + record.ties);
+  const weeksMet = $derived(record.wins + record.losses + record.ties);
   const isHeld = $derived(isMySeasonHeld());
   const standing = $derived(isMe && isHeld ? null : standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
@@ -46,13 +46,13 @@
   const verdict = $derived(
     isHeld
       ? 'Shows after your results.'
-      : !meetings
+      : !weeksMet
         ? 'You haven’t both counted the same week yet.'
         : record.wins > record.losses
-          ? `You lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
+          ? `You lead after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`
           : record.wins < record.losses
-            ? `You trail after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
-            : `Even after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`,
+            ? `You trail after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`
+            : `Even after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`,
   );
   const figure = (lower: string) => ({upper: null, lower});
 </script>
@@ -109,6 +109,13 @@
         </ul>
       {/if}
     {/if}
+
+    <!-- a chunk of its own: nobody waits for it, and without a connection it is only left out -->
+    {#await import('../parts/rival/RivalMeetings.svelte') then { default: RivalMeetings }}
+      <RivalMeetings {member} />
+    {:catch}
+      <!-- the rest of the page says enough -->
+    {/await}
 
     <dl>
       <div>
