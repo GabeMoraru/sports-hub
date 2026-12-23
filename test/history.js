@@ -62,7 +62,7 @@ try {
       await go(page, 'bets');
       await bar(page).click();
       await page.locator('#screen-result').waitFor();
-      await page.evaluate(() => T.markAllSeen());
+      await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
       await go(page, 'bets');
       assert.equal(await bar(page).count(), 0);
       assert.ok((await wordsOf(page)).includes(`Bankroll: ${chips} chips`));
@@ -112,7 +112,10 @@ try {
     await page.getByText('Champion, 1st of 12 in the regular season.').waitFor();
     // someone else's season, from what is final
     await page.evaluate(() => {
-      T.navigator.resetTo({screen: 'home'}, {screen: 'member', memberId: T.memberByUsername('ChalkWitch').id});
+      T.navigator.resetTo(
+        {screen: 'home'},
+        {screen: 'member', memberId: T.hub.members.find((one) => one.username === 'ChalkWitch').id},
+      );
     });
     await page.getByText('Past seasons').waitFor();
     assert.equal(await page.locator('.weeks li').count(), 7);

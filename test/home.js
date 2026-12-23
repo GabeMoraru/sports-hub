@@ -126,7 +126,7 @@ try {
     await page.evaluate(showScene, 'homeTuesdayOut');
     await page.locator('#seeResults').waitFor();
     assert.equal(await page.locator('#seeRecap, #seeBracket, #goToOdds, .beat').count(), 0, 'results come alone');
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     await page.locator('#seeRecap').waitFor();
     assert.ok((await top(page, '.beat')) < (await top(page, '#seeRecap')), 'what happened, then its story');
     assert.equal(await page.locator('#goToOdds').count(), 0, 'going out asks for no bet');

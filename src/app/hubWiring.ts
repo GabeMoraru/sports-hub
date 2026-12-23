@@ -2,6 +2,7 @@
    that writes `hub`. */
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
+import {whenBack} from '../kit/platform.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
 import {serverNow, setClockOffset} from './clock.svelte.ts';
@@ -20,6 +21,9 @@ async function loadSource(): Promise<HubSource> {
   if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
   return (await import('./sample/sampleSource.ts')).createSampleSource(new URLSearchParams(location.search));
 }
+
+/** Safari never fetches a module again once it has failed: only a new page can */
+export const loadAgain = () => location.reload();
 
 export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   let source: HubSource;
@@ -234,11 +238,11 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       if (!loaded.isSample) keepCopy(hub);
     },
     (error: unknown) => {
-      // the lazy chunk or the SDK failed to load: show the last copy, try again when the connection returns
+      // the lazy chunk or the SDK failed to load: show the last copy until it can be tried again
       console.warn('The data could not load', error);
-      hub.isOffline = true;
+      hub.isOffline = hub.hasLoadFailed = true;
       restoreCopy(hub);
-      addEventListener('online', () => location.reload(), {once: true});
+      whenBack(loadAgain);
       throw error;
     },
   );

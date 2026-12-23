@@ -62,7 +62,7 @@ export interface PickView {
   price: number;
   /** set when the numbers moved since the bettor last agreed; `needsAccept` when worse or the line moved */
   change: {line: number | null; price: number; better: boolean; needsAccept: boolean} | null;
-  /** plain words when this pick can't be bet ("suspended", "closed"), else null */
+  /** plain words when this pick can't be bet (suspended, closed, against a bet I hold), else null */
   problem: string | null;
   stake: number | null;
   payout: number;
