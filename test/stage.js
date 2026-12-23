@@ -76,7 +76,7 @@ try {
   const coveredFrames = await framesOf(page);
   await page.waitForTimeout(400);
   assert.equal(await framesOf(page), coveredFrames, 'no frames under a sheet');
-  await page.evaluate(() => T.closeTopSheet());
+  await page.evaluate(() => T.sheets.open.at(-1).close());
   await framesPass(page, coveredFrames, 'frames come back when the sheet closes');
   console.log('Passed stage: animates, sleeps while hidden or under a sheet');
 

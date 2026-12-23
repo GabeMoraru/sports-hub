@@ -30,6 +30,22 @@ export const isInAppBrowser = (): boolean => {
 export const isOtherIosBrowser = (): boolean =>
   isAppleTouchDevice() && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Ddg\//.test(navigator.userAgent);
 
+/** After something could not be fetched: runs `tryAgain` once, when the connection returns or the person comes back to the
+    app (navigator.onLine says yes on a dead connection, so `online` alone may never come). The result runs it now. */
+export function whenBack(tryAgain: () => void): () => void {
+  const again = () => {
+    removeEventListener('online', onReturn);
+    document.removeEventListener('visibilitychange', onReturn);
+    tryAgain();
+  };
+  const onReturn = () => {
+    if (!document.hidden) again();
+  };
+  addEventListener('online', onReturn);
+  document.addEventListener('visibilitychange', onReturn);
+  return again;
+}
+
 /** an address that leaves this app's browser for the phone's own: Safari on an iPhone (iOS 17 and up), the default browser
     on Android. The app around the page may refuse to follow it, so always offer the link to copy too. */
 export function urlForRealBrowser(url: string): string {
