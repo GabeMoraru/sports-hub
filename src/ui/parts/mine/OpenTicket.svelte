@@ -3,7 +3,7 @@
 <script lang="ts">
   import type {Bet} from '../../../model/types.ts';
   import {openTicket} from '../../sheets/index.ts';
-  import {followWords} from '../followWords.ts';
+  import {followWords, pickerWords} from '../followWords.ts';
   import Paper from '../Paper.svelte';
   import TicketLine from '../TicketLine.svelte';
   import {printOfBet} from '../ticketPrint.ts';
@@ -28,7 +28,12 @@
       <TicketLine {print} detail={follows ? `${detail}, ${follows}` : detail} note={extras} />
     </span>
     <span class="board">
-      {#each bet.legs as leg (leg.marketId)}<LegLine {leg} {isAlone} isMineOpen />{/each}
+      {#each bet.legs as leg, index (leg.marketId)}<LegLine
+          {leg}
+          {isAlone}
+          isMineOpen
+          whose={pickerWords(bet, index)}
+        />{/each}
     </span>
   </button>
 </article>

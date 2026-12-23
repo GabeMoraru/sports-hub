@@ -1,7 +1,7 @@
 /* What the slip shows, worked out from the slip and the hub. Every number and refusal comes from src/model/: this only
    asks. */
 import {decideBet, marketRefusal} from '../model/betting.ts';
-import {parlayInWords, pickInWords, sameGameInWords} from '../model/betWords.ts';
+import {groupInWords, parlayInWords, pickInWords, sameGameInWords} from '../model/betWords.ts';
 import {gameLabel, selectionLabel} from '../model/labels.ts';
 import {
   allInsLeft,
@@ -156,6 +156,7 @@ export function inputFor(slip: Slip, unit: Unit, requestId: string, context: Sli
     pickReason: slip.pickReason,
     ...(slip.tailedBetId ? {tailedBetId: slip.tailedBetId} : {}),
     ...(slip.fadedBetId ? {fadedBetId: slip.fadedBetId} : {}),
+    ...(slip.groupParlayId && unit.key === 'parlay' ? {groupParlayId: slip.groupParlayId} : {}),
   };
 }
 
@@ -177,6 +178,7 @@ function refusalOf(slip: Slip, units: Unit[], context: SlipContext): string | nu
       games,
       weekBets,
       bankroll,
+      groupParlay: hub.groupParlays?.find(({id}) => id === slip.groupParlayId),
     });
     if (!decision.ok) return CALL_MESSAGES[decision.code];
     weekBets.push(decision.bet);
@@ -199,6 +201,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
   const apartBecause = sameGame?.ok === false ? CALL_MESSAGES[sameGame.code] : null;
   const units = unitsOf(slip);
   const isParlay = units[0]?.key === 'parlay';
+  const isGroupParlay = isParlay && !!slip.groupParlayId;
   // once placed it stands at the price it was taken at
   const sameGamePrice = slip.tickets[0]?.sameGamePrice ?? (sameGame?.ok ? sameGame.price : undefined);
   const priced = (legs: {price: number}[]) => ({legs, ...(isParlay && {sameGamePrice})});
@@ -249,6 +252,7 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
     canParlay: slip.picks.length > 1 && !apartBecause,
     apartBecause,
     isSameGame: isParlay && !!sameGame?.ok,
+    isGroupParlay,
     parlayPrice: isParlay ? priceOf(priced(picks)) : null,
     totalStake,
     payout,
@@ -265,7 +269,9 @@ export function viewOf(slip: Slip, context: SlipContext): SlipView {
             ? picks[0].words
             : sameGame?.ok
               ? sameGameInWords(sameGame.link)
-              : parlayInWords(picks.length),
+              : isGroupParlay
+                ? groupInWords(picks.length)
+                : parlayInWords(picks.length),
     room: units.length === 1 ? rooms.reduce((least, room) => (room.chips < least.chips ? room : least)) : null,
     countingChips: isWorthSaying ? counting : null,
     message,

@@ -15,6 +15,7 @@ import type {HubSource, Stop} from '../hubSource.ts';
 import {chipsAfter} from './bets.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
+import {createGroupPlay} from './groupParlays.ts';
 import {joinSampleRail} from './rail.ts';
 import {buildState, SCENARIOS} from './state.ts';
 import type {SampleState, Scenario} from './state.ts';
@@ -58,6 +59,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     queueMicrotask(() => watchers.has(check) && check());
     return () => void watchers.delete(check);
   }
+  const groups = createGroupPlay(state, () => publish());
   const publish = () => watchers.forEach((check) => check());
 
   // ---- my bets and what they do to my chips
@@ -126,6 +128,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     const tick = () => {
       if (scenario !== 'marketsSuspended') {
         playTick(world, running, random, Date.now()).forEach(settle);
+        groups.friendsMove();
         publish();
       }
       afterPaced(TICK_MS, tick);
@@ -193,6 +196,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         next,
         true,
       ),
+    watchGroupParlays: (_, next) => watch(() => state.groupParlays, next, true),
     watchSeason: (seasonId, next) =>
       watch(
         () => {
@@ -227,6 +231,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         weekBets: state.myBets,
         bankroll: state.chips[ME] ?? 0,
         followed: followed && {bet: followed, games: [...world.games.values()]},
+        groupParlay: state.groupParlays.find(({id}) => id === input.groupParlayId),
       });
       if (!decision.ok) {
         const fresh = freshNumbers(input, [...world.markets.values()]);
@@ -294,6 +299,18 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         item.reactions[kind as keyof typeof item.reactions] = ids.filter((id) => id !== ME);
       if (reaction) item.reactions[reaction] = [...(item.reactions[reaction] ?? []), ME];
       publish();
+    },
+    async addToGroupParlay(pick) {
+      await answer();
+      return structuredClone(groups.add(ME, pick));
+    },
+    async takeBackGroupPick(id) {
+      await answer();
+      return structuredClone(groups.takeBack(id));
+    },
+    async lockGroupParlay(id) {
+      await answer();
+      return structuredClone(groups.lock(ME, id));
     },
     savePushDevice: answer,
     removePushDevice: answer,

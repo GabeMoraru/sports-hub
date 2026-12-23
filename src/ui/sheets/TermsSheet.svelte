@@ -24,6 +24,7 @@
         ['Moneyline', 'Who wins, by any margin.'],
         ['Player prop', 'One player’s own number, such as 25 points or more.'],
         ['Parlay', `Two to ${MAX_LEGS} picks on one ticket. All must win, and it pays more for that.`],
+        ['Group parlay', 'A parlay several people build, a pick each. Once it’s locked, each of them can bet it.'],
         [
           'Same game parlay',
           'Two picks from one game, both to win. It has its own price: when two things tend to happen together, they pay less than two separate games would. If one is a push or void, the other stands alone at its own odds.',

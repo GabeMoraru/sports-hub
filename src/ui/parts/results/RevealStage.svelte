@@ -16,6 +16,7 @@
   import type {Payout} from '../../scenes/payout.ts';
   import {CHIPS_SHARE} from '../../scenes/payoutTiming.ts';
   import {count} from '../figures.ts';
+  import {groupHadIt} from '../followWords.ts';
   import {FIGURE_ROWS} from '../lampPanel.ts';
   import Ticket from '../Ticket.svelte';
   import {printOfBet} from '../ticketPrint.ts';
@@ -60,6 +61,8 @@
   const notesOf = (one: Bet) =>
     [
       one.status === 'won' && finalOf(one),
+      // the group's win; a loss is said in the words of any other
+      one.status === 'won' && groupHadIt(one),
       one.isAllIn && 'All in',
       one.status === 'won' && one.boostPercent > 0 && `${one.boostPercent}% boost included`,
       one.isPractice && 'Practice bet: tracked, never counted',

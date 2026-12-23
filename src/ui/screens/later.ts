@@ -1,4 +1,4 @@
-/* Every screen but Home and Welcome, and every sheet: one chunk, which `laterScreens.svelte.ts` fetches as soon as the first
+/* Every screen but Home, Welcome and GroupParlay, and every sheet: one chunk, which `laterScreens.svelte.ts` fetches as soon as the first
    screen is up. Import from here only there: a static import would put all of it back into the first load
    (test/build.js holds that to a budget). */
 export {default as AllIn} from './AllIn.svelte';
@@ -19,6 +19,5 @@ export {default as Stretch} from './Stretch.svelte';
 export {default as PicksSheet} from '../sheets/PicksSheet.svelte';
 export {default as ScoringSheet} from '../sheets/ScoringSheet.svelte';
 export {default as SettingsSheet} from '../sheets/SettingsSheet.svelte';
-export {default as TermsSheet} from '../sheets/TermsSheet.svelte';
 export {default as TicketSheet} from '../sheets/TicketSheet.svelte';
 export {default as UsernameSheet} from '../sheets/UsernameSheet.svelte';

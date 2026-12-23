@@ -4,6 +4,7 @@
 import type {FreshNumbers} from '../model/betting.ts';
 import type {BoardNow} from '../model/board.ts';
 import type {PlateRow} from '../model/plate.ts';
+import type {GroupParlay} from '../model/groupParlay.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {RailEntry} from '../model/rail.ts';
 import type {
@@ -95,6 +96,13 @@ export interface PlaceBetInput {
   pickReason?: PickReason | null;
   tailedBetId?: string;
   fadedBetId?: string;
+  groupParlayId?: string;
+}
+/** a pick for a group parlay: a new one when there is no `groupParlayId` */
+export interface GroupPickInput {
+  groupParlayId: string | null;
+  marketId: string;
+  side: SelectionSide;
 }
 
 export const CALL_CODES = [
@@ -115,6 +123,14 @@ export const CALL_CODES = [
   'bettingClosed',
   'notAMember',
   'noOtherSide',
+  'groupParlayGone',
+  'groupNotOn',
+  'groupParlayLocked',
+  'groupGameTaken',
+  'groupParlayOpen',
+  'groupParlaysFull',
+  'groupTooShort',
+  'groupNotStarter',
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
@@ -172,6 +188,8 @@ export interface HubSource {
   watchMyBets: Watch<Bet[]>;
   /** other members' bets of a week that I may see now */
   watchOtherBets(weekId: string, next: (bets: PublicBet[]) => void): Stop;
+  /** a week's tickets members build together, as they were stored: some may be over (groupStage in model/groupParlay.ts) */
+  watchGroupParlays(weekId: string, next: (parlays: GroupParlay[]) => void): Stop;
   watchSeason(seasonId: string, next: (season: Season) => void): Stop;
   /** a member's final weeks and finished seasons; null before their first */
   watchHistory(memberId: string, next: (history: MemberHistory | null) => void): Stop;
@@ -200,6 +218,10 @@ export interface HubSource {
   changeUsername(username: string): Promise<Member>;
   react(feedItemId: string, reaction: Reaction | null): Promise<void>;
   shareBet(betId: string): Promise<void>;
+  /** these three answer the ticket as it is now; null once its last pick is off */
+  addToGroupParlay(pick: GroupPickInput): Promise<GroupParlay | null>;
+  takeBackGroupPick(groupParlayId: string): Promise<GroupParlay | null>;
+  lockGroupParlay(groupParlayId: string): Promise<GroupParlay | null>;
   /** where to send this device's notifications, and which; the same `deviceId` again replaces it */
   savePushDevice(device: PushDevice): Promise<void>;
   removePushDevice(deviceId: string): Promise<void>;

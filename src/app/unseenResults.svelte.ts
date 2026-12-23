@@ -80,9 +80,16 @@ export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): nu
 export function shownFeed(): FeedItem[] | null {
   const waiting = unseenResults().map((bet) => bet.id);
   const isHeld = isMySeasonHeld();
+  // what became of a group parlay for the others is what became of mine
+  const waitingGroups = unseenResults().flatMap(({groupParlay}) => groupParlay?.id ?? []);
+  const isOnMyTicket = (id: string) => {
+    const groupParlay = hub.otherBets?.find((bet) => bet.id === id)?.groupParlay;
+    return !!groupParlay && waitingGroups.includes(groupParlay.id);
+  };
   // a place taken or a week won tells what its bets did
   const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
-    kind !== 'sharedBet' && (betId ? waiting.includes(betId) : isHeld && memberId === hub.memberId);
+    kind !== 'sharedBet' &&
+    (betId ? waiting.includes(betId) || isOnMyTicket(betId) : isHeld && memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 

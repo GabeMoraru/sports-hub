@@ -66,6 +66,9 @@
     <p class="closed" role="status">Betting is closed for week {hub.week?.number}. It reopens with the next one.</p>
   {/if}
 
+  {#if hub.groupParlays?.length}
+    {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards most={1} />{/await}
+  {/if}
   {#key tab}
     <div class="board" {...tabPanel('board', tab)} {@attach turnIn(BOARD_TABS.indexOf(tab), reveal)}>
       {#if sections === null && hub.isOffline}

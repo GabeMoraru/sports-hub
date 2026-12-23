@@ -98,12 +98,12 @@ export function showScene(name) {
     if (scenario) {
       const state = T.buildState(scenario, 1, Date.now());
       const isClosed = state.week.status !== 'open';
-      const {members, week, chips, myBets, standings, bracket, headToHead, plate, plateHolderId} = state;
+      const {members, week, chips, myBets, groupParlays, standings, bracket, headToHead, plate, plateHolderId} = state;
       const games = [...state.world.games.values()];
       const otherBets = state.otherBets.flatMap((bet) => T.publicCopy(bet, week, games, Date.now()) ?? []);
       const mine = chips[hub.memberId];
       const bankrolls = isClosed ? chips : {[hub.memberId]: mine};
-      shown = {members, week, chips: mine, bankrolls, myBets, otherBets, standings, bracket, headToHead};
+      shown = {members, week, chips: mine, bankrolls, myBets, otherBets, groupParlays, standings, bracket, headToHead};
       Object.assign(shown, {plate, plateHolderId});
       // these nights are decided by games on a score of their own
       if (scenario.startsWith('monday')) shown.games = Object.fromEntries(games.map((game) => [game.id, game]));
@@ -116,6 +116,7 @@ export function showScene(name) {
       'bankrolls',
       'myBets',
       'otherBets',
+      'groupParlays',
       'standings',
       'bracket',
       'headToHead',
@@ -167,7 +168,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /[gG]roup|Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -362,6 +363,42 @@ export function showScene(name) {
       T.setStake(100);
       break;
     }
+    // a group parlay: somebody else's, with a pick of mine to add and without; mine; locked, bet, at its longest, and gone
+    case 'groupAdd':
+    case 'group':
+    case 'groupMine':
+    case 'groupLocked':
+    case 'groupPlaced':
+    case 'groupFull':
+    case 'groupGone': {
+      const scenarios = {groupMine: 'Mine', groupLocked: 'Locked', groupPlaced: 'Placed', groupFull: 'Locked'};
+      if (scenarios[name]) loadSample('groupParlay' + scenarios[name]);
+      if (name === 'groupAdd') toggleSelection('ncaab-duke-unc:spread', 'home');
+      const [parlay] = hub.groupParlays;
+      if (name === 'groupFull') {
+        const [first, second] = parlay.legs;
+        const more = hub.members.slice(-2).map(({id: memberId}, index) => ({
+          ...(index ? first : second),
+          ...{memberId, gameId: `more-${index}`, pickedAt: index, label: 'Nikola Varga-Montgomery 13+ Rebounds'},
+        }));
+        hub.groupParlays = [{...parlay, legs: [...parlay.legs, ...more]}];
+      }
+      navigator.resetTo(home, {screen: 'groupParlay', groupParlayId: name === 'groupGone' ? 'gone' : parlay.id});
+      break;
+    }
+    // from the slip: one pick that may go on one, and the locked one as a bet
+    case 'picksGroup':
+      navigator.resetTo(home, {screen: 'slip'});
+      toggleSelection('ncaab-duke-unc:spread', 'home');
+      void T.openPicks();
+      break;
+    case 'slipGroup':
+      loadSample('groupParlayLocked');
+      navigator.resetTo(home, {screen: 'slip'});
+      T.slip.picks = [];
+      T.takeGroupParlay(hub.groupParlays[0]);
+      T.setStake(50);
+      break;
     // two picks from one game: at one price on the game screen, on the slip and in its picks, and two that can't share a ticket
     case 'gameSameGame':
     case 'slipSameGame':
@@ -1053,6 +1090,15 @@ const ALL_SCENES = [
   'ticketTailed',
   'trophyHeld',
   'pastSeasonHeld',
+  'groupAdd',
+  'group',
+  'groupMine',
+  'groupLocked',
+  'groupPlaced',
+  'groupFull',
+  'groupGone',
+  'picksGroup',
+  'slipGroup',
   'username',
   'member',
   'ticketWon',

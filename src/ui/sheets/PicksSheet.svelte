@@ -126,28 +126,31 @@
   {/if}
 </div>
 
+{#await import('../parts/group/AddToGroup.svelte') then { default: AddToGroup }}<AddToGroup {close} />{/await}
 <div class="share">
-  <Switch
-    id="shareBet"
-    label="Share to the feed"
-    note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
-    isOn={slip.isShared}
-    onchange={setShared}
-  />
-  {#if slip.isShared}
-    <div class="reasons" role="group" aria-labelledby="reasonsTitle" transition:fold>
-      <p id="reasonsTitle">Why you like it <span class="detail">Optional</span></p>
-      {#each PICK_REASONS as reason (reason)}
-        {const isOn = $derived(slip.pickReason === reason)}
-        <button
-          class={['button toggle', isOn && 'on']}
-          aria-pressed={isOn}
-          onclick={() => setPickReason(isOn ? null : reason)}
-        >
-          {PICK_REASON_WORDS[reason]}
-        </button>
-      {/each}
-    </div>
+  {#if !view.isGroupParlay}
+    <Switch
+      id="shareBet"
+      label="Share to the feed"
+      note="Everyone sees the pick now, not only once the game starts. Your stake stays hidden until betting closes."
+      isOn={slip.isShared}
+      onchange={setShared}
+    />
+    {#if slip.isShared}
+      <div class="reasons" role="group" aria-labelledby="reasonsTitle" transition:fold>
+        <p id="reasonsTitle">Why you like it <span class="detail">Optional</span></p>
+        {#each PICK_REASONS as reason (reason)}
+          {const isOn = $derived(slip.pickReason === reason)}
+          <button
+            class={['button toggle', isOn && 'on']}
+            aria-pressed={isOn}
+            onclick={() => setPickReason(isOn ? null : reason)}
+          >
+            {PICK_REASON_WORDS[reason]}
+          </button>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </div>
 <button class="button wide" id="picksDone" onclick={close}>Done</button>

@@ -64,6 +64,10 @@ export function pickInWords(pick: WordedPick): string {
 export const parlayInWords = (picks: number) =>
   `${picks === 2 ? 'Both picks' : `All ${picks} picks`} must win. A push drops off and the rest decide.`;
 
+/** a group parlay on the slip: placing it shares it */
+export const groupInWords = (picks: number) =>
+  `All ${picks} must win. Everyone sees it now, but your stake only once betting closes.`;
+
 /** a same game parlay on the slip, and why it does not pay the two prices multiplied */
 export const sameGameInWords = (link: SameGameLink) =>
   ({
