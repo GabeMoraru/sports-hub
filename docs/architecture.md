@@ -73,6 +73,17 @@ week being played or a week without a record. `src/model/honours.ts` works both 
 (owner only, BACKEND.md) grades a final week again and works out everything after it anew: results, history, standings,
 bracket and news, but not the tiers. It is also how a week that was final before histories existed gets its records.
 
+A shared bet may carry one `pickReason` of the five in `src/model/pickReasons.ts`; the server refuses anything else, and drops it
+from a bet that is not shared. There is no free text anywhere.
+
+Tails and fades are counted when a week goes final (`src/model/follows.ts`): `follows` in a member's week says how their bets on
+each other member's picks went, `timesTailed` how often theirs were tailed. Counts, never chips. The phone adds the week being
+played from the bets it holds, less results not seen yet; weeks from before these fields are missing from the counts, or come
+from my own newest bets. A bet's id begins with its bettor's, so a link to it says whose it was (`bettorOf`).
+
+`Member.photoUrl` is Google's own address or empty. The phone shows only what stands there (`Face.svelte`), never the photo of the
+signed-in account: whoever left the box unticked has none, on their own phone either.
+
 The run that settles a final opens the next season in the same moment, so a phone finds the champion in the season before
 the one being played: `showSeason` reads that one document until the member has watched the crowning (`src/app/crowning.ts`)
 and, if they had a place in it, the end of the Plate (`src/app/plate.ts`).
@@ -116,18 +127,18 @@ phone before, 0.4 after.
 One callable function, `call`, answers `{name, input}` for every call below (`functions/src/calls.ts`): one door means a
 flood fills one small instance. Each returns a value or throws a code the interface has words for.
 
-| Call               | Input                                                                                                                                   | Returns                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `stake`, `useBoost`, `isAllIn`, `isShared`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
-| `answerOddsChange` | `betId`, `accept`                                                                                                                       | the `Bet`                                                              |
-| `createProfile`    | `username`, `usePhoto`                                                                                                                  | the `Member`; claims the username in one transaction                   |
-| `changeUsername`   | `username`                                                                                                                              | the `Member`                                                           |
-| `openGame`         | `gameId`                                                                                                                                | nothing; refreshes that game's props when they are over 10 minutes old |
-| `react`            | `feedItemId`, `reaction` or null                                                                                                        | nothing                                                                |
-| `shareBet`         | `betId`                                                                                                                                 | nothing                                                                |
-| `savePushDevice`   | a `PushDevice`                                                                                                                          | nothing; sent at every launch, and free of writes when nothing changed |
-| `removePushDevice` | `deviceId`                                                                                                                              | nothing                                                                |
-| `sendTestPush`     | `deviceId`                                                                                                                              | nothing; "Notifications are on", to that device only                   |
+| Call               | Input                                                                                                                                                  | Returns                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `stake`, `useBoost`, `isAllIn`, `isShared`, `pickReason?`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
+| `answerOddsChange` | `betId`, `accept`                                                                                                                                      | the `Bet`                                                              |
+| `createProfile`    | `username`, `usePhoto`                                                                                                                                 | the `Member`; claims the username in one transaction                   |
+| `changeUsername`   | `username`                                                                                                                                             | the `Member`                                                           |
+| `openGame`         | `gameId`                                                                                                                                               | nothing; refreshes that game's props when they are over 10 minutes old |
+| `react`            | `feedItemId`, `reaction` or null                                                                                                                       | nothing                                                                |
+| `shareBet`         | `betId`                                                                                                                                                | nothing                                                                |
+| `savePushDevice`   | a `PushDevice`                                                                                                                                         | nothing; sent at every launch, and free of writes when nothing changed |
+| `removePushDevice` | `deviceId`                                                                                                                                             | nothing                                                                |
+| `sendTestPush`     | `deviceId`                                                                                                                                             | nothing; "Notifications are on", to that device only                   |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the

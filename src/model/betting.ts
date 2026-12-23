@@ -14,7 +14,7 @@ import {
   MIN_STAKE,
 } from './limits.ts';
 import {BOOST_PERCENT, isBoostable, isSameOrBetterPrice, isValidPrice, payoutOf} from './odds.ts';
-import type {Bet, BetLeg, Game, Market, Selection, SelectionSide, Week} from './types.ts';
+import type {Bet, BetLeg, Game, Market, PickReason, Selection, SelectionSide, Week} from './types.ts';
 import {betVisibility} from './visibility.ts';
 
 export const REFUSAL_CODES = [
@@ -51,6 +51,7 @@ export interface BetSlip {
   useBoost: boolean;
   isAllIn: boolean;
   isShared: boolean;
+  pickReason?: PickReason | null;
   tailedBetId?: string | null;
   fadedBetId?: string | null;
 }
@@ -208,6 +209,7 @@ export function decideBet(slip: BetSlip, context: BettingContext): BetDecision {
     offeredPrice: null,
     offer: null,
     isShared: slip.isShared,
+    pickReason: slip.isShared ? (slip.pickReason ?? null) : null,
     tailedBetId,
     fadedBetId,
     placedAt: now,

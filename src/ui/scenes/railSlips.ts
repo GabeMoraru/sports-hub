@@ -47,7 +47,7 @@ function paint(reaction: Reaction | null): HTMLCanvasElement {
   picture.height = height * PAINTED_AT;
   const context = picture.getContext('2d')!;
   context.scale(PAINTED_AT, PAINTED_AT);
-  context.fillStyle = cssColor(reaction ? '--color-slip' : '--color-slip-back');
+  context.fillStyle = cssColor(reaction ? '--color-paper-plain' : '--color-paper-plain-wave');
   // torn along the bottom, punched along the top
   context.beginPath();
   context.moveTo(0, 0);
@@ -128,7 +128,7 @@ export const railSlipsScene =
       );
       if (elapsed > SCRAP_MS) return;
       const gone = elapsed / SCRAP_MS;
-      context!.fillStyle = cssColor('--color-slip-back');
+      context!.fillStyle = cssColor('--color-paper-plain-wave');
       for (let scrap = 0; scrap < SCRAPS; scrap++) {
         const way = (scrap - 1) * 26 + sway;
         context!.save();

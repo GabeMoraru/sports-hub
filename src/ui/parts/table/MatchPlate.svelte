@@ -5,6 +5,7 @@
   import {hub, memberById} from '../../../app/hub.svelte.ts';
   import {navigator, openTab} from '../../../app/navigation.ts';
   import type {PlayoffMatch} from '../../../model/types.ts';
+  import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
   import Icon from '../Icon.svelte';
@@ -93,6 +94,7 @@
             size="row"
           />
         </span>
+        {#if size !== 'half'}<Face {memberId} size="small" />{/if}
         {const username = $derived(memberById(memberId)?.username ?? 'Member')}
         {const marks = $derived(match.winnerId === memberId ? 3 : leaderId === memberId ? 6 : 0)}
         <span class="words" style:--letters={username.length + marks}>

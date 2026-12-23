@@ -144,8 +144,8 @@
     inset: 0 0 auto;
     height: 9px;
     background:
-      linear-gradient(var(--color-slip) 55%, var(--color-slip-back) 55%) 0 0 / 100% 4px no-repeat,
-      linear-gradient(90deg, transparent 47%, var(--color-slip-back) 47% 53%, transparent 53%) 50% 0 / 56px 9px;
+      linear-gradient(var(--color-paper-plain) 55%, var(--color-paper-plain-wave) 55%) 0 0 / 100% 4px no-repeat,
+      linear-gradient(90deg, transparent 47%, var(--color-paper-plain-wave) 47% 53%, transparent 53%) 50% 0 / 56px 9px;
   }
   /* over the field only: the wall with the score stands above it */
   .over {
@@ -202,7 +202,7 @@
     width: 34px;
     height: 42px;
     margin-top: 5px;
-    background: var(--color-slip);
+    background: var(--color-paper-plain);
     color: var(--color-paper-ink);
     mask: radial-gradient(circle at 4.25px 0, transparent 1.8px, black 2.2px) 0 0 / 8.5px 100%;
     transition: transform var(--duration-fast) var(--ease-out);

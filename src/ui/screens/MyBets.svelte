@@ -6,8 +6,8 @@
   import {openTab} from '../../app/navigation.ts';
   import {unseenResults} from '../../app/unseenResults.svelte.ts';
   import {fold} from '../../kit/transitions.ts';
-  import type {Bet} from '../../model/types.ts';
   import EmptyState from '../parts/EmptyState.svelte';
+  import {rowPrintOf} from '../parts/followWords.ts';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import OpenTicket from '../parts/mine/OpenTicket.svelte';
@@ -16,7 +16,6 @@
   import SectionHeading from '../parts/SectionHeading.svelte';
   import TabScreen from '../parts/TabScreen.svelte';
   import TabStrip, {sectionsBeside, tabPanel, turnIn} from '../parts/TabStrip.svelte';
-  import {printOfBet} from '../parts/ticketPrint.ts';
   import TicketRow from '../parts/TicketRow.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {openTicket} from '../sheets/index.ts';
@@ -67,10 +66,6 @@
     const releases = propGameIds ? propGameIds.split(' ').map(showLive) : [];
     return () => releases.forEach((release) => release());
   });
-  const rowPrint = (bet: Bet) => {
-    const print = printOfBet(bet);
-    return bet.isPractice ? {...print, detail: 'practice, ' + print.detail} : print;
-  };
 </script>
 
 <TabScreen tab="bets" title="My bets" sections={sectionsBeside('tickets', TICKETS, tab, (next) => (tab = next))}>
@@ -139,7 +134,7 @@
           </SectionHeading>
           <ul class="rows">
             {#each bets as bet (bet.id)}
-              <li><TicketRow print={rowPrint(bet)} onclick={() => openTicket(bet.id)} /></li>
+              <li><TicketRow print={rowPrintOf(bet)} onclick={() => openTicket(bet.id)} /></li>
             {/each}
           </ul>
         </section>

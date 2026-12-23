@@ -11,10 +11,12 @@
   import {betReason} from '../../model/reasons.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import {signed} from '../parts/figures.ts';
+  import FollowLink from '../parts/FollowLink.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import {heldStateOf} from '../parts/heldBets.ts';
   import Icon from '../parts/Icon.svelte';
   import LegLine from '../parts/mine/LegLine.svelte';
+  import ReasonBadge from '../parts/ReasonBadge.svelte';
   import ResultsLink from '../parts/ResultsLink.svelte';
   import SharePictureButton from '../parts/share/SharePictureButton.svelte';
   import Ticket from '../parts/Ticket.svelte';
@@ -80,6 +82,12 @@
       <Ticket print={printOfBet(isWaiting ? {...bet, status: 'open'} : bet)} />
       {#if bet.status === 'open'}<p class="needs">{betInWords(bet.legs)}</p>{/if}
     {/if}
+    {#if bet.pickReason || bet.tailedBetId || bet.fadedBetId}
+      <div class="why">
+        {#if bet.pickReason}<ReasonBadge reason={bet.pickReason} />{/if}
+        <FollowLink {bet} onopen={close} />
+      </div>
+    {/if}
     {#if isWaiting}
       <ResultsLink count={1} {betId} onopen={close} />
     {:else}
@@ -125,6 +133,12 @@
   .needs {
     font: var(--font-callout);
     text-wrap: pretty;
+  }
+  .why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
   }
   .legs {
     margin-block: calc(var(--space-2) * -1);

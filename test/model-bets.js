@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {canFade, decideBet, oppositeSelection} from '../src/model/betting.ts';
 import {closestGames} from '../src/model/featured.ts';
-import {feedItemsFor, sharedBetItem} from '../src/model/feed.ts';
+import {feedItemsFor, pickInNews, sharedBetItem} from '../src/model/feed.ts';
+import {feedStories} from '../src/model/feedStories.ts';
+import {followRecords, seasonFollowRecord, timesTailedIn} from '../src/model/follows.ts';
 import {areOpposite, boostsLeft, boostsLeftOn, isGameBoostLeft, roomOnGame} from '../src/model/limits.ts';
 import {answerOffer, decideHold, isPastPosted} from '../src/model/liveHold.ts';
 import * as odds from '../src/model/odds.ts';
@@ -478,6 +480,72 @@ same(
   'lost Chiefs -3.5 by half a point',
 );
 same(sharedBetItem({...homeBet, isShared: true}, NOW).text, 'is on Chiefs -3.5 at -110');
+same(pickInNews('is on Chiefs -3.5 at -110'), {pick: 'Chiefs -3.5', price: '-110'});
+same(pickInNews('hit a 3-leg parlay at +596'), {pick: '3-leg parlay', price: '+596'});
+same(pickInNews('lost Over 55.5 by half a point'), null);
+
+// ---- the feed as stories: several people on one pick, one bet's news, and people who joined together are told once
+{
+  const reasoned = (more) => mustBet(one(spread, 'home', {pickReason: 'gutFeel', ...more}), base).pickReason;
+  same([reasoned({isShared: true}), reasoned({isShared: false})], ['gutFeel', null], 'a reason only with a shared bet');
+  const bets = {
+    a: {legs: [{...homeBet.legs[0]}]},
+    b: {legs: [{...homeBet.legs[0], line: -4, price: -105}]},
+    c: {legs: [{...homeBet.legs[0], side: 'away'}]},
+  };
+  const news = (kind, betId, memberId = betId, reactions = {}) => ({
+    ...{id: `${betId}:${kind}`, kind, memberId, betId, text: kind, at: 1, reactions},
+  });
+  const told = feedStories(
+    [
+      news('bust', 'z'),
+      news('allIn', 'z'),
+      news('badBeat', 'z'),
+      news('memberJoined', null, 'x'),
+      news('memberJoined', null, 'y'),
+      news('sharedBet', 'b', 'ben', {fire: ['ana', 'cy']}),
+      news('sharedBet', 'c', 'cy'),
+      news('sharedBet', 'a', 'ana', {fire: ['cy']}),
+    ],
+    ({betId}) => bets[betId] ?? null,
+  );
+  same(
+    told.map(({weight, tellings}) => [weight, tellings.map(({item}) => item.memberId)]),
+    [
+      ['badBeat', ['z']],
+      ['quiet', ['y', 'x']],
+      ['pick', ['ana', 'ben']],
+      ['pick', ['cy']],
+    ],
+  );
+  same([told[0].tellings[0].isAllIn, told[0].tellings[0].isBust], [true, true]);
+  same(told[2].reactions, {fire: ['ana', 'cy']}, 'a member reacts once');
+}
+
+// ---- tails and fades after the fact
+{
+  const bet = (id, weekId, status, more) => ({
+    ...{id, weekId, status, isPractice: false, tailedBetId: null, fadedBetId: null},
+    ...more,
+  });
+  const tailed = {tailedBetId: 'ben.request-0'};
+  const older = [
+    bet('1', 's-w1', 'won', tailed),
+    bet('2', 's-w1', 'lost', {fadedBetId: 'ben.request-0'}),
+    bet('3', 's-w1', 'void', tailed),
+    bet('4', 's-w1', 'won', {...tailed, isPractice: true}),
+  ];
+  const [record, ...more] = followRecords(older);
+  same([record.memberId, record.tailed, record.faded.losses, more], ['ben', {wins: 1, losses: 0, pushes: 0}, 1, []]);
+  same(timesTailedIn(older, 'ben'), 2, 'a void is no tail; a practice bet can’t be told from any other');
+  const history = {memberId: 'ana', seasons: {s: {weeks: {1: {number: 1, follows: [record]}}, end: null}}};
+  const now = [bet('5', 's-w2', 'won', tailed), bet('6', 's-w2', 'lost', tailed), bet('7', 'r-w9', 'won', tailed)];
+  const seen = (unseenIds) =>
+    seasonFollowRecord('ben', {seasonId: 's', history, bets: [...now, ...older], unseenIds}).tailed;
+  same(seen([]), {wins: 2, losses: 1, pushes: 0}, 'a week with a record is not counted twice');
+  same(seen(['6']), {wins: 2, losses: 0, pushes: 0}, 'a result not seen yet is not in it');
+  same(seen(['1']), {wins: 1, losses: 1, pushes: 0}, 'nor one of a week that is final');
+}
 same(areOpposite(legOn(points, 'over'), legOn(total, 'under')), false);
 
 // ---- how a bet stands while the game is on: what it would grade as at this score

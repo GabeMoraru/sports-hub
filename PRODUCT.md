@@ -49,7 +49,7 @@ winning never makes the next win easier.
 
 ## Brand Commitments
 
-- Name: Sports Hub. Members show a username and, if they like, their photo. Real team logos and colors.
+- Name: Sports Hub. Members show a username and, if they like, their Google photo beside it. Real team logos and colors.
 - The background stays dark (the iPhone status bar's text is white).
 - Not green casino felt, and not the neon-on-black of real sportsbooks.
 - Not noisy: the app makes no sound. The owner decided against it.
