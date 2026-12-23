@@ -1,21 +1,28 @@
-<!-- Settled tickets I haven't looked at, face down in a pile: says how many, never how they went. Opens the reveal. -->
+<!-- Slips face down in a pile, waiting to be looked at: my settled tickets, or everyone's (`isPlain`) once betting has
+     closed. It says what waits, never how it went. -->
 <script lang="ts">
-  import {navigator} from '../../../app/navigation.ts';
   import Icon from '../Icon.svelte';
   import Paper from '../Paper.svelte';
 
-  let {count}: {count: number} = $props();
+  let {
+    id,
+    count,
+    title,
+    text,
+    isPlain = false,
+    onopen,
+  }: {id: string; count: number; title: string; text: string; isPlain?: boolean; onopen: () => void} = $props();
   const underneath = $derived(Math.min(count - 1, 2));
 </script>
 
-<button class="waiting" id="seeResults" onclick={() => navigator.push({screen: 'result'})}>
+<button class="waiting" {id} onclick={onopen}>
   {#each {length: underneath}, index (index)}
-    <span class={['sheet', index === underneath - 1 ? 'second' : 'third']}><Paper edges="left" /></span>
+    <span class={['sheet', index === underneath - 1 ? 'second' : 'third']}><Paper edges="left" plain={isPlain} /></span>
   {/each}
-  <span class="sheet"><Paper edges="left" /></span>
+  <span class="sheet"><Paper edges="left" plain={isPlain} /></span>
   <span class="words">
-    <span class="title">{count === 1 ? 'A result is in' : `${count} results are in`}</span>
-    <span class="text">{count === 1 ? 'See how it went' : 'See how they went'}</span>
+    <span class="title">{title}</span>
+    <span class="text">{text}</span>
   </span>
   <Icon name="chevron" />
 </button>

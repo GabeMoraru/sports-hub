@@ -24,6 +24,8 @@ export type AppRoute =
   | {screen: 'card'}
   /** everyone out of the bracket, playing for the Plate */
   | {screen: 'plate'}
+  /** betting has closed: everyone's bets turn face up */
+  | {screen: 'turnover'}
   /** betting is closed: the week being decided, live */
   | {screen: 'stretch'}
   /** the end of a season: its cup is engraved with whoever won it */
@@ -37,6 +39,7 @@ const FULL_SCREENS: readonly AppRoute['screen'][] = [
   'allIn',
   'result',
   'recap',
+  'turnover',
   'stretch',
   'crowning',
   'plateWon',

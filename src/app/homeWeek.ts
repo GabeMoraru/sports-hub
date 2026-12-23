@@ -6,7 +6,7 @@ import type {PublicBet} from './hubSource.ts';
 import {hub, memberById} from './hub.svelte.ts';
 import {isInPlate, plateTable} from './plate.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';
-import {profitIn, weekRows} from './table.svelte.ts';
+import {areBankrollsWaiting, profitIn, weekRows} from './table.svelte.ts';
 
 export interface StandingRow {
   memberId: string;
@@ -38,7 +38,7 @@ const isSeasonUnderWay = () => !!hub.standings?.some((one) => one.wins + one.los
 
 /**
  * Three rows of a standings board. While betting is open: the season's places, with only my week filled in. Once it
- * closes: this week's places, by profit. Before anyone has a result, or while mine wait to be seen: only me, no place. Null while loading.
+ * closes, and I have watched everyone's profit revealed: this week's places, by profit. Before anyone has a result, or while mine wait to be seen: only me, no place. Null while loading.
  */
 export function standingRows(): StandingRow[] | null {
   const {standings, memberId, members} = hub;
@@ -51,9 +51,10 @@ export function standingRows(): StandingRow[] | null {
     place,
     previousPlace: null,
     record: standing ? recordOf(standing) : null,
-    profit: profitIn(week, id),
+    // everyone's are revealed at once, in the turnover or on the table: Home doesn't get ahead of it
+    profit: id === memberId || !areBankrollsWaiting() ? profitIn(week, id) : null,
   });
-  if (!isBettingOpen() && Object.keys(hub.bankrolls).length > 1) {
+  if (!isBettingOpen() && !areBankrollsWaiting() && Object.keys(hub.bankrolls).length > 1) {
     const rows = week.map(({memberId: id, place}) =>
       rowOf(
         id,

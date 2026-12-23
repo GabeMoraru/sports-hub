@@ -200,7 +200,7 @@ function swingOf(bets: readonly Bet[], profit: number, others: readonly number[]
 }
 
 /** what several people can be on together, whatever line each of them took */
-function questionOf({gameId, marketKind, side, prop}: BetLeg): string {
+export function questionOf({gameId, marketKind, side, prop}: BetLeg): string {
   if (prop) return [gameId, prop.playerId, prop.stat, side === 'under' ? 'under' : 'over'].join();
   return [gameId, marketKind === 'total' ? 'total' : 'winner', side].join();
 }

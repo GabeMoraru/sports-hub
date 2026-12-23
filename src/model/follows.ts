@@ -2,7 +2,9 @@
    only, never chips. The server keeps them with each final week (history/{memberId}); the phone adds the week being
    played from the bets it holds. */
 import type {MemberHistory, WeekRecord} from './honours.ts';
+import {isStanding} from './limits.ts';
 import type {Bet} from './types.ts';
+import type {PublicBet} from './visibility.ts';
 
 export interface Tally {
   wins: number;
@@ -49,6 +51,20 @@ export const timesTailedIn = (bets: readonly FollowingBet[], memberId: string) =
     ({tailedBetId, status}) =>
       !!tailedBetId && bettorOf(tailedBetId) === memberId && (status === 'open' || status in COUNTED_AS),
   ).length;
+
+export interface Followers {
+  /** member ids, whoever followed first */
+  tailed: string[];
+  faded: string[];
+}
+/** who tailed or faded this bet. `others`: every bet of the other members that is public by now */
+export function followersOf(betId: string, others: readonly PublicBet[]): Followers {
+  const inOrder = others.filter(isStanding).sort((a, b) => a.placedAt - b.placedAt);
+  const membersWith = (link: 'tailedBetId' | 'fadedBetId') => [
+    ...new Set(inOrder.filter((one) => one[link] === betId).map(({memberId}) => memberId)),
+  ];
+  return {tailed: membersWith('tailedBetId'), faded: membersWith('fadedBetId')};
+}
 
 export interface SeasonFollows {
   seasonId: string;
