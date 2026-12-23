@@ -170,27 +170,20 @@ try {
     await page.waitForSelector(`[data-screen=${screen}]`);
     await page.waitForFunction((key) => !localStorage.getItem(key), `${appConfig.slug}.notificationPlace.v1`);
   };
-  // a tap: the open app goes there
-  await clear();
-  await deliver(push('standings', 'Go'));
-  await shows('Go');
-  await tap();
-  await arrivesAt('standings');
-  assert.deepEqual(await worker.evaluate(() => [self.done.focused, self.done.opened.length]), [1, 0]);
-  // everything the server can say, in its own words (functions/src/push/messages.ts), from its push to the screen it is about
+  // everything the server can say, in its own words (functions/src/push/messages.ts), from its push to the screen it is about: a
+  // tap takes the open app there, once for each screen whose news that scenario has (without it the app waits for the
+  // server first: test/push.js)
   const matchup = newsMessage({kind: 'playoffs', what: 'matchups', rival: 'Casey'}, false);
-  for (const message of [
-    TEST_MESSAGE,
-    oddsChangedMessage({id: 'one', legs: [{label: 'Chiefs -3.5'}]}, 30),
-    newsMessage({kind: 'betsRevealed'}, false),
-    newsMessage({kind: 'playoffs', what: 'champion'}, false),
-    matchup,
-    resultsMessage(3, matchup, 3),
+  for (const [message, scenario] of [
+    [TEST_MESSAGE],
+    [oddsChangedMessage({id: 'one', legs: [{label: 'Chiefs -3.5'}]}, 30)],
+    [newsMessage({kind: 'betsRevealed'}, false), 'bettingClosed'],
+    [newsMessage({kind: 'playoffs', what: 'champion'}, false)],
+    [matchup, 'playoffs'],
+    [resultsMessage(3, matchup, 3), 'bigWinWaiting'],
   ]) {
     const {title, body, tag, path, badge} = message;
     await clear();
-    await page.goto(appUrl + '?scenario=bigWinWaiting');
-    await page.waitForSelector('[data-screen=home]');
     const badges = await worker.evaluate(() => self.done.badges.length);
     await deliver(payloadOf(message));
     assert.deepEqual(await shows(title), [{title, body, tag, silent: true, place: path.screen}]);
@@ -200,9 +193,13 @@ try {
         (list) => list.includes(badge),
         'the number on the icon',
       );
+    if (!scenario) continue;
+    await page.goto(`${appUrl}?scenario=${scenario}`);
+    await page.waitForSelector('[data-screen=home]');
     await tap();
     await arrivesAt(path.screen);
   }
+  assert.deepEqual(await worker.evaluate(() => [self.done.focused, self.done.opened.length]), [3, 0]);
   console.log('Passed every message of the server, shown and followed');
   // no window to bring forward: a new one, at the app's own address
   await worker.evaluate(() => (self.done.refusesFocus = true));

@@ -111,7 +111,7 @@ the column like a phone.
 
 Every tap that changes the screen animates, and everything it changes is covered by motion: `taps.js` taps every
 kind of control in the scenes of `test/support/scenes.js` and fails on a static change (add a scene for each new screen, sheet
-or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`glide`/`viewTransition`
+or state). Reduced motion: nothing moves, fades ≤150 ms (`motion.js`). Use `animate`/`arrive`/`viewTransition`
 (`src/kit/motion.ts`) and `popIn`, `popOut`, `rise`, `fold`, `reorder`, `pulse`, `reveal`, `slideOnResize`
 (`src/kit/transitions.ts`). Svelte transitions are local: one inside a block created with its parent needs `|global`.
 Something that disappears gets an exit, or what it leaves behind jumps. Every button gets a press pulse
@@ -168,10 +168,10 @@ documented here, in CLAUDE.md or README, fix the doc in the same change.
   `npm ci` in a fresh one). Open a PR to `main`; never push to `main` directly. Edited files are Prettier-formatted by a
   hook (`.claude/hooks/`); the gate commands run without asking (`.claude/settings.json`).
 - A PR by the repository owner, from this repo and not a draft, merges itself once CI passes (`auto-merge.yml`: merges
-  exactly the commit CI tested, deletes the branch, then runs `warm-caches.yml` and `deploy-site.yml`). Keep a PR a draft to hold it. A conflict
+  exactly the commit CI tested, deletes the branch, then starts `warm-caches.yml` and runs `deploy-site.yml`). Keep a PR a draft to hold it. A conflict
   fails the merge: rebase on `main` and push again.
 - CI (`ci.yml`): `check` lints and builds; `test` runs the jobs of `test/support/groups.js` side by side; `server` runs
-  `test:emulators` (the server's tests, the rules and a rehearsed season, at once on one start of the emulators).
+  what `test:emulators` does on two runners: a rehearsed season on one, the server's tests and the rules on the other.
   `warm-caches.yml` keeps the `node_modules`, Chromium and emulator caches warm on `main`. `deploy-site.yml` publishes the
   site after each merge, unless the server or the rules changed: then it fails, and `npm run deploy:server` puts out both
   (BACKEND.md).

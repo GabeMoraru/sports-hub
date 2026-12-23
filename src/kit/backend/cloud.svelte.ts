@@ -8,7 +8,7 @@ import appConfig, {type AppConfig} from '../../../app.config.ts';
 import {errorCode, reportUnlessConnectionError} from '../errors.ts';
 import {afterPaced} from '../pace.svelte.ts';
 import {onPersistedChange, persistedDocuments} from '../persisted.svelte.ts';
-import {isHomeScreenApp} from '../platform.ts';
+import {isHomeScreenApp, whenBack} from '../platform.ts';
 import {forgetEverythingSaved, loadSaved, save, storageKey} from '../storage.ts';
 import {addReloadGuard} from '../update.ts';
 import type {AuthUser, SyncBackend} from './backend.ts';
@@ -67,6 +67,9 @@ function loadBackend(): Promise<SyncBackend> {
     }));
 }
 
+/** after a load that failed: tries it again now */
+let startAgain: (() => void) | null = null;
+
 /** Starts sign-in state and sync, once at launch (main.ts). Does nothing when the app has no backend. */
 export function startCloudSync() {
   // the test build never reaches a real project: only a test's stand-in (its sign-in iframe held the page's load)
@@ -82,8 +85,11 @@ export function startCloudSync() {
         loaded.onAuthStateChanged((user) => (user ? connect(loaded, user) : disconnect()));
       },
       (error: unknown) => {
-        console.warn('Sync backend could not load; trying again when the connection returns', error);
-        addEventListener('online', start, {once: true});
+        console.warn('Sync backend could not load; trying again on the way back to the app', error);
+        startAgain = whenBack(() => {
+          startAgain = null;
+          void start();
+        });
       },
     );
   void start();
@@ -184,6 +190,7 @@ const signInErrorMessage = (error: unknown) =>
 
 export async function signInWithGoogle() {
   if (!backend) {
+    startAgain?.();
     account.message = 'Sign-in is still loading. Try again.';
     return;
   }

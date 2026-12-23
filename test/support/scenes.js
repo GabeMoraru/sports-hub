@@ -182,7 +182,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held/.test(
+    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -308,6 +308,12 @@ export function showScene(name) {
       }
       break;
     }
+    // more names on a side than fit
+    case 'cardFifty':
+      loadSample('fiftyMembers');
+      loadCards('fiftyMembers');
+      showCard();
+      break;
     case 'cardNone':
       hub.cards = [];
       showCard();
@@ -387,6 +393,17 @@ export function showScene(name) {
       T.setStake(100);
       break;
     }
+    // against a bet I hold: said, with a way out, before there is a stake
+    case 'slipOtherSide': {
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      const [{marketId}] = T.slip.picks;
+      const open = hub.myBets.find((bet) => bet.status === 'open' && !bet.isPractice);
+      const {gameId} = T.marketById(marketId);
+      const leg = {...open.legs[0], gameId, marketId, marketKind: 'spread', side: 'away', prop: null};
+      hub.myBets = [{...open, id: 'other-side', weekId: hub.week.id, legs: [leg]}, ...hub.myBets];
+      break;
+    }
     // a live line: its own smaller limit shows before it is hit
     case 'slipLive':
       navigator.resetTo(home, {screen: 'slip'});
@@ -452,7 +469,7 @@ export function showScene(name) {
         hub.otherBets = settled(hub.otherBets);
         hub.bankrolls = bankrolls;
         hub.chips = bankrolls[hub.memberId];
-        T.markAllSeen();
+        T.unseenResults().forEach((bet) => T.markSeen(bet.id));
         T.markFinishWatched();
       }
       navigator.resetTo(home, {screen: 'stretch'});
@@ -908,6 +925,7 @@ const ALL_SCENES = [
   'homeCardIn',
   'cardReading',
   'cardRead',
+  'cardFifty',
   'cardNone',
   'slip',
   'slipAccepted',
@@ -915,6 +933,7 @@ const ALL_SCENES = [
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',
+  'slipOtherSide',
   'slipHeld',
   'slipOffer',
   'slipLive',

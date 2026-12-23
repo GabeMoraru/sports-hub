@@ -1,6 +1,6 @@
 /* Bets settled since the person last looked: `unseenResults()` is the queue to reveal, the losses and pushes first
    (quick and honest), then the wins from the smallest to the biggest, which comes last. `markSeen(betId)` as each one
-   is shown; `markAllSeen()` to skip. Seen marks follow the account.
+   is shown. Seen marks follow the account.
    Until then nothing gives them away: the bankroll and the week's profit show nothing at all, whether the results are good
    or bad (`isMyWeekHeld`, `shownChips`, `shownFeed`), a bet's own ticket stays as it was before its games ended
    (`isUnseen`), and a finished week's results hold back the season's table, my record and the bracket (`isMySeasonHeld`).
@@ -90,5 +90,3 @@ export function shownFeed(): FeedItem[] | null {
 export function markSeen(betId: string) {
   if (!seen.value.ids.includes(betId)) seen.value.ids = [...seen.value.ids, betId].slice(-REMEMBERED);
 }
-
-export const markAllSeen = () => unseenResults().forEach((bet) => markSeen(bet.id));

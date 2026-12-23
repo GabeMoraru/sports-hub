@@ -143,7 +143,7 @@
       {:else}
         <ul>
           {#each bets as bet (bet.id)}
-            <li><SeenBet {bet} canTail={isOpenWeek} /></li>
+            <li><SeenBet {bet} /></li>
           {:else}
             <li class="none">
               {isOpenWeek

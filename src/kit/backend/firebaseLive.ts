@@ -24,15 +24,18 @@ export function createLiveDatabase(app: FirebaseApp, emulatorHost: string | null
       onValue(ref(database, '.info/serverTimeOffset'), (snapshot) => next(Number(snapshot.val()) || 0), fail),
     setWhileConnected(path) {
       const target = ref(database, path);
+      let isStopped = false;
       const stopListening = onValue(ref(database, '.info/connected'), (connected) => {
         if (connected.val() !== true) return;
         // the removal is registered before the value exists, so a lost phone never leaves it behind
         onDisconnect(target)
           .remove()
-          .then(() => set(target, serverTimestamp()))
+          // left meanwhile: set now, it would come after the removal below and stay
+          .then(() => (isStopped ? undefined : set(target, serverTimestamp())))
           .catch((error: unknown) => console.warn('Could not mark ' + path, error));
       });
       return () => {
+        isStopped = true;
         stopListening();
         remove(target).catch((error: unknown) => console.warn('Could not clear ' + path, error));
       };

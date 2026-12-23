@@ -186,7 +186,7 @@ export function drawTicket(context: CanvasRenderingContext2D, print: TicketPrint
     const from = PAD + figure('Stake', print.stake, PAD, 'left');
     const to = WIDTH - PAD - figure(print.figureLabel, print.figure, WIDTH - PAD, 'right');
     // between the two figures, as large as that leaves: every digit of a picture has to read
-    const size = Math.max(0.6, Math.min(1, (to - from) / 146));
+    const size = Math.max(0.4, Math.min(1, (to - from) / 146));
     drawStamp(context, 'WON', (from + to) / 2, fold + MONEY / 2 + 4, scale, size);
   });
 }

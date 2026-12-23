@@ -3,6 +3,7 @@
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
 import type {DailyCard} from '../model/dailyCard.ts';
+import {whenBack} from '../kit/platform.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
 import {serverNow, setClockOffset} from './clock.svelte.ts';
@@ -18,9 +19,15 @@ const OPEN_STATUSES: Bet['status'][] = ['pending', 'oddsChanged', 'open'];
 const LIVE_PRICES_LAST_MS = 75_000;
 
 async function loadSource(): Promise<HubSource> {
-  if (hasDataBackend()) return (await import('./firebaseSource.ts')).createFirebaseSource(await loadDataBackend());
+  if (hasDataBackend()) {
+    const [{createFirebaseSource}, backend] = await Promise.all([import('./firebaseSource.ts'), loadDataBackend()]);
+    return createFirebaseSource(backend);
+  }
   return (await import('./sample/sampleSource.ts')).createSampleSource(new URLSearchParams(location.search));
 }
+
+/** Safari never fetches a module again once it has failed: only a new page can */
+export const loadAgain = () => location.reload();
 
 export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   let source: HubSource;
@@ -228,12 +235,13 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     stops = weekStops = gameStops = [];
   }
 
+  // before Firebase's code is even here: a member's launch opens on what they saw last
+  if (hasDataBackend()) restoreCopy(hub);
   const started = loadSource().then(
     (loaded) => {
       source = loaded;
       onSource(loaded);
       hub.isSample = loaded.isSample;
-      if (!loaded.isSample) restoreCopy(hub);
       loaded.watchSession((session) => {
         const wasMember = hub.memberId;
         if (session.state === 'loading') return void (hub.isOffline = session.isOffline);
@@ -251,11 +259,10 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
       if (!loaded.isSample) keepCopy(hub);
     },
     (error: unknown) => {
-      // the lazy chunk or the SDK failed to load: show the last copy, try again when the connection returns
+      // the lazy chunk or the SDK failed to load: the last copy stays up until it can be tried again
       console.warn('The data could not load', error);
-      hub.isOffline = true;
-      restoreCopy(hub);
-      addEventListener('online', () => location.reload(), {once: true});
+      hub.isOffline = hub.hasLoadFailed = true;
+      whenBack(loadAgain);
       throw error;
     },
   );

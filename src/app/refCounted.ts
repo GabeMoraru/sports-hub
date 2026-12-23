@@ -4,7 +4,6 @@ import type {Stop} from './hubSource.ts';
 export function refCounted(start: (key: string) => Stop) {
   const running = new Map<string, {count: number; stop: Stop}>();
   return {
-    keys: () => [...running.keys()],
     hold(key: string): Stop {
       let entry = running.get(key);
       if (!entry) running.set(key, (entry = {count: 0, stop: start(key)}));
@@ -17,10 +16,6 @@ export function refCounted(start: (key: string) => Stop) {
         running.delete(key);
         entry.stop();
       };
-    },
-    stopAll() {
-      for (const {stop} of running.values()) stop();
-      running.clear();
     },
   };
 }

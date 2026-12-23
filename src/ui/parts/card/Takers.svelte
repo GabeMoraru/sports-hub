@@ -1,7 +1,6 @@
 <!-- Who took which side, once the game has started: one bar split in two, the names under their side. Mine comes first. -->
 <script lang="ts">
   import {hub, memberById} from '../../../app/hub.svelte.ts';
-  import {glide} from '../../../kit/motion.ts';
   import {fold} from '../../../kit/transitions.ts';
   import {reprint} from '../reprint.ts';
   import type {CardGame, CardSide} from '../../../model/dailyCard.ts';
@@ -17,21 +16,10 @@
   const away = $derived(namesOf('away'));
   const home = $derived(namesOf('home'));
   const hidden = $derived(Math.max(0, away.length - SHOWN) + Math.max(0, home.length - SHOWN));
-  /** the games below make room */
-  const toggle = ({currentTarget}: MouseEvent) => {
-    const card = (currentTarget as HTMLElement).closest('.raceCard')!;
-    void glide(
-      () => card.querySelectorAll('li, .takers button'),
-      () => (isWhole = !isWhole),
-    );
-  };
 </script>
 
 {#snippet list(names: string[])}
-  <p {@attach reprint(isWhole)}>
-    <strong>{names.length}</strong>
-    {(isWhole ? names : names.slice(0, SHOWN)).join(', ')}
-  </p>
+  <p><strong>{names.length}</strong> {names.slice(0, SHOWN).join(', ')}</p>
 {/snippet}
 
 <div class="takers" transition:fold>
@@ -47,8 +35,14 @@
       {@render list(away)}
       {@render list(home)}
     </div>
+    {#if isWhole}
+      <div class="names" transition:fold>
+        <p>{away.slice(SHOWN).join(', ')}</p>
+        <p>{home.slice(SHOWN).join(', ')}</p>
+      </div>
+    {/if}
     {#if hidden}
-      <button aria-expanded={isWhole} onclick={toggle}>
+      <button aria-expanded={isWhole} onclick={() => (isWhole = !isWhole)}>
         <span {@attach reprint(isWhole)}>{isWhole ? 'Show fewer' : `Show ${hidden} more`}</span>
       </button>
     {/if}

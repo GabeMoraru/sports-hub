@@ -146,7 +146,9 @@ export function drawRunner(drawn: Drawn) {
     finish.ring(ink, atlas, pose, width, size.plaque, inks.lamp, inks.line);
     return;
   }
-  drawFigure(drawn, groundPose(size.half, y - rowHeight * 0.02, 16));
+  // its two lines stand upright: high enough that the ground never cuts the lower one, however large the type
+  const clearOfGround = (figureType(size) * drawn.lineBox * 0.8) / Math.tan(view.pitch);
+  drawFigure(drawn, groundPose(size.half, y - rowHeight * 0.02, Math.max(16, clearOfGround)));
 }
 
 /** from its lane to the middle of the screen, twice about its long axis on the way */
@@ -225,9 +227,10 @@ function drawLane({runner, noseX, settledX, values, size, ink, atlas, inks, puls
 }
 
 const signed = (chips: number) => (chips > 0 ? '+' : '') + chips.toLocaleString('en-US');
+const figureType = ({type}: RunnerSizes) => Math.min(type * 1.06, 26);
 /** the profit if it ended now, and under it what the open bets put in or take out of it */
 function drawFigure({runner, body, size, ink, atlas, inks, fade, lineBox}: Drawn, pose: Pose) {
-  const type = Math.min(size.type * 1.06, 26) * lineBox;
+  const type = figureType(size) * lineBox;
   const shown = Math.round(body.figureNow);
   const text = signed(shown);
   // seven figures still end where the others do

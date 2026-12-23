@@ -14,9 +14,15 @@ import {isMyWeekHeld, unseenResults} from './unseenResults.svelte.ts';
 /** the store holds the newest bets only: false when older ones of this season may be missing */
 const hasEveryBet = () => (hub.myBets?.length ?? 0) < (hub.isStale ? KEPT_BETS : MY_BETS_LIMIT);
 
-const myWeekBets = () => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
+/** my bets of the week being played, whatever became of them */
+export const myWeekBets = () => (hub.myBets ?? []).filter((bet) => bet.weekId === hub.week?.id);
 /** nothing left to bet with and nothing riding: the truth, for what is offered. Say it only once `myWeek().isOut`. */
 export const isOutOfChips = () => hub.chips !== null && isBroke(hub.chips, myWeekBets());
+
+/** what I put on my last bet, to bet the same again; an All In is nobody's usual stake */
+export const lastStake = (): number | null =>
+  hub.myBets?.find((bet) => bet.status !== 'rejected' && !bet.isAllIn && bet.isPractice === isOutOfChips())?.stake ??
+  null;
 
 export type MyWeek = NonNullable<ReturnType<typeof myWeek>>;
 /** null while it loads */

@@ -11,22 +11,27 @@ export interface ControlLocator {
 }
 
 const CONTROL = 'button, a[href], input, select, textarea, [role="button"]';
+/** nobody pressed what is hidden from them: the haptic's switch is clicked by script (haptics.ts) */
+const isHidden = (element: Element) => !!element.closest('[aria-hidden="true"]');
 /** iOS gives a tapped button no focus, so the last one pressed is remembered */
 let lastPressed: Element | null = null;
 let isKeyboardUsed = false;
 addEventListener(
   'click',
-  (event) => (lastPressed = event.target instanceof Element ? event.target.closest(CONTROL) : null),
+  ({target}) => {
+    if (!(target instanceof Element)) lastPressed = null;
+    else if (!isHidden(target)) lastPressed = target.closest(CONTROL);
+  },
   {capture: true},
 );
 addEventListener('keydown', () => (isKeyboardUsed = true), {capture: true});
 addEventListener('pointerdown', () => (isKeyboardUsed = false), {capture: true});
 
-const isFocused = (element: Element | null): element is HTMLElement =>
-  element instanceof HTMLElement && element !== document.body && element.isConnected;
-/** the control a change of screen comes from */
-export const pressedControl = (): Element | null =>
-  isFocused(document.activeElement) ? document.activeElement : lastPressed;
+/** the control a change of screen, or a sheet, comes from; a heading that holds the focus is none */
+export function pressedControl(): Element | null {
+  const focused = document.activeElement;
+  return focused?.matches(CONTROL) && !isHidden(focused) ? focused : lastPressed;
+}
 
 const wordsOf = (element: Element) => element.getAttribute('aria-label') ?? element.textContent.trim();
 const alike = ({selector, words}: Pick<ControlLocator, 'selector' | 'words'>) =>

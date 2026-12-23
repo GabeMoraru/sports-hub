@@ -252,6 +252,68 @@ try {
     assert.match(printOfSlip(view).detail, /^Moneyline, /, 'nor what kind of bet it was');
   });
 
+  // ---- a bet the book has is never sent again
+  await check('a held live bet leaves the slip with the next pick', async (page) => {
+    await page.evaluate(liveMoneyline);
+    await until(page, isLiveOn);
+    await placeWith(page, 'lost');
+    const phases = await page.evaluate(async () => {
+      standIn.answers.placeBet = (input) => {
+        const {path, bet} = window.storeBet(input);
+        const held = {...bet, status: 'pending', legs: bet.legs.map((leg) => ({...leg, phase: 'live', prop: null}))};
+        standIn.set(path, held);
+        return held;
+      };
+      T.clearSlip();
+      T.toggleSelection('401:moneyline:live', 'home');
+      T.setStake(50);
+      await T.placeSlip();
+      const {phase} = T.slipView();
+      // another game's line, tapped during the hold
+      const game = {...JSON.parse(JSON.stringify(T.gameById('401'))), id: '402', state: 'scheduled'};
+      const other = JSON.parse(JSON.stringify(T.marketById('401:moneyline')));
+      T.hub.games['402'] = game;
+      T.hub.boards.nfl.markets.push({...other, id: '402:moneyline', gameId: '402'});
+      T.toggleSelection('402:moneyline', 'home');
+      return [phase, T.slip.picks.map((pick) => pick.marketId).join()];
+    });
+    assert.deepEqual(phases, ['pending', '402:moneyline']);
+  });
+  await check('nothing is tailed or faded onto a slip that is being sent', async (page) => {
+    await placeWith(page, 'hangs');
+    const said = await page.evaluate(async () => {
+      const {bet} = window.storeBet({
+        requestId: 'theirs',
+        legs: [{marketId: '401:moneyline', side: 'away'}],
+        stake: 50,
+      });
+      const theirs = {...bet, memberId: 'u2'};
+      const before = [T.canTail(theirs), T.hasOpenLines(theirs), T.canFadeNow(theirs)];
+      void T.placeSlip();
+      const during = [T.isSending(), T.tail(theirs), T.fade(theirs), T.slip.picks[0].side];
+      // out of chips: neither is offered
+      T.hub.chips = 0;
+      return [before, during, [T.canTail(theirs), T.canFadeNow(theirs)]];
+    });
+    assert.deepEqual(said, [
+      [true, true, true],
+      [true, false, false, 'home'],
+      [false, false],
+    ]);
+  });
+  await check('back from a placed bet finishes the slip', async (page) => {
+    await placeWith(page, 'lost');
+    await page.evaluate(async () => {
+      T.firstRunSaved.value.hasSeenPractice = true;
+      standIn.answers.placeBet = (input) => window.storeBet(input).bet;
+      T.navigator.push({screen: 'slip'});
+    });
+    await page.locator('#placeBet').click();
+    await until(page, () => T.slipView().phase === 'accepted');
+    await page.locator('#back').click();
+    await until(page, () => T.navigator.depth === 1 && !T.slip.picks.length);
+  });
+
   // ---- a live feed that stops
   await check('live prices nobody reads are suspended', async (page) => {
     await page.evaluate(() => {
@@ -383,6 +445,23 @@ try {
     smallHub(),
     () => (console.error = () => {}),
   );
+
+  // ---- the data's code never came, on a connection the phone calls fine
+  for (const way of ['the return to the app', 'Try again']) {
+    const page = await newPhonePage(browser);
+    let isLost = true;
+    await page.route(/\/firebaseSource-[^/]+\.js/, (route) => (isLost ? route.abort() : route.continue()));
+    await page.addInitScript(fakeData, smallHub());
+    await page.goto(url);
+    await page.locator('#loadAgain').waitFor();
+    isLost = false;
+    if (way === 'Try again') await page.locator('#loadAgain').click();
+    else await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await until(page, () => window.T?.hub?.status === 'ready').catch(() =>
+      failures.push(way + ' did not load it again'),
+    );
+    await page.context().close();
+  }
 
   // ---- a new account: refused until it has its username, then synced without another launch
   {

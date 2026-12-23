@@ -126,7 +126,7 @@ try {
     await page.evaluate(showScene, 'homeTuesdayOut');
     await page.locator('#seeResults').waitFor();
     assert.equal(await page.locator('#seeRecap, #seeBracket, #goToOdds, .beat').count(), 0, 'results come alone');
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     await page.locator('#seeRecap').waitFor();
     assert.ok((await top(page, '.beat')) < (await top(page, '#seeRecap')), 'what happened, then its story');
     assert.equal(await page.locator('#goToOdds').count(), 0, 'going out asks for no bet');
@@ -184,22 +184,16 @@ try {
     assert.equal(await says(), before);
   });
 
-  // the Home Screen guide waits for a visit with no news in it
-  for (const [name, isOffered] of [
-    ['bigWinWaiting', false],
-    ['midSeason', true],
-  ]) {
-    const page = await newPhonePage(browser, {
-      phone: IPHONES.pro,
-      userAgent:
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
-    });
-    await page.goto(`${await appUrl()}?scenario=${name}`);
-    await page.waitForFunction(() => window.T?.hub?.myBets);
-    await page.waitForTimeout(3500);
-    assert.equal(await page.locator('[role=dialog]').count(), Number(isOffered), `the guide in ${name}`);
-    await page.context().close();
-  }
+  // the Home Screen guide waits for a visit with no news in it (test/install.js: there it opens)
+  const safari = await newPhonePage(browser, {
+    phone: IPHONES.pro,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  });
+  await safari.goto(`${await appUrl()}?scenario=bigWinWaiting`);
+  await safari.waitForFunction(() => window.T?.hub?.myBets);
+  await safari.waitForTimeout(3500);
+  assert.equal(await safari.locator('[role=dialog]').count(), 0, 'no guide over news');
   console.log('Passed home: results shown once each, skipped without loss; reactions and tails land');
 } finally {
   await browser.close();

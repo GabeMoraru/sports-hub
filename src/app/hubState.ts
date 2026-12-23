@@ -20,6 +20,8 @@ import type {Board, PublicBet, Season, SessionState} from './hubSource.ts';
 export interface HubState {
   status: SessionState;
   isOffline: boolean;
+  /** the code or the SDK behind the store could not be fetched: nothing arrives until the page is loaded again */
+  hasLoadFailed: boolean;
   isStale: boolean;
   isSample: boolean;
   /** the newest moment the server read the prices on the boards */
@@ -63,6 +65,7 @@ export interface HubState {
 export const emptyHub = () => ({
   status: 'loading' as SessionState,
   isOffline: false,
+  hasLoadFailed: false,
   isStale: false,
   updatedAt: null,
   memberId: null,

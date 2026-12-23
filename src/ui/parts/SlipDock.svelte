@@ -6,6 +6,7 @@
   import {formatPrice} from '../../model/odds.ts';
   import Icon from './Icon.svelte';
   import Paper from './Paper.svelte';
+  import {HELD_WORDS} from './ticketPrint.ts';
 
   const view = $derived(slipView());
   const first = $derived(view.picks[0]);
@@ -16,8 +17,11 @@
   );
   // a pick that can't be bet as it stands says so here too
   const isStopped = $derived(view.needsAccept || view.picks.some((pick) => pick.problem));
+  // sent from here on: it must not read as a bet still to be placed
+  const PHASES: Partial<Record<typeof view.phase, string>> = {accepted: 'Placed', pending: HELD_WORDS};
   const detail = $derived(
-    (isStopped && view.message) ||
+    PHASES[view.phase] ||
+      (isStopped && view.message) ||
       (view.picks.length === 1 ? first?.gameLabel : view.picks.map((pick) => pick.label).join(', ')),
   );
 </script>
