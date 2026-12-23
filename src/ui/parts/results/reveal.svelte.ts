@@ -6,12 +6,12 @@ import {afterPaced} from '../../../kit/pace.svelte.ts';
 import type {Bet} from '../../../model/types.ts';
 import {isPhotoFinish, legCover} from '../../../model/legCover.ts';
 import {gameById, hub} from '../../../app/hub.svelte.ts';
-import {companyOf} from '../../../model/company.ts';
+import {followersOf} from '../../../model/follows.ts';
 import {momentsOf} from './revealMoments.ts';
 
 export function createReveal(bet: Bet, {isStill, hasWall}: {isStill: boolean; hasWall: () => boolean}) {
-  const company = companyOf(bet, hub.otherBets ?? []);
-  const hasCompany = company.rodeWith.length + company.faded.length > 0;
+  const followers = followersOf(bet.id, hub.otherBets ?? []);
+  const hasCompany = followers.tailed.length + followers.faded.length > 0;
   const moments = momentsOf(bet, (leg) => isPhotoFinish(legCover(leg, gameById(leg.gameId))), hasCompany);
   const last = moments.length - 1;
   let at = $state(isStill || reducedMotion.matches ? last : 0);
@@ -32,7 +32,8 @@ export function createReveal(bet: Bet, {isStill, hasWall}: {isStill: boolean; ha
   };
   return {
     bet,
-    company,
+    /** who was on this bet with me, or against it */
+    followers,
     /** it started at its end: nothing on it moves */
     startsAtEnd: untrack(() => at === last),
     get moment() {

@@ -37,7 +37,7 @@ attribute vec4 place;
 attribute vec4 shape;
 attribute vec4 front;
 attribute float mine;
-uniform vec4 houseBack;
+uniform vec4 plainBack;
 uniform vec4 myBack;
 varying vec2 at;
 varying vec2 size;
@@ -53,7 +53,7 @@ void main() {
   vec3 spot;
   size = shape.xy;
   printed = front;
-  backed = mix(houseBack, myBack, mine);
+  backed = mix(plainBack, myBack, mine);
   light = 1.;
   soft = 0.;
   shadowed = isShadow;
@@ -141,7 +141,7 @@ export function createSlipSheets(capacity: number) {
   Object.entries({place, shape, front, mine}).forEach(([name, one]) => geometry.setAttribute(name, one));
   const uniforms = {
     prints: {value: null as Texture | null},
-    houseBack: {value: [0, 0, 1, 1]},
+    plainBack: {value: [0, 0, 1, 1]},
     myBack: {value: [0, 0, 1, 1]},
     shade: {value: new Color(cssColor('--color-seam'))},
   };
@@ -158,9 +158,9 @@ export function createSlipSheets(capacity: number) {
   mesh.frustumCulled = false;
   return {
     mesh,
-    print(texture: Texture, houseBack: PrintAt, myBack: PrintAt) {
+    print(texture: Texture, plainBack: PrintAt, myBack: PrintAt) {
       uniforms.prints.value = texture;
-      uniforms.houseBack.value = [...houseBack];
+      uniforms.plainBack.value = [...plainBack];
       uniforms.myBack.value = [...myBack];
     },
     /** `poses` from the lowest to the highest */

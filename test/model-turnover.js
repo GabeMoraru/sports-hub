@@ -1,7 +1,7 @@
 // Run in Node. What the turnover tells of a closed week (src/model/turnover.ts), and who was on a bet with me
-// (src/model/company.ts).
+// (src/model/follows.ts).
 import assert from 'node:assert/strict';
-import {companyOf} from '../src/model/company.ts';
+import {followersOf} from '../src/model/follows.ts';
 import {turnoverOf} from '../src/model/turnover.ts';
 
 const same = (actual, expected, what) => assert.deepEqual(actual, expected, what);
@@ -108,17 +108,15 @@ const KNICKS = leg('ny', 'moneyline', 'home');
 
 // ---- on a bet with me, or against it: each member once, and only bets that stood
 {
-  const mine = bet('me', [KC], 100, {tailedBetId: 'theirs'});
+  const mine = bet('me', [KC]);
   const following = (memberId, link, more) => bet(memberId, [KC], null, {[link]: mine.id, ...more});
   const others = [
-    bet('ana', [KC], null, {id: 'theirs'}),
     following('ben', 'tailedBetId'),
     following('ben', 'tailedBetId'),
     following('cy', 'tailedBetId', {status: 'void'}),
     following('di', 'fadedBetId'),
     bet('eve', [KC], null, {tailedBetId: 'another'}),
   ];
-  same(companyOf(mine, others), {rodeWith: ['ben'], faded: ['di'], followed: {memberId: 'ana', how: 'tailed'}});
-  same(companyOf({...mine, tailedBetId: 'gone'}, []), {rodeWith: [], faded: [], followed: null});
+  same(followersOf(mine.id, others), {tailed: ['ben'], faded: ['di']});
 }
 console.log('Passed the turnover');

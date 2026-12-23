@@ -1,5 +1,5 @@
 /* What is printed on the slips of the turnover: one texture with every front and both backs, drawn once. Mine are canary,
-   everyone else's the house's white copy. Whatever is drawn here is drawn at the size it will be seen at. */
+   everyone else's plain stock. Whatever is drawn here is drawn at the size it will be seen at. */
 import {CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace} from 'three';
 import {NAME_LINE, type Print} from '../parts/turnover/arrange.ts';
 import {cssColor} from './colors.ts';
@@ -102,10 +102,10 @@ export async function printSlips(slips: readonly PrintedSlip[], pixelRatio: numb
       print === 'back'
         ? isMine
           ? ['--color-paper-wave', '--color-paper']
-          : ['--color-paper-house-back', '--color-paper-house-back-wave']
+          : ['--color-paper-plain-wave', '--color-paper-plain']
         : isMine
           ? ['--color-paper', '--color-paper-wave']
-          : ['--color-paper-house', '--color-paper-house-wave'];
+          : ['--color-paper-plain', '--color-paper-plain-wave'];
     context.fillStyle = cssColor(stock);
     context.fillRect(-GAP, -GAP, width + GAP * 2, height + GAP * 2);
     const unit = print === 'place' ? height * 1.6 : width;

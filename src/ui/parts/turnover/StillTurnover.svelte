@@ -7,9 +7,10 @@
   import Screen from '../../../kit/ui/Screen.svelte';
   import type {TurnoverBeat} from '../../../model/turnover.ts';
   import {signed} from '../figures.ts';
+  import {nameOf} from '../names.ts';
   import Paper from '../Paper.svelte';
   import {sideWords} from './pictures.ts';
-  import {nameOf, type BeatWords} from './turnoverWords.ts';
+  import type {BeatWords} from './turnoverWords.ts';
 
   let {beats, words, onward}: {beats: readonly TurnoverBeat[]; words: readonly BeatWords[]; onward: Snippet} = $props();
 
@@ -80,7 +81,7 @@
             <ul>
               {#each rows as { memberId, figure, note } (memberId + (note ?? ''))}
                 <li>
-                  <Paper edges="left" isHouse={memberId !== hub.memberId} />
+                  <Paper edges="left" plain={memberId !== hub.memberId} />
                   {#if note && beat.kind === 'places'}<span class="place">{note}</span>{/if}
                   <span class="name">
                     {nameOf(memberId)}{#if note && beat.kind !== 'places'}<small>{note}</small>{/if}

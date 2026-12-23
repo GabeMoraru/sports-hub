@@ -1,10 +1,20 @@
 <!-- The slip's picks: each with its price now and what moved, a parlay or singles, an exact stake, a boost, sharing, and
      a way to take one off. -->
 <script lang="ts">
-  import {removePick, setBoost, setMode, setShared, setStake, slip, slipView} from '../../app/betSlip.svelte.ts';
+  import {
+    removePick,
+    setBoost,
+    setMode,
+    setPickReason,
+    setShared,
+    setStake,
+    slip,
+    slipView,
+  } from '../../app/betSlip.svelte.ts';
   import type {SheetProps} from '../../kit/sheets.svelte.ts';
   import {fold, reorder} from '../../kit/transitions.ts';
   import {MIN_STAKE} from '../../model/limits.ts';
+  import {PICK_REASON_WORDS, PICK_REASONS} from '../../model/pickReasons.ts';
   import {BOOST_PERCENT, formatPrice} from '../../model/odds.ts';
   import Icon from '../parts/Icon.svelte';
   import Switch from '../parts/Switch.svelte';
@@ -115,6 +125,21 @@
     isOn={slip.isShared}
     onchange={setShared}
   />
+  {#if slip.isShared}
+    <div class="reasons" role="group" aria-labelledby="reasonsTitle" transition:fold>
+      <p id="reasonsTitle">Why you like it <span class="detail">Optional</span></p>
+      {#each PICK_REASONS as reason (reason)}
+        {const isOn = $derived(slip.pickReason === reason)}
+        <button
+          class={['button toggle', isOn && 'on']}
+          aria-pressed={isOn}
+          onclick={() => setPickReason(isOn ? null : reason)}
+        >
+          {PICK_REASON_WORDS[reason]}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </div>
 <button class="button wide" id="picksDone" onclick={close}>Done</button>
 
@@ -173,6 +198,21 @@
   .toggle.on {
     background: var(--color-text);
     color: var(--color-on-accent);
+  }
+  .reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+  }
+  .reasons p {
+    width: 100%;
+    font: var(--font-headline);
+  }
+  .reasons .button {
+    min-height: var(--tap-min);
+    padding: 0 var(--space-3);
+    font: var(--font-team);
   }
   .wide {
     width: 100%;

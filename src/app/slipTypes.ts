@@ -1,5 +1,5 @@
 /* The bet slip's shapes (betSlip.svelte.ts). */
-import type {BetLeg, SelectionSide} from '../model/types.ts';
+import type {BetLeg, PickReason, SelectionSide} from '../model/types.ts';
 import type {CallCode} from './hubSource.ts';
 
 export interface SlipPick {
@@ -39,6 +39,8 @@ export interface Slip {
   boostOn: string | null;
   isAllIn: boolean;
   isShared: boolean;
+  /** why I like it, only while it is shared */
+  pickReason: PickReason | null;
   tailedBetId: string | null;
   fadedBetId: string | null;
   /** what was sent and how it went; empty while editing */

@@ -9,7 +9,7 @@
   import {gameById, hub} from '../../../app/hub.svelte.ts';
   import {animate, EASE, REDUCED_FADE_MS} from '../../../kit/motion.ts';
   import {rise} from '../../../kit/transitions.ts';
-  import type {BetCompany} from '../../../model/company.ts';
+  import type {Followers} from '../../../model/follows.ts';
   import {legCover} from '../../../model/legCover.ts';
   import {betReason, legReason} from '../../../model/reasons.ts';
   import type {Bet} from '../../../model/types.ts';
@@ -24,7 +24,7 @@
   import {wallFigures, type LampWallEngine} from './lampWall.ts';
   import LampWall, {LAMP_PITCH_PX, wallColumnsFor} from './LampWall.svelte';
   import LineRun from './LineRun.svelte';
-  import {companyWords, namesOf} from './companyWords.ts';
+  import {companyWords, punchedNamesOf} from './companyWords.ts';
   import {leave, printOut} from './paperMoves.ts';
   import PunchedStub from './PunchedStub.svelte';
   import type {Reveal} from './reveal.svelte.ts';
@@ -61,10 +61,10 @@
   const isInFeed = (one: Bet) =>
     hub.feed?.some((item) => item.betId === one.id && (item.kind === 'bigWin' || item.kind === 'allIn'));
   /** a full moment only on a win; anything else says it in the line of notes */
-  const hasStub = (one: Bet, company: BetCompany) => one.status === 'won' && namesOf(company).length > 0;
-  const notesOf = ({bet: one, company}: Reveal) =>
+  const hasStub = (one: Bet, followers: Followers) => one.status === 'won' && punchedNamesOf(followers).length > 0;
+  const notesOf = ({bet: one, followers}: Reveal) =>
     [
-      !hasStub(one, company) && companyWords(company).replace(/\.$/, ''),
+      !hasStub(one, followers) && companyWords(one, followers).replace(/\.$/, ''),
       one.status === 'won' && finalOf(one),
       one.isAllIn && 'All in',
       one.status === 'won' && one.boostPercent > 0 && `${one.boostPercent}% boost included`,
@@ -158,7 +158,7 @@
     const profit = betProfit(bet);
     const chips = profit ? `, ${count(Math.abs(profit), 'chip')}` : ', stake returned';
     const paid = size ? ` ${count(bet.payout, 'chip')} paid.` : '';
-    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}.${paid} ${companyWords(reveal.company)} ${betReason(bet, gameById)}`;
+    return `${printOfBet(bet).pick}. ${RESULT_WORDS[bet.status] ?? 'Void'}${chips}.${paid} ${companyWords(bet, reveal.followers)} ${betReason(bet, gameById)}`;
   });
 </script>
 
@@ -192,11 +192,11 @@
         </div>
         <div class="words" out:fade={{duration: REDUCED_FADE_MS}}>
           {#if isOver}
-            {#if hasStub(one.bet, one.company)}
+            {#if hasStub(one.bet, one.followers)}
               <div class="stub">
-                <PunchedStub names={namesOf(one.company)} isStill={one.startsAtEnd || one.wasCutShort} />
+                <PunchedStub names={punchedNamesOf(one.followers)} isStill={one.startsAtEnd || one.wasCutShort} />
               </div>
-              <p class="company" in:rise={{y: 10, delay: 420}}>{companyWords(one.company)}</p>
+              <p class="company" in:rise={{y: 10, delay: 420}}>{companyWords(one.bet, one.followers)}</p>
             {/if}
             <p class="reason" in:rise={{y: 10, delay: 160}}>{betReason(one.bet, gameById)}</p>
             {#if notesOf(one)}<p class="notes" in:rise={{y: 10, delay: 220}}>{notesOf(one)}</p>{/if}

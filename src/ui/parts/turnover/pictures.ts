@@ -2,7 +2,8 @@
 import {hub} from '../../../app/hub.svelte.ts';
 import type {Backer, PickBacked, Turnover, TurnoverBeat} from '../../../model/turnover.ts';
 import {count, signed} from '../figures.ts';
-import {chipsOf, nameOf} from './turnoverWords.ts';
+import {nameOf} from '../names.ts';
+import {chipsOf} from './turnoverWords.ts';
 
 export interface TableSlip {
   id: string;

@@ -51,9 +51,11 @@ test('a bet takes its stake once, however often the request arrives', async () =
 
 test('the answer and the public copy carry none of the server notes', async () => {
   await setUp();
-  const bet = await placeBet(server, 'ann', slip('401', {isShared: true}));
-  for (const one of [bet, await read<Bet>('publicBets/' + bet.id)])
+  const bet = await placeBet(server, 'ann', slip('401', {isShared: true, pickReason: 'myTeam'}));
+  for (const one of [bet, await read<Bet>('publicBets/' + bet.id)]) {
     assert.ok(one && !('revealAt' in one) && !('isUnsettled' in one));
+    assert.equal(one.pickReason, 'myTeam', 'and the reason it was shared with');
+  }
 });
 
 test('two bets at once cannot spend the same chips', async () => {
@@ -140,6 +142,7 @@ test('malformed requests are refused', async () => {
     {...good, legs: [{...good.legs[0], side: 'both'}]},
     {...good, stake: '100'},
     {...good, tailedBetId: 'a/b'},
+    {...good, isShared: true, pickReason: 'free text'},
   ])
     assert.equal(await codeOf(placeBet(server, 'ann', bad)), 'invalid-argument', JSON.stringify(bad));
   for (const stake of [-100, 0, 24, 25.5, NaN, Infinity])

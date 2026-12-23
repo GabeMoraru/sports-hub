@@ -7,6 +7,7 @@
   import {areBankrollsWaiting} from '../../../app/table.svelte.ts';
   import {isMySeasonHeld} from '../../../app/unseenResults.svelte.ts';
   import {reorder} from '../../../kit/transitions.ts';
+  import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
   import {ordinal, signed} from '../figures.ts';
@@ -70,6 +71,7 @@
             postDelay={postDelay(index)}
           />
         </span>
+        <Face memberId={row.memberId} size={row.isMe ? 'row' : 'small'} />
         <span class="who" style:--letters={row.username.length}>
           <span class={['name', row.username.length > LONG_NAME && 'long']}>{row.username}</span>
           {#if row.isMe || row.record}
@@ -92,6 +94,7 @@
     {#each [false, true, false] as isMine, index (index)}
       <div class={['row', isMine && 'mine']}>
         <span class="place"><FlapCard size={isMine ? 'final' : 'row'} face={BLANK_FACE} /></span>
+        <span></span>
         <span class="who"></span>
         <span class="profit"><FlapCard size="row" face={BLANK_FACE} /></span>
       </div>
@@ -129,9 +132,11 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 54px 1fr 88px;
+    /* faces share a column, so the names start in line */
+    grid-template-columns: 54px var(--face-row) 1fr 88px;
     align-items: center;
-    gap: var(--space-3);
+    justify-items: stretch;
+    gap: var(--space-2);
     width: 100%;
     height: calc(48 * var(--pt));
     padding: 5px 0;

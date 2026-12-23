@@ -157,7 +157,7 @@
       <WaitingSlips
         id="seeTurnover"
         count={3}
-        isHouse
+        isPlain
         title="Betting is closed"
         text="Turn over everyone’s bets"
         onopen={() => navigator.push({screen: 'turnover'})}

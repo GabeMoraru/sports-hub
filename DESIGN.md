@@ -16,8 +16,12 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **The Plate** is the best playoff record outside the final: a round silver plate, scalloped, with the username struck into
   a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
   dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
-- **Slips** are what is thrown at the rail: plain white stock (`--color-slip`), punched and torn, with one mark. Never canary: a
-  slip is nobody's bet.
+- **Plain stock** (`--color-paper-plain`) is paper that is not my bet: a longshot that came in, in the feed, with its corner torn
+  off, the slips thrown at the rail, punched and torn, with one mark, and everyone else's bets once betting has closed. A slip
+  face down shows its back, the same stock with its two colors changed over; mine is canary on both sides. In the
+  feed never canary, also when the longshot was mine: it is what everyone sees.
+- A **face** (`Face.svelte`) is the photo a member chose to show, or their initial on a flap, square like the board. It stands beside
+  a name and never in place of one.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -36,8 +40,8 @@ to several teams' gold, so a team mark never stands on canary.
 - Flaps: `--color-flap`, `--color-flap-top`, `--color-hinge`, `--color-seam`, `--color-shutter` (suspended).
 - Lamps: `--color-lamp`, `--color-lamp-off`.
 - Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
-  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`; the house's copy: `--color-paper-house`,
-  `--color-paper-house-wave`, `--color-paper-house-back`, `--color-paper-house-back-wave`. Chips: `--color-chip-5`, `--color-chip-25`,
+  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`, and the plain stock's `--color-paper-plain`,
+  `--color-paper-plain-wave`, `--color-paper-plain-ink-soft`. Chips: `--color-chip-5`, `--color-chip-25`,
   `--color-chip-100`.
 - Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
   punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
@@ -110,6 +114,20 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
 a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card.
+
+## The feed
+
+A story, not a log (`src/model/feedStories.ts`): what belongs together is told once, several people on one pick, all the news of one
+bet, people who joined one after the other. Five weights:
+
+- A longshot that came in is a torn ticket; the corner comes off once, as it is first seen.
+- A shared bet has its pick in ticket type, the reason if there is one, and Tail.
+- A bad beat stands in a well of its own, in the same words and size as any line, with respect first among the reactions. It never moves.
+- An All In and an empty bankroll are plain lines.
+- A place taken and someone new are one quiet line, with nothing to tap but the person.
+
+Reactions name who gave them, me first. Mine lands like a stamp before the server has answered; refused, it comes off and says why.
+How often someone was tailed is a count on their page. It is never a rank, a label or a reason to tail them.
 
 ## Sheets, errors, waiting
 

@@ -246,7 +246,7 @@
     background: var(--color-text-faint);
   }
   .beats .now {
-    background: var(--color-paper-house);
+    background: var(--color-paper-plain);
   }
   .corner {
     display: grid;

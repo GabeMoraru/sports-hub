@@ -1,8 +1,9 @@
 /* The turnover in words, the same on the table of slips and in its still version. Names, never a judgment: an All In is
    somebody's stake, not a mistake, and nobody is pointed out for having no chips left. */
 import type {BeatOf, PickBacked, TurnoverBeat} from '../../../model/turnover.ts';
-import {hub, memberById} from '../../../app/hub.svelte.ts';
+import {hub} from '../../../app/hub.svelte.ts';
 import {count, ordinal, signed} from '../figures.ts';
+import {nameOf} from '../names.ts';
 
 export interface BeatWords {
   /** said while the slips are still on their way */
@@ -12,7 +13,6 @@ export interface BeatWords {
 }
 
 const isMe = (memberId: string) => memberId === hub.memberId;
-export const nameOf = (memberId: string) => (isMe(memberId) ? 'You' : (memberById(memberId)?.username ?? 'Someone'));
 export const chipsOf = ({backers}: PickBacked) => backers.reduce((sum, {chips}) => sum + chips, 0);
 
 /** "moose, zed and 3 more" */

@@ -1,4 +1,4 @@
-<!-- Slips face down in a pile, waiting to be looked at: my settled tickets, or everyone's (`isHouse`) once betting has
+<!-- Slips face down in a pile, waiting to be looked at: my settled tickets, or everyone's (`isPlain`) once betting has
      closed. It says what waits, never how it went. -->
 <script lang="ts">
   import Icon from '../Icon.svelte';
@@ -9,17 +9,17 @@
     count,
     title,
     text,
-    isHouse = false,
+    isPlain = false,
     onopen,
-  }: {id: string; count: number; title: string; text: string; isHouse?: boolean; onopen: () => void} = $props();
+  }: {id: string; count: number; title: string; text: string; isPlain?: boolean; onopen: () => void} = $props();
   const underneath = $derived(Math.min(count - 1, 2));
 </script>
 
 <button class="waiting" {id} onclick={onopen}>
   {#each {length: underneath}, index (index)}
-    <span class={['sheet', index === underneath - 1 ? 'second' : 'third']}><Paper edges="left" {isHouse} /></span>
+    <span class={['sheet', index === underneath - 1 ? 'second' : 'third']}><Paper edges="left" plain={isPlain} /></span>
   {/each}
-  <span class="sheet"><Paper edges="left" {isHouse} /></span>
+  <span class="sheet"><Paper edges="left" plain={isPlain} /></span>
   <span class="words">
     <span class="title">{title}</span>
     <span class="text">{text}</span>
