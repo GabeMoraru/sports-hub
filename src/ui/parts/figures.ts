@@ -27,3 +27,10 @@ export const recordWords = ({wins, losses, ties}: {wins: number; losses: number;
 /** "1 chip", "1,250 chips" */
 export const count = (amount: number, one: string, more = one + 's') =>
   `${amount.toLocaleString('en-US')} ${amount === 1 ? one : more}`;
+
+/** my series with someone, from my side: "You lead 3-2"; '' before we have met */
+export function seriesWords({wins, losses, ties}: {wins: number; losses: number; ties: number}): string {
+  if (wins + losses + ties === 0) return '';
+  const score = recordWords({wins, losses, ties});
+  return wins > losses ? `You lead ${score}` : wins < losses ? `You trail ${score}` : `Even at ${score}`;
+}

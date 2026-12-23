@@ -59,6 +59,8 @@ try {
     await page.click('#advanceRecap');
     await page.locator('#screen-home').waitFor();
     assert.equal(await page.locator('#seeRecap').count(), 0, 'offered once');
+    // my rival's verdict, which reads the same history
+    await page.evaluate(() => T.markRivalShowWatched('verdict'));
     await page.reload();
     await page.waitForFunction(() => window.T?.hub?.standings);
     await page.waitForTimeout(400);

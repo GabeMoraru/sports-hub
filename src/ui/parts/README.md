@@ -8,7 +8,7 @@ materials mean is in DESIGN.md.
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
 - `StatusFlap`: how my open live bet stands, over a row of lamps; it marks the moment a score carries it across its line.
-- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank), the dock's price of a same game parlay.
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a username, a hidden number (blank), the dock's price of a same game parlay.
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
 
@@ -93,7 +93,10 @@ thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen
 - `turnover/`: everyone's bets turning over. `TurnoverGate` lets my own results go first, `TurnoverShow` plays the beats, `turnoverWords.ts` says them, `pictures.ts` says
   what is on each slip and `arrange.ts` where it lies, `timing.ts` when; `StillTurnover` is the version to read. The table is
   `src/ui/scenes/turnover.ts`: `slipPrints.ts` prints the slips, `slipSheets.ts` bends them, `turnoverChips.ts` drops the chips.
-- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
+- `rival/`: my rival of the week on Home. `RivalOfTheWeek` decides which: `RivalStage` plays last week's verdict and this
+  week's draw, once each (`rivalMoments.ts` is their timing), `RivalBoard` is the two of us the rest of the time.
+  `rivalWords.ts` holds the sentences. `RivalMeetings`, on a member's page: the weeks they were my rival.
+- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock (`ClockFlaps` is its flaps, on Standings too), the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
   a `WinningTicket` for a longshot).
 - `mine/`: also the head of a member's page (`MemberHead`) and how I did on their picks (`FollowTally`).
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each

@@ -8,6 +8,7 @@ import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
 import type {FollowRecord} from './follows.ts';
 import type {WeekRecap} from './recap.ts';
+import type {RivalRecord} from './rival.ts';
 import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
 /** a win at this price or longer is a longshot */
@@ -97,6 +98,8 @@ export interface WeekRecord {
   kept: KeptBet[];
   /** the week told to them (recap.ts); weeks from before recaps were kept have none */
   recap?: WeekRecap;
+  /** whoever they were drawn against, and how that one's week went (rival.ts); missing without one */
+  rivals?: RivalRecord[];
   /** their picks on the week's cards (dailyCard.ts); left out when none was decided */
   card?: {right: number; wrong: number; isBestEye: boolean};
   /** their settled bets on others' picks, and how often theirs were tailed (follows.ts); older weeks have neither */

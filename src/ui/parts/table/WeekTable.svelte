@@ -1,14 +1,16 @@
 <!-- This week, by what may be seen: settled records while the others' profits are hidden (blank flaps), then everyone's
      profit. Profits with rows still in the old order are the middle of the reveal: numbers first, places after. -->
 <script lang="ts">
-  import {hub, memberById} from '../../../app/hub.svelte.ts';
+  import {hub, memberById, recordAgainst} from '../../../app/hub.svelte.ts';
+  import {rivalIds} from '../../../app/rival.svelte.ts';
+  import {isMySeasonHeld} from '../../../app/unseenResults.svelte.ts';
   import {MIN_STAKE} from '../../../model/limits.ts';
   import type {WeekRow} from '../../../model/table.ts';
   import FlapCard from '../FlapCard.svelte';
   import MemberName from './MemberName.svelte';
   import TableRows from './TableRows.svelte';
   import {placeFace, profitFace, rifflePlaces, riffleProfits} from './tableFaces.ts';
-  import {recordWords, signed} from '../figures.ts';
+  import {recordWords, seriesWords, signed} from '../figures.ts';
 
   let {rows, profitOf, isClosed}: {rows: WeekRow[]; profitOf: (memberId: string) => number | null; isClosed: boolean} =
     $props();
@@ -22,7 +24,13 @@
       : row.won + row.lost + row.pushed
         ? recordWords({wins: row.won, losses: row.lost, ties: row.pushed})
         : '';
-  function note(row: WeekRow) {
+  const isRival = ({memberId}: WeekRow) => rivalIds().includes(memberId);
+  /** my series with them: nothing while it would tell how my last week went */
+  const series = ({memberId}: WeekRow) =>
+    memberId === hub.memberId || isMySeasonHeld() ? '' : seriesWords(recordAgainst(memberId));
+  const note = (row: WeekRow) =>
+    isClosed || !series(row) ? stateOf(row) || series(row) : [series(row), stateOf(row)].filter(Boolean).join(', ');
+  function stateOf(row: WeekRow) {
     if (!isClosed) return row.open ? `${row.open} open` : '';
     if (row.riding) return `${row.riding.toLocaleString()} riding`;
     if (row.chips !== null && row.chips < MIN_STAKE) return 'Busted';
@@ -32,6 +40,7 @@
     const profit = profitOf(row.memberId);
     return [
       memberById(row.memberId)?.username ?? 'Member',
+      isRival(row) && 'your rival this week',
       row.place === null ? 'no place yet' : `${row.isTied ? 'tied for ' : ''}place ${row.place}`,
       record(row),
       note(row),
@@ -54,7 +63,7 @@
         size="row"
       />
     </span>
-    <MemberName memberId={row.memberId} note={note(row)} />
+    <MemberName memberId={row.memberId} mark={isRival(row) ? 'Rival' : ''} note={note(row)} />
     <span class="record">{record(row)}</span>
     <span class="flap">
       <FlapCard face={profitFace(profitOf(row.memberId))} riffle={riffleProfits(profits, index)} size="row" />

@@ -6,6 +6,7 @@ import type {Game, Member, WeekResult} from '../../src/model/types.ts';
 import {placeBet} from '../src/bets/placeBet.ts';
 import {findOverdueGames, settleDueGames} from '../src/bets/settle.ts';
 import {HOUR, MINUTE, type Server, type StoredWeek} from '../src/server.ts';
+import {removeAccount} from '../src/members/removeAccount.ts';
 import {correctWeek} from '../src/weeks/correctWeek.ts';
 import type {StoredSeason} from '../src/weeks/season.ts';
 import {createWeekMemory, runWeeks} from '../src/weeks/runWeeks.ts';
@@ -393,6 +394,41 @@ test('a season runs to its champion, moves the tiers and starts the next', async
   assert.deepEqual((await season('s2'))?.standings, nextSeason?.standings);
   assert.deepEqual((await season('s2'))?.headToHead, corrected?.headToHead);
   assert.equal((await read<Member>('members/ann'))?.tier, 'silver', 'tiers stay as they were given');
+});
+
+test('rivals are drawn as a week opens, kept with its results, and outlive an account and a correction', async () => {
+  await playedWeek();
+  setClock(NEXT_TUESDAY - HOUR);
+  // joined on the last night: new, so in the next draw
+  await addMember('cat');
+  // has not bet since long before last week
+  await addMember('dan');
+  await server.firestore.doc('members/dan').update({joinedAt: 1});
+  await server.firestore.doc('weeks/s1-w1').update({pairings: [{memberIds: ['ben', 'ann']}]});
+  setClock(NEXT_TUESDAY + MINUTE);
+  await run();
+  const kept = async (id: string) => (await history(id))?.seasons.s1.weeks[1].rivals;
+  assert.deepEqual(await kept('ann'), [{memberId: 'ben', profit: -750, isCounted: true}]);
+  assert.deepEqual(await kept('ben'), [{memberId: 'ann', profit: 680, isCounted: true}]);
+  assert.equal(await kept('cat'), undefined);
+  assert.deepEqual((await week('s1-w2'))?.pairings, [{memberIds: ['ann', 'cat', 'ben']}], 'an odd one makes three');
+
+  for (const id of ['401', '402', '403'])
+    feeds.games.set(id, {...(feeds.games.get(id) as Game), homeScore: 100, awayScore: 130});
+  await correctWeek(server, 's1-w1');
+  assert.deepEqual(await kept('ann'), [{memberId: 'ben', profit: 108, isCounted: true}]);
+  assert.deepEqual((await week('s1-w2'))?.pairings, [{memberIds: ['ann', 'cat', 'ben']}], 'the draw stands');
+
+  // cat leaves in the middle of the week: the other two go on
+  await server.firestore.doc('usernames/cat').set({memberId: 'cat'});
+  await removeAccount(server, {deleteUser: async () => {}}, 'cat');
+  setClock(NEXT_TUESDAY + 7 * 24 * HOUR + MINUTE);
+  await run();
+  assert.deepEqual(
+    (await history('ann'))?.seasons.s1.weeks[2].rivals?.map(({memberId}) => memberId),
+    ['ben'],
+  );
+  assert.deepEqual((await week('s1-w3'))?.pairings, [{memberIds: ['ben', 'ann']}]);
 });
 
 test('a feed that has been down since before the last game ended holds the week open, not for ever', async () => {

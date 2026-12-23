@@ -101,6 +101,10 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
+- The draw for a rival is two flaps turned to each other: the other one runs through real members' names, slower and slower,
+  goes blank, and turns to the one that stays as both swing round and lock. Six seconds, skipped by a tap.
+- A rival's verdict drops the loser's flap a notch, where it hangs by one pin, and moves the series on. A loss is over in a
+  second and a half; a win turns their profit last; one that puts me ahead brings the series forward, my figure in canary.
 - The daily card's punch (`src/ui/parts/card/punch.ts`): the die comes down, the card bends around it, light flashes through and the
   chad drops, in under half a second and never in the way of the next tap. A changed mind sends the chad across to plug the
   old hole, and its seam stays to be seen.
@@ -114,7 +118,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
 won the Plate, or what the playoffs did to me with the recap of that week under it. Then everyone's bets, face down, once betting has closed; after them the
-way to the home stretch takes that place. Then my open bets while one is live, else
+way to the home stretch takes that place. Then, under the week's clock, my rival: how last week between us came out, then this week's draw, each once and one at a time, and
+the two of us side by side from then on. It is told only when nothing above it is still to be told, and its profits stay blank until everyone's bets have turned over. Then my open bets while one is live, else
 where I stand and my bets below; out of the bracket, that is where I stand for the Plate. Then the daily card (`CardLink`),
 once no results wait: the one thing on Home for someone out of chips. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
@@ -171,7 +176,8 @@ How often someone was tailed is a count on their page. It is never a rank, a lab
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
   shows in the bar and on a member's page; tables, places and matches go by profit.
-- The home stretch alone also says what the profit would be if the games ended now. It stays apart from what is settled:
+- The home stretch also says what the profit would be if the games ended now, and so does my rival on Home, headed "Live, if
+  the games ended now". It stays apart from what is settled:
   the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
   and the number under each profit says "live". A play only asked about is headed "What if".
 - Progress to a counted week shows both conditions (settled bets, and chips that count) with their real numbers, and what

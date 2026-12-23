@@ -12,6 +12,7 @@ import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
 import {mondayNight} from './mondayNight.ts';
 import {PLATE_HOLDER} from './plate.ts';
+import {drawRivals} from './rivals.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
 import {closeBetting, decideSeason, keepFinal, openNextSeason, playoffs, resizeTable} from './table.ts';
@@ -139,6 +140,7 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     state.histories = memberHistories(state.members, earlier, standingsThen);
     if (state.week.status === 'final' || isOver) keepFinal(state, finalBets);
   }
+  drawRivals(state);
   return state;
 }
 
