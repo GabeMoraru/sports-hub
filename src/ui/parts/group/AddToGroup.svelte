@@ -13,8 +13,7 @@
   import {callMessage, hub} from '../../../app/hub.svelte.ts';
   import {navigator, replaceScreen} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
-  import {reducedMotion} from '../../../kit/motion.ts';
-  import {fold} from '../../../kit/transitions.ts';
+  import {fold, pulse, slideAfter} from '../../../kit/transitions.ts';
   import {MIN_GROUP_LEGS} from '../../../model/groupParlay.ts';
   import Icon from '../Icon.svelte';
   import {nameOf} from '../names.ts';
@@ -37,8 +36,11 @@
   const chosen = $derived(usable.find(({marketId}) => marketId === chosenId) ?? usable.at(0));
   const parlay = $derived(chosen && roomFor(chosen));
 
+  /** unfolded under the foot of the sheet: all of it slides up into sight */
   const showAll = ({currentTarget}: {currentTarget: HTMLElement}) =>
-    currentTarget.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+    slideAfter(currentTarget.closest('[role=dialog] .body')!.children, () =>
+      currentTarget.scrollIntoView({block: 'nearest'}),
+    );
 
   let hasLeft = false;
   onDestroy(() => (hasLeft = true));
@@ -84,6 +86,7 @@
                 class={['button toggle', pick === chosen && 'on']}
                 aria-pressed={pick === chosen}
                 onclick={() => (chosenId = pick.marketId)}
+                {@attach pulse(pick === chosen)}
               >
                 {pick.label}
               </button>

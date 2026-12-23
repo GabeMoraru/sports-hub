@@ -1,9 +1,8 @@
 <!-- Who took which side, once the game has started: one bar split in two, the names under their side. Mine comes first. -->
 <script lang="ts">
   import {tick} from 'svelte';
-  import {animate} from '../../../kit/motion.ts';
   import {hub, memberById} from '../../../app/hub.svelte.ts';
-  import {fold} from '../../../kit/transitions.ts';
+  import {fold, slideAfter} from '../../../kit/transitions.ts';
   import {reprint} from '../reprint.ts';
   import type {CardGame, CardSide} from '../../../model/dailyCard.ts';
 
@@ -18,17 +17,11 @@
   const away = $derived(namesOf('away'));
   const home = $derived(namesOf('home'));
   /** the names are there at once and the games below slide to make room */
-  async function toggle({currentTarget}: MouseEvent) {
-    const rows = [...(currentTarget as HTMLElement).closest('ol')!.children];
-    const topOf = (row: Element) => row.getBoundingClientRect().top;
-    const before = rows.map(topOf);
-    isWhole = !isWhole;
-    await tick();
-    rows.forEach((row, index) => {
-      const moved = before[index] - topOf(row);
-      if (moved) animate(row, [{transform: `translateY(${moved}px)`}, {transform: 'none'}]);
+  const toggle = ({currentTarget}: MouseEvent) =>
+    slideAfter((currentTarget as HTMLElement).closest('ol')!.children, () => {
+      isWhole = !isWhole;
+      return tick();
     });
-  }
 </script>
 
 {#snippet lists()}
