@@ -3,6 +3,7 @@ import './styles/theme.css';
 import './styles/components.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
+import './app/cardRead.svelte.ts';
 import {firstRunSaved, welcomeStep} from './app/firstRun.svelte.ts';
 import {hubStarted} from './app/hub.svelte.ts';
 import {navigator as screens} from './app/navigation.ts';

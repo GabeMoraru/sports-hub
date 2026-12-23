@@ -62,6 +62,11 @@
   --color-paper-wave: #e3ab0b;
   --color-paper-perforation: #8a6d00;
   --color-stamp: #2a35b8;
+  /* today's card: the pink stock evening sports papers were printed on. Never a bet */
+  --color-race-card: #f2c3b0;
+  --color-race-card-fold: #dca591;
+  --color-race-card-ink: var(--color-on-accent);
+  --color-race-card-ink-soft: #5e3430;
   /* chips on the counter, by worth: 5, 25, 100 */
   --color-chip-5: #f3efe4;
   --color-chip-25: #4b63e6;

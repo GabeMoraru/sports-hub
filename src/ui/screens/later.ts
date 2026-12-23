@@ -1,9 +1,10 @@
-/* Every screen but Home and Welcome, and every sheet: one chunk, which `laterScreens.svelte.ts` fetches as soon as the first
+/* Every screen but Home, Welcome and the daily card (a chunk of its own), and every sheet: one chunk, which `laterScreens.svelte.ts` fetches as soon as the first
    screen is up. Import from here only there: a static import would put all of it back into the first load
    (test/build.js holds that to a budget). */
 export {default as AllIn} from './AllIn.svelte';
 export {default as BetSlip} from './BetSlip.svelte';
 export {default as Bracket} from './Bracket.svelte';
+export {default as CardLink} from '../parts/card/CardLink.svelte';
 export {default as Crowning} from './Crowning.svelte';
 export {default as GameDetail} from './GameDetail.svelte';
 export {default as MemberDetail} from './MemberDetail.svelte';

@@ -80,9 +80,10 @@ export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): nu
 export function shownFeed(): FeedItem[] | null {
   const waiting = unseenResults().map((bet) => bet.id);
   const isHeld = isMySeasonHeld();
-  // a place taken or a week won tells what its bets did
+  // a place taken or a week won tells what its bets did; the daily card holds no bets, and its games' scores show anyway
   const isSpoiler = ({kind, betId, memberId}: FeedItem) =>
-    kind !== 'sharedBet' && (betId ? waiting.includes(betId) : isHeld && memberId === hub.memberId);
+    !['sharedBet', 'cleanCard', 'bestEye'].includes(kind) &&
+    (betId ? waiting.includes(betId) : isHeld && memberId === hub.memberId);
   return hub.feed && hub.feed.filter((item) => !isSpoiler(item));
 }
 

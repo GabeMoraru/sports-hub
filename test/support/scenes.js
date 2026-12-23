@@ -77,6 +77,21 @@ export function showScene(name) {
   };
   // notifications as they are for someone who has never been asked, and never offered in passing
   hub.isOffline = false;
+  // today's card as the sample has it, nothing on its way, and yesterday's read
+  for (const sides of [T.pendingSides, T.pickProblems]) for (const gameId of Object.keys(sides)) delete sides[gameId];
+  loadCards('midSeason');
+  T.markCardRead(hub.cards.at(-1).id);
+  function loadCards(scenario) {
+    const {cards, sides, rows, carried} = T.buildState(scenario, 1, Date.now()).cards;
+    hub.cards = cards.slice(-2).reverse();
+    hub.cardPicks = sides[hub.memberId] ?? {};
+    hub.cardTable = {weekId: hub.week?.id, opensAt: 0, isFinal: false, rows, carried};
+  }
+  /** the card screen, opened anew */
+  const showCard = () => {
+    navigator.resetTo({screen: 'home'});
+    requestAnimationFrame(() => navigator.resetTo({screen: 'home'}, {screen: 'card'}));
+  };
   Object.assign(T.notifications, {
     support: 'ready',
     permission: 'default',
@@ -267,6 +282,35 @@ export function showScene(name) {
       break;
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
+      break;
+    // today's card: nothing picked, with games under way, and yesterday's: waiting on Home, being read, read
+    case 'card':
+      loadCards('cardFresh');
+      showCard();
+      break;
+    case 'cardUnderWay':
+      showCard();
+      break;
+    case 'homeCardIn':
+    case 'cardReading':
+    case 'cardRead': {
+      loadCards('cardClean');
+      T.lastRead.value = {cardId: ''};
+      if (name === 'homeCardIn') navigator.resetTo(home);
+      else showCard();
+      if (name === 'cardRead') {
+        const skip = (triesLeft = 60) => {
+          const button = document.querySelector('#skipReading');
+          if (button) button.click();
+          else if (triesLeft) requestAnimationFrame(() => skip(triesLeft - 1));
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => skip()));
+      }
+      break;
+    }
+    case 'cardNone':
+      hub.cards = [];
+      showCard();
       break;
     case 'gameBaseball':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'mlb-tor-sea'});
@@ -859,6 +903,12 @@ const ALL_SCENES = [
   'profile',
   'game',
   'gameBaseball',
+  'card',
+  'cardUnderWay',
+  'homeCardIn',
+  'cardReading',
+  'cardRead',
+  'cardNone',
   'slip',
   'slipAccepted',
   'slipParlay',

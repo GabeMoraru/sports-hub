@@ -25,6 +25,7 @@
   import type {PlayoffBeat} from '../../model/crowning.ts';
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import {isBetLive} from '../../model/progress.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import RoundBeat from '../parts/crowning/RoundBeat.svelte';
@@ -202,6 +203,9 @@
         {/snippet}
       </EmptyState>
     {/if}
+
+    <!-- its code comes with the other screens', a moment later: a launch does not wait for it -->
+    {#if !waiting && later.screens}<later.screens.CardLink />{/if}
 
     {#if mine && (!isKnockedOut || (plate && beat?.kind !== 'wentOut'))}
       <CountedWeek week={mine} isPlayoffs={week?.stage === 'playoffs'} isForPlate={!!plate} />

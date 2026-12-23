@@ -15,6 +15,9 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **The Plate** is the best playoff record outside the final: a round silver plate, scalloped, with the username struck into
   a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
   dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
+- **Pink stock** is the daily card: the paper evening sports finals were printed on, with one cut corner and a hole
+  punched for each side I take. It holds no chips, so it is never canary, never perforated, never has a serial, and nothing
+  else in the app is printed on it. Behind it stand lamps: a hole shows an unlit one, a right pick a lit one.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -35,6 +38,8 @@ to several teams' gold, so a team mark never stands on canary.
 - Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
   `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
   `--color-chip-100`.
+- The daily card: `--color-race-card`, `--color-race-card-fold` (its edges), `--color-race-card-ink`,
+  `--color-race-card-ink-soft`.
 - Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
   punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
 - Space: `--space-1` to `--space-8`, `--page-gutter`; tap targets at least `--tap-min`.
@@ -76,6 +81,12 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
+- The daily card's punch (`src/ui/parts/card/punch.ts`): the die comes down, the card bends around it, light flashes through and the
+  chad drops, in under half a second and never in the way of the next tap. A changed mind sends the chad across to plug the
+  old hole, and its seam stays to be seen.
+- A card that is over is read once (`reading.svelte.ts`): a lamp behind each right hole, the run counting along in lamps. A miss
+  stays dark and takes half as long; the wait before the last game is the same either way. On a clean card the lamps throw
+  their light up through the holes and the stamp comes down. A tap ends it; it can be read again.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
@@ -83,14 +94,15 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
 won the Plate, or what the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else
-where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+where I stand and my bets below; out of the bracket, that is where I stand for the Plate. Then the daily card (`CardLink`),
+once no results wait: the one thing on Home for someone out of chips. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
 ## What Odds opens on
 
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
-a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card.
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
 
 ## Sheets, errors, waiting
 

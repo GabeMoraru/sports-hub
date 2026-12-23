@@ -2,6 +2,7 @@
    sample/ (a made-up one). Screens never import this; they read the store. Every watch calls `next` with the current
    value once it is known and on each change, and returns its stop. One that breaks off starts again by itself. */
 import type {BoardNow} from '../model/board.ts';
+import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {PlateRow} from '../model/plate.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {
@@ -110,6 +111,7 @@ export const CALL_CODES = [
   'usernameTaken',
   'usernameNotAllowed',
   'signUpsFull',
+  'pickLocked',
   'alreadySignedUp',
   'usernameChangedRecently',
   'tooManyRequests',
@@ -168,6 +170,13 @@ export interface HubSource {
   /** newest first */
   watchFeed: Watch<FeedItem[]>;
 
+  /** the two newest daily cards, the newest first */
+  watchCards: Watch<DailyCard[]>;
+  /** my own sides on a week's cards, by game */
+  watchMyCardPicks(weekId: string, next: (sides: Record<string, CardSide>) => void): Stop;
+  /** the newest week that has cards; null before the first */
+  watchCardTable: Watch<CardTable | null>;
+
   /** the public half of the key notifications are sent with; null: the server does not send any yet */
   watchPushKey: Watch<string | null>;
 
@@ -188,6 +197,7 @@ export interface HubSource {
   changeUsername(username: string): Promise<Member>;
   react(feedItemId: string, reaction: Reaction | null): Promise<void>;
   shareBet(betId: string): Promise<void>;
+  pickCardSide(cardId: string, gameId: string, side: CardSide): Promise<void>;
   /** where to send this device's notifications, and which; the same `deviceId` again replaces it */
   savePushDevice(device: PushDevice): Promise<void>;
   removePushDevice(deviceId: string): Promise<void>;

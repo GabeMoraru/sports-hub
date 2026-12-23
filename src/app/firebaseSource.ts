@@ -5,6 +5,7 @@ import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import type {DataBackend, DataUser} from '../kit/backend/backend.ts';
 import {isChangeOf, wholeMarket, withChanges, type BoardChanges} from '../model/board.ts';
+import type {CardPicks, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
 import {headToHeadOf} from '../model/season.ts';
@@ -294,6 +295,14 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     // a server that does not keep histories yet refuses: the phone's own bets still say something
     watchHistory: (memberId, next) => document<MemberHistory>('history/' + memberId, next, () => next(null)),
     watchFeed: (next) => documents<FeedItem>('feed', {orderBy: ['at', 'desc'], limit: FEED_LIMIT}, next),
+    watchCards: (next) => documents<DailyCard>('cards', {orderBy: ['postedAt', 'desc'], limit: 2}, next),
+    watchMyCardPicks: (weekId, next) =>
+      document<CardPicks>(`weeks/${weekId}/cardPicks/${user?.uid ?? ''}`, (stored) => next(stored?.sides ?? {})),
+    watchCardTable: (next) =>
+      documents<CardTable>('cardTables', {orderBy: ['opensAt', 'desc'], limit: 1}, ([table], isSaved) => {
+        // nothing saved is not "no card yet"
+        if (table || !isSaved) next(table ?? null);
+      }),
     watchPushKey: (next) =>
       document<{publicKey?: unknown}>(
         'config/push',
@@ -313,6 +322,7 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     changeUsername: async (username) => (await call('changeUsername', {username})) as Member,
     react: async (feedItemId, reaction) => void (await call('react', {feedItemId, reaction})),
     shareBet: async (betId) => void (await call('shareBet', {betId})),
+    pickCardSide: async (cardId, gameId, side) => void (await call('pickCardSide', {cardId, gameId, side})),
     savePushDevice: async (device) => void (await call('savePushDevice', device)),
     removePushDevice: async (deviceId) => void (await call('removePushDevice', {deviceId})),
     sendTestPush: async (deviceId) => void (await call('sendTestPush', {deviceId})),

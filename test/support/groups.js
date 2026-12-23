@@ -43,7 +43,7 @@ const GROUPS = [
     'test/install.js',
     'test/push.js',
   ],
-  ['test/stage.js', 'test/welcome.js', 'test/home.js', 'test/recap.js', 'test/push-worker.js'],
+  ['test/stage.js', 'test/welcome.js', 'test/home.js', 'test/card.js', 'test/recap.js', 'test/push-worker.js'],
 ];
 
 const testDir = fileURLToPath(new URL('..', import.meta.url));

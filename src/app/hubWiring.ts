@@ -2,6 +2,7 @@
    that writes `hub`. */
 import {hasDataBackend, loadDataBackend} from '../kit/backend/data.ts';
 import {afterPaced} from '../kit/pace.svelte.ts';
+import type {DailyCard} from '../model/dailyCard.ts';
 import {LEAGUES} from '../model/types.ts';
 import type {Bet, Game} from '../model/types.ts';
 import {serverNow, setClockOffset} from './clock.svelte.ts';
@@ -103,6 +104,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
   const historyWatches = refCounted((memberId) =>
     source.watchHistory(memberId, (history) => (hub.history[memberId] = history)),
   );
+  const cardTableWatch = refCounted(() => source.watchCardTable((table) => (hub.cardTable = table)));
   const seasonWatches = refCounted((seasonId) =>
     source.watchSeason(seasonId, ({standings, bracket, plate}) => {
       hub.finishedSeasons[seasonId] = {standings, bracket, plate};
@@ -162,6 +164,18 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     previous.forEach((stop) => stop());
   }
 
+  let stopCardPicks: Stop = () => {};
+  let cardWeekId = '';
+  function followCards(cards: DailyCard[]) {
+    hub.cards = cards;
+    const weekId = cards[0]?.weekId ?? '';
+    if (weekId === cardWeekId) return;
+    cardWeekId = weekId;
+    stopCardPicks();
+    hub.cardPicks = {};
+    stopCardPicks = weekId ? source.watchMyCardPicks(weekId, (sides) => (hub.cardPicks = sides)) : () => {};
+  }
+
   let watchingHub = false;
   let stopClock: Stop | null = null;
   function watchHub() {
@@ -199,6 +213,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         followBetGames(bets);
       }),
       source.watchFeed((feed) => (hub.feed = feed)),
+      source.watchCards(followCards),
     ];
   }
 
@@ -206,7 +221,9 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
     watchingHub = hasHeardPrices = false;
     stopClock?.();
     stopClock = null;
-    watchedBetGames = '';
+    watchedBetGames = cardWeekId = '';
+    stopCardPicks();
+    stopCardPicks = () => {};
     [...stops, ...weekStops, ...gameStops].forEach((stop) => stop());
     stops = weekStops = gameStops = [];
   }
@@ -270,6 +287,7 @@ export function startHub(hub: HubState, onSource: (source: HubSource) => void) {
         .catch((error: unknown) => console.warn('Could not refresh ' + gameId, error));
       return holding(() => [propWatches.hold(gameId), liveWatches.hold(gameId), presence.hold(gameId)]);
     },
+    showCardTable: () => holding(() => [cardTableWatch.hold('newest')]),
     showHistory: (memberId: string) => holding(() => [historyWatches.hold(memberId)]),
     showSeason: (seasonId: string) => holding(() => [seasonWatches.hold(seasonId)]),
     showLive: (gameId: string) => holding(() => [liveWatches.hold(gameId), presence.hold(gameId)]),

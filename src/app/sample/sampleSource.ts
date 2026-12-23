@@ -3,6 +3,7 @@
 import {afterPaced} from '../../kit/pace.svelte.ts';
 import {decideBet} from '../../model/betting.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
+import {isPickOpen} from '../../model/dailyCardRules.ts';
 import {feedItemsFor, sharedBetItem} from '../../model/feed.ts';
 import {answerOffer, decideHold, holdEndsAt} from '../../model/liveHold.ts';
 import {usernameKey, usernameProblem} from '../../model/username.ts';
@@ -13,6 +14,7 @@ import type {Bet, Game, LedgerEntry, Member} from '../../model/types.ts';
 import {CallError} from '../hubSource.ts';
 import type {HubSource, PriceChange, Stop} from '../hubSource.ts';
 import {chipsAfter} from './bets.ts';
+import {buildCards, followSampleCards, sampleCardTable} from './cards.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
 import {buildState, SCENARIOS} from './state.ts';
@@ -125,6 +127,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     const tick = () => {
       if (scenario !== 'marketsSuspended') {
         playTick(world, running, random, Date.now()).forEach(settle);
+        state.cards = followSampleCards(state.cards, world, Date.now());
         publish();
       }
       afterPaced(TICK_MS, tick);
@@ -205,6 +208,10 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     watchHistory: (memberId, next) =>
       watch(() => (sampleHold.histories ?? state.histories)[memberId] ?? null, next, false, true),
     watchFeed: (next) => watch(() => [...state.feed].sort((a, b) => b.at - a.at), next),
+    watchCards: (next) => watch(() => state.cards.cards.slice(-2).reverse(), next),
+    watchMyCardPicks: (_, next) => watch(() => state.cards.sides[ME] ?? {}, next),
+    watchCardTable: (next) =>
+      watch(() => (state.cards.cards.length ? sampleCardTable(state.cards, state.week) : null), next),
     watchClock: () => () => {},
     watchPushKey: (next) => watch(() => (parameters.get('push') === 'notYet' ? null : 'sample'), next),
     watching: () => () => {},
@@ -270,6 +277,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       state.myBets = [];
       delete state.histories[ME];
       ledger.length = 0;
+      state.cards = buildCards('fresh', {...state, now: Date.now()});
       state.chips[ME] = WEEKLY_BANKROLL;
       state.session = {...state.session, state: 'ready', memberId: ME};
       publish();
@@ -293,6 +301,13 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
       for (const [kind, ids] of Object.entries(item.reactions))
         item.reactions[kind as keyof typeof item.reactions] = ids.filter((id) => id !== ME);
       if (reaction) item.reactions[reaction] = [...(item.reactions[reaction] ?? []), ME];
+      publish();
+    },
+    async pickCardSide(cardId, gameId, side) {
+      await answer();
+      const game = state.cards.cards.find(({id}) => id === cardId)?.games.find((one) => one.gameId === gameId);
+      if (!game || !isPickOpen(game, world.games.get(gameId)!, Date.now())) throw new CallError('pickLocked');
+      (state.cards.sides[ME] ??= {})[gameId] = side;
       publish();
     },
     savePushDevice: answer,

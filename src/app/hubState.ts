@@ -1,4 +1,5 @@
 /* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
 import type {
@@ -46,6 +47,12 @@ export interface HubState {
   plate: PlateRow[] | null;
   plateHolderId: string | null;
   feed: FeedItem[] | null;
+  /** the two newest daily cards, the newest first; read through dailyCard.svelte.ts */
+  cards: DailyCard[] | null;
+  /** my sides on the newest card's week, by game */
+  cardPicks: Record<string, CardSide>;
+  /** the week's table and everyone's runs, while `showCardTable` asks for it; undefined while it loads */
+  cardTable: CardTable | null | undefined;
   /** by member, while `showHistory` asks for it; missing while it loads */
   history: Record<string, MemberHistory | null>;
   /** seasons gone by, by id, while `showSeason` asks for one; missing while it loads. The next season opens within moments
@@ -77,6 +84,9 @@ export const emptyHub = () => ({
   plate: null,
   plateHolderId: null,
   feed: null,
+  cards: null,
+  cardPicks: {},
+  cardTable: undefined,
   history: {},
   finishedSeasons: {},
 });

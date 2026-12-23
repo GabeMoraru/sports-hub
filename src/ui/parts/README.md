@@ -69,6 +69,12 @@ stands beside the bracket's card on Standings, and `PlateTable` is the screen `P
 never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
 and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
+**`card/`: the daily card.** `CardLink` is the way in from Home and Odds; the screen is `DailyCard.svelte`. `RaceCard` is one day's
+card, `CardGameRow` a game on it, `PunchSpot` a place to punch, which `punch.ts` moves; `Takers` says who took what once the game
+has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` a clean card's moment. `RunBoard` counts my run,
+`CardTable` is the week's table, `RunLamps` a run of five or more beside a name, `MemberCard` a member's runs on their page.
+`cardWords.ts` holds the sentences.
+
 **`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
 `sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.
 

@@ -5,7 +5,15 @@ import {viewTransitionRunning} from '../kit/motion.ts';
 import {swapScreen} from '../kit/navigation.svelte.ts';
 import {reloadAfterMissingChunk} from '../kit/update.ts';
 
-type LaterScreens = typeof import('./screens/later.ts');
+/** the daily card has a chunk of its own beside the rest */
+const fetchScreens = async () => {
+  const [others, {default: DailyCard}] = await Promise.all([
+    import('./screens/later.ts'),
+    import('./screens/DailyCard.svelte'),
+  ]);
+  return {...others, DailyCard};
+};
+type LaterScreens = Awaited<ReturnType<typeof fetchScreens>>;
 
 let screens = $state.raw<LaterScreens | null>(null);
 let hasFailed = $state(false);
@@ -25,7 +33,7 @@ export const later = {
 };
 
 export function loadLaterScreens(): Promise<LaterScreens> {
-  loading ??= import('./screens/later.ts').then(
+  loading ??= fetchScreens().then(
     (loaded) => {
       const show = () => void ((screens = loaded), (hasFailed = false));
       // a slide under way takes the real screen along; one already waiting at rest fades over to it
