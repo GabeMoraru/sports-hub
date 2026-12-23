@@ -13,6 +13,7 @@ import {
   weekOfRound,
   type PlayoffBeat,
 } from '../model/crowning.ts';
+import {reducedMotion} from '../kit/motion.ts';
 import {championOf} from '../model/season.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {FeedItem} from '../model/types.ts';
@@ -101,11 +102,25 @@ export function feedBeforeCrowning(): FeedItem[] | null {
 // ---- the rounds on the way
 
 const beatMark = (beat: PlayoffBeat) => `beat ${hub.week?.seasonId} ${beatId(beat)}`;
-/** What the playoffs have just done to me, if I have not been told yet. */
-export function beatWaiting(): PlayoffBeat | null {
+/** what the playoffs have last done to me; null until my own results are seen */
+export function myBeat(): PlayoffBeat | null {
   const {week, bracket, memberId} = hub;
   if (week?.stage !== 'playoffs' || !bracket?.length || !memberId || isMySeasonHeld()) return null;
-  const beat = lastBeat(bracket, memberId);
+  return lastBeat(bracket, memberId);
+}
+/** ...if Home has not told me yet */
+export function beatWaiting(): PlayoffBeat | null {
+  const beat = myBeat();
   return beat && !hasWatched(beatMark(beat)) ? beat : null;
 }
+/** The beats with a show of their own on the bracket: getting in, and a round won. Going out has none, and nor does a
+    phone that asks for less motion: Home's words are all of it. */
+export const hasClinch = (beat: PlayoffBeat | null) => !!beat && beat.kind !== 'wentOut' && !reducedMotion.matches;
+const clinchMark = (beat: PlayoffBeat) => 'clinch ' + beatMark(beat);
+/** its show comes before Home tells it */
+export function isClinchWaiting(): boolean {
+  const beat = beatWaiting();
+  return !!beat && hasClinch(beat) && !hasWatched(clinchMark(beat));
+}
+export const markClinchWatched = (beat: PlayoffBeat) => markWatched(clinchMark(beat));
 export const markBeatWatched = (beat: PlayoffBeat) => markWatched(beatMark(beat));

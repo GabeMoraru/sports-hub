@@ -156,6 +156,7 @@ export function showScene(name) {
     [mine.higherSeedProfit, mine.lowerSeedProfit] = isHigher ? [85, 385] : [385, 85];
     const final = hub.bracket.at(-1);
     for (const side of ['higherSeedId', 'lowerSeedId']) if (final[side] === hub.memberId) final[side] = mine.winnerId;
+    hub.plate = [...hub.plate, {...hub.plate[0], memberId: hub.memberId, place: hub.plate.length + 1}];
   }
   // Home and Results in other weeks: the store as it was loaded, with these fields changed
   globalThis.loadedHub ??= JSON.stringify(
@@ -167,7 +168,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|^clinch|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -552,6 +553,13 @@ export function showScene(name) {
       navigator.resetTo(home);
       break;
     }
+    // its show on the bracket: held before its first flap, with nothing but a way to skip it
+    case 'clinch':
+    case 'clinchThrough':
+      loadSample('playoffs');
+      hub.bracket = T.playoffs(T.buildState('playoffs', 1, Date.now()), name === 'clinch' ? 0 : 1);
+      navigator.resetTo(home, {screen: 'clinch'});
+      break;
     // Tuesday of the playoffs, everything at once: results nobody has seen, a round decided by them and the week's recap.
     // Then with the results seen, and with the recap seen too
     case 'homeTuesday':
@@ -901,6 +909,9 @@ export function showScene(name) {
     default:
       throw new Error('unknown scene ' + name);
   }
+  // the show of a place won would come first, by itself
+  const beat = T.myBeat();
+  if (beat && !name.startsWith('clinch')) T.markClinchWatched(beat);
   // Home keeps the order it opened with: here it opens anew, whatever scene came before
   document.dispatchEvent(new Event('visibilitychange'));
   return name;
@@ -998,6 +1009,8 @@ const ALL_SCENES = [
   'homeQualified',
   'homeWentThrough',
   'homeWentOut',
+  'clinch',
+  'clinchThrough',
   'homeTuesday',
   'homeTuesdayOut',
   'homeTuesdaySeen',

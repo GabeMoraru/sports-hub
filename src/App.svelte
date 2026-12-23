@@ -62,6 +62,9 @@
     <later.screens.MemberDetail memberId={route.memberId} />
   {:else if route.screen === 'bracket'}
     <later.screens.Bracket />
+  {:else if route.screen === 'clinch'}
+    <!-- a few seconds, twice or three times a season: not in the later screens' code -->
+    {#await import('./ui/screens/Clinch.svelte') then { default: Clinch }}<Clinch />{/await}
   {:else if route.screen === 'plate'}
     <later.screens.Plate />
   {:else if route.screen === 'stretch'}

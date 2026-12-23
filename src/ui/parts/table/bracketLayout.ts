@@ -57,13 +57,20 @@ export function layoutOf(bracket: readonly PlayoffMatch[], width: number, scale 
   return {height: y - GAP, placed};
 }
 
-/** the line from one plate to the next one in: out of the side facing the middle, across, and in */
-export function linkPath(from: PlacedMatch, to: PlacedMatch): string {
+export type Point = readonly [x: number, y: number];
+/** the corners of the line from one plate to the next one in: out of the side facing the middle, across, and in */
+export function linkCorners(from: PlacedMatch, to: PlacedMatch): Point[] {
   const isDown = to.y > from.y;
   const startX = from.x + from.width / 2;
   const endX = to.x + to.width / 2;
   const startY = isDown ? from.y + from.height : from.y;
   const endY = isDown ? to.y : to.y + to.height;
   const middleY = (startY + endY) / 2;
-  return `M${startX} ${startY}V${middleY}H${endX}V${endY}`;
+  return [
+    [startX, startY],
+    [startX, middleY],
+    [endX, middleY],
+    [endX, endY],
+  ];
 }
+export const linkPath = (from: PlacedMatch, to: PlacedMatch) => 'M' + linkCorners(from, to).join('L');

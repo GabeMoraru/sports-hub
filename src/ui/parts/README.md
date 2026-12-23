@@ -65,7 +65,8 @@ materials mean is in DESIGN.md.
 **`crowning/`: the end of a season, and the rounds on the way.** `CrownWaiting` says that there is a champion, never who; it
 leads to the screen `Crowning.svelte`, whose cup is `src/ui/scenes/crowning.ts`, with `CrownStory` under it and `FlatCup` where
 there is no WebGL. `ChampionWords` stands over a decided bracket. `RoundBeat` tells a member once, on Home, that they made the
-playoffs, won a round or went out. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
+playoffs, won a round or went out. Before the first two, `showClinchFirst.ts` leads to the screen `Clinch.svelte`, where
+`ClinchShow` plays it on the bracket (`clinchMoments.ts` is its timing); `beatWords.ts` holds the words of both. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
 (`mine/handedOver.ts`, `CupArriving`), which keeps it as the same solid cup (`src/ui/scenes/caseCup.ts`).
 
 **`plate/`: the Plate, for everyone but the two finalists.** `PlateBoard` is Home for someone out of the bracket, `PlateLink`

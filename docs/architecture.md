@@ -303,7 +303,8 @@ bankroll and the week's profit are dark, that week is face down on Profile and i
 table has no place, their own news stays out of the feed, and the bet's own ticket stays open. Once that week is final,
 the season's table, the bracket, their record and their head to heads wait too (`isMySeasonHeld` in
 `src/app/unseenResults.svelte.ts`). A game's score is never hidden. The bet slip always works with, and says, the true
-amount. Nobody out of chips is offered a bet meanwhile.
+amount. Nobody out of chips is offered a bet meanwhile. The show of a place in the playoffs, or of a round won, waits for the same
+(`isClinchWaiting` in `src/app/crowning.ts`).
 
 ## Notifications on the phone
 
