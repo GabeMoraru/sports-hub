@@ -65,7 +65,7 @@ const stakeKey = ({isMine, stake, owner = ''}: TableSlip) => `stake ${isMine} ${
 export const turnoverScene =
   (link: SceneLink<TurnoverValues>): SceneFactory =>
   async (context) => {
-    const three = createThreeRenderer(context, {transparent: true});
+    const three = await createThreeRenderer(context, {transparent: true});
     const {renderer} = three;
     renderer.toneMapping = NoToneMapping;
     renderer.autoClear = false;
@@ -355,6 +355,9 @@ export const turnoverScene =
       context.invalidate();
     });
 
+    // the shaders are compiled beside the page, not in the first frame
+    await renderer.compileAsync(slipScene, camera);
+    await renderer.compileAsync(chipScene, camera);
     return {
       resize(latest) {
         three.fit(latest);

@@ -51,7 +51,7 @@ try {
   await page.addInitScript(fakeData, seed);
   await page.goto(await appUrl());
   await page.waitForFunction(() => window.T?.hub?.myBets?.length && T.hub.liveMarkets['401']);
-  await page.evaluate(() => T.loadLaterScreens());
+  await page.evaluate(() => T.loadEverythingLater());
   const presentAtRail = () => page.evaluate(() => [...standIn.present].filter((path) => path.startsWith('rail/')));
   const flap = page.locator('.plate .face:not([aria-hidden])').first();
   const saysOnFlap = (words) =>

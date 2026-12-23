@@ -10,7 +10,7 @@ async function open(scenario, options) {
   await setAnimationSpeed(page, 10);
   await page.goto(`${url}?scenario=${scenario}`);
   await page.waitForFunction(() => window.T?.hub?.status === 'ready' && T.hub.groupParlays && T.hub.boards.mlb);
-  await page.evaluate(() => T.loadLaterScreens());
+  await page.evaluate(() => T.loadEverythingLater());
   // a call answers at once, and the friends take their turns quickly
   await page.evaluate(() => void (T.pace.scale = 0.05));
   return page;

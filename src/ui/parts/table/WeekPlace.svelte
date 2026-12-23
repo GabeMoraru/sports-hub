@@ -16,7 +16,7 @@
   import {dayAndTime, placeFace} from './tableFaces.ts';
   import {count, recordWords} from '../figures.ts';
 
-  let {rows, isClosed, isRevealing}: {rows: WeekRow[]; isClosed: boolean; isRevealing: boolean} = $props();
+  let {rows, isClosed, isRevealing}: {rows: readonly WeekRow[]; isClosed: boolean; isRevealing: boolean} = $props();
 
   const mine = $derived(rows.find((row) => row.memberId === hub.memberId));
   const isHeld = $derived(isMyWeekHeld());

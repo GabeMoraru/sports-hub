@@ -83,7 +83,8 @@ the column like a phone.
   open untouched; never with a sheet open, a field focused, right after a tap, or while a guard says no
   (`addReloadGuard`: sync vetoes it mid sign-in). Nothing is lost: saves are written on every change and the
   account's copy catches up after the reload, and the reload lands on the same screen (`onReloadForNewBuild`). State
-  that must survive one lives in `persisted()`, never only in memory.
+  that must survive one lives in `persisted()`, never only in memory. A launch whose own script or styles never came
+  (a dropped connection) has nothing running to notice: a few lines in `index.html` say so and load the page again.
 - Add to Home Screen: a first visit in iPhone Safari opens `HomeScreenGuide.svelte` once (a miniature iPhone acting out
   each tap with the app's own icon and name); Settings reopens it anywhere but on Android, where
   `addThisApp` opens Chrome's own question. `platform.ts` tells a page inside another app (`isInAppBrowser`: Google
@@ -124,7 +125,8 @@ on `context.canvas`, draws in `frame()` (return true to keep animating, false to
 `pointer()`, frees everything in `dispose()`. Show it with `<Stage scene={() => import('../scenes/x.ts')} label=… />`:
 the stage sizes the canvas (pixel ratio capped at 2), pauses while hidden or off screen, runs no loop under reduced
 motion, disposes with its screen, and shows `fallback` when WebGL is missing. 3D: `createThreeRenderer` (`three.ts`),
-which draws again when iOS has taken the GPU's memory back;
+which draws again when iOS has taken the GPU's memory back
+(await it: the renderer is a task of its own, so making a scene never blocks a tap for long);
 `src/ui/scenes/` holds the app's own. Colors come from theme tokens (`cssColor`). Tests run WebGL in
 software (SwiftShader), so keep test scenes modest. `stage.js` checks the lifecycle.
 

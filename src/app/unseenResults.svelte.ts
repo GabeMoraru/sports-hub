@@ -38,14 +38,16 @@ $effect.root(() => {
 
 const wonChips = (bet: Bet) => (bet.status === 'won' ? bet.payout - bet.stake : 0);
 
-export function unseenResults(): Bet[] {
-  return (hub.myBets ?? [])
+/** worked out once a change: a table of fifty asks for it at every row */
+const unseen = $derived(
+  (hub.myBets ?? [])
     .filter(
       (bet) =>
         SETTLED.includes(bet.status) && (bet.settledAt ?? 0) > seen.value.since && !seen.value.ids.includes(bet.id),
     )
-    .sort((a, b) => wonChips(a) - wonChips(b) || a.stake - b.stake || (a.settledAt ?? 0) - (b.settledAt ?? 0));
-}
+    .sort((a, b) => wonChips(a) - wonChips(b) || a.stake - b.stake || (a.settledAt ?? 0) - (b.settledAt ?? 0)),
+);
+export const unseenResults = (): readonly Bet[] => unseen;
 
 /** results of this week are waiting: what my bankroll and my profit have become would give them away */
 export const isMyWeekHeld = () =>
@@ -71,7 +73,6 @@ export const shownChips = (): number | null => (isMyWeekHeld() ? null : hub.chip
 export function chipsSoFar(onScreen: readonly Bet[], unpaid: readonly Bet[]): number | null {
   const isThisWeeks = (bet: Bet) => bet.weekId === hub.week?.id && !bet.isPractice;
   if (hub.chips === null || !onScreen.some(isThisWeeks)) return null;
-  const unseen = unseenResults();
   const waiting = [...unseen, ...unpaid.filter(({id}) => !unseen.some((bet) => bet.id === id))].filter(isThisWeeks);
   return Math.max(0, hub.chips - waiting.reduce((sum, bet) => sum + chipsReturned(bet), 0));
 }

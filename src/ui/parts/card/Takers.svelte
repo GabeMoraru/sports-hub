@@ -70,7 +70,6 @@
   i {
     flex: 0 1 0;
     background: var(--color-paper-ink);
-    transition: flex-grow var(--duration-base) var(--ease-out);
   }
   .home {
     background: var(--color-stamp);

@@ -63,8 +63,10 @@ function givePlaces(rows: WeekRow[], isLevel: (a: WeekRow, b: WeekRow) => boolea
  * see; once it closes, by profit as it stands.
  */
 export function weekTable({weekId, memberIds, bets, bankrolls, bettingClosesAt, isClosed}: WeekInputs): WeekRow[] {
+  const counted = (bets ?? []).filter((bet) => bet.weekId === weekId && !bet.isPractice);
+  const betsOf = Map.groupBy(counted, (bet) => bet.memberId);
   const rows = memberIds.map((memberId): WeekRow => {
-    const own = (bets ?? []).filter((bet) => bet.memberId === memberId && bet.weekId === weekId && !bet.isPractice);
+    const own = betsOf.get(memberId) ?? [];
     const count = (status: PublicBet['status']) => own.filter((bet) => bet.status === status).length;
     const running = own.filter(isUnsettled);
     const stakesOf = (some: readonly PublicBet[]) => some.reduce((sum, bet) => sum + (bet.stake ?? 0), 0);

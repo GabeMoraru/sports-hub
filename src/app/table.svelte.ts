@@ -37,9 +37,13 @@ export function visibleBets(isWatching = false): PublicBet[] | null {
 
 /** The week's table. `isClosed` false: as it stood while bankrolls were hidden. `isWatching`: for someone who is watching
     the games decide it (stretch.svelte.ts), with my results as they come in */
-export function weekRows(isClosed = isBettingClosed(), isWatching = false): WeekRow[] {
+export const weekRows = (isClosed = isBettingClosed(), isWatching = false): readonly WeekRow[] =>
+  isClosed === isBettingClosed() && !isWatching ? rowsNow : rowsOf(isClosed, isWatching);
+/** the one nearly everybody asks for, worked out once a change */
+const rowsNow = $derived(rowsOf(isBettingClosed(), false));
+function rowsOf(isClosed: boolean, isWatching: boolean): WeekRow[] {
   if (!hub.week || !hub.members) return [];
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- scratch for one pass, never state
+
   const ranks = new Map((hub.standings ?? []).map((row) => [row.memberId, row.rank]));
   const memberIds = hub.members
     .map((member) => member.id)

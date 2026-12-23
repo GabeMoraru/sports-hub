@@ -22,26 +22,13 @@ import {marketForLeg, pregameMarketFor} from './following.ts';
 import {gameIdOf, isLiveMarket} from './marketIds.ts';
 import type {GroupParlay} from '../model/groupParlay.ts';
 import type {Bet, BetLeg, Market, PickReason, SelectionSide} from '../model/types.ts';
+import {emptySlip, slip} from './slipState.svelte.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, sameGameOf, unitsOf, viewOf, type Unit} from './slipView.ts';
 
 export type {PickView, Slip, SlipPhase, SlipPick, SlipView, Ticket, TicketPhase} from './slipTypes.ts';
 
-const emptySlip = (): Slip => ({
-  picks: [],
-  mode: 'singles',
-  stake: null,
-  boostOn: null,
-  isAllIn: false,
-  isShared: false,
-  pickReason: null,
-  tailedBetId: null,
-  fadedBetId: null,
-  groupParlayId: null,
-  tickets: [],
-});
-
-export const slip: Slip = $state(emptySlip());
+export {slip};
 /** Bets sent and not yet known to be placed: request ids by the picks they are on, and only by those, so a retry is the
     same bet though its price or stake moved meanwhile. One is dropped when its bet is seen, never on a refusal: an earlier
     try may still be on its way, and a refused bet is kept nowhere, so its id is free to use again. */

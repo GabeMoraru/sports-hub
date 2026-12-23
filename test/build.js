@@ -49,9 +49,9 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
 // import statically. Over budget: look for a static import that should be lazy before raising it (three.js once came in
 // with one constant of a scene)
 {
-  const FIRST_SCRIPTS_KB = 104,
-    FIRST_STYLES_KB = 13,
-    LATER_SCREENS_KB = 84;
+  const FIRST_SCRIPTS_KB = 93,
+    FIRST_STYLES_KB = 11,
+    LATER_SCREENS_KB = 63;
   const read = (file) => readFileSync(join(currentDir, file), 'utf8');
   const page = read('index.html');
   const scripts = new Set([...page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(([, file]) => file));
@@ -190,6 +190,19 @@ try {
   assert.equal(await page.evaluate(() => 'T' in window), false, 'the published bundle exposes no window.T');
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
+
+  // the app's own script is lost on the way (nothing of the app runs to notice): the page says so and loads itself again
+  {
+    const context = await browser.newContext({serviceWorkers: 'block'});
+    await context.addInitScript(fakeFirebase);
+    const cutOff = await context.newPage();
+    await cutOff.route(/\/assets\/index-[^/]+\.js/, (route) => route.abort('connectionreset'), {times: 1});
+    await cutOff.goto(appUrl);
+    await cutOff.getByText('Trying again').waitFor();
+    await cutOff.waitForSelector(HOME, {timeout: 15000});
+    await context.close();
+    console.log('Passed a launch whose script was lost loads itself again');
+  }
 
   // the worker precaches every built file (lazy chunks too) once installed
   await page.evaluate(() => navigator.serviceWorker.ready);

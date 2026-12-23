@@ -48,7 +48,7 @@
           <span class="place">{runner.place === null ? '' : (runner.isTied ? 'T' : '') + runner.place}</span>
           <span class="name">{nameOf(runner.memberId)}</span>
           <span class="figure">{signed(runner.now)}</span>
-          <span class="bar" style:width="{shareOf(runner.now)}%"></span>
+          <span class="bar" style:transform="scaleX({shareOf(runner.now) / 100})"></span>
         {/if}
       </button>
     </li>
@@ -116,9 +116,11 @@
     position: absolute;
     left: 0;
     bottom: 1px;
+    width: 100%;
     height: 3px;
     background: currentColor;
-    transition: width var(--duration-slow) var(--ease-out);
+    transform-origin: left;
+    transition: transform var(--duration-slow) var(--ease-out);
   }
   /* kit.css lets colors still change, and a runner's own would take this long */
   @media (prefers-reduced-motion: reduce) {
