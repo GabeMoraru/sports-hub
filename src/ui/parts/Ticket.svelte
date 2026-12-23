@@ -64,10 +64,12 @@
     >
       <span class="name">{print.pick}</span><span class="price">{print.price}</span>
     </span>
-    <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
-      <TicketDetail {...print} />
-      {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
-    </span>
+    {#if print.detail || print.sameGame || print.previousPrice}
+      <span class="detail" {@attach reprint(print.detail + print.previousPrice)}>
+        <TicketDetail {...print} />
+        {#if print.previousPrice}<span class="previous">was {print.previousPrice}</span>{/if}
+      </span>
+    {/if}
     {#if words}<span class="needs" {@attach reprint(words)}>{words}</span>{/if}
   </span>
   <span class="money">
@@ -317,6 +319,36 @@
         margin-top: 2px;
       }
     }
+    /* the slip's: the names stand beside their figures, and the height goes to the chips */
+    .short {
+      --money-height: calc(52 * var(--pt));
+    }
+    .short .stub {
+      padding-block: 9px 6px;
+    }
+    /* the figures leave no room between them: the stamp gets a line of its own, where what it needs to win was */
+    .short:has(:global(.stamp)) .stub {
+      padding-bottom: calc(40 * var(--pt));
+    }
+    .short:has(:global(.stamp)) .needs {
+      display: none;
+    }
+    .short .code {
+      font-size: 3.4em;
+    }
+    .short .figure {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: min(0.94em, 5.3cqi);
+    }
+    .short button.figure {
+      min-height: var(--tap-min);
+    }
+    .short strong {
+      /* the names beside them take their part */
+      font-size: min(33 * var(--pt), 11cqi, 36cqi / var(--both-ems));
+    }
   }
   @container tight (max-height: 27em) {
     .ticket:not(.short) {
@@ -337,31 +369,6 @@
       .detail {
         display: none;
       }
-    }
-  }
-  /* a small screen: the names stand beside their figures, and the height goes to the chips */
-  @container tight (max-height: 38em) {
-    .short {
-      --money-height: calc(52 * var(--pt));
-    }
-    .short .stub {
-      padding-block: 9px 6px;
-    }
-    .short .code {
-      font-size: 3.4em;
-    }
-    .short .figure {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      font-size: min(0.94em, 5.3cqi);
-    }
-    .short button.figure {
-      min-height: var(--tap-min);
-    }
-    .short strong {
-      /* the names beside them take their part */
-      font-size: min(33 * var(--pt), 11cqi, 36cqi / var(--both-ems));
     }
   }
   /* smaller still, or large text on a small phone */

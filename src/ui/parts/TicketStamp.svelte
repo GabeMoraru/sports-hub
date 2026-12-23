@@ -1,5 +1,5 @@
 <!-- The rubber stamp on a ticket, in ink with dry spots and rough edges. Between the two figures, as large as they leave room
-     for: every digit has to read, at any text size (the widths are Ticket.svelte's). `isSmall`: on the bet slip's short ticket it sits at the right, clear of the stake. -->
+     for: every digit has to read, at any text size (the widths are Ticket.svelte's). `isSmall`: on the bet slip's short ticket it has a line of its own on a small screen. -->
 <script lang="ts">
   import type {Attachment} from 'svelte/attachments';
 
@@ -68,8 +68,7 @@
     .small {
       left: auto;
       right: 14px;
-      top: calc(8px + 46 * var(--pt));
-      bottom: auto;
+      bottom: calc(var(--money-height) + 5px);
       padding: 3px 9px 2px;
       border-width: 3px;
       translate: none;

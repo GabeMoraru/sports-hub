@@ -13,8 +13,12 @@
   import Paper from './Paper.svelte';
   import Ticket from './Ticket.svelte';
 
-  let {bet, ...ticket}: ComponentProps<typeof Ticket> & {/** once the book has taken it */ bet: Bet | undefined} =
-    $props();
+  let {
+    bet,
+    print,
+    words,
+    ...ticket
+  }: ComponentProps<typeof Ticket> & {/** once the book has taken it */ bet: Bet | undefined} = $props();
 
   /** how long the paper is held up for the stamp, and how far */
   const LIFTS = {solid: {ms: 150, y: 3, turn: 0}, big: {ms: 340, y: 9, turn: -0.7}};
@@ -35,7 +39,7 @@
   /** opened again with the bet already placed: nothing happens a second time */
   const wasPlaced = untrack(() => !!bet);
   let isTaken = wasPlaced;
-  const print = (tape: HTMLElement) => {
+  const feed = (tape: HTMLElement) => {
     if (reducedMotion.matches) return void arrive(tape, []);
     // short pulls, a leg at a time, as a printer feeds
     const pulls = legs.flatMap((_, leg): Keyframe[] => {
@@ -81,10 +85,15 @@
 </script>
 
 <div class="placed" style:--press-delay="{stampAfter}ms" bind:this={paper}>
-  <Ticket {...ticket} />
+  <!-- legs that are printed below are not on it a second time, nor is how they win -->
+  <Ticket
+    {...ticket}
+    print={legs.length ? {...print, detail: print.sameGame?.gameLabel ?? '', sameGame: undefined} : print}
+    words={legs.length ? null : words}
+  />
   {#if legs.length}
     <div class="feed">
-      <ol class="tape" {@attach (tape) => untrack(() => (wasPlaced ? undefined : print(tape)))}>
+      <ol class="tape" {@attach (tape) => untrack(() => (wasPlaced ? undefined : feed(tape)))}>
         <Paper edges="both" />
         {#each legs as leg (leg.marketId)}
           <li>
