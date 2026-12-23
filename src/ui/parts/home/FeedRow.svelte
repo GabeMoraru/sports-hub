@@ -9,18 +9,13 @@
   import {navigator} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {fold, popIn, popOut, pulse, reorder} from '../../../kit/transitions.ts';
+  import {REACTION_NAMES, REACTIONS} from '../../../model/labels.ts';
   import type {FeedItem, Reaction} from '../../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {timeAgo} from './times.ts';
 
   let {item, now}: {item: FeedItem; now: number} = $props();
 
-  const REACTIONS: [Reaction, string][] = [
-    ['fire', 'Fire'],
-    ['laugh', 'Laugh'],
-    ['skull', 'Skull'],
-    ['respect', 'Respect'],
-  ];
   const member = $derived(memberById(item.memberId));
   const name = $derived(item.memberId === hub.memberId ? 'You' : (member?.username ?? 'Someone'));
   /** "is on Lions" follows a name; after "You" it would not */
@@ -31,7 +26,7 @@
   const legs = $derived(bet && bet.legs.length > 1 ? bet.legs.map((leg) => leg.label).join(', ') : '');
 
   const has = (reaction: Reaction) => !!item.reactions[reaction]?.includes(hub.memberId ?? '');
-  const saved = $derived(REACTIONS.map(([reaction]) => reaction).find(has) ?? null);
+  const saved = $derived(REACTIONS.find(has) ?? null);
   /** undefined: nothing in the air */
   let asked = $state<Reaction | null>();
   const mine = $derived(asked === undefined ? saved : asked);
@@ -40,7 +35,7 @@
 
   /** all four to choose from; otherwise only the ones someone gave */
   let isChoosing = $state(false);
-  const shown = $derived(REACTIONS.filter(([reaction]) => isChoosing || countOf(reaction) > 0));
+  const shown = $derived(REACTIONS.filter((reaction) => isChoosing || countOf(reaction) > 0));
   let problem = $state('');
   async function choose(reaction: Reaction) {
     haptic();
@@ -92,11 +87,11 @@
   <div class="line">
     <span class="when">{timeAgo(item.at, now)}</span>
     <div class="reactions" role="group" aria-label="Reactions">
-      {#each shown as [reaction, label] (reaction)}
+      {#each shown as reaction (reaction)}
         {const count = $derived(countOf(reaction))}
         <button
           class={['reaction', mine === reaction && 'mine']}
-          aria-label="{label}, {count}"
+          aria-label="{REACTION_NAMES[reaction]}, {count}"
           aria-pressed={mine === reaction}
           onclick={() => choose(reaction)}
           in:popIn

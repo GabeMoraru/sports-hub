@@ -13,6 +13,20 @@
         ".read": "auth != null && root.child('members').child(auth.uid).val() === true"
       }
     },
+    "rail": {
+      "$gameId": {
+        ".read": "auth != null && root.child('members').child(auth.uid).val() === true",
+        "$memberId": {
+          ".write": "auth != null && auth.uid === $memberId && root.child('members').child(auth.uid).val() === true",
+          ".validate": "$gameId.matches(/^[0-9]{1,20}$/) && newData.hasChild('at')",
+          "at": {".validate": "newData.val() === now"},
+          "reaction": {
+            ".validate": "newData.isString() && newData.val().matches(/^(fire|laugh|skull|respect)$/) && data.parent().child('at').val() + 2000 <= now"
+          },
+          "$other": {".validate": false}
+        }
+      }
+    },
     "watching": {
       "$gameId": {
         "$memberId": {

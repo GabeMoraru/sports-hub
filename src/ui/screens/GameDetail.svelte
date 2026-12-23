@@ -17,6 +17,7 @@
   import GameTicket from '../parts/game/GameTicket.svelte';
   import HeldBet from '../parts/HeldBet.svelte';
   import OtherBets from '../parts/game/OtherBets.svelte';
+  import Rail from '../parts/rail/Rail.svelte';
   import PropsBrowser from '../parts/game/PropsBrowser.svelte';
   import {situationWords} from '../parts/game/arenaView.ts';
   import {gameNews} from '../parts/game/gameNews.ts';
@@ -89,6 +90,7 @@
   <Screen id="game" title={game ? barTitle(game) : 'Game'} onback={() => navigator.pop()} {sections}>
     {#if game}
       <Arena {game} onleave={(isGone) => (isArenaGone = isGone)} />
+      {#if game.state === 'live' && !hub.isOffline}<div transition:fold><Rail {gameId} /></div>{/if}
       {#if news}<p class="news" role="status" transition:fold>{news}</p>{/if}
       {#if hasOwnBoost(gameId)}
         <p class="news" transition:fold>Boosted game: an extra {BOOST_PERCENT}% boost, only here.</p>

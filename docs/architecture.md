@@ -91,7 +91,7 @@ once, for three days, after my own results are seen.
 Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince, players}`, `playing/{league}/{gameId}` is true
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member
 (its rules cannot see Firestore), and `watching/{gameId}/{memberId}` is written by a phone
-while it shows a live board (removed on disconnect). The live poller reads only games someone watches or has a live bet on.
+while it shows a live board (removed on disconnect); nobody can read it. `rail/{gameId}/{memberId}` is who is at a game's rail ("The rail", below). The live poller reads only games someone watches or has a live bet on.
 A phone may read one game of `live/` at a time, and a node goes a day after it was last read (`forgetOldLiveGames`).
 
 - `game.situation` (`GameSituation`) is only here, never on a board: it changes with every play. No situation, no key.
@@ -199,6 +199,35 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
 Nothing others can read may hint at a stake, a payout or a bankroll. `publicBets` has null for `stake`, `payout`, `isAllIn` (every
 chip left) and `isPractice` (no chips left). In the feed, a big win is a price of +300 or longer, whatever the amount; shared
 bets, big wins and bad beats of practice bets look like anyone's; "went all in" and "is out of chips" are posted when betting closes.
+
+## The rail
+
+Whoever has a live game's screen in front of them is at its rail: the others there see their name, and can throw one of the
+four reactions, which flies for everyone at once. It is on the game screen only: the home stretch follows several games.
+
+- `rail/{gameId}/{memberId}` in the Realtime Database is `{at, reaction?}`: presence, and the newest slip thrown. `at` is the
+  server's time, always. The phone writes its own entry and no other; members read one game's at a time. The rules take one
+  of the four reactions, 2 seconds after the entry's last change at the soonest (the phone waits 2.5), and nothing else: no
+  text, no history, nothing in the feed.
+- **It is not `watching/`**, which a phone also writes for a game it only holds a live bet on. That one says who may have a
+  bet, so nobody can read it.
+- An entry goes when the screen is left, the page is hidden, the game ends or the connection is lost. A phone that sleeps before
+  it could say so is gone once the server gives its connection up, within a minute or so. When that older connection ends after
+  the phone is back, the new entry goes with it and is put back (`setWhileConnected`).
+- A slip flies only if it was seen to change, and is under 6 seconds old (`throwsBetween`, `src/model/rail.ts`): coming in, or
+  back after a gap, throws nothing old.
+- **Cost**: at the rail a phone adds one listener on the connection it already has, one write to come, one to go and one for each
+  slip; no Firestore, no function. A change reaches everyone there in about 150 bytes, not measured on the wire. Ten people who
+  throw 30 each: about 0.5 MB a game. Fifty who throw 60 each: about 23 MB, of 360 MB free a day. Fifty who throw as often as the
+  rules let them: about 190 KB a second.
+
+## The swing
+
+`lookForSwing` (`src/model/swing.ts`) compares what a phone sees of an open leg with what it saw before. A crossing to the winning side
+is marked once and then rests two minutes, in which another only turns the flap; the other way it always only turns. Only a
+score higher than any seen before counts, so one that is taken back and given again is silent (and so is a real one until it
+passes the score taken back). A first look, a saved copy, or prices that had stopped coming (`quietLive`) start over without a
+word. It reads what the store holds already and costs nothing.
 
 ## The home stretch
 
