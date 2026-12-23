@@ -20,6 +20,8 @@ export type AppRoute =
   | {screen: 'recap'; seasonId: string; number: number}
   | {screen: 'member'; memberId: string}
   | {screen: 'bracket'}
+  /** my seed going up on the bracket, or on to its next round */
+  | {screen: 'clinch'}
   /** today's card: a side to pick in each of a few games, and the week's table of it */
   | {screen: 'card'}
   /** everyone out of the bracket, playing for the Plate */
@@ -41,6 +43,7 @@ const FULL_SCREENS: readonly AppRoute['screen'][] = [
   'recap',
   'turnover',
   'stretch',
+  'clinch',
   'crowning',
   'plateWon',
 ];

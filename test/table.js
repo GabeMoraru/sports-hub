@@ -6,6 +6,7 @@ import {buildState} from '../src/app/sample/state.ts';
 import * as bracketModel from '../src/model/bracket.ts';
 import {createBracket, playRound} from '../src/model/season.ts';
 import {profitAsItStands, reachOfOneWeek, seasonTable, weekTable} from '../src/model/table.ts';
+import {clinchMoments, lampsAlong} from '../src/ui/parts/crowning/clinchMoments.ts';
 import {wallLines} from '../src/ui/scenes/nameLines.ts';
 import {appUrl, launch, newPhonePage} from './support/app.js';
 
@@ -184,6 +185,27 @@ for (const scenario of ['midSeason', 'fourMembers', 'fiftyMembers']) {
   assert.ok(Math.abs(sum('wins') - sum('losses')) <= standings.length, scenario);
 }
 
+// ---- the clinch: getting into the playoffs takes about four seconds, a round won about half of that
+const [gotIn, wentOn] = [clinchMoments(true, 6, 18), clinchMoments(false, 6, 2)];
+assert.ok(gotIn.locks < 4500 && wentOn.locks < gotIn.locks * 0.6, `${gotIn.locks} and ${wentOn.locks} ms`);
+same(
+  lampsAlong(
+    [
+      [0, 0],
+      [0, 20],
+      [20, 20],
+    ],
+    10,
+  ),
+  [
+    [0, 5],
+    [0, 15],
+    [5, 20],
+    [15, 20],
+  ],
+  'round a corner, as far apart',
+);
+
 // ---- the reveals, in the page
 const browser = await launch({webgl: false});
 try {
@@ -233,7 +255,16 @@ try {
     placedProfits.toSorted((a, b) => a[0] - b[0]),
     placedProfits.toSorted((a, b) => b[1] - a[1]),
   );
+  // a round won goes up on the bracket before the bracket itself is shown; once, and again when asked
   await show('playoffsClosed', {screen: 'standings'}, {screen: 'bracket'});
+  await page.locator('#skipClinch').click();
+  await page.locator('#screen-clinch h2', {hasText: 'You’re through to the semifinals'}).waitFor();
+  same(await page.locator('#screen-clinch .unposted').count(), 0, 'skipped: every seed is up');
+  await page.locator('#leaveClinch').click();
+  await page.locator('#clinchAgain').click();
+  await page.locator('#leaveClinch').click();
+  await page.locator('#screen-clinch').waitFor({state: 'detached'});
+  same(await page.evaluate(() => [T.isClinchWaiting(), !!T.beatWaiting()]), [false, true], 'Home still says it');
   await page.evaluate(() => T.markBankrollsWatched());
   await page.locator('.plate.withMe.live').waitFor();
   const match = await page.evaluate(() => {

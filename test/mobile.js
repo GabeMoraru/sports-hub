@@ -101,6 +101,8 @@ const layOut = async (browser, phones, scenes) => {
             for (const el of document.querySelectorAll('button, [role=button], input, textarea, a[href]')) {
               if (!el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
               if (sheetOpen && !sheetOpen.contains(el)) continue;
+              // a picture of a screen (the clinch's bracket, drawn smaller): nothing in it takes a tap
+              if (el.closest('[inert]')) continue;
               const r = el.getBoundingClientRect();
               const name =
                 (el.id ? '#' + el.id : el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24)) ||

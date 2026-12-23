@@ -11,7 +11,7 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import appConfig from '../../../app.config.ts';
-  import {beatWaiting, crownWaiting, markBeatWatched} from '../../app/crowning.ts';
+  import {beatWaiting, crownWaiting, isClinchWaiting, markBeatWatched} from '../../app/crowning.ts';
   import {serverNow} from '../../app/clock.svelte.ts';
   import {isBettingOpen, myPlayoffs, plateBoard, standingRows} from '../../app/homeWeek.ts';
   import {gameById, hub, me} from '../../app/hub.svelte.ts';
@@ -31,6 +31,7 @@
   import BoardGame from '../parts/BoardGame.svelte';
   import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import RoundBeat from '../parts/crowning/RoundBeat.svelte';
+  import {showClinchFirst} from '../parts/crowning/showClinchFirst.ts';
   import EmptyState from '../parts/EmptyState.svelte';
   import CountedWeek from '../parts/home/CountedWeek.svelte';
   import Feed from '../parts/home/Feed.svelte';
@@ -98,12 +99,13 @@
 
   const crownId = $derived(crownWaiting());
   const plateId = $derived(plateWaiting());
+  $effect(showClinchFirst);
   /** told once: it stays up until Home is left, or its week is over (a Home Screen app can stay on Home for days) */
   let told = $state.raw<{beat: PlayoffBeat; weekId: string} | null>(null);
   const beat = $derived(week?.stage === 'playoffs' && told?.weekId === week.id ? told.beat : null);
   $effect(() => {
     const next = beatWaiting();
-    if (!next || !week) return;
+    if (!next || !week || isClinchWaiting()) return;
     told = {beat: next, weekId: week.id};
     untrack(() => markBeatWatched(next));
   });
@@ -165,11 +167,13 @@
         onopen={() => navigator.push({screen: 'turnover'})}
       />
     {/if}
-    <RivalOfTheWeek isHeldBack={!!beat} />
+    <RivalOfTheWeek isHeldBack={!!beat || isClinchWaiting()} />
     {#if !isTurnoverWaiting()}<StretchLink />{/if}
     {#if doBetsLead && openBets.length}<MyTickets bets={openBets} />{/if}
 
-    {#if playoffs?.match}
+    {#if isClinchWaiting()}
+      <!-- the bracket says first whom I play -->
+    {:else if playoffs?.match}
       <MatchBoard match={playoffs.match} {isPosting} />
     {:else if playoffs && (crownId || beat?.kind === 'wentOut')}
       <!-- told above -->

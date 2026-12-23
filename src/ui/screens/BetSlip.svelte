@@ -30,7 +30,7 @@
   import {heldStateOf} from '../parts/heldBets.ts';
   import {reprint} from '../parts/reprint.ts';
   import StakeLane from '../parts/StakeLane.svelte';
-  import Ticket from '../parts/Ticket.svelte';
+  import PlacedTicket from '../parts/PlacedTicket.svelte';
   import {createTicker} from '../parts/ticker.svelte.ts';
   import {kindOfMarket, numbersOf, printOfPlaced, printOfSlip} from '../parts/ticketPrint.ts';
   import {openExactStake, openPicks} from '../sheets/index.ts';
@@ -191,7 +191,7 @@
           />
         </div>
       {:else}
-        <Ticket {print} onstake={() => void openExactStake()} isStakeLocked={!isEditing} {words} />
+        <PlacedTicket {print} bet={placed} onstake={() => void openExactStake()} isStakeLocked={!isEditing} {words} />
       {/if}
       <div class="counter" {@attach slideOnResize}>
         <StakeLane bankroll={counter.bankroll} stake={counter.stake} isLocked={!isEditing || isShort} onstake={push} />

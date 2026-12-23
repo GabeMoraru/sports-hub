@@ -23,6 +23,7 @@ materials mean is in DESIGN.md.
 
 - `Ticket`: a bet as a full ticket: draft, open, won, lost, push, void (`TicketStamp`). With `words`, the bet slip's short
   one. Inside a container named `tight` it is printed shorter on a short screen.
+- `PlacedTicket`: the bet slip's, and the moment the book takes it: as big as the bet, a parlay's legs printed below.
 - `TicketDetail`: the line under a ticket's pick; a same game parlay's two picks in a bracket.
 - `TicketRow`: a bet in a list.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
@@ -66,7 +67,8 @@ materials mean is in DESIGN.md.
 **`crowning/`: the end of a season, and the rounds on the way.** `CrownWaiting` says that there is a champion, never who; it
 leads to the screen `Crowning.svelte`, whose cup is `src/ui/scenes/crowning.ts`, with `CrownStory` under it and `FlatCup` where
 there is no WebGL. `ChampionWords` stands over a decided bracket. `RoundBeat` tells a member once, on Home, that they made the
-playoffs, won a round or went out. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
+playoffs, won a round or went out. Before the first two, `showClinchFirst.ts` leads to the screen `Clinch.svelte`, where
+`ClinchShow` plays it on the bracket (`clinchMoments.ts` is its timing); `beatWords.ts` holds the words of both. `crownWords.ts` holds the sentences. The champion takes the cup to the trophy case
 (`mine/handedOver.ts`, `CupArriving`), which keeps it as the same solid cup (`src/ui/scenes/caseCup.ts`).
 
 **`plate/`: the Plate, for everyone but the two finalists.** `PlateBoard` is Home for someone out of the bracket, `PlateLink`

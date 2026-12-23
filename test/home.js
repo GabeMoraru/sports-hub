@@ -147,6 +147,11 @@ try {
     // a live game I have a bet on: my bets before the places. Decided as Home opens
     assert.ok((await top(page, '.tickets')) < (await top(page, '#screen-home .board')), 'live bets lead');
 
+    // the show of a round won waits for my results
+    await page.evaluate(showScene, 'homeTuesday');
+    assert.equal(await page.evaluate(() => T.isClinchWaiting()), false);
+    await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
+    assert.equal(await page.evaluate(() => T.isClinchWaiting()), true);
     // Tuesday in the playoffs, everything at once: one thing asks for a tap, and nothing gives another away
     await page.evaluate(showScene, 'homeTuesdayOut');
     await page.locator('#seeResults').waitFor();

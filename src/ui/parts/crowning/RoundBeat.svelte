@@ -1,9 +1,11 @@
 <!-- What the playoffs have just done to me, once: a place in them, a round won, or a round lost. The road to the cup as a
      run of lamps, my seed at its start. Lamps light as far as I have come; going out, the lamps of the round I lost go dark one after another, and
-     every round I won stays lit. -->
+     every round I won stays lit. Getting in and going through have had their show by now (screens/Clinch.svelte). -->
 <script lang="ts">
   import {onMount} from 'svelte';
   import {usernameOf} from '../../../app/crowning.ts';
+  import {hub} from '../../../app/hub.svelte.ts';
+  import {isInPlate} from '../../../app/plate.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
   import {afterPaced} from '../../../kit/pace.svelte.ts';
@@ -11,9 +13,8 @@
   import type {PlayoffBeat} from '../../../model/crowning.ts';
   import {OUTLINES} from '../../scenes/trophyShapes.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {count, signed} from '../figures.ts';
-  import {inRound, ROUND_NAMES} from '../table/bracketWords.ts';
-  import {scoreOf, whyThrough} from './crownWords.ts';
+  import {ROUND_NAMES} from '../table/bracketWords.ts';
+  import {beatWords} from './beatWords.ts';
 
   let {beat}: {beat: PlayoffBeat} = $props();
 
@@ -31,23 +32,7 @@
   const stateOf = (lamp: number) =>
     lamp < Math.min(litBefore, litAfter) ? 'lit' : lamp < litAfter ? 'lights' : lamp < litBefore ? 'goesOut' : '';
 
-  const title = $derived.by(() => {
-    if (beat.kind === 'qualified') return 'You made the playoffs';
-    if (beat.kind === 'wentThrough') return `You’re through to ${inRound(beat.round, beat.rounds)}`;
-    return `Your run ends in ${inRound(beat.lost.round, beat.rounds)}`;
-  });
-  const text = $derived.by(() => {
-    if (beat.kind === 'qualified') return `You’re the ${beat.seed} seed, and ${usernameOf(beat.rivalId)} is up first.`;
-    if (beat.kind === 'wentThrough') {
-      const why = whyThrough(beat.won);
-      const next = beat.rivalId ? ` ${usernameOf(beat.rivalId)} is next.` : '';
-      return `You beat ${usernameOf(beat.won.rivalId)}, ${scoreOf(beat.won)}.${why ? ` ${why}.` : ''}${next}`;
-    }
-    const {lost, roundsWon} = beat;
-    const why = whyThrough(lost);
-    const won = roundsWon ? ` You won ${count(roundsWon, 'round')} on the way.` : '';
-    return `${usernameOf(lost.rivalId)} beat you, ${signed(lost.rivalProfit)} to ${signed(lost.profit)}.${why ? ` ${why}.` : ''}${won}`;
-  });
+  const words = $derived(beatWords(beat, usernameOf, isInPlate(hub.memberId)));
   const {width, height, layers} = OUTLINES.champion;
 
   // the last lamp lands: one tick for good news, none for bad
@@ -55,7 +40,7 @@
 </script>
 
 <section class={['beat', isOut && 'out']} in:fold>
-  <h2>{title}</h2>
+  <h2>{words.title}</h2>
   <div class="road" aria-hidden="true">
     <span class="seed"><FlapCard size="final" face={{upper: null, lower: String(beat.seed)}} postDelay={160} /></span>
     <div class="rounds" style:--rounds={beat.rounds}>
@@ -74,7 +59,7 @@
       {#each layers as layer (layer)}<path d={layer} />{/each}
     </svg>
   </div>
-  <p>{text}</p>
+  <p>{words.text}</p>
 </section>
 
 <style>

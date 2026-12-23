@@ -68,6 +68,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   a time: when a whole board changes at once, only what is on screen turns.
 - Lamps heat in 28 ms and cool in 95.
 - Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, never on a digit.
+- A bet is taken as big as it is (`placedSizeOf`, by what it risks or would win). Small: the stamp, at once. More: the paper lifts to
+  meet the stamp and gives under it. A parlay with something at stake prints its legs below the ticket first, one by one, and is
+  stamped last: just over a second for six. The button works from the start. All In has its own show.
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
@@ -98,7 +101,12 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   in a ring of lamps.
 - The biggest moment, once a season: the crowning. In the dark an engraver cuts the champion's name into the cup, the lights strike,
   and the cup turns once: about five seconds, skipped by a tap. Paper falls only for the one who won it. Until a member has
-  watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
+  watched it, no screen says who won.
+- The clinch (`Clinch.svelte`), on the way there: my place goes up on the bracket. Getting in, the seeds post from the last to the
+  first, mine shows large and falls into its slot, lamps run from it to the cup, and whom I play locks opposite: about four seconds.
+  A round won is half that: only my flap moves, up its route. Flaps and lamps on the board: no dark, no 3D, no paper, so the crowning
+  stays far bigger. Once, by itself, after my own results; a tap skips it, and the bracket plays it again. Home then says it in one
+  line and a run of lamps. Going out has no show: that line, the lamps going out, and the Plate still to play for.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
 - The draw for a rival is two flaps turned to each other: the other one runs through real members' names, slower and slower,

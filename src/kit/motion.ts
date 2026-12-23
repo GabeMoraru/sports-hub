@@ -34,6 +34,10 @@ export const EASE = {
   get spring() {
     return cssToken('--ease-spring');
   },
+  /** falls: a flap, a stamp */
+  get flap() {
+    return cssToken('--ease-flap');
+  },
   /** a screen sliding in or out (a push, a pop) */
   get screen() {
     return cssToken('--ease-screen');
