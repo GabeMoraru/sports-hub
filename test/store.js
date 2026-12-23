@@ -300,7 +300,14 @@ try {
   await setPace(page, 0.01);
   await page.waitForFunction(() => localStorage.getItem('sports-hub.lastSeen.v1')?.includes('Rival'));
   await page.evaluate(() => sessionStorage.setItem('standInOffline', '1'));
-  await page.reload();
+  // on screen before the code that talks to the server has even come, with nothing of the way in
+  let arrive;
+  const arrival = new Promise((resolve) => (arrive = resolve));
+  await page.route(/firebaseSource-[^/]+\.js/, (route) => arrival.then(() => route.continue()));
+  await page.reload({waitUntil: 'commit'});
+  await page.locator('#screen-home').waitFor();
+  assert.equal(await page.locator('.welcome').count(), 0);
+  arrive();
   await until(page, () => window.T?.hub?.members);
   assert.deepEqual(await page.evaluate(() => [T.hub.status, T.hub.isStale, T.hub.chips, T.hub.members.length]), [
     'ready',

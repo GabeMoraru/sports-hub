@@ -61,6 +61,7 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
       scripts.add('assets/' + name);
   const styles = [...page.matchAll(/href="\.\/(assets\/[^"]+\.css)"/g)].map(([, file]) => file);
   const kilobytesOf = (files) => [...files].reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
+  assert.ok(![...scripts, ...styles].some((file) => /WelcomeSteps/.test(file)), 'a member never fetches the way in');
   const later = precacheFiles.filter((file) => /^assets\/later-.+\.js$/.test(file));
   assert.equal(later.length, 1, 'the later screens are one chunk');
   assert.ok(!scripts.has(later[0]), 'the later screens wait for the first one');
@@ -208,8 +209,13 @@ try {
   await page.click('#back');
   await page.click('#tab-home');
   await page.waitForSelector(HOME, {timeout: 15000});
+  // and the way in, which this member's launch never fetched
+  await page.goto(appUrl + '?scenario=signedOut');
+  await page.waitForSelector('#signInWithGoogle', {timeout: 15000});
+  await page.goto(appUrl);
+  await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
-  console.log('Passed offline launch opens the lazy 3D bet slip');
+  console.log('Passed offline launch opens the lazy 3D bet slip and the way in');
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
