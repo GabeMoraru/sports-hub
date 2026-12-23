@@ -20,7 +20,8 @@
       addEventListener(
         'error',
         ({target}) => {
-          if (!target.matches?.('script[type=module], link[rel=stylesheet]') || document.body?.firstElementChild) return;
+          if (!target.matches?.('script[type=module], link[rel=stylesheet]') || document.body?.firstElementChild)
+            return;
           document.documentElement.style.cssText = 'color:#fff;font:17px system-ui;text-align:center;padding-top:40vh';
           document.body.append('Couldn’t load. Trying again…');
           addEventListener('online', () => location.reload());

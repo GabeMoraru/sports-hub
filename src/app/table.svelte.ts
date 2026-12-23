@@ -42,7 +42,7 @@ export const weekRows = (isClosed = isBettingClosed(), isWatching = false): read
 const rowsNow = $derived(rowsOf(isBettingClosed(), false));
 function rowsOf(isClosed: boolean, isWatching: boolean): WeekRow[] {
   if (!hub.week || !hub.members) return [];
-   
+
   const ranks = new Map((hub.standings ?? []).map((row) => [row.memberId, row.rank]));
   const memberIds = hub.members
     .map((member) => member.id)

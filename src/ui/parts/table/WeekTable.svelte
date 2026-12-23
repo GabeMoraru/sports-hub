@@ -12,8 +12,11 @@
   import {placeFace, profitFace, rifflePlaces, riffleProfits} from './tableFaces.ts';
   import {recordWords, seriesWords, signed} from '../figures.ts';
 
-  let {rows, profitOf, isClosed}: {rows: readonly WeekRow[]; profitOf: (memberId: string) => number | null; isClosed: boolean} =
-    $props();
+  let {
+    rows,
+    profitOf,
+    isClosed,
+  }: {rows: readonly WeekRow[]; profitOf: (memberId: string) => number | null; isClosed: boolean} = $props();
 
   const profits = $derived(rows.flatMap((row) => profitOf(row.memberId) ?? []));
   const record = (row: WeekRow) =>

@@ -110,7 +110,6 @@ export function marketsOfGame(gameId: string): Market[] {
 }
 /** every bet on this phone, mine and those of the others I may see */
 const bets = $derived(
-   
   new Map([...(hub.myBets ?? []), ...(hub.otherBets ?? [])].map((bet): [string, Bet | PublicBet] => [bet.id, bet])),
 );
 export const betById = (id: string) => bets.get(id) ?? null;
