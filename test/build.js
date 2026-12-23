@@ -49,9 +49,9 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
 // import statically. Over budget: look for a static import that should be lazy before raising it (three.js once came in
 // with one constant of a scene)
 {
-  const FIRST_SCRIPTS_KB = 104,
-    FIRST_STYLES_KB = 13,
-    LATER_SCREENS_KB = 84;
+  const FIRST_SCRIPTS_KB = 93,
+    FIRST_STYLES_KB = 11,
+    LATER_SCREENS_KB = 63;
   const read = (file) => readFileSync(join(currentDir, file), 'utf8');
   const page = read('index.html');
   const scripts = new Set([...page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(([, file]) => file));

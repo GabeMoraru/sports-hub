@@ -124,7 +124,7 @@ export default async function open(page, {settleMs = 250, animationSpeed = ANIMA
   // every screen but Home comes a moment after it, and the way in when it is needed: a scene that clicks inside one must
   // not get there first
   await page.evaluate(async () => {
-    await Promise.allSettled([window.T.loadLaterScreens?.(), window.T.loadWelcomeSteps?.()]);
+    await Promise.allSettled([window.T.loadEverythingLater?.(), window.T.loadWelcomeSteps?.()]);
   });
   await page.waitForTimeout(settleMs);
 }

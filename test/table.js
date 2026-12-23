@@ -215,7 +215,7 @@ try {
     await page.waitForFunction(() => window.T?.hub?.standings && T.hub.week && T.hub.otherBets);
     // every screen but Home comes a moment after it, and a reveal starts as its screen shows
     await page.evaluate(
-      (routes) => T.loadLaterScreens().then(() => T.navigator.resetTo({screen: 'home'}, ...routes)),
+      (routes) => T.loadEverythingLater().then(() => T.navigator.resetTo({screen: 'home'}, ...routes)),
       stack,
     );
   };

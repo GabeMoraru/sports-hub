@@ -6,11 +6,10 @@
   import {welcomeStep} from './app/firstRun.svelte.ts';
   import {hub} from './app/hub.svelte.ts';
   import {isFullScreen, isTab, navigator} from './app/navigation.ts';
-  import {slip} from './app/betSlip.svelte.ts';
+  import {slip} from './app/slipState.svelte.ts';
   import SheetHost from './kit/ui/SheetHost.svelte';
-  import {later, loadLaterScreens} from './ui/laterScreens.svelte.ts';
+  import {later, loadEverythingLater} from './ui/laterScreens.svelte.ts';
   import ComingScreen from './ui/parts/ComingScreen.svelte';
-  import SlipDock from './ui/parts/SlipDock.svelte';
   import TabBar from './ui/parts/TabBar.svelte';
   import Home from './ui/screens/Home.svelte';
   import Turnover from './ui/screens/Turnover.svelte';
@@ -28,11 +27,15 @@
   // the other screens' code, once the first screen has been painted
   $effect(() => {
     if (welcomeStep() === 'waiting') return;
-    const afterPaint = () => requestAnimationFrame(() => void loadLaterScreens().catch(() => {}));
+    const afterPaint = () => requestAnimationFrame(() => void loadEverythingLater().catch(() => {}));
     const frame = requestAnimationFrame(afterPaint);
     return () => cancelAnimationFrame(frame);
   });
 </script>
+
+{#snippet coming()}
+  <ComingScreen onback={isTab(route.screen) ? undefined : () => navigator.pop()} />
+{/snippet}
 
 <div class={['shell', hasFoot && 'withFoot', hasDock && 'withDock']}>
   {#if isWelcoming}
@@ -43,7 +46,7 @@
     <!-- a new week is another table -->
     {#key hub.week?.id}<Turnover />{/key}
   {:else if !later.screens}
-    <ComingScreen onback={isTab(route.screen) ? undefined : () => navigator.pop()} />
+    {@render coming()}
   {:else if route.screen === 'odds'}
     <later.screens.Odds />
   {:else if route.screen === 'bets'}
@@ -56,36 +59,38 @@
     <later.screens.GameDetail gameId={route.gameId} />
   {:else if route.screen === 'slip'}
     <later.screens.BetSlip />
-  {:else if route.screen === 'allIn'}
-    <later.screens.AllIn betId={route.betId} />
   {:else if route.screen === 'result'}
     <later.screens.Results betId={route.betId} />
-  {:else if route.screen === 'recap'}
-    <later.screens.Recap seasonId={route.seasonId} number={route.number} />
   {:else if route.screen === 'member'}
     <later.screens.MemberDetail memberId={route.memberId} />
-  {:else if route.screen === 'groupParlay'}
-    {#key route.groupParlayId}<later.screens.GroupParlay groupParlayId={route.groupParlayId} />{/key}
-  {:else if route.screen === 'bracket'}
-    <later.screens.Bracket />
   {:else if route.screen === 'clinch'}
     <!-- a few seconds, twice or three times a season: not in the later screens' code -->
     {#await import('./ui/screens/Clinch.svelte') then { default: Clinch }}<Clinch />{/await}
+  {:else if !later.moments}
+    {@render coming()}
+  {:else if route.screen === 'allIn'}
+    <later.moments.AllIn betId={route.betId} />
+  {:else if route.screen === 'recap'}
+    <later.moments.Recap seasonId={route.seasonId} number={route.number} />
+  {:else if route.screen === 'groupParlay'}
+    {#key route.groupParlayId}<later.moments.GroupParlay groupParlayId={route.groupParlayId} />{/key}
+  {:else if route.screen === 'bracket'}
+    <later.moments.Bracket />
   {:else if route.screen === 'card'}
-    <later.screens.DailyCard />
+    <later.moments.DailyCard />
   {:else if route.screen === 'plate'}
-    <later.screens.Plate />
+    <later.moments.Plate />
   {:else if route.screen === 'stretch'}
     <!-- a new week is another race -->
-    {#key hub.week?.id}<later.screens.Stretch />{/key}
+    {#key hub.week?.id}<later.moments.Stretch />{/key}
   {:else if route.screen === 'crowning'}
-    {#key route.seasonId}<later.screens.Crowning seasonId={route.seasonId} />{/key}
+    {#key route.seasonId}<later.moments.Crowning seasonId={route.seasonId} />{/key}
   {:else if route.screen === 'plateWon'}
-    {#key route.seasonId}<later.screens.PlateWon seasonId={route.seasonId} />{/key}
+    {#key route.seasonId}<later.moments.PlateWon seasonId={route.seasonId} />{/key}
   {/if}
   {#if hasFoot}
     <div class="foot">
-      {#if hasDock}<SlipDock />{/if}
+      {#if hasDock && later.screens}<later.screens.SlipDock />{/if}
       <TabBar />
     </div>
   {/if}

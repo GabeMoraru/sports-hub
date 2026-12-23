@@ -28,7 +28,6 @@
   import {BOOSTS_PER_WEEK, isUnsettled} from '../../model/limits.ts';
   import {isBetLive} from '../../model/progress.ts';
   import {later} from '../laterScreens.svelte.ts';
-  import BoardGame from '../parts/BoardGame.svelte';
   import CrownWaiting from '../parts/crowning/CrownWaiting.svelte';
   import RoundBeat from '../parts/crowning/RoundBeat.svelte';
   import {showClinchFirst} from '../parts/crowning/showClinchFirst.ts';
@@ -43,7 +42,6 @@
   import StandingBoard from '../parts/home/StandingBoard.svelte';
   import {dayAndTime} from '../parts/home/times.ts';
   import WaitingSlips from '../parts/home/WaitingSlips.svelte';
-  import InviteFriends from '../parts/invite/InviteFriends.svelte';
   import {isFewMembers} from '../parts/invite/inviteWords.ts';
   import PlateBoard from '../parts/plate/PlateBoard.svelte';
   import PlateWaiting from '../parts/plate/PlateWaiting.svelte';
@@ -124,6 +122,9 @@
   });
 </script>
 
+<!-- the code of this and of what else asks for `later` comes with the other screens', a moment later: a launch does not wait for it -->
+{#snippet inviteFriends()}{#if later.screens}<later.screens.InviteFriends />{/if}{/snippet}
+
 <TabScreen tab="home" title={appConfig.name}>
   {#if waiting}
     <WaitingSlips
@@ -153,7 +154,7 @@
           </li>
         {/each}
       </ul>
-      {#if isFewMembers(hub.members)}<InviteFriends />{/if}
+      {#if isFewMembers(hub.members)}{@render inviteFriends()}{/if}
     {/if}
   {:else}
     {#if week}<PostClock {week} {now} />{:else}<div class="clockSpace"></div>{/if}
@@ -193,7 +194,7 @@
     {:else}
       <StandingBoard {rows} isBettingOpen={isOpen || !week || areBankrollsWaiting()} {isPosting} />
       {#if joined}<p class="note">{joined}</p>{/if}
-      {#if isAlone}<InviteFriends />{/if}
+      {#if isAlone}{@render inviteFriends()}{/if}
     {/if}
 
     {#if week && mine?.isOut}
@@ -230,7 +231,6 @@
       </EmptyState>
     {/if}
 
-    <!-- its code comes with the other screens', a moment later: a launch does not wait for it -->
     {#if !waiting && later.screens}<later.screens.CardLink />{/if}
 
     {#if mine && (!isKnockedOut || (plate && beat?.kind !== 'wentOut'))}
@@ -246,11 +246,11 @@
         <div class="columns" aria-hidden="true">
           <span></span><span>Spread</span><span>Total</span><span>Moneyline</span>
         </div>
-        <BoardGame game={boosted} />
+        {#if later.screens}<later.screens.BoardGame game={boosted} />{/if}
       </div>
     {/if}
 
-    {#if !playoffs && !isAlone && isFewMembers(hub.members)}<InviteFriends />{/if}
+    {#if !playoffs && !isAlone && isFewMembers(hub.members)}{@render inviteFriends()}{/if}
     <Feed items={feedUntold()} {now} />
   {/if}
 </TabScreen>
