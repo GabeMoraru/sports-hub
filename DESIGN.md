@@ -6,7 +6,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 **One rule decides what anything looks like.**
 
 - **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
-- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
+- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow. A row of them under a live bet's status is lit
+  while it would win.
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile, with one exception.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
@@ -15,6 +16,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **The Plate** is the best playoff record outside the final: a round silver plate, scalloped, with the username struck into
   a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
   dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
+- **Slips** are what is thrown at the rail: plain white stock (`--color-slip`), punched and torn, with one mark. Never canary: a
+  slip is nobody's bet.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -60,6 +63,13 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
+- The swing: a score carries my open bet across its line. On Home, My bets and the game the lamps under its status run up to the
+  number, the flap turns, the lamps flash twice and stay lit, with one haptic: about a second. The other way the flap turns once and
+  the lamps go out: no color flash, no haptic, no word beyond how it stands. A lead that changes hands again within two minutes
+  only turns.
+- The rail: a slip goes up from whoever threw it, shows its mark at the top, flutters down and stays on the ground before the
+  field. It flies over the field only, never over the score, a price or a button; at most twelve at once, and the newest
+  eighteen on the ground.
 - A loss takes about two seconds, with no replay and nothing that invites the next bet.
 - A final is a race to its line: a strip of lamps runs at the number, slows near it and stops where the game did.
 - Behind a result is a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs. For a loss

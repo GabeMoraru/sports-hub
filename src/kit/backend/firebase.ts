@@ -138,9 +138,10 @@ export function createFirebaseData(config: FirebaseOptions, emulatorHost: string
     call: async (name, input) => (await httpsCallable(functions, 'call')({name, input})).data,
     watchValue: (path, next, fail) => live((database) => database.watchValue(path, next, fail), fail),
     watchClock: (next, fail) => live((database) => database.watchClock(next, fail), fail),
-    setWhileConnected: (path) =>
+    setValue: async (path, value) => (await loadLive()).setValue(path, value),
+    setWhileConnected: (path, value) =>
       live(
-        (database) => database.setWhileConnected(path),
+        (database) => database.setWhileConnected(path, value),
         (error) => console.warn('Could not mark ' + path, error),
       ),
   };

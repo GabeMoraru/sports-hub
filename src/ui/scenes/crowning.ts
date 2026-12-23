@@ -9,7 +9,7 @@ import {BEFORE_THE_NAME, createCupMaterial, cutUpTo} from './cupMetal.ts';
 import {createCupGeometry, FOOT_Y, FULL_DETAIL} from './cupShape.ts';
 import {drawEngraving, loadEngravingFonts, onCup, type CupWords} from './cupEngraving.ts';
 import {createFrameBudget} from './frameBudget.ts';
-import {CUP_HEIGHT} from './trophyShapes.ts';
+import {CUP_HEIGHT} from './caseLayout.ts';
 
 /** where the cup stands on the screen when all is done, in CSS px */
 export interface CupPlace {

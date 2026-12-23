@@ -7,6 +7,7 @@
   import type {Bet, BetLeg} from '../../../model/types.ts';
   import Paper from '../Paper.svelte';
   import PropCount from '../PropCount.svelte';
+  import StatusFlap from '../StatusFlap.svelte';
   import TicketLine from '../TicketLine.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
@@ -17,10 +18,19 @@
   const print = $derived(printOfBet(bet));
   const isOpen = $derived(bet.status === 'open');
   const isParlay = $derived(bet.legs.length > 1);
+  const TONES = {ahead: 'good', behind: 'bad', level: 'plain'} as const;
   const RESULTS = {won: 'Won', lost: 'Lost', push: 'Push', void: 'Void'} as const;
   const result = $derived(bet.status in RESULTS ? RESULTS[bet.status as keyof typeof RESULTS] : '');
 </script>
 
+{#snippet how(leg: BetLeg)}
+  {const standing = $derived(standingOf(leg, gameById(leg.gameId), statsOf(leg)))}
+  {#if isOpen && leg.result === 'open' && gameById(leg.gameId)?.state === 'live' && standing.tone !== 'none'}
+    <StatusFlap {leg} words={standing.words} tone={TONES[standing.tone]} align="end" />
+  {:else}
+    <StandingMark {standing} isOnPaper={isOpen} />
+  {/if}
+{/snippet}
 {#snippet count(leg: BetLeg)}
   {const prop = $derived(propProgress(leg, statsOf(leg)))}
   {#if prop}<PropCount progress={prop} look="printed" />{/if}
@@ -35,7 +45,7 @@
         {#each bet.legs as leg (leg.marketId + leg.side)}
           <li>
             <span class="leg">{leg.label} <span class="soft">{formatPrice(leg.price)}</span></span>
-            <StandingMark standing={standingOf(leg, gameById(leg.gameId), statsOf(leg))} isOnPaper={isOpen} />
+            {@render how(leg)}
             {@render count(leg)}
           </li>
         {/each}
@@ -46,8 +56,7 @@
     <div class="row foot">
       <span class="soft">{bet.boostPercent ? `${bet.boostPercent}% boost` : ''}</span>
       {#if !isParlay && isOpen}
-        {const [leg] = $derived(bet.legs)}
-        <StandingMark standing={standingOf(leg, gameById(leg.gameId), statsOf(leg))} isOnPaper />
+        {@render how(bet.legs[0])}
       {:else if result}
         <span class={['result', bet.status]}>{result}</span>
       {/if}

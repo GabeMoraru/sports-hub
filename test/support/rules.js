@@ -65,6 +65,8 @@ async function realtime(uid, method, path, value) {
   await response.arrayBuffer();
   return response.status;
 }
+/** the server's own time, as the phone asks for it */
+const NOW = {'.sv': 'timestamp'};
 async function check(expected, actual, what) {
   assert.equal(await actual, expected, what);
 }
@@ -133,6 +135,8 @@ for (const uid of [null, 'sam']) {
   await check(REALTIME_REFUSED, realtime(uid, 'GET', 'live/401'), `${who} can not read live games`);
   await check(REALTIME_REFUSED, realtime(uid, 'GET', 'boardChanges/nfl'), `${who} can not read the scores`);
   await check(REALTIME_REFUSED, realtime(uid, 'PUT', `watching/401/${uid}`, true), `${who} can not start the poller`);
+  await check(REALTIME_REFUSED, realtime(uid, 'GET', 'rail/401'), `${who} can not see who is at the rail`);
+  await check(REALTIME_REFUSED, realtime(uid, 'PUT', `rail/401/${uid}`, {at: NOW}), `${who} can not stand there`);
 }
 
 // ---- a member reads what is shared and writes none of it
@@ -249,6 +253,29 @@ await check(ALLOWED, realtime('alice', 'DELETE', 'watching/401/alice'), 'and tha
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/bob', true), 'nobody watches for someone else');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/401/alice', {big: 'x'}), 'or stores data there');
 await check(REALTIME_REFUSED, realtime('alice', 'PUT', 'watching/x-y/alice', true), 'or watches what is not a game');
+// the rail: my own entry only, one of the four reactions, and time between two
+const rail = (value, path = 'rail/401/alice') => realtime('alice', 'PUT', path, value);
+const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'fire'}), 'nobody throws from outside');
+await check(ALLOWED, rail({at: NOW}), 'a member comes to the rail');
+await check(ALLOWED, realtime('bob', 'GET', 'rail/401'), 'another member sees them');
+await check(REALTIME_REFUSED, realtime('alice', 'GET', 'rail'), 'but not every rail at once');
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'fire'}), 'a slip waits its turn');
+await pause(2100);
+for (const [value, what] of [
+  [{at: 5, reaction: 'fire'}, 'the time is the server’s'],
+  [{reaction: 'fire'}, 'and always there'],
+  [{at: NOW, reaction: 'boo'}, 'one of the four'],
+  [{at: NOW, reaction: 'fire', text: 'hi'}, 'and nothing else'],
+  [true, 'an entry has a shape'],
+])
+  await check(REALTIME_REFUSED, rail(value), what);
+await check(ALLOWED, rail({at: NOW, reaction: 'fire'}), 'then it flies');
+await check(REALTIME_REFUSED, rail({at: NOW, reaction: 'laugh'}), 'the next one waits again');
+await check(REALTIME_REFUSED, rail({at: NOW}, 'rail/401/bob'), 'nobody stands there for someone else');
+await check(REALTIME_REFUSED, rail(null, 'rail/401/bob'), 'or sends them away');
+await check(REALTIME_REFUSED, rail({at: NOW}, 'rail/x-y/alice'), 'or at what is not a game');
+await check(ALLOWED, rail(null), 'and leaves');
 for (const path of [
   'live/401',
   'boardChanges/nfl',

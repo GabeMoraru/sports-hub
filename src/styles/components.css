@@ -210,3 +210,32 @@ button.groupRow:active {
     var(--space-2) 0 0 var(--color-background),
     calc(var(--space-2) * -1) 0 0 var(--color-background);
 }
+
+/* a flap: the upper half falls to the hinge, then the next one's lower half swings down from it, and the last one lands
+   with a bounce (FlapCard.svelte, StatusFlap.svelte) */
+@keyframes flapFall {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flapSwing {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+@keyframes flapLand {
+  0% {
+    transform: rotateX(90deg);
+  }
+  55% {
+    transform: none;
+    animation-timing-function: var(--ease-out);
+  }
+  76% {
+    transform: rotateX(13deg);
+    animation-timing-function: var(--ease-in);
+  }
+  100% {
+    transform: none;
+  }
+}

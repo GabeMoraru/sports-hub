@@ -69,9 +69,15 @@ export interface DataBackend {
   watchValue(path: string, next: (value: unknown) => void, fail: (error: unknown) => void): () => void;
   /** the server's clock less this device's, in ms, now and whenever it is measured again */
   watchClock(next: (offsetMilliseconds: number) => void, fail: (error: unknown) => void): () => void;
-  /** holds the server's time at a Realtime Database path while this device is connected; the release removes it */
-  setWhileConnected(path: string): () => void;
+  /** holds a value (the server's time) at a Realtime Database path while this device is connected; the release removes it.
+      A `value` of its own needs a path this device may read: when an older connection of its own ends late and takes the
+      value along, it is put back. */
+  setWhileConnected(path: string, value?: object): () => void;
+  /** rejects when the rules refuse it */
+  setValue(path: string, value: object): Promise<void>;
 }
+/** in a Realtime Database value: the time the server writes there */
+export const SERVER_TIME = {'.sv': 'timestamp'} as const;
 declare global {
   interface Window {
     firebaseStandIn?: SyncBackend;
