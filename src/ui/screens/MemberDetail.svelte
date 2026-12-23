@@ -1,15 +1,17 @@
 <!-- Another member through my eyes, in the order of what I want to know: who they are, what they have won, how we stand,
      what they are on now (to tail, if I like it), then their numbers, week by week and season by season.
-     Stakes and their bankroll stay hidden until betting closes. -->
+     Stakes and their bankroll stay hidden until betting closes and everyone's have turned over for me. -->
 <script lang="ts">
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
+  import {areEveryonesProfitsOut, shownOtherBets} from '../../app/table.svelte.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import {later} from '../laterScreens.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
+  import {figureFace} from '../parts/flapFaces.ts';
   import FollowTally from '../parts/mine/FollowTally.svelte';
   import MemberHead from '../parts/mine/MemberHead.svelte';
   import SeenBet from '../parts/mine/SeenBet.svelte';
@@ -27,7 +29,9 @@
   const isHeld = $derived(isMySeasonHeld());
   const standing = $derived(isMe && isHeld ? null : standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
-  const chips = $derived(isMe ? (shownChips() ?? undefined) : hub.bankrolls[memberId]);
+  const chips = $derived(
+    isMe ? (shownChips() ?? undefined) : areEveryonesProfitsOut() ? hub.bankrolls[memberId] : undefined,
+  );
   $effect(() => showHistory(memberId));
   // others' weeks are known once they are final; mine are all on my profile
   const season = $derived(isMe ? null : seasonOf(memberId));
@@ -35,7 +39,7 @@
   const earned = $derived(season ? trophyPlaces(season.honours, () => false).filter((place) => place.isEarned) : []);
   const nameOf = (id: string) => (id === hub.memberId ? 'You' : (memberById(id)?.username ?? null));
   const isOpenWeek = $derived(hub.week?.status === 'open');
-  const bets = $derived(hub.otherBets?.filter((bet) => bet.memberId === memberId) ?? null);
+  const bets = $derived(shownOtherBets()?.filter((bet) => bet.memberId === memberId) ?? null);
   const openBets = $derived(bets?.filter((bet) => bet.status === 'open') ?? null);
   const settledBets = $derived(bets?.filter((bet) => bet.status !== 'open') ?? []);
   const closes = $derived(
@@ -54,7 +58,6 @@
             ? `You trail after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`
             : `Even after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`,
   );
-  const figure = (lower: string) => ({upper: null, lower});
 </script>
 
 <Screen id="member" title={member?.username ?? 'Member'} largeTitle onback={() => navigator.pop()}>
@@ -78,7 +81,7 @@
         aria-label={isHeld ? 'Head to head' : `Head to head: you ${record.wins}, ${member.username} ${record.losses}`}
       >
         <div class="side">
-          <span class="flap"><FlapCard face={figure(isHeld ? '' : String(record.wins))} size="final" /></span>
+          <span class="flap"><FlapCard face={figureFace(isHeld ? '' : String(record.wins))} size="final" /></span>
           <span class="who">You</span>
         </div>
         <p>
@@ -86,7 +89,7 @@
           {verdict}{record.ties && !isHeld ? ` ${record.ties} tied.` : ''}
         </p>
         <div class="side">
-          <span class="flap"><FlapCard face={figure(isHeld ? '' : String(record.losses))} size="final" /></span>
+          <span class="flap"><FlapCard face={figureFace(isHeld ? '' : String(record.losses))} size="final" /></span>
           <span class="who">Them</span>
         </div>
       </section>
@@ -124,9 +127,15 @@
       </div>
       <div>
         <dt>
-          Bankroll{#if chips === undefined && isOpenWeek}<small>Hidden until {closes}</small>{/if}
+          Bankroll{#if chips === undefined && isOpenWeek}<small>
+              Hidden until {closes}
+            </small>{:else if !isMe && !areEveryonesProfitsOut()}<small>
+              Hidden until everyone’s bets have turned over
+            </small>{/if}
         </dt>
-        <dd class="bankroll"><FlapCard face={figure(chips === undefined ? '' : chips.toLocaleString('en-US'))} /></dd>
+        <dd class="bankroll">
+          <FlapCard face={figureFace(chips === undefined ? '' : chips.toLocaleString('en-US'))} />
+        </dd>
       </div>
     </dl>
 

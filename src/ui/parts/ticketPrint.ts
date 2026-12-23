@@ -82,7 +82,7 @@ function figureOf(bet: Pick<Bet, 'stake' | 'payout'>, state: TicketState) {
 }
 
 /** the last six of the bet's id: enough to tell two tickets apart */
-const serialOf = (bet: Pick<Bet, 'id'>) => 'No. ' + bet.id.replace(/\W/g, '').slice(-6).toUpperCase();
+export const serialOf = ({id}: Pick<Bet, 'id'>) => 'No. ' + id.replace(/\W/g, '').slice(-6).toUpperCase();
 
 /** "3-leg parlay", "Same game parlay" */
 export const parlayName = (legs: number, isSameGame: boolean) =>

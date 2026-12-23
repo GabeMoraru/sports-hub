@@ -2,12 +2,13 @@
      once by itself, after my own results and before Home says it in words; a tap goes to its end, and the bracket plays it
      again. Smaller than the crowning on purpose: flaps and lamps on the board, no scene and no paper. -->
 <script lang="ts">
-  import {tick, untrack} from 'svelte';
+  import {untrack} from 'svelte';
   import {fade} from 'svelte/transition';
   import {markClinchWatched, myBeat, usernameOf} from '../../app/crowning.ts';
   import {navigator} from '../../app/navigation.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {REDUCED_FADE_MS, reducedMotion} from '../../kit/motion.ts';
+  import {focusNext} from '../../kit/screenFocus.ts';
   import {rise} from '../../kit/transitions.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {addReloadGuard} from '../../kit/update.ts';
@@ -31,8 +32,7 @@
   async function land() {
     if (isLanded) return;
     isLanded = true;
-    await tick();
-    document.querySelector<HTMLElement>('#screen-clinch h2')?.focus({preventScroll: true});
+    await focusNext('#screen-clinch h2');
   }
   function skip() {
     haptic();

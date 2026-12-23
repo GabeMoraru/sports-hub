@@ -62,7 +62,7 @@ try {
     await page.evaluate(() => T.openTab('odds'));
     await page.locator('[data-screen="odds"]').waitFor();
     await settle(page);
-    const opener = page.locator('[data-screen="odds"] .board button:not([disabled])', {hasText: /[A-Z]{2,}/}).first();
+    const opener = page.locator('[data-screen="odds"] .board .opener').first();
     const words = await opener.evaluate((button) => button.getAttribute('aria-label') ?? button.textContent.trim());
     await opener.focus();
     await page.keyboard.press('Enter');

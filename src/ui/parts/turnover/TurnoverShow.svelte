@@ -10,6 +10,7 @@
   import {haptic} from '../../../kit/haptics.ts';
   import {reducedMotion} from '../../../kit/motion.ts';
   import {afterPaced, pace} from '../../../kit/pace.svelte.ts';
+  import {focusNext} from '../../../kit/screenFocus.ts';
   import Stage from '../../../kit/stage/Stage.svelte';
   import {rise} from '../../../kit/transitions.ts';
   import Screen from '../../../kit/ui/Screen.svelte';
@@ -117,6 +118,12 @@
     haptic();
     markTurnoverWatched();
     show(beats.length - 1, true);
+    void focusNext('#leaveTurnover');
+  }
+  function replay() {
+    haptic();
+    show(0);
+    void focusNext('#skipTurnover');
   }
   const tapAnywhere = (element: HTMLElement) => {
     const onClick = (event: MouseEvent) => {
@@ -177,13 +184,7 @@
           {#each beats as { kind }, at (kind)}<i class={[at < index && 'past', at === index && 'now']}></i>{/each}
         </span>
         {#if isOver}
-          <button
-            class="corner"
-            id="replayTurnover"
-            aria-label="Watch it again"
-            onclick={() => (haptic(), show(0))}
-            in:rise={{y: 6}}
-          >
+          <button class="corner" id="replayTurnover" aria-label="Watch it again" onclick={replay} in:rise={{y: 6}}>
             <Icon name="replay" />
           </button>
         {/if}

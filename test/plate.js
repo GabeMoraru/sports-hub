@@ -36,13 +36,14 @@ try {
   );
   // as it stands, my place tells how everyone's week is going: not before their profits have turned over
   await show('plateClosed');
-  const [before, after, final] = await page.evaluate(() => {
-    const watched = T.myPlatePlace().place;
-    T.watchedReveals.value.ids = [];
+  const table = () => page.evaluate(() => [T.plateTable().isLive, T.myPlatePlace().place]);
+  const [asLastWeek, asItStands] = await page.evaluate(() => {
     const mine = (rows) => rows.find((row) => row.memberId === T.hub.memberId).place;
-    return [T.myPlatePlace().place, watched, [mine(T.hub.plate), mine(T.plateTable().rows)]];
+    return [mine(T.hub.plate), mine(T.plateTable().rows)];
   });
-  same([before, after], final);
+  same(await table(), [true, asItStands]);
+  await page.evaluate(() => void (T.watchedReveals.value.ids = []));
+  same(await table(), [false, asLastWeek]);
   await show('plateClosed', {screen: 'plate'});
   await page.locator('#screen-plate h2', {hasText: 'as it stands'}).waitFor();
   await show('playoffs', {screen: 'standings'});

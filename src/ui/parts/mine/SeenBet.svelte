@@ -5,6 +5,7 @@
   import {canTail, hasOpenLines} from '../../../app/following.ts';
   import type {PublicBet} from '../../../app/hubSource.ts';
   import {navigator} from '../../../app/navigation.ts';
+  import {isBettingClosed} from '../../../app/table.svelte.ts';
   import {rise} from '../../../kit/transitions.ts';
   import {formatPrice, priceOf} from '../../../model/odds.ts';
   import FollowLink from '../FollowLink.svelte';
@@ -21,7 +22,7 @@
   const chips = (count: number) => count.toLocaleString('en-US');
   const money = $derived(
     bet.stake === null || bet.payout === null
-      ? 'Stake hidden until betting closes'
+      ? `Stake hidden until ${isBettingClosed() ? 'everyone’s bets have turned over' : 'betting closes'}`
       : bet.status === 'won'
         ? `${chips(bet.stake)} paid ${chips(bet.payout)}`
         : outcome

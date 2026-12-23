@@ -342,8 +342,11 @@ export function showScene(name) {
     case 'cardRead': {
       loadCards('cardClean');
       T.lastRead.value = {cardId: ''};
-      if (name === 'homeCardIn') navigator.resetTo(home);
-      else showCard();
+      if (name === 'homeCardIn') {
+        // Home opened anew: one that was open already would go by a clock from before this card ended
+        navigator.resetTo(home, {screen: 'odds'});
+        requestAnimationFrame(() => navigator.resetTo(home));
+      } else showCard();
       if (name === 'cardRead') {
         const skip = (triesLeft = 60) => {
           const button = document.querySelector('#skipReading');
@@ -626,6 +629,9 @@ export function showScene(name) {
     case 'bracket':
     case 'bracketClosed':
       loadSample(name === 'bracket' ? 'playoffs' : 'playoffsClosed');
+      // the show of my round has been watched: until then nothing but its skeleton is here
+      T.markClinchWatched(T.beatWaiting());
+      T.markBankrollsWatched();
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
     case 'champion':
@@ -1032,6 +1038,11 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       void T.openUsername();
       break;
+    // betting has closed, and nobody's chips have turned over for me yet
+    case 'memberClosed':
+      loadSample('bettingClosed');
+      navigator.resetTo(home, {screen: 'member', memberId: loaded.standings[0].memberId});
+      break;
     case 'member':
       // someone with a bet to tail, a photo, and picks I have followed
       withPhotos();
@@ -1276,6 +1287,7 @@ const ALL_SCENES = [
   'slipGroup',
   'username',
   'member',
+  'memberClosed',
   'ticketWon',
   'homeRecap',
   'recap',

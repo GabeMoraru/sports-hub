@@ -12,7 +12,7 @@
   import type {RivalBoard, RivalSide} from '../../../app/rival.svelte.ts';
   import {seriesWords, signed} from '../figures.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {BLANK_FACE} from '../flapFaces.ts';
+  import {figureFace} from '../flapFaces.ts';
 
   let {board}: {board: RivalBoard} = $props();
 
@@ -22,8 +22,7 @@
     if (board.rivals.some(({profit}) => profit !== null) && hub.week) turnedWeekId = hub.week.id;
   });
 
-  const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
-  const profitFace = ({profit}: RivalSide) => face(profit === null ? null : signed(profit));
+  const profitFace = ({profit}: RivalSide) => figureFace(profit === null ? null : signed(profit));
   type Rival = RivalBoard['rivals'][number];
   const seriesOf = ({series}: Rival) => seriesWords(series) || 'First meeting';
   const pickOf = ({username, pick}: Rival) =>
@@ -40,7 +39,7 @@
   </div>
   <div class={['pair', board.rivals.length > 1 && 'several']} style:--rivals={board.rivals.length}>
     <div class="side me">
-      <span class="name"><FlapCard size="name" face={face(board.me.username)} /></span>
+      <span class="name"><FlapCard size="name" face={figureFace(board.me.username)} /></span>
       {#if !isOpen}
         <span class="srOnly">You: {weekOf(board.me)}</span>
         <span class="profit" aria-hidden="true">
@@ -50,15 +49,15 @@
     </div>
     {#each board.rivals as rival, index (rival.memberId)}
       <span class="series" aria-hidden="true">
-        <FlapCard size="row" face={face(String(rival.series.wins))} />
-        <FlapCard size="row" face={face(String(rival.series.losses))} />
+        <FlapCard size="row" face={figureFace(String(rival.series.wins))} />
+        <FlapCard size="row" face={figureFace(String(rival.series.losses))} />
       </span>
       <button
         class="side"
         aria-label="{rival.username}, your rival. {seriesOf(rival)}. {weekOf(rival)}"
         onclick={() => navigator.push({screen: 'member', memberId: rival.memberId})}
       >
-        <span class="name"><FlapCard size="name" face={face(rival.username)} /></span>
+        <span class="name"><FlapCard size="name" face={figureFace(rival.username)} /></span>
         {#if !isOpen}
           <span class="profit">
             <FlapCard size="row" face={profitFace(rival)} postDelay={isTurning ? 900 + index * 500 : undefined} />

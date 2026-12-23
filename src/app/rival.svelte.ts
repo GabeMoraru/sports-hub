@@ -18,7 +18,7 @@ import {crownHidden} from './crowning.ts';
 import {hub, memberById, recordAgainst, showHistory} from './hub.svelte.ts';
 import {plateHidden} from './plate.ts';
 import {OFFERED_FOR_MS} from './recap.svelte.ts';
-import {areEveryonesProfitsOut, hasWatched, isBettingClosed, markWatched, profitIn, weekRows} from './table.svelte.ts';
+import {hasWatched, isBettingClosed, markWatched, shownProfitIn, weekRows} from './table.svelte.ts';
 import {isMySeasonHeld, unseenResults} from './unseenResults.svelte.ts';
 
 type Series = Pick<HeadToHead, 'wins' | 'losses' | 'ties'>;
@@ -70,7 +70,11 @@ function lastVerdict(): RivalVerdict | null | undefined {
   const {week, memberId, headToHead} = hub;
   const history = memberId ? hub.history[memberId] : null;
   if (!week || history === undefined || !headToHead) return undefined;
-  const last = history && newestWeek(history.seasons, week.seasonId)?.week;
+  const newest = history && newestWeek(history.seasons, week.seasonId);
+  const last = newest?.week;
+  // this phone's own copy of my history, from before last week was final: the server's is on its way
+  if (last && (newest.seasonId === week.seasonId ? last.number !== week.number - 1 : week.number !== 1))
+    return undefined;
   const rivals = (last?.rivals ?? []).filter((one) => memberById(one.memberId));
   if (!last || !rivals.length) return null;
   const mine = {profit: last.profit, isCounted: last.isCounted};
@@ -143,7 +147,7 @@ export function rivalBoard(): RivalBoard | null {
   const sideOf = (id: string): RivalSide => ({
     memberId: id,
     username: memberById(id)?.username ?? 'Someone',
-    profit: id === memberId || areEveryonesProfitsOut() ? profitIn(rows, id) : null,
+    profit: shownProfitIn(rows, id),
   });
   return {
     me: sideOf(memberId),

@@ -4,7 +4,7 @@
   import {hub, memberById} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
   import {championId, crownHidden, hasClinch, isClinchWaiting, myBeat} from '../../app/crowning.ts';
-  import {isBettingClosed, profitIn, weekRows} from '../../app/table.svelte.ts';
+  import {areEveryonesProfitsOut, shownProfitIn, weekRows} from '../../app/table.svelte.ts';
   import {isMySeasonHeld} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {liveRound, projectedBracket, roundAsItStands} from '../../model/bracket.ts';
@@ -28,7 +28,7 @@
   const seats = $derived(seasonTable(hub.standings ?? []).seats);
 
   const rows = $derived(weekRows());
-  const standing = $derived(isBettingClosed() && !isProjected ? roundAsItStands(bracket, rows) : []);
+  const standing = $derived(areEveryonesProfitsOut() && !isProjected ? roundAsItStands(bracket, rows) : []);
   const leaderOf = (match: PlayoffMatch) => standing.find((one) => one.id === match.id)?.winnerId ?? null;
 </script>
 
@@ -50,7 +50,7 @@
     {:else}
       <BracketWords {bracket} {isProjected} {leaderOf} round={liveRound(bracket)} />
     {/if}
-    <BracketTree {bracket} {isProjected} {leaderOf} liveProfitOf={(memberId) => profitIn(rows, memberId)} />
+    <BracketTree {bracket} {isProjected} {leaderOf} liveProfitOf={(memberId) => shownProfitIn(rows, memberId)} />
     {#if beat && hasClinch(beat)}
       <button class="again" id="clinchAgain" onclick={() => navigator.push({screen: 'clinch'})}>
         {beat.kind === 'qualified' ? 'Watch your seed go up' : 'Watch your win go up'}
