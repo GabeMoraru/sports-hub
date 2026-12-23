@@ -17,7 +17,8 @@
   import Face from '../Face.svelte';
   import FlapCard from '../FlapCard.svelte';
   import {BLANK_FACE} from '../flapFaces.ts';
-  import {DRAW, DRAW_RUN_MS, planOf, VERDICT} from './rivalMoments.ts';
+  import DrawLamps from './DrawLamps.svelte';
+  import {DRAW, planOf, VERDICT, type Moment} from './rivalMoments.ts';
   import {DRAW_RULE, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
 
   let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: () => void} = $props();
@@ -29,21 +30,6 @@
   const names = ids.map(nameOf);
   const everyoneElse = (hub.members ?? []).map(({id}) => id).filter((id) => id !== hub.memberId && !ids.includes(id));
 
-  interface Moment {
-    isMyNameUp: boolean;
-    /** whose name and face the other flaps show; null: blank */
-    theirIds: (string | null)[];
-    /** blank for a moment, before the name that stays */
-    isHeldBlank: boolean[];
-    areLocked: boolean[];
-    isMyProfitUp: boolean;
-    areTheirProfitsUp: boolean[];
-    /** the verdict has fallen: whoever lost hangs a notch lower */
-    areDecided: boolean[];
-    seriesUp: ('blank' | 'before' | 'after')[];
-    isLeadShown: boolean;
-    isOver: boolean;
-  }
   const all = <Value,>(value: Value) => names.map(() => value);
   const start: Moment = {
     isMyNameUp: !!verdict,
@@ -182,7 +168,6 @@
   }
   const profitOf = (isUp: boolean, profit = 0) => face(isUp ? signed(profit) : null);
   const areAllLocked = $derived(now.areLocked.every(Boolean));
-  const areLampsRunning = $derived(now.isMyNameUp && !areAllLocked);
   const open = (memberId: string) => navigator.push({screen: 'member', memberId});
 </script>
 
@@ -240,15 +225,7 @@
       </button>
     {/each}
   </div>
-  {#if !verdict}
-    <div
-      class={['lamps', areLampsRunning && 'running', areAllLocked && 'met']}
-      style:--run="{DRAW_RUN_MS}ms"
-      aria-hidden="true"
-    >
-      <i></i><i></i>
-    </div>
-  {/if}
+  {#if !verdict}<DrawLamps isRunning={now.isMyNameUp && !areAllLocked} haveMet={areAllLocked} />{/if}
   <!-- the draw's says what it is for, from the start; the verdict's would tell -->
   <p class={[verdict && !now.isOver && 'unsaid']} aria-hidden={!!verdict && !now.isOver}>{text}</p>
   {#if onnext && now.isOver}
@@ -375,47 +352,6 @@
   .turned {
     animation: flapSwing 90ms var(--ease-flap);
   }
-  /* a race of bulbs from both ends: they stop short of each other while the name is held back */
-  .lamps {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    height: 12px;
-    margin-bottom: var(--space-2);
-    padding: 3px 6px;
-    border-radius: var(--radius-flap);
-    background:
-      radial-gradient(circle, var(--color-lamp-off) 2px, transparent 2.5px) 6px 3px / 8px 6px content-box round,
-      var(--color-flap);
-    box-shadow: var(--shadow-recess);
-  }
-  i {
-    --gone: inset(0 100% 0 0);
-    background: radial-gradient(circle, var(--color-lamp) 2px, transparent 2.5px) 0 0 / 8px 6px round;
-    clip-path: var(--gone);
-  }
-  i + i {
-    --gone: inset(0 0 0 100%);
-  }
-  .running i {
-    clip-path: inset(0 14% 0 0);
-    transition: clip-path var(--run) ease-out;
-  }
-  .running i + i {
-    clip-path: inset(0 0 0 14%);
-  }
-  .met i {
-    clip-path: inset(0);
-    animation: meet 460ms linear;
-  }
-  @keyframes meet {
-    25%,
-    75% {
-      opacity: 0.1;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
   .profit {
     display: block;
     height: calc(36 * var(--pt));
@@ -474,8 +410,7 @@
     }
     .dropped,
     .locked.justDrawn .swing,
-    .turned,
-    .met i {
+    .turned {
       animation: none;
     }
   }

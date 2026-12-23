@@ -36,6 +36,7 @@ const GROUPS = [
     'test/model-season.js',
     'test/model-plate.js',
     'test/model-rival.js',
+    'test/model-home.js',
     'test/model-card.js',
     'test/model-progress.js',
     'test/model-adversary.js',

@@ -228,10 +228,12 @@
       <MyTickets bets={openBets} />
     {:else if part === 'nextBet' && hub.myBets && week}
       {@render nextBet()}
-    {:else if part === 'today' && later.screens}
-      <!-- What is on today, one compact row each. The code comes with the other screens', a moment later: a launch does not
-           wait for it. -->
-      <later.screens.CardLink />
+    {:else if part === 'today'}
+      <!-- What is on today, one compact row each. The code of both comes a moment later: a launch does not wait for it. -->
+      {#if later.screens}<later.screens.CardLink />{/if}
+      {#if canBet && hub.groupParlays?.length}
+        {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards most={1} />{/await}
+      {/if}
     {:else if part === 'place'}
       <PlaceLine id="seePlace" mine={place} {isPosting} onopen={() => openTab('standings')} />
     {:else if part === 'plate' && plate && playoffs && !playoffs.match}

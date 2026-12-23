@@ -38,7 +38,7 @@
     <h3 id="rivalHeading">{board.rivals.length > 1 ? 'Rivals of the week' : 'Rival of the week'}</h3>
     {#if board.rivals.length === 1}<span>{seriesOf(board.rivals[0])}</span>{/if}
   </div>
-  <div class={['pair', board.rivals.length > 1 && 'group']} style:--rivals={board.rivals.length}>
+  <div class={['pair', board.rivals.length > 1 && 'several']} style:--rivals={board.rivals.length}>
     <div class="side me">
       <span class="name"><FlapCard size="name" face={face(board.me.username)} /></span>
       {#if !isOpen}
@@ -115,7 +115,7 @@
   .me {
     grid-row: 1 / span var(--rivals);
   }
-  .group .me {
+  .several .me {
     align-content: center;
   }
   .name {

@@ -22,7 +22,7 @@ try {
   // while it is played
   await show('plateStart');
   await home.locator('h2', {hasText: 'You play for the Plate'}).waitFor();
-  await home.locator('text=/To count for the Plate/').waitFor();
+  await home.locator('.countedWeek', {hasText: 'for the Plate'}).waitFor();
   await show('plateLeading');
   await home.locator('#seePlate').click();
   await page.locator('#screen-plate h2', {hasText: /^You’re 1st of \d+$/}).waitFor();
@@ -34,6 +34,15 @@ try {
     others.every((label) => label.includes('this week hidden')),
     'nobody’s week shows before betting closes',
   );
+  // as it stands, my place tells how everyone's week is going: not before their profits have turned over
+  await show('plateClosed');
+  const [before, after, final] = await page.evaluate(() => {
+    const watched = T.myPlatePlace().place;
+    T.watchedReveals.value.ids = [];
+    const mine = (rows) => rows.find((row) => row.memberId === T.hub.memberId).place;
+    return [T.myPlatePlace().place, watched, [mine(T.hub.plate), mine(T.plateTable().rows)]];
+  });
+  same([before, after], final);
   await show('plateClosed', {screen: 'plate'});
   await page.locator('#screen-plate h2', {hasText: 'as it stands'}).waitFor();
   await show('playoffs', {screen: 'standings'});

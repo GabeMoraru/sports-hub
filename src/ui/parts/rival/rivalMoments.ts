@@ -31,6 +31,23 @@ export const VERDICT = {
 export const DRAW_RUN_MS =
   DRAW.fastRun + DRAW.slowingDown.reduce((sum, gap) => sum + gap, 0) + DRAW.lastName + DRAW.heldBlank;
 
+/** what the stage shows at one moment; a list has one entry a rival */
+export interface Moment {
+  isMyNameUp: boolean;
+  /** whose name and face the other flaps show; null: blank */
+  theirIds: (string | null)[];
+  /** blank for a moment, before the name that stays */
+  isHeldBlank: boolean[];
+  areLocked: boolean[];
+  isMyProfitUp: boolean;
+  areTheirProfitsUp: boolean[];
+  /** the verdict has fallen: whoever lost hangs a notch lower */
+  areDecided: boolean[];
+  seriesUp: ('blank' | 'before' | 'after')[];
+  isLeadShown: boolean;
+  isOver: boolean;
+}
+
 /** steps one after another; `moments` says when each comes, counted from the start */
 export function planOf() {
   let after = 0;

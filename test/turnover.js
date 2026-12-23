@@ -24,8 +24,9 @@ const screens = (page) => page.evaluate(() => T.navigator.stack.map(({screen}) =
 
 try {
   let page = await openWeek('turnover');
-  const board = page.locator('#screen-home .board');
-  assert.match(await board.innerHTML(), /this week hidden/, 'Home does not get ahead of it');
+  /** what Home says of the week: what my place is in, and my rival's profit */
+  const told = () => page.evaluate(() => [T.myPlace().in, T.rivalBoard().rivals[0].profit]);
+  assert.deepEqual(await told(), ['season', null], 'Home does not get ahead of it');
   await page.click('#seeTurnover');
   await page.locator('#leaveTurnover').waitFor({timeout: 30000});
   assert.equal(await page.evaluate(() => T.areBankrollsWaiting()), false, 'the table need not turn over again');

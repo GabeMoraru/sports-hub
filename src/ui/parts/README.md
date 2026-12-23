@@ -100,9 +100,9 @@ thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen
   what is on each slip and `arrange.ts` where it lies, `timing.ts` when; `StillTurnover` is the version to read. The table is
   `src/ui/scenes/turnover.ts`: `slipPrints.ts` prints the slips, `slipSheets.ts` bends them, `turnoverChips.ts` drops the chips.
 - `rival/`: my rival of the week on Home. `RivalOfTheWeek` decides which: `RivalStage` plays last week's verdict and this
-  week's draw, once each (`rivalMoments.ts` is their timing), `RivalBoard` is the two of us the rest of the time.
+  week's draw, once each (`rivalMoments.ts` is their timing, `DrawLamps` the strip under the draw), `RivalBoard` is the two of us the rest of the time.
   `rivalWords.ts` holds the sentences. `RivalMeetings`, on a member's page: the weeks they were my rival.
-- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock (`ClockFlaps` is its flaps, on Standings too), the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
+- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock (`ClockFlaps` is its flaps, on Standings too), the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), my place in one line (`PlaceLine`, for the Plate too), two of my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
   a `WinningTicket` for a longshot).
 - `mine/`: also the head of a member's page (`MemberHead`) and how I did on their picks (`FollowTally`).
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each

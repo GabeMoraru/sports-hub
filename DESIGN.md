@@ -113,7 +113,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
 - The draw for a rival is two flaps turned to each other: the other one runs through real members' names, slower and slower,
-  goes blank, and turns to the one that stays as both swing round and lock. Six seconds, skipped by a tap.
+  goes blank, and turns to the one that stays as both swing round and lock. Their faces turn with the names, and lamps close in from both
+  ends, stop short while it is blank, and meet as it locks. Under five seconds, skipped by a tap.
 - A rival's verdict drops the loser's flap a notch, where it hangs by one pin, and moves the series on. A loss is over in a
   second and a half; a win turns their profit last; one that puts me ahead brings the series forward, my figure in canary.
 - The daily card's punch (`src/ui/parts/card/punch.ts`): the die comes down, the card bends around it, light flashes through and the
@@ -127,13 +128,36 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 
 ## What Home says first
 
-One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
-won the Plate, or what the playoffs did to me with the recap of that week under it. Then everyone's bets, face down, once betting has closed; after them the
-way to the home stretch takes that place. Then, under the week's clock, my rival: how last week between us came out, then this week's draw, each once and one at a time, and
-the two of us side by side from then on. It is told only when nothing above it is still to be told, and its profits stay blank until everyone's bets have turned over. Then my open bets while one is live, else
-where I stand and my bets below; out of the bracket, that is where I stand for the Plate. Then the daily card (`CardLink`),
-once no results wait: the one thing on Home for someone out of chips. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
-for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
+This is the one source of the order, and `src/model/homeOrder.ts` the one rule that follows it (`test/model-home.js` has a line for
+each phase of the week). `Home.svelte` gathers the facts and draws the parts; no part decides its own place.
+
+1. **What waits to be watched**, one thing at a time, each once the one before is seen: results, then what the playoffs did to me, then a
+   crowning, or the Plate's winner, or last week's recap. The Home Screen guide never opens over any of it.
+2. **The week's clock**, and under it what the hour is about: everyone's bets, face down, once betting has closed, then the way to the
+   home stretch.
+3. **Whom I play, my bets, what is on today and my place**, in the order the phase asks for:
+
+| Phase                 | From the top                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| Quiet, betting open   | rival, my bets (or the way to the odds), today, my place                            |
+| A bet of mine is live | my bets, rival, today, my place; in the playoffs my match stays above the bets      |
+| Betting closed        | rival or match, my place, my bets, today                                            |
+| Out of chips          | that, and when the next chips come; today, the one thing left to play; rival, place |
+| Out of the bracket    | as in the season, with the Plate as my place, and no bet asked for                  |
+| Alone                 | the way to the odds, an invite, today                                               |
+
+4. **What can wait**: what the week needs to count, the boosted game, an invite while few are in, the news.
+
+- All of 3 fits the first screen of a base iPhone on an ordinary day. So each part is a line or two: two tickets at most, live
+  ones without what their score already says, then "All 5 open bets, 3 live"; the rival is two flaps and one line; my place is one line.
+- **Today** is one compact row each: the daily card, then the newest open group parlay, for whoever can still bet.
+- "See the odds" is canary only for someone still in it with no bet this week and nothing waiting. With the week's bets settled it
+  is a plain button beside "Nothing riding right now".
+- One rule for everyone else's week (`areEveryonesProfitsOut`): until the slips, or the table's flaps, have turned over, my rival's profit,
+  my opponent's and any place that depends on them stay as they were before betting closed.
+- A newcomer is told one thing at a time: the first bet, then with it what makes a week count, and a rival with the first draw, whose
+  board says "The higher profit takes the week". What each part is for stands in the part itself; nothing pops up to explain it.
+- Whether my bets lead is decided as Home opens and kept: nothing changes places under a finger.
 
 ## What Odds opens on
 
@@ -191,12 +215,11 @@ How often someone was tailed is a count on their page. It is never a rank, a lab
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
   shows in the bar and on a member's page; tables, places and matches go by profit.
-- The home stretch also says what the profit would be if the games ended now, and so does my rival on Home, headed "Live, if
-  the games ended now". It stays apart from what is settled:
+- The home stretch, and only it, also says what the profit would be if the games ended now. It stays apart from what is settled:
   the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
   and the number under each profit says "live". A play only asked about is headed "What if".
-- Progress to a counted week shows both conditions (settled bets, and chips that count) with their real numbers, and what
-  the week is worth without them. Only on Home; once it can't count any more, it says so in one line.
+- Progress to a counted week is one sentence, what is still missing, over both conditions with their real numbers. Only on Home; the
+  rule, and what a week is worth without it, are a tap away (`ScoringSheet.svelte`). Once it can't count any more, one line says so.
 - A hidden bankroll is a blank flap, never a guess or a blurred number.
 - Results not seen yet leave my own lamps dark, won or lost alike, and the way to them (`ResultsLink.svelte`) stands where
   they would show: a game's bets, a ticket, the season's table, the bracket. The bet slip still says the true amount.
