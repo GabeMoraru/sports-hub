@@ -11,7 +11,6 @@
   } from '../../../app/rival.svelte.ts';
   import {viewTransition} from '../../../kit/motion.ts';
   import RivalBoard from './RivalBoard.svelte';
-  import RivalStage from './RivalStage.svelte';
 
   let {isHeldBack}: {isHeldBack: boolean} = $props();
 
@@ -36,13 +35,17 @@
 </script>
 
 {#if show}
-  {#key show}
-    <RivalStage
-      {show}
-      onover={() => (isOver = true)}
-      onnext={show.kind === 'verdict' && waiting?.kind === 'draw' ? goOn : undefined}
-    />
-  {/key}
+  {#await import('./RivalStage.svelte') then { default: RivalStage }}
+    {#key show}
+      <RivalStage
+        {show}
+        onover={() => (isOver = true)}
+        onnext={show.kind === 'verdict' && waiting?.kind === 'draw' ? goOn : undefined}
+      />
+    {/key}
+  {:catch}
+    <!-- no connection: the next visit tells it -->
+  {/await}
 {:else if board}
   <RivalBoard {board} />
 {/if}
