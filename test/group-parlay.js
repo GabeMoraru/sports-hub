@@ -25,6 +25,7 @@ try {
     T.navigator.push({screen: 'slip'});
     void T.openPicks();
   });
+  await page.click('#useInGroup');
   await page.getByRole('button', {name: 'Add to moose’s'}).click();
   await page.waitForFunction(() =>
     [...document.querySelectorAll('.paper > li')].some((li) => /You/.test(li.textContent)),

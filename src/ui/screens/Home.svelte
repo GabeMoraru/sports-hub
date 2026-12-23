@@ -17,6 +17,7 @@
   import {isNewsWaiting} from '../../app/news.ts';
   import {feedUntold, plateWaiting} from '../../app/plate.ts';
   import {recapWaiting, watchForRecap} from '../../app/recap.svelte.ts';
+  import {rivalShowWaiting} from '../../app/rival.svelte.ts';
   import {currentPhase, isStretchOn} from '../../app/stretch.svelte.ts';
   import {areEveryonesProfitsOut} from '../../app/table.svelte.ts';
   import {isTurnoverWaiting} from '../../app/turnover.svelte.ts';
@@ -109,6 +110,14 @@
     untrack(() => markBeatWatched(next));
   });
 
+  const rivalShow = $derived(rivalShowWaiting());
+  const isRivalHeldBack = $derived(!!beat || isClinchWaiting());
+  /** the week a show of my rival went up in: told or not, it stays where it is until Home is left */
+  let rivalShowDuring = $state.raw('');
+  $effect.pre(() => {
+    if (rivalShow && !isRivalHeldBack) rivalShowDuring = during;
+  });
+
   const plate = $derived(myPlatePlace());
   const playoffStand = $derived.by(() => {
     if (!playoffs) return 'none';
@@ -124,6 +133,8 @@
       isCrowningWaiting: !!crownId,
       isPlateWinnerWaiting: !!plateId,
       isRecapWaiting: !!recap,
+      isRivalShowWaiting: rivalShow !== null,
+      isRivalShowUp: rivalShowDuring === during,
       isBettingOpen: isOpen,
       isTurnoverWaiting: isTurnoverWaiting(),
       isStretchOn: isStretchOn() && areEveryonesProfitsOut() && currentPhase() !== null,
@@ -224,7 +235,7 @@
     {:else if part === 'match' && playoffs?.match}
       <MatchBoard match={playoffs.match} {isPosting} />
     {:else if part === 'rival'}
-      <RivalOfTheWeek isHeldBack={!!beat || isClinchWaiting()} />
+      <RivalOfTheWeek isHeldBack={isRivalHeldBack} />
     {:else if part === 'openBets'}
       <MyTickets bets={openBets} />
     {:else if part === 'nextBet' && hub.myBets && week}

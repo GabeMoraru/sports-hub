@@ -71,7 +71,6 @@
 <Screen id="turnover" title="Everyone’s bets" largeTitle onback={() => navigator.pop()}>
   {#each beats as beat, at (beat.kind)}
     <section>
-      <span class="lead">{words[at].lead}</span>
       <h2>{words[at].headline}</h2>
       <p>{words[at].detail}</p>
       <div class={['lists', beat.kind === 'split' && 'facing']}>
@@ -102,11 +101,6 @@
 <style>
   section {
     margin-bottom: var(--space-8);
-  }
-  .lead {
-    display: block;
-    font: var(--font-callout);
-    color: var(--color-text-muted);
   }
   h2 {
     font: var(--font-title);

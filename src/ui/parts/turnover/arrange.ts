@@ -198,7 +198,8 @@ export function bigSlips(slips: readonly (NamedSlip & {chips: number})[], area: 
   const scale = chipSize(height, 24);
   const chipsRoom = roomForChips(scale);
   const pileHeight = height - chipsRoom;
-  const step = 0.42;
+  // what each went all in on shows as well as who it was
+  const step = 0.62;
   const across = Math.min(320, width * 0.86, pileHeight / (SLIP_SHAPE * (1 + step * (slips.length - 1))));
   const slipHeight = across * SLIP_SHAPE;
   const taken = slipHeight * (1 + step * (slips.length - 1));

@@ -129,9 +129,8 @@
 
 <!-- in a sheet as tall as the screen the fields above push these down -->
 <div {@attach reprint(view.mode)}>
-  {#await import('../parts/group/AddToGroup.svelte') then { default: AddToGroup }}<AddToGroup {close} />{/await}
-  <div class="share">
-    {#if !view.isGroupParlay}
+  {#if !view.isGroupParlay}
+    <div class="share">
       <Switch
         id="shareBet"
         label="Share to the feed"
@@ -154,10 +153,11 @@
           {/each}
         </div>
       {/if}
-    {/if}
-  </div>
-  <button class="button wide" id="picksDone" onclick={close}>Done</button>
+    </div>
+  {/if}
+  {#await import('../parts/group/AddToGroup.svelte') then { default: AddToGroup }}<AddToGroup {close} />{/await}
 </div>
+<div class="done"><button class="button" id="picksDone" onclick={close}>Done</button></div>
 
 <style>
   .picks {
@@ -254,10 +254,17 @@
     padding: 0 var(--space-3);
     font: var(--font-team);
   }
-  .wide {
-    width: 100%;
-  }
   .share {
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-3);
+  }
+  /* at hand however long the sheet: the rest runs under it */
+  .done {
+    position: sticky;
+    bottom: calc(var(--space-5) * -1);
+    z-index: 1;
+    display: grid;
+    margin-bottom: calc(var(--space-5) * -1);
+    padding-block: var(--space-4) var(--space-3);
+    background: linear-gradient(transparent, var(--color-surface) var(--space-4));
   }
 </style>
