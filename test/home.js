@@ -127,6 +127,7 @@ try {
   await scenario('offline', async (page) => {
     const row = page.locator('.item').first();
     const mine = () => row.locator('[aria-pressed=true]').evaluateAll((all) => all.map((one) => one.ariaLabel));
+    await row.waitFor();
     assert.deepEqual(await mine(), ['Respect, 1']);
     await row.getByRole('button', {name: 'React'}).click();
     await row.getByRole('button', {name: 'Laugh'}).click();
@@ -145,7 +146,7 @@ try {
     page.evaluate((one) => document.querySelector(one)?.getBoundingClientRect().top ?? null, selector);
   await scenario('midSeason', async (page) => {
     // a live game I have a bet on: my bets before the places. Decided as Home opens
-    assert.ok((await top(page, '.tickets')) < (await top(page, '#screen-home .board')), 'live bets lead');
+    assert.ok((await top(page, '.tickets')) < (await top(page, '#seePlace')), 'live bets lead');
 
     // the show of a round won waits for my results
     await page.evaluate(showScene, 'homeTuesday');
@@ -236,7 +237,7 @@ try {
     await page.click('#seeDraw');
     await page.getByText('The draw for week 6').waitFor();
     await page.evaluate(() => (T.pace.scale = 0.02));
-    await page.getByText(/is your rival this week/).waitFor();
+    await page.getByText(/^Your rival: /).waitFor();
     const [drawn] = await rival();
     await page.reload();
     await page.waitForFunction(() => window.T?.hub?.myBets && T.hub.standings);
@@ -245,10 +246,12 @@ try {
 
     // however it got there, a number of theirs is not shown before betting closes
     await page.evaluate((id) => (T.hub.bankrolls = {...T.hub.bankrolls, [id]: 1777}), drawn);
-    const board = await page.evaluate(() => T.rivalBoard());
-    assert.deepEqual([board.me.profit, board.rivals[0].profit, board.isLive], [null, null, false]);
+    const theirs = () => page.evaluate(() => T.rivalBoard().rivals[0].profit);
+    assert.equal(await theirs(), null);
     assert.doesNotMatch(await page.locator('#screen-home').innerText(), /777/);
     await page.evaluate(() => (T.hub.week = {...T.hub.week, status: 'bettingClosed'}));
+    assert.equal(await theirs(), null, 'nor before everyone’s have turned over');
+    await page.evaluate(() => T.markBankrollsWatched());
     await page.locator('section:has(#rivalHeading)').getByText('+777').first().waitFor();
   });
 

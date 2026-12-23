@@ -239,16 +239,17 @@ try {
   // one number and one order on every tab, with chips still riding
   const numbers = await page.evaluate(() => {
     const table = T.weekRows();
-    const home = T.standingRows();
+    const home = T.myPlace();
     return {
       isRiding: table.some((row) => row.riding > 0 && row.place),
       table: Object.fromEntries(table.map((row) => [row.memberId, [row.place, row.profit]])),
-      home: home.map((row) => [row.memberId, row.place, row.profit]),
+      home: [home.place, home.profit],
+      inTable: table.find((row) => row.memberId === T.hub.memberId),
       mine: [T.myWeek().profit, table.find((row) => row.memberId === T.hub.memberId).profit],
     };
   });
   assert.ok(numbers.isRiding, 'the sample has chips riding');
-  for (const [memberId, place, profit] of numbers.home) same([place, profit], numbers.table[memberId]);
+  same(numbers.home, [numbers.inTable.place, numbers.inTable.profit]);
   same(numbers.mine[0], numbers.mine[1], 'My bets says the same');
   const placedProfits = Object.values(numbers.table).flatMap(([place, profit]) => (place ? [[place, profit]] : []));
   same(
@@ -265,7 +266,14 @@ try {
   await page.locator('#leaveClinch').click();
   await page.locator('#screen-clinch').waitFor({state: 'detached'});
   same(await page.evaluate(() => [T.isClinchWaiting(), !!T.beatWaiting()]), [false, true], 'Home still says it');
-  await page.evaluate(() => T.markBankrollsWatched());
+  const [held, turned] = await page.evaluate(() => {
+    const theirs = () => T.myPlayoffs().match.players.find((one) => !one.isMe).profit;
+    T.watchedReveals.value.ids = T.watchedReveals.value.ids.filter((id) => !id.includes('|week '));
+    const before = theirs();
+    T.markBankrollsWatched();
+    return [before, theirs()];
+  });
+  same([held, turned === null], [null, false], 'my match waits for everyone’s profits to turn over');
   await page.locator('.plate.withMe.live').waitFor();
   const match = await page.evaluate(() => {
     const table = Object.fromEntries(T.weekRows().map((row) => [row.memberId, row.profit]));

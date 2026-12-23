@@ -18,10 +18,8 @@ import {crownHidden} from './crowning.ts';
 import {hub, memberById, recordAgainst, showHistory} from './hub.svelte.ts';
 import {plateHidden} from './plate.ts';
 import {OFFERED_FOR_MS} from './recap.svelte.ts';
-import {isStretchOn, stretchRunners} from './stretch.svelte.ts';
-import {hasWatched, isBettingClosed, markWatched, profitIn, weekRows} from './table.svelte.ts';
-import {isTurnoverWaiting} from './turnover.svelte.ts';
-import {isMySeasonHeld, isMyWeekHeld, unseenResults} from './unseenResults.svelte.ts';
+import {areEveryonesProfitsOut, hasWatched, isBettingClosed, markWatched, profitIn, weekRows} from './table.svelte.ts';
+import {isMySeasonHeld, unseenResults} from './unseenResults.svelte.ts';
 
 type Series = Pick<HeadToHead, 'wins' | 'losses' | 'ties'>;
 const drawId = () => 'draw ' + hub.week?.id;
@@ -123,23 +121,17 @@ export const markRivalShowWatched = (kind: RivalShow['kind']) =>
 export interface RivalSide {
   memberId: string;
   username: string;
-  /** settled bets that may be seen */
-  won: number;
-  lost: number;
-  pushed: number;
-  /** null: hidden until betting closes, held back until I have seen my results, or not known */
+  /** the week's, as every table says it; null: hidden until everyone's have turned over, held back until I have seen my
+      results, or not known */
   profit: number | null;
 }
 export interface RivalBoard {
   me: RivalSide;
   rivals: (RivalSide & {
     series: Series;
-    /** what they are on that anyone may see: the newest pick, and how many more */
+    /** the newest thing they are on that anyone may see */
     pick: string | null;
-    morePicks: number;
   })[];
-  /** the profits are what they would be if the games ended now */
-  isLive: boolean;
 }
 
 /** Me and whoever I am drawn against; null without a rival, or before the draw is watched. */
@@ -147,18 +139,12 @@ export function rivalBoard(): RivalBoard | null {
   const {memberId, week} = hub;
   const ids = rivalIds();
   if (!ids.length || !memberId || !week) return null;
-  // everyone's bets turn over first, and tell it
-  const areProfitsOut = isBettingClosed() && !isTurnoverWaiting();
   const rows = weekRows();
-  const runners = isStretchOn() ? stretchRunners() : [];
-  const nowOf = (id: string) => runners.find((one) => one.memberId === id);
-  const sideOf = (id: string): RivalSide => {
-    const {won = 0, lost = 0, pushed = 0} = rows.find((row) => row.memberId === id) ?? {};
-    const isHeld = id === memberId && isMyWeekHeld();
-    // the same for me and for them: before betting closes neither week is told here
-    const profit = !areProfitsOut || isHeld ? null : (nowOf(id)?.now ?? profitIn(rows, id));
-    return {memberId: id, username: memberById(id)?.username ?? 'Someone', won, lost, pushed, profit};
-  };
+  const sideOf = (id: string): RivalSide => ({
+    memberId: id,
+    username: memberById(id)?.username ?? 'Someone',
+    profit: id === memberId || areEveryonesProfitsOut() ? profitIn(rows, id) : null,
+  });
   return {
     me: sideOf(memberId),
     rivals: ids.map((id) => {
@@ -171,9 +157,8 @@ export function rivalBoard(): RivalBoard | null {
         : newest.legs.length > 1
           ? `a ${newest.legs.length}-leg parlay`
           : newest.legs[0].label;
-      return {...sideOf(id), series: recordAgainst(id), pick, morePicks: Math.max(0, open.length - 1)};
+      return {...sideOf(id), series: recordAgainst(id), pick};
     }),
-    isLive: areProfitsOut && [memberId, ...ids].some((id) => !!nowOf(id)?.bets.length),
   };
 }
 

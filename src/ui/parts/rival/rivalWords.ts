@@ -1,5 +1,5 @@
 /* What is said of a rival of the week, before it and after. Usernames as typed. */
-import type {RivalShow, RivalVerdict} from '../../../app/rival.svelte.ts';
+import type {RivalVerdict} from '../../../app/rival.svelte.ts';
 import {recordWords} from '../figures.ts';
 
 type Series = {wins: number; losses: number; ties: number};
@@ -15,14 +15,9 @@ export function seriesWith(username: string, {wins, losses, ties}: Series): stri
 /** "moose", "moose and zed" */
 const together = (names: readonly string[]) => names.join(' and ');
 
-export function drawTitle(names: readonly string[]): string {
-  return names.length > 1 ? `${together(names)} are your rivals this week` : `${names[0]} is your rival this week`;
-}
-export function drawText(names: readonly string[], show: Extract<RivalShow, {kind: 'draw'}>): string {
-  const series = show.rivals.map((rival, index) => seriesWith(names[index], rival.series)).filter(Boolean);
-  if (!series.length) return 'You haven’t both counted a week before. The higher profit takes the first one.';
-  return `${series.join('. ')}. The higher profit takes the week.`;
-}
+export const drawTitle = (names: readonly string[]) =>
+  `${names.length > 1 ? 'Your rivals' : 'Your rival'}: ${together(names)}`;
+export const DRAW_RULE = 'The higher profit takes the week.';
 
 /** `isLeadShown`: the series has just turned over to a lead of mine */
 export function verdictTitle(names: readonly string[], {rivals}: RivalVerdict, isLeadShown: boolean): string {

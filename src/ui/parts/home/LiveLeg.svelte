@@ -1,5 +1,5 @@
-<!-- Under a ticket: one leg's game as it stands, the score (or a prop's number) in lamps, and what the pick
-     needs. -->
+<!-- Under a ticket: one leg's game as it stands, on one line: what the pick needs, the clock, and the score (or a prop's
+     number) in lamps. -->
 <script lang="ts">
   import {gameById, statsOf} from '../../../app/hub.svelte.ts';
   import {pulse} from '../../../kit/transitions.ts';
@@ -8,7 +8,6 @@
   import {legStandingNow} from '../../../model/reasons.ts';
   import type {BetLeg} from '../../../model/types.ts';
   import LampDigits from '../LampDigits.svelte';
-  import PropCount from '../PropCount.svelte';
   import StatusFlap from '../StatusFlap.svelte';
 
   let {
@@ -31,28 +30,26 @@
 
 {#if game}
   <div class="liveLeg">
-    <div class="words">
-      {#if isPlaced && standing}
-        <StatusFlap {leg} words={standing} tone={isAhead ? 'good' : 'plain'} />
-      {:else}
-        <span class="standing" {@attach pulse(standing)}>{standing ?? 'Settles on the final box score'}</span>
-      {/if}
-      <span class="clock">
-        <i></i><span class="srOnly">Live, </span>{game.clockLabel}{isNamed ? `, ${leg.label}` : ''}
-      </span>
-    </div>
-    {#if prop}
-      <PropCount progress={prop} look="stacked" />
+    {#if isPlaced && standing}
+      <StatusFlap {leg} words={standing} tone={isAhead ? 'good' : 'plain'} />
     {:else}
-      <div class="score">
+      <span class="standing" {@attach pulse(standing)}>{standing ?? 'Settles on the final box score'}</span>
+    {/if}
+    <span class="clock">
+      <i></i><span class="srOnly">Live, </span>{game.clockLabel}{isNamed ? `, ${leg.label}` : ''}
+    </span>
+    {#if prop}
+      <LampDigits value={prop.value} label="{prop.value} {prop.unit}" />
+    {:else}
+      <span class="score">
         {#each ['away', 'home'] as const as side (side)}
           {const score = $derived(side === 'home' ? game.homeScore : game.awayScore)}
           <span class="team">
             <span aria-hidden="true">{game[side].abbreviation}</span>
-            <LampDigits value={score} figures={2} pitch={2.8} label="{game[side].name} {score ?? 'no score'}" />
+            <LampDigits value={score} figures={2} label="{game[side].name} {score ?? 'no score'}" />
           </span>
         {/each}
-      </div>
+      </span>
     {/if}
   </div>
 {/if}
@@ -60,22 +57,18 @@
 <style>
   .liveLeg {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) 0 var(--space-2) 22px;
-  }
-  .words {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-1) 0 var(--space-1) var(--space-2);
   }
   .standing {
-    justify-self: start;
     font: var(--font-team);
     font-stretch: var(--width-figure);
   }
   .clock {
+    flex: 1;
+    min-width: calc(60 * var(--pt));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -93,12 +86,13 @@
   .score {
     display: flex;
     flex: none;
-    gap: var(--space-3);
+    gap: var(--space-2);
+    margin-left: auto;
   }
   .team {
-    display: grid;
-    justify-items: end;
-    gap: 3px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
     font: var(--font-tab);
     color: var(--color-text-muted);
   }

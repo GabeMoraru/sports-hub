@@ -57,6 +57,20 @@ p {
     background: var(--color-accent-strong);
   }
 }
+/* the way on, at the right of a heading */
+.headingLink {
+  min-height: var(--tap-min);
+  margin: calc(var(--space-3) * -1) calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font: var(--font-callout);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.headingLink:active {
+  color: var(--color-text);
+}
 .button.danger {
   color: var(--color-danger);
 }

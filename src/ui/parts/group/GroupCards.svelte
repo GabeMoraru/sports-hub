@@ -95,7 +95,7 @@
   }
   .flap {
     flex: none;
-    width: calc(82 * var(--pt));
+    width: calc(64 * var(--pt));
   }
   .more {
     width: 100%;
