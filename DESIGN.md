@@ -7,7 +7,10 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 
 - **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
 - **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
-- **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
+- **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp. Someone else's bet is paper only once
+  betting has closed, and then it is the house's copy: white stock (`--color-paper-house`), the same waves and punched
+  edges, never a stamp. A slip face down shows its back, tinted so nothing reads through it (`--color-paper-house-back`);
+  mine is canary on both sides. White stock is never a control, but for the pile on Home that leads to it.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile, with one exception.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
 - **The cup** is a season won: one solid gold cup on black lacquer, engraved with the season and the username, the run to
@@ -33,7 +36,8 @@ to several teams' gold, so a team mark never stands on canary.
 - Flaps: `--color-flap`, `--color-flap-top`, `--color-hinge`, `--color-seam`, `--color-shutter` (suspended).
 - Lamps: `--color-lamp`, `--color-lamp-off`.
 - Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
-  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
+  `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`; the house's copy: `--color-paper-house`,
+  `--color-paper-house-wave`, `--color-paper-house-back`, `--color-paper-house-back-wave`. Chips: `--color-chip-5`, `--color-chip-25`,
   `--color-chip-100`.
 - Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
   punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
@@ -68,6 +72,13 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   their own show.
 - A finished week is told on a wall of flaps, one picture a beat, and the words land after the picture. Six beats at most;
   one with nothing to say is left out. A tap never waits for the wall.
+- The turnover (`Turnover.svelte`), once a week as betting closes: everyone's slips lie face down, a stack a member; the
+  corners lift, and one wave turns them all. The same slips then slide into at most three pictures (the pick most people
+  share, the game that splits them, the All Ins, the biggest last) and the places are dealt from last to first, mine
+  always in sight. Under half a minute, on by itself; a tap goes on, Skip goes to the places. Nobody is pointed out for
+  having no chips left. Until it is watched, or the table's own flaps have turned, Home shows no one else's profit.
+- A win others were on (tailed or faded): after the stamp a stub comes out under the ticket and their names are punched
+  through it, before anything is paid. On a loss it is one line.
 - The home stretch (`Stretch.svelte`): the week's last games as a race of flaps on a track. A score paints the lanes in its
   team's color, the flaps run, then jump over whoever they pass; between scores nothing moves. It ends with the winner's flap
   in a ring of lamps.
@@ -82,7 +93,8 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 ## What Home says first
 
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
-won the Plate, or what the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else
+won the Plate, or what the playoffs did to me with the recap of that week under it. Then everyone's bets, face down, once betting has closed; after them the
+way to the home stretch takes that place. Then my open bets while one is live, else
 where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 

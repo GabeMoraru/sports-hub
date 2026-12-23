@@ -167,7 +167,7 @@ export function showScene(name) {
   // a scene with a season or bets of its own: the sample doesn't write over them, whatever a tap or a tick publishes
   T.sampleHold.histories = null;
   T.sampleHold.isHeld =
-    /Closed|Fifty|[sS]tretch|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
+    /Closed|Fifty|[sS]tretch|[tT]urnover|Fortune|Waiting|Late|^home.|^bracket|champion|[cC]rown|[pP]late|^result|^recap|Offer|Held|OtherSide/.test(
       name,
     );
   T.sampleHold.isHistoryHeld = /[cC]rown|[pP]late/.test(name);
@@ -427,9 +427,31 @@ export function showScene(name) {
     }
     case 'homeStretch':
       loadSample('mondayNight');
-      T.markBankrollsWatched();
+      T.markTurnoverWatched();
       navigator.resetTo(home);
       break;
+    // betting has just closed: waiting on Home, then face down on the table (pace holds it) and as it ends. Without WebGL
+    // the still version of all of it
+    case 'homeTurnover':
+      loadSample('turnover');
+      navigator.resetTo(home);
+      break;
+    case 'turnover':
+    case 'turnoverEnd':
+    case 'turnoverStill':
+    case 'turnoverFifty': {
+      loadSample(name === 'turnoverFifty' ? 'mondayNightFifty' : 'turnover');
+      navigator.resetTo(home, {screen: 'turnover'});
+      if (name !== 'turnoverEnd') break;
+      const skipOnceLaid = () => {
+        if (document.querySelector('#leaveTurnover')) return;
+        if (document.querySelector('#screen-turnover canvas[data-ready]'))
+          document.querySelector('#skipTurnover')?.click();
+        requestAnimationFrame(skipOnceLaid);
+      };
+      requestAnimationFrame(skipOnceLaid);
+      break;
+    }
     case 'bracketProjected':
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
@@ -666,6 +688,11 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'result', ...(bets.length === 1 && {betId: bets[0].id})});
       break;
     }
+    // my win, tailed from someone, that three rode with and one faded
+    case 'resultFollowed':
+      loadSample('followedWin');
+      navigator.resetTo(home, {screen: 'result', betId: hub.myBets.find((bet) => bet.status === 'won').id});
+      break;
     case 'resultWon':
     case 'resultLost':
       navigator.resetTo(home, {
@@ -923,6 +950,11 @@ const ALL_SCENES = [
   'stretchReplay',
   'stretchFinish',
   'homeStretch',
+  'homeTurnover',
+  'turnover',
+  'turnoverEnd',
+  'turnoverStill',
+  'turnoverFifty',
   'bracketProjected',
   'bracket',
   'bracketClosed',
@@ -974,6 +1006,7 @@ const ALL_SCENES = [
   'resultParlay',
   'resultLongshot',
   'resultAllIn',
+  'resultFollowed',
   'resultParlayLost',
   'resultsMany',
   'gameProps',
@@ -1002,4 +1035,6 @@ export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)
 /** The scenes with a control that is there only while 3D plays (a way to skip it, or to watch it again). Every other one
     has the same controls with WebGL off, where scenes are far lighter: the suites that visit them all go without it, and
     then to these with it. */
-export const WEBGL_SCENES = SCENES.filter((scene) => ['allIn', 'crowning', 'plateWon', 'plateWonMine'].includes(scene));
+export const WEBGL_SCENES = SCENES.filter((scene) =>
+  ['allIn', 'crowning', 'plateWon', 'plateWonMine', 'turnover', 'turnoverEnd'].includes(scene),
+);

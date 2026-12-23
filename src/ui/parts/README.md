@@ -26,7 +26,7 @@ materials mean is in DESIGN.md.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
 - `unfold.ts`: an attachment for a ticket whose words change its length: the paper runs out or back in one motion.
-- `Paper`: the bare ticket stock, to print something else on.
+- `Paper`: the bare ticket stock, to print something else on; `isHouse`: the white copy, for someone else's bet.
 - `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
 - `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
 
@@ -76,9 +76,12 @@ and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
 - `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
   over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
-- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
+- `turnover/`: everyone's bets turning over. `TurnoverShow` plays the beats, `turnoverWords.ts` says them, `pictures.ts` says
+  what is on each slip and `arrange.ts` where it lies, `timing.ts` when; `StillTurnover` is the version to read. The table is
+  `src/ui/scenes/turnover.ts`: `slipPrints.ts` prints the slips, `slipSheets.ts` bends them, `turnoverChips.ts` drops the chips.
+- `home/`: `WaitingSlips`, a pile face down that leads to my results or everyone's bets; the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each
   beat's pictures, `StillWall` shows the last of them without WebGL or motion. The wall is `src/ui/scenes/recapWall.ts`.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,
-  `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
+  `PunchedStub.svelte` the names of whoever tailed or faded a win (`punchedNames.ts`, `companyWords.ts`), `LineRun.svelte` the strip of lamps at the line, `PayoutCounter.svelte` the counter the chips land on
   (`scenes/payout.ts`), `run.svelte.ts` a long queue dealt as one pile.

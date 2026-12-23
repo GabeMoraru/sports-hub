@@ -12,11 +12,13 @@ const pushOn = (line: number, words: string) => (Number.isInteger(line) ? ` ${wo
 /** "2 or fewer", or just "1" */
 const upTo = (most: number) => (most === 1 ? '1' : `${most} or fewer`);
 
+/** a label is the team, then the line: "Trail Blazers -3.5", "Chiefs to win" */
+export const teamInLabel = ({marketKind, label}: Pick<BetLeg, 'marketKind' | 'label'>) =>
+  marketKind === 'spread' ? label.slice(0, label.lastIndexOf(' ')) : label.replace(/ to win$/, '');
+
 function winnerWords({marketKind, league, label, ...pick}: WordedPick): string {
-  const isSpread = marketKind === 'spread';
-  // a label is the team, then the line: "Trail Blazers -3.5", "Chiefs to win"
-  const team = isSpread ? label.slice(0, label.lastIndexOf(' ')) : label.replace(/ to win$/, '');
-  const line = isSpread ? (pick.line ?? 0) : 0;
+  const team = teamInLabel({marketKind, label});
+  const line = marketKind === 'spread' ? (pick.line ?? 0) : 0;
   if (line === 0) return `${team} must win.${LEAGUES_WITH_TIES.includes(league) ? ' A tie is a push.' : ''}`;
   if (line < 0) {
     const needed = firstOver(-line);

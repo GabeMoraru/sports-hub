@@ -64,6 +64,9 @@
     <later.screens.Bracket />
   {:else if route.screen === 'plate'}
     <later.screens.Plate />
+  {:else if route.screen === 'turnover'}
+    <!-- a new week is another table -->
+    {#key hub.week?.id}<later.screens.Turnover />{/key}
   {:else if route.screen === 'stretch'}
     <!-- a new week is another race -->
     {#key hub.week?.id}<later.screens.Stretch />{/key}

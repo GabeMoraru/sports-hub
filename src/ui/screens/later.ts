@@ -16,6 +16,7 @@ export {default as Recap} from './Recap.svelte';
 export {default as Results} from './Results.svelte';
 export {default as Standings} from './Standings.svelte';
 export {default as Stretch} from './Stretch.svelte';
+export {default as Turnover} from './Turnover.svelte';
 export {default as PicksSheet} from '../sheets/PicksSheet.svelte';
 export {default as ScoringSheet} from '../sheets/ScoringSheet.svelte';
 export {default as SettingsSheet} from '../sheets/SettingsSheet.svelte';
