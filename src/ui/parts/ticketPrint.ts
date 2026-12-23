@@ -87,13 +87,14 @@ const serialOf = (bet: Pick<Bet, 'id'>) => 'No. ' + bet.id.replace(/\W/g, '').sl
 /** "3-leg parlay", "Same game parlay" */
 export const parlayName = (legs: number, isSameGame: boolean) =>
   isSameGame ? 'Same game parlay' : `${legs}-leg parlay`;
+const GROUP_PARLAY = 'Group parlay';
 /** a bet's big line: its pick, or what kind of parlay it is */
-export const nameOf = ({legs, sameGamePrice}: Pick<Bet, 'legs' | 'sameGamePrice'>) =>
-  legs.length === 1 ? legs[0].label : parlayName(legs.length, sameGamePrice !== undefined);
+export const nameOf = ({legs, sameGamePrice, groupParlay}: Pick<Bet, 'legs' | 'sameGamePrice' | 'groupParlay'>) =>
+  groupParlay ? GROUP_PARLAY : legs.length === 1 ? legs[0].label : parlayName(legs.length, sameGamePrice !== undefined);
 
 /** a bet of mine, or another member's once its stake may be seen */
 export function printOfBet(
-  bet: Pick<Bet, 'id' | 'legs' | 'sameGamePrice' | 'stake' | 'payout' | 'status'>,
+  bet: Pick<Bet, 'id' | 'legs' | 'sameGamePrice' | 'groupParlay' | 'stake' | 'payout' | 'status'>,
 ): TicketPrint {
   const [first] = bet.legs;
   if (!first) throw new Error(`Bet ${bet.id} has no legs`);
@@ -145,7 +146,9 @@ export function printOfSlip(view: SlipView): TicketPrint | null {
     pick: isSingle
       ? first.label
       : isParlay
-        ? parlayName(view.picks.length, view.isSameGame)
+        ? view.isGroupParlay
+          ? GROUP_PARLAY
+          : parlayName(view.picks.length, view.isSameGame)
         : `${view.picks.length} single bets`,
     price: isSingle ? formatPrice(first.price) : view.parlayPrice === null ? '' : formatPrice(view.parlayPrice),
     detail: isSingle ? detailOf(kind, first.gameLabel) : view.picks.map((pick) => pick.label).join(', '),

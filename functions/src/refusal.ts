@@ -1,9 +1,11 @@
 /* How a callable says no: `details.code` is one of the interface's codes (docs/architecture.md). */
 import {HttpsError} from 'firebase-functions/https';
 import type {RefusalCode} from '../../src/model/betting.ts';
+import type {GroupRefusalCode} from '../../src/model/groupParlay.ts';
 
 export type CallCode =
   | RefusalCode
+  | GroupRefusalCode
   | 'alreadySignedUp'
   | 'usernameTaken'
   | 'usernameNotAllowed'

@@ -64,6 +64,8 @@
     <later.screens.Recap seasonId={route.seasonId} number={route.number} />
   {:else if route.screen === 'member'}
     <later.screens.MemberDetail memberId={route.memberId} />
+  {:else if route.screen === 'groupParlay'}
+    {#key route.groupParlayId}<later.screens.GroupParlay groupParlayId={route.groupParlayId} />{/key}
   {:else if route.screen === 'bracket'}
     <later.screens.Bracket />
   {:else if route.screen === 'clinch'}

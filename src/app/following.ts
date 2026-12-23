@@ -3,7 +3,7 @@
 import {canFade, marketRefusal} from '../model/betting.ts';
 import type {Bet, BetLeg, Market} from '../model/types.ts';
 import {serverNow} from './clock.svelte.ts';
-import {gameById, hub, marketById} from './hub.svelte.ts';
+import {gameById, hub, marketById, marketsOfGame} from './hub.svelte.ts';
 import type {PublicBet} from './hubSource.ts';
 import {pregameIdOf} from './marketIds.ts';
 import {isOutOfChips} from './mySeason.ts';
@@ -15,6 +15,21 @@ export function marketForLeg(leg: BetLeg): Market | null {
   const isOpen = (market: Market | null) =>
     !!week && !!market && !marketRefusal(market, gameById(leg.gameId) ?? undefined, week, serverNow());
   return [marketById(pregameId + ':live'), marketById(pregameId)].find(isOpen) ?? null;
+}
+/** The same pick before the start, at whatever line it has now: a prop's market is another one once its number moves. */
+export function pregameMarketFor(leg: BetLeg): Market | null {
+  const isSamePick = ({phase, kind, prop, selections}: Market) =>
+    phase === 'pregame' &&
+    kind === leg.marketKind &&
+    prop?.playerId === leg.prop?.playerId &&
+    prop?.stat === leg.prop?.stat &&
+    selections.some(({side}) => side === leg.side);
+  const {week} = hub;
+  const game = gameById(leg.gameId) ?? undefined;
+  const markets = marketsOfGame(leg.gameId).filter(
+    (market) => week && isSamePick(market) && !marketRefusal(market, game, week, serverNow()),
+  );
+  return markets.find(({id}) => id === leg.marketId) ?? markets[0] ?? null;
 }
 export const hasOpenLines = (bet: Bet | PublicBet) => bet.legs.every((leg) => !!marketForLeg(leg));
 

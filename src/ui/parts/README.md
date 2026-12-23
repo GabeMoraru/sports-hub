@@ -76,6 +76,10 @@ stands beside the bracket's card on Standings, and `PlateTable` is the screen `P
 never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
 and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
+**`group/`: the group parlay.** `GroupCards` is the way in from Home and Odds, `AddToGroup` the one from a pick on the slip; the screen
+is `GroupParlay.svelte`. `GroupTicket` is the ticket on its machine and plays what changes (`groupMoves.ts` has the moves), `GroupStub` its last line with
+the stamp. `groupWords.ts` holds the sentences.
+
 **`card/`: the daily card.** `CardLink` is the way in from Home and Odds; the screen is `DailyCard.svelte`. `RaceCard` is one day's
 card, `CardGameRow` a game on it, `PunchSpot` a place to punch, which `punch.ts` moves; `Takers` says who took what once the game
 has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` a clean card's moment. `RunBoard` counts my run,

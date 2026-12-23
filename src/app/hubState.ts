@@ -1,4 +1,5 @@
 /* The shape of the store (hub.svelte.ts), apart so its wiring needs no circular import. */
+import type {GroupParlay} from '../model/groupParlay.ts';
 import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
@@ -42,6 +43,8 @@ export interface HubState {
   livePlayers: Record<string, Record<string, PlayerStats>>;
   myBets: Bet[] | null;
   otherBets: PublicBet[] | null;
+  /** this week's, as stored; read through groupParlays.ts, which leaves out the ones that are over */
+  groupParlays: GroupParlay[] | null;
   standings: Standing[] | null;
   bracket: PlayoffMatch[] | null;
   headToHead: HeadToHead[] | null;
@@ -81,6 +84,7 @@ export const emptyHub = () => ({
   livePlayers: {},
   myBets: null,
   otherBets: null,
+  groupParlays: null,
   standings: null,
   bracket: null,
   headToHead: null,

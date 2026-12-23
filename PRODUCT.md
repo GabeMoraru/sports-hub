@@ -47,6 +47,8 @@ winning never makes the next win easier.
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
 - Each week has a rival: a neighbour in the standings, drawn on Tuesday among those who play. The higher profit wins, for
   pride only.
+- Group parlays: friends build one ticket, a pick each from different games, 3 to 6 of them. Once it is locked, each of them may
+  bet it with their own chips, like any parlay. No extra boost, and nobody is asked to.
 - The daily card: up to five of the day's closest games, the same for everyone, one side to pick in each until it starts. It
   counts right picks and runs of them, never chips, standings or whether a week counts, so someone who is broke still plays.
   Skipping a day costs nothing: no reminder, no countdown, no broken streak.

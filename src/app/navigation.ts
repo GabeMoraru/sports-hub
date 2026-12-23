@@ -18,6 +18,8 @@ export type AppRoute =
   | {screen: 'result'; betId?: string}
   /** a final week told in a few beats */
   | {screen: 'recap'; seasonId: string; number: number}
+  /** a ticket several members build together */
+  | {screen: 'groupParlay'; groupParlayId: string}
   | {screen: 'member'; memberId: string}
   | {screen: 'bracket'}
   /** my seed going up on the bracket, or on to its next round */
@@ -46,6 +48,7 @@ const FULL_SCREENS: readonly AppRoute['screen'][] = [
   'clinch',
   'crowning',
   'plateWon',
+  'groupParlay',
 ];
 export const isFullScreen = (route: AppRoute) => FULL_SCREENS.includes(route.screen);
 

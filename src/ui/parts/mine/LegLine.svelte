@@ -21,12 +21,15 @@
     isAlone = false,
     withPrice = false,
     isMineOpen = false,
+    whose = '',
   }: {
     leg: BetLeg;
     isAlone?: boolean;
     withPrice?: boolean;
     /** on my open ticket: while its game runs, how it stands is on a flap */
     isMineOpen?: boolean;
+    /** on a group parlay: "moose’s pick" */
+    whose?: string;
   } = $props();
 
   const game = $derived(gameById(leg.gameId));
@@ -64,7 +67,7 @@
         <span class="clock"><i></i><span class="srOnly">Live, </span>{game.clockLabel}</span>
       </span>
     {:else}
-      <span class="game">{gameWords(leg, game)}</span>
+      <span class="game">{gameWords(leg, game)}{whose && `, ${whose}`}</span>
     {/if}
     {#if prop}
       <span class="count"><PropCount progress={prop} look={isRunning ? 'row' : 'printed'} /></span>

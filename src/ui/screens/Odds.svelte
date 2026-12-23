@@ -75,6 +75,11 @@
         {#each {length: LOADING_ROWS}, row (row)}<BoardGame game={null} />{/each}
       {:else}
         {#if isFeatured && !isClosed && extrasLeft()}<p class="extras">{extrasLeft()}</p>{/if}
+        {#if isFeatured && hub.groupParlays?.length}
+          {#await import('../parts/group/GroupCards.svelte') then { default: GroupCards }}<GroupCards
+              most={1}
+            />{/await}
+        {/if}
         {#each sections as section, index (section.id)}
           <section aria-labelledby="day-{index}">
             <div class="heading">

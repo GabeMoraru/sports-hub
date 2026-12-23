@@ -1,4 +1,5 @@
 /* The whole sample as one plain object, and the named scenarios that reshape it for tests and design. */
+import type {GroupParlay} from '../../model/groupParlay.ts';
 import type {MemberHistory} from '../../model/honours.ts';
 import type {PlateRow} from '../../model/plate.ts';
 import type {Bet, FeedItem, HeadToHead, Member, PlayoffMatch, Standing, Week} from '../../model/types.ts';
@@ -7,6 +8,7 @@ import {chipsAfter, myBets, otherBets, sampleBet, WEEK_ID} from './bets.ts';
 import type {Picks} from './bets.ts';
 import {buildCards, type CardShape, type SampleCards} from './cards.ts';
 import {feed} from './feed.ts';
+import {groupParlayScenario, someoneElses} from './groupParlays.ts';
 import {earlierBets} from './history.ts';
 import {memberHistories} from './pastSeasons.ts';
 import {headToHead, LONG_NAMES, ME, members, standings} from './people.ts';
@@ -52,6 +54,11 @@ export const SCENARIOS = [
   'mondayNightTwo',
   'mondayNightFifty',
   'mondayNightPlayoffs',
+  'groupParlayMine',
+  'groupParlayLocked',
+  'groupParlayPlaced',
+  'groupParlayWon',
+  'groupParlayLost',
   'cardFresh',
   'cardClean',
   'noCard',
@@ -73,6 +80,7 @@ export interface SampleState {
   chips: Record<string, number>;
   myBets: Bet[];
   otherBets: Bet[];
+  groupParlays: GroupParlay[];
   standings: Standing[];
   bracket: PlayoffMatch[];
   headToHead: HeadToHead[];
@@ -111,6 +119,7 @@ export function buildState(scenario: Scenario, seed: number, now: number): Sampl
     chips: {},
     myBets: myBets(world, now),
     otherBets: otherBets(world, now),
+    groupParlays: scenario === 'midSeason' || scenario === 'longNames' ? someoneElses(world, now) : [],
     standings: standings(),
     bracket: [],
     headToHead: headToHead(),
@@ -267,6 +276,11 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
     state.bracket = playoffs(state, 1);
     mondayNight(state);
   },
+  groupParlayMine: (state) => groupParlayScenario(state, 'mine'),
+  groupParlayLocked: (state) => groupParlayScenario(state, 'locked'),
+  groupParlayPlaced: (state) => groupParlayScenario(state, 'placed'),
+  groupParlayWon: (state) => groupParlayScenario(state, 'won'),
+  groupParlayLost: (state) => groupParlayScenario(state, 'lost'),
   turnover,
   turnoverQuiet,
   followedWin: (state) => followed(state, 'won'),

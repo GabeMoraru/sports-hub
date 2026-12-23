@@ -67,6 +67,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A flap falls under gravity (`--ease-flap`), riffles through the real prices between, lands with one bounce. A few at
   a time: when a whole board changes at once, only what is on screen turns.
 - Lamps heat in 28 ms and cool in 95.
+- A pick on a group parlay is printed while everyone looks: the machine says that one is coming, the paper is pulled up in three
+  jerks, so the pick shows before whose it is, and only then does the flap riffle to the new price. Locked, the ticket is torn
+  off and stamped, a copy for everyone on it fans out by name and goes, and mine stays with me. A tap ends it.
 - Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, never on a digit.
 - A bet is taken as big as it is (`placedSizeOf`, by what it risks or would win). Small: the stamp, at once. More: the paper lifts to
   meet the stamp and gives under it. A parlay with something at stake prints its legs below the ticket first, one by one, and is
@@ -136,7 +139,8 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
-a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them;
+a group parlay being built is one row above them.
 
 ## The feed
 
@@ -168,6 +172,9 @@ How often someone was tailed is a count on their page. It is never a rank, a lab
 - **A same game parlay** holds its two picks in a bracket, on the ticket and in the picks sheet, with one line on why it pays less.
   On the dock its price is a flap that turns up as the second pick joins: the book posts one price for the pair. Two picks that
   can't share a ticket stay single bets, and the slip says why and what to swap.
+- **A group parlay** is a length of plain stock on the machine that prints it (`GroupTicket.svelte`): the picks rise out of the slot, a
+  perforation between each two, the lines still open wait under it, and the combined price is a flap on the machine's front. It
+  turns canary for me, from the foot up, once I have bet it. "2 of 4 have it" is said as a count: never who has not, and never as a request.
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
   Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.

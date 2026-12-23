@@ -5,6 +5,7 @@ import {signInWithGoogle} from './account.ts';
 import {errorCode, reportUnlessConnectionError} from '../kit/errors.ts';
 import {SERVER_TIME, type DataBackend, type DataUser} from '../kit/backend/backend.ts';
 import {isChangeOf, wholeMarket, withChanges, type BoardChanges} from '../model/board.ts';
+import type {GroupParlay} from '../model/groupParlay.ts';
 import type {CardPicks, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {MemberHistory} from '../model/honours.ts';
 import type {PlateRow} from '../model/plate.ts';
@@ -282,6 +283,13 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
             .map((bet) => ({...bet, stake: bet.stake ?? null, payout: bet.payout ?? null})),
         ),
       ),
+    // a server that does not have them yet refuses
+    watchGroupParlays: (weekId, next) =>
+      document<{parlays?: unknown}>(
+        'groupParlays/' + weekId,
+        (stored) => next(listOf<GroupParlay>(stored?.parlays)),
+        () => next([]),
+      ),
     watchSeason: (seasonId, next) =>
       document<Record<string, unknown>>('seasons/' + seasonId, (stored) =>
         next({
@@ -338,6 +346,10 @@ export function createFirebaseSource(backend: DataBackend): HubSource {
     changeUsername: async (username) => (await call('changeUsername', {username})) as Member,
     react: async (feedItemId, reaction) => void (await call('react', {feedItemId, reaction})),
     shareBet: async (betId) => void (await call('shareBet', {betId})),
+    addToGroupParlay: async (pick) => (await call('addToGroupParlay', pick)) as GroupParlay | null,
+    takeBackGroupPick: async (groupParlayId) =>
+      (await call('takeBackGroupPick', {groupParlayId})) as GroupParlay | null,
+    lockGroupParlay: async (groupParlayId) => (await call('lockGroupParlay', {groupParlayId})) as GroupParlay | null,
     pickCardSide: async (cardId, gameId, side) => void (await call('pickCardSide', {cardId, gameId, side})),
     savePushDevice: async (device) => void (await call('savePushDevice', device)),
     removePushDevice: async (deviceId) => void (await call('removePushDevice', {deviceId})),

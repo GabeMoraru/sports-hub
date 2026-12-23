@@ -112,6 +112,7 @@ const SHARED_DOCUMENTS = [
   'history/bob',
   'publicBets/b1',
   'config/push',
+  'groupParlays/open',
   'cards/2026-10-08',
   'cardTables/open',
   'weeks/open',

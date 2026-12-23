@@ -56,6 +56,7 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `weeks/{weekId}/cardPicks/{memberId}` | `CardPicks`: a member's sides on that week's daily cards                                                                      | that member                               |
 | `cards/{day}`                         | `DailyCard`: a day's games, their lines and results, and who took which side of each game that has started                    | members                                   |
 | `cardTables/{weekId}`                 | `CardTable`: everyone's right picks of the week, and their runs                                                               | members                                   |
+| `groupParlays/{weekId}`               | `WeekOfGroupParlays`: the week's tickets members build together, being built and locked. No stake is in it                    | members                                   |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                                                                                 | that member                               |
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket, the Plate's table and who holds it                                          | members                                   |
 | `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy, the recap) and how each finished season ended | members                                   |
@@ -130,22 +131,25 @@ phone before, 0.4 after.
 One callable function, `call`, answers `{name, input}` for every call below (`functions/src/calls.ts`): one door means a
 flood fills one small instance. Each returns a value or throws a code the interface has words for.
 
-| Call               | Input                                                                                                                                                                        | Returns                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `placeBet`         | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `seenSameGamePrice?`, `stake`, `useBoost`, `isAllIn`, `isShared`, `pickReason?`, `tailedBetId?`, `fadedBetId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
-| `answerOddsChange` | `betId`, `accept`                                                                                                                                                            | the `Bet`                                                              |
-| `createProfile`    | `username`, `usePhoto`                                                                                                                                                       | the `Member`; claims the username in one transaction                   |
-| `changeUsername`   | `username`                                                                                                                                                                   | the `Member`                                                           |
-| `openGame`         | `gameId`                                                                                                                                                                     | nothing; refreshes that game's props when they are over 10 minutes old |
-| `react`            | `feedItemId`, `reaction` or null                                                                                                                                             | nothing                                                                |
-| `shareBet`         | `betId`                                                                                                                                                                      | nothing                                                                |
-| `pickCardSide`     | `cardId`, `gameId`, `side`                                                                                                                                                   | nothing                                                                |
-| `savePushDevice`   | a `PushDevice`                                                                                                                                                               | nothing; sent at every launch, and free of writes when nothing changed |
-| `removePushDevice` | `deviceId`                                                                                                                                                                   | nothing                                                                |
-| `sendTestPush`     | `deviceId`                                                                                                                                                                   | nothing; "Notifications are on", to that device only                   |
+| Call                                   | Input                                                                                                                                                                                          | Returns                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `placeBet`                             | `requestId`, legs as `{marketId, side, seenLine, seenPrice}`, `seenSameGamePrice?`, `stake`, `useBoost`, `isAllIn`, `isShared`, `pickReason?`, `tailedBetId?`, `fadedBetId?`, `groupParlayId?` | the `Bet`: `open` pregame, `pending` live, or `oddsChanged`            |
+| `answerOddsChange`                     | `betId`, `accept`                                                                                                                                                                              | the `Bet`                                                              |
+| `createProfile`                        | `username`, `usePhoto`                                                                                                                                                                         | the `Member`; claims the username in one transaction                   |
+| `changeUsername`                       | `username`                                                                                                                                                                                     | the `Member`                                                           |
+| `openGame`                             | `gameId`                                                                                                                                                                                       | nothing; refreshes that game's props when they are over 10 minutes old |
+| `react`                                | `feedItemId`, `reaction` or null                                                                                                                                                               | nothing                                                                |
+| `shareBet`                             | `betId`                                                                                                                                                                                        | nothing                                                                |
+| `pickCardSide`                         | `cardId`, `gameId`, `side`                                                                                                                                                                     | nothing                                                                |
+| `addToGroupParlay`                     | `groupParlayId` or null (starts one), `marketId`, `side`                                                                                                                                       | the `GroupParlay`; a second pick takes the place of my first           |
+| `takeBackGroupPick`, `lockGroupParlay` | `groupParlayId`                                                                                                                                                                                | the `GroupParlay`, or null once its last pick is off                   |
+| `savePushDevice`                       | a `PushDevice`                                                                                                                                                                                 | nothing; sent at every launch, and free of writes when nothing changed |
+| `removePushDevice`                     | `deviceId`                                                                                                                                                                                     | nothing                                                                |
+| `sendTestPush`                         | `deviceId`                                                                                                                                                                                     | nothing; "Notifications are on", to that device only                   |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
-`bothSides`, `sameGameParlay`, `sameGameTied`, `sameGameUnpriced` (below, "Same game parlays"), `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
+`bothSides`, `sameGameParlay`, `sameGameTied`, `sameGameUnpriced` (below, "Same game parlays"), `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `groupParlayGone`, `groupNotOn`, `groupParlayLocked`, `groupGameTaken`, `groupParlayOpen`, `groupParlaysFull`,
+`groupTooShort`, `groupNotStarter` (below, "Group parlays"), `noOtherSide` (the
 prop is priced one way only, so it cannot be faded), `pickLocked` (that game of the daily card has started or is off it), `usernameTaken`, `usernameNotAllowed`,
 `usernameChangedRecently` (one change every 7 days; `details.retryAt` says when the next may be), `signUpsFull` (100 members),
 `alreadySignedUp` (this Google account is or was a member under another sign-in; the owner can let it back in), `tooManyRequests` (a limit a minute and a day, and 200 bets a week).
@@ -371,6 +375,31 @@ mixed ticket two kinds of price.
 - **When a leg pushes or is void** the other stands at its own price, as taken.
 - **Agreement.** The phone sends the price it showed (`seenSameGamePrice`): it also moves with the sides not picked. A worse
   one, or none, is `oddsChanged` with fresh numbers.
+
+## Group parlays
+
+One ticket several members build, a pick each, which each of them may then bet with their own chips (`src/model/groupParlay.ts`;
+`functions/src/bets/groupParlay.ts`). All of a week's are in one document, so a phone reads one and listens to one.
+
+- **Building.** Anyone starts one with a pick. Others add one pick each: pregame, this week, no two on one game. Until it is locked
+  a pick can be swapped or taken back. A pick on a game called off comes off.
+- **Locking.** By whoever has been on it longest (that is who started it, until they take their pick back), from 3 picks on, or by
+  itself at 6. Nothing on it changes after that. Not locked when its first game starts, or as betting closes, it has lapsed.
+- **No clock runs for it.** Phone and server work out from the games and the time whether one has lapsed (`groupStage`); the
+  next change to the document drops it.
+- **Betting it** is `placeBet` with a `groupParlayId`: the same rules, limits and prices as any parlay, and no boost. The server
+  checks that the ticket is locked, that the bettor has a pick on it, and that the legs are its picks, before the start and at
+  today's lines. The bet is shared whatever `isShared` says, and keeps whose pick each leg was (`Bet.groupParlay`). Others may tail
+  such a bet like any other.
+- **Who has it** is read from the bets, never written on the ticket. "2 of 4 have it" names nobody.
+- **Limits.** One being built per starter, 3 a week each, 12 a week in all: that bounds the document (about 0.5 KB a pick). The
+  calls: 10 a minute, 60 a day, 40 to lock.
+- **Cost.** A change is one write, two reads and one for each game on an open ticket, and one read on every phone listening: fifty phones and a
+  hundred changes a week make 5,000 reads. A pick's game line is one read from ESPN; a prop comes from the stored copy, so it uses no
+  SportsGameOdds event.
+- **Told once.** News of one group parlay is one story in the feed, whatever price each took it at. While my own result waits, the
+  others' news of the same ticket waits with it. A lost one no longer says whose pick was whose.
+- `removeAccount` takes their pick off an open one, and leaves it nameless on a locked one.
 
 ## The boosted game
 
