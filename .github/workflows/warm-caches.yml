@@ -1,13 +1,12 @@
 # Keeps node_modules, Playwright's Chromium and Firebase's emulators cached on main: PR runs can read only main's
 # caches (and their own).
-# Runs on every push to main, and after each auto-merge (auto-merge.yml calls it). A no-op while the caches are current.
+# Runs on every push to main, and after each auto-merge (auto-merge.yml starts it). A no-op while the caches are current.
 # Publishes nothing: deploy-site.yml does.
 name: Warm caches
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  workflow_call:
 permissions:
   contents: read
 jobs:

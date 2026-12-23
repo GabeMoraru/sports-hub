@@ -1,5 +1,6 @@
 // Run with Playwright. The phone's data layer (src/app/): the hub store, the bet slip and unseen results, over the
-// sample source in every scenario, and over the Firebase source against a stand-in (test/support/store.js).
+// sample source, and over the Firebase source against a stand-in (test/support/store.js).
+// Lost answers: connection.js. Out of chips, offline and what stays seen: home.js. Signing in: welcome.js.
 /* global standIn -- the stand-in in the page (test/support/store.js) */
 import assert from 'node:assert/strict';
 import {appUrl, launch, newPhonePage} from './support/app.js';
@@ -183,7 +184,6 @@ try {
   await scenario('firstWeek', async (p) => {
     assert.equal(await read(p, () => `${T.hub.week.number} ${T.hub.chips} ${T.hub.myBets.length}`), '1 1000 0');
   });
-  await scenario('bustedOut', async (p) => assert.equal(await read(p, () => T.hub.chips), 0));
   await scenario('playoffs', async (p) => {
     await until(p, () => T.hub.bracket?.length === 7);
     assert.equal(await read(p, () => T.hub.bracket.filter((match) => match.winnerId).length), 4);
@@ -203,11 +203,6 @@ try {
       ),
     );
   });
-  await scenario('offline', async (p) => {
-    assert.equal(await read(p, () => T.hub.isOffline), true);
-    const code = await read(p, () => T.react('feed-3', 'fire').catch((error) => error.code));
-    assert.equal(code, 'offline');
-  });
   await scenario('bigWinWaiting', async (p) => {
     const queue = await read(p, () =>
       T.unseenResults().map((bet) => [bet.id.split('.')[1], bet.status === 'won' ? bet.payout - bet.stake : 0]),
@@ -216,11 +211,6 @@ try {
       queue.map(([name]) => name),
       ['miss', 'small-win', 'longshot'],
     );
-    await read(p, () => T.markSeen(T.unseenResults()[0].id));
-    assert.equal(await read(p, () => T.unseenResults().length), 2);
-    await p.reload();
-    await until(p, () => window.T?.hub?.myBets);
-    assert.equal(await read(p, () => T.unseenResults().length), 2, 'seen marks survive a relaunch');
     // a bet turned away gave its chips back at once: waiting to be watched, it is not in play as well
     const [before, after] = await read(p, () => {
       T.unseenResults().forEach((bet) => T.markSeen(bet.id));
@@ -232,14 +222,6 @@ try {
     });
     assert.ok(before !== null && before === after, `a refund counted twice: ${before}, then ${after}`);
   });
-  await scenario(
-    'signedOut',
-    async (p) => {
-      await read(p, () => T.signIn());
-      await until(p, () => T.hub.status === 'choosingUsername');
-    },
-    (p) => until(p, () => T.hub.status === 'signedOut'),
-  );
   await scenario(
     'choosingUsername',
     async (p) => {
@@ -292,16 +274,6 @@ try {
   moved = await page.evaluate(() => T.slipView());
   assert.ok(moved.canPlace && !moved.picks[0].change, JSON.stringify(moved));
 
-  // a lost connection (the SDK calls a dropped fetch `internal`) keeps the request id, so the retry cannot place twice
-  await page.evaluate(() => (standIn.answers.placeBet = () => ({throw: {code: 'functions/internal'}})));
-  await page.evaluate(() => T.placeSlip());
-  await page.evaluate(() => T.placeSlip());
-  const ids = await page.evaluate(() =>
-    standIn.calls.filter((call) => call.name === 'placeBet').map((call) => call.input.requestId),
-  );
-  assert.equal(ids.length, 3);
-  assert.equal(ids[1], ids[2]);
-
   // a live node as the Realtime Database gives it back: keyed lists, no nulls
   const {docs} = smallHub();
   await page.evaluate((board) => {
@@ -336,7 +308,14 @@ try {
   await setPace(page, 0.01);
   await page.waitForFunction(() => localStorage.getItem('sports-hub.lastSeen.v1')?.includes('Rival'));
   await page.evaluate(() => sessionStorage.setItem('standInOffline', '1'));
-  await page.reload();
+  // on screen before the code that talks to the server has even come, with nothing of the way in
+  let arrive;
+  const arrival = new Promise((resolve) => (arrive = resolve));
+  await page.route(/firebaseSource-[^/]+\.js/, (route) => arrival.then(() => route.continue()));
+  await page.reload({waitUntil: 'commit'});
+  await page.locator('#screen-home').waitFor();
+  assert.equal(await page.locator('.welcome').count(), 0);
+  arrive();
   await until(page, () => window.T?.hub?.members);
   assert.deepEqual(await page.evaluate(() => [T.hub.status, T.hub.isStale, T.hub.chips, T.hub.members.length]), [
     'ready',
