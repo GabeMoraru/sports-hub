@@ -5,8 +5,8 @@
   import {navigator, openTab} from '../../../app/navigation.ts';
   import {fold, reorder} from '../../../kit/transitions.ts';
   import type {Bet, BetLeg} from '../../../model/types.ts';
+  import {rowPrintOf} from '../followWords.ts';
   import SectionHeading from '../SectionHeading.svelte';
-  import {printOfBet} from '../ticketPrint.ts';
   import TicketRow from '../TicketRow.svelte';
   import LiveLeg from './LiveLeg.svelte';
 
@@ -46,7 +46,7 @@
 <div class="tickets">
   {#each shown as bet (bet.id)}
     <div class="ticket" animate:reorder out:fold>
-      <TicketRow print={printOfBet(bet)} onclick={() => open(bet)} />
+      <TicketRow print={rowPrintOf(bet)} onclick={() => open(bet)} />
       {#if needsAnswer(bet)}
         <p class="problem">The odds changed. Accept or decline in My bets.</p>
       {/if}

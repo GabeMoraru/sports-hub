@@ -7,7 +7,10 @@
   import {navigator} from '../../../app/navigation.ts';
   import {fold, reorder, rise} from '../../../kit/transitions.ts';
   import {propProgress} from '../../../model/propProgress.ts';
+  import Face from '../Face.svelte';
+  import {followWords} from '../followWords.ts';
   import PropCount from '../PropCount.svelte';
+  import ReasonBadge from '../ReasonBadge.svelte';
   import {printOfBet} from '../ticketPrint.ts';
   import StandingMark from './StandingMark.svelte';
   import {standingOf} from './standingWords.ts';
@@ -27,8 +30,10 @@
     {const leg = $derived(bet.legs.find((one) => one.gameId === gameId))}
     {const prop = $derived(leg ? propProgress(leg, statsOf(leg)) : null)}
     {const member = $derived(memberById(bet.memberId))}
+    {const follows = $derived(followWords(bet))}
     <li animate:reorder in:rise={{y: 10}}>
       <button class="bet" onclick={() => navigator.push({screen: 'member', memberId: bet.memberId})}>
+        <span class="face"><Face memberId={bet.memberId} /></span>
         <span class="who">{member?.username ?? 'A member'}</span>
         <span class="pick">{print.pick} <span class="soft">{print.price}</span></span>
         {#if bet.legs.length > 1 && leg}<span class="soft">{leg.label} in this game</span>{/if}
@@ -41,6 +46,12 @@
               : `${chips(bet.stake)} bet`}
           </span>
         </span>
+        {#if bet.pickReason || follows}
+          <span class="how">
+            {#if bet.pickReason}<ReasonBadge reason={bet.pickReason} />{/if}
+            {#if follows}<span class="soft">{follows}</span>{/if}
+          </span>
+        {/if}
       </button>
       {#if canTail(bet) && hasOpenLines(bet)}
         <div class="follow">
@@ -86,7 +97,8 @@
   .bet {
     flex: 1;
     display: grid;
-    gap: 3px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px var(--space-3);
     min-width: 0;
     min-height: 66px;
     padding: var(--space-3) 0;
@@ -94,6 +106,13 @@
     background: none;
     text-align: left;
     transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  .bet > :global(*) {
+    grid-column: 2;
+  }
+  .bet > .face {
+    grid-column: 1;
+    grid-row: 1 / span 2;
   }
   .bet:active {
     opacity: 0.6;

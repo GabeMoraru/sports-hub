@@ -99,17 +99,42 @@ try {
     await row.getByRole('button', {name: 'Fire'}).click();
     await page.waitForFunction(() => T.hub.feed.some((item) => item.reactions.fire?.includes(T.hub.memberId)));
     await row.getByRole('button', {name: 'Tail'}).click();
-    await row.getByRole('button', {name: 'On your slip'}).waitFor();
+    await row.getByRole('button', {name: 'On slip'}).waitFor();
     const tailed = await page.evaluate(() => T.slip.picks.length && T.slip.tailedBetId);
     assert.ok(tailed.startsWith('sample-parlaypenguin.nba-mia-mil:spread.'), tailed);
+    // shared with a reason: it is on the bet the book takes
+    await page.evaluate(() => {
+      T.setShared(true);
+      T.setPickReason('gutFeel');
+      T.setStake(25);
+      return T.placeSlip();
+    });
+    await page.waitForFunction(() => T.hub.myBets.some((bet) => bet.pickReason === 'gutFeel' && bet.tailedBetId));
+
+    // a face is the photo its member chose to show, and never says where it is shown; without one, or when it fails,
+    // the initial
+    const photo = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+    await page.evaluate((good) => {
+      const photos = {ParlayPenguin: good, moose: 'data:image/png,broken'};
+      T.pace.scale = 1000;
+      T.hub.members = T.hub.members.map((one) => ({...one, photoUrl: photos[one.username] ?? ''}));
+      T.openTab('standings');
+    }, photo);
+    await page.locator('.face img.loaded').first().waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('#screen-standings .face img').length === 1);
+    assert.equal(await page.locator('.face img').getAttribute('referrerpolicy'), 'no-referrer');
   });
   await scenario('offline', async (page) => {
     const row = page.locator('.item').first();
+    const mine = () => row.locator('[aria-pressed=true]').evaluateAll((all) => all.map((one) => one.ariaLabel));
+    assert.deepEqual(await mine(), ['Respect, 1']);
     await row.getByRole('button', {name: 'React'}).click();
     await row.getByRole('button', {name: 'Laugh'}).click();
+    assert.ok((await mine()).includes('Laugh, 1'), 'it lands before the server has answered');
     await row.locator('.problem').waitFor();
-    assert.equal(await row.locator('[aria-pressed=true]').count(), 0, 'the reaction goes back');
-    assert.equal(await page.getByRole('button', {name: 'Tail'}).count(), 0, 'no tailing offline');
+    await row.getByRole('button', {name: 'Laugh'}).waitFor({state: 'detached'});
+    assert.deepEqual(await mine(), ['Respect, 1'], 'and goes back when it is refused');
+    assert.equal(await page.locator('.tail').count(), 0, 'no tailing offline');
   });
   await scenario('bustedOut', async (page) => {
     assert.equal(await page.getByText('You’re out of chips for this week').count(), 1);

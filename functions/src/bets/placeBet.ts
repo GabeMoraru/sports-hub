@@ -3,6 +3,7 @@
 import type {Transaction} from 'firebase-admin/firestore';
 import {betIdOf, decideBet, type BetSlip, type SlipLeg} from '../../../src/model/betting.ts';
 import {MAX_LEGS, WEEKLY_BANKROLL} from '../../../src/model/limits.ts';
+import {isPickReason} from '../../../src/model/pickReasons.ts';
 import {answerOffer} from '../../../src/model/liveHold.ts';
 import type {Bet, Game, Market, SelectionSide} from '../../../src/model/types.ts';
 import {propsForBet} from '../lines/props.ts';
@@ -42,11 +43,22 @@ function readLeg(value: unknown): SlipLeg {
 
 export function readSlip(input: unknown): BetSlip {
   if (!isRecord(input)) throw badRequest('A bet is an object');
-  const {requestId, legs, stake, useBoost, isAllIn, isShared, tailedBetId = null, fadedBetId = null} = input;
+  const {
+    requestId,
+    legs,
+    stake,
+    useBoost,
+    isAllIn,
+    isShared,
+    pickReason = null,
+    tailedBetId = null,
+    fadedBetId = null,
+  } = input;
   if (typeof requestId !== 'string') throw badRequest('requestId is missing');
   if (!Array.isArray(legs)) throw badRequest('legs is a list');
   if (legs.length < 1 || legs.length > MAX_LEGS) throw new Refusal('tooManyLegs');
   if (typeof stake !== 'number') throw badRequest('stake is a number');
+  if (pickReason !== null && !isPickReason(pickReason)) throw badRequest('No such reason');
   for (const id of [tailedBetId, fadedBetId])
     if (id !== null && !isDocumentId(id)) throw badRequest('A followed bet is given by its id');
   return {
@@ -56,6 +68,7 @@ export function readSlip(input: unknown): BetSlip {
     useBoost: useBoost === true,
     isAllIn: isAllIn === true,
     isShared: isShared === true,
+    pickReason,
     tailedBetId: tailedBetId as string | null,
     fadedBetId: fadedBetId as string | null,
   };

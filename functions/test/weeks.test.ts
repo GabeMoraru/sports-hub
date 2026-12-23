@@ -82,8 +82,9 @@ async function playedWeek() {
   for (const id of ['401', '402', '403', '404', '405']) {
     await addGame(id, {homeScore: null});
     setSpread(id);
-    await placeBet(server, 'ann', slip(id, {stake: 150}));
-    await placeBet(server, 'ben', slip(id, {stake: 150}, {side: 'away', seenLine: 3.5}));
+    const shared = await placeBet(server, 'ann', slip(id, {stake: 150, isShared: true}));
+    const against = {stake: 150, fadedBetId: shared.id};
+    await placeBet(server, 'ben', slip(id, against, {side: 'away', seenLine: 3.5}));
   }
   setClock(THURSDAY + 10 * HOUR);
   for (const game of feeds.games.values())
@@ -148,7 +149,13 @@ test('Tuesday’s results, standings, records and news', async () => {
     wins: 5,
     losses: 0,
     pushes: 0,
+    follows: [],
+    timesTailed: 0,
   });
+  const none = {wins: 0, losses: 0, pushes: 0};
+  assert.deepEqual((await history('ben'))?.seasons.s1.weeks[1].follows, [
+    {memberId: 'ann', tailed: none, faded: {...none, losses: 5}},
+  ]);
   assert.deepEqual([kept.length, kept[0].picks.length, kept[0].payout], [1, 1, 286]);
   assert.deepEqual((await history('ben'))?.seasons.s1.weeks[1].kept, []);
   assert.equal((await history('ben'))?.seasons.s1.end, null);

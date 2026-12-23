@@ -135,6 +135,7 @@ export function inputFor(slip: Slip, unit: Unit, requestId: string, context: Sli
     useBoost: unit.useBoost,
     isAllIn: slip.isAllIn,
     isShared: slip.isShared,
+    pickReason: slip.pickReason,
     ...(slip.tailedBetId ? {tailedBetId: slip.tailedBetId} : {}),
     ...(slip.fadedBetId ? {fadedBetId: slip.fadedBetId} : {}),
   };

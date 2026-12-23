@@ -12,6 +12,7 @@ import type {
   League,
   Market,
   Member,
+  PickReason,
   PlayerStats,
   PlayoffMatch,
   Reaction,
@@ -87,6 +88,7 @@ export interface PlaceBetInput {
   useBoost: boolean;
   isAllIn: boolean;
   isShared: boolean;
+  pickReason?: PickReason | null;
   tailedBetId?: string;
   fadedBetId?: string;
 }

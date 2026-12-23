@@ -2,6 +2,7 @@
 <script lang="ts">
   import {hub, memberById} from '../../../app/hub.svelte.ts';
   import {navigator} from '../../../app/navigation.ts';
+  import Face from '../Face.svelte';
   import Icon from '../Icon.svelte';
   import {recordWords} from '../figures.ts';
 
@@ -22,6 +23,7 @@
     {#each rivals as { member, record, lead } (member.id)}
       <li>
         <button onclick={() => navigator.push({screen: 'member', memberId: member.id})}>
+          <Face memberId={member.id} size="small" />
           <span class="name">{member.username}</span>
           <span class={['lead', lead > 0 && 'ahead']}>
             {lead > 0 ? 'You lead' : lead < 0 ? 'You trail' : 'Even'}
@@ -44,7 +46,7 @@
   }
   button {
     display: grid;
-    grid-template-columns: 1fr auto 52px 16px;
+    grid-template-columns: auto 1fr auto 52px 16px;
     align-items: center;
     gap: var(--space-2);
     width: 100%;

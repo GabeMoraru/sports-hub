@@ -6,6 +6,7 @@ import {parlayPrice} from './odds.ts';
 import {plateWinnerOf, type PlateRow} from './plate.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
+import type {FollowRecord} from './follows.ts';
 import type {WeekRecap} from './recap.ts';
 import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
@@ -96,6 +97,9 @@ export interface WeekRecord {
   kept: KeptBet[];
   /** the week told to them (recap.ts); weeks from before recaps were kept have none */
   recap?: WeekRecap;
+  /** their settled bets on others' picks, and how often theirs were tailed (follows.ts); older weeks have neither */
+  follows?: FollowRecord[];
+  timesTailed?: number;
 }
 /** how a finished season went for one member */
 export interface SeasonEnd {
