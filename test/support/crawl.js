@@ -3,7 +3,7 @@
 // control once (a click event from page JS, so a button's own :active press never counts), on a fresh copy of the scene,
 // and reports what changed and what animated. Two controls are of one kind when the same markup, in the same state and
 // place on the same screen or sheet, draws them: fifty prices on a board are one tap, not fifty. The first scene that
-// has a kind is where it is tapped. TAPS_VERBOSE=1 prints every tap.
+// has a kind is where it is tapped. The tab bar and Back are of one kind on every screen. TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
 import {availableParallelism} from 'node:os';
 import open, {launch, newPhonePage} from './app.js';
@@ -120,12 +120,15 @@ export function pageTools() {
   };
   // what makes two controls the same to the crawler (the top of this file)
   const kindOf = (el, label) => {
-    const place = [];
-    for (let node = el; node; node = node.parentElement)
-      place.push(node.tagName + '.' + [...node.classList].sort().join('.'));
-    const state = ['pressed', 'selected', 'checked', 'expanded', 'disabled'].map((name) =>
+    const state = ['pressed', 'selected', 'checked', 'expanded', 'disabled', 'current'].map((name) =>
       el.getAttribute('aria-' + name),
     );
+    // the tab bar and Back are one part, wherever they stand
+    if (/^(tab-\w+|back)$/.test(el.id)) return JSON.stringify([el.id, state]);
+    const place = [];
+    for (let node = el; node; node = node.parentElement)
+      // the app's frame says what is around the screen (a dock, a foot), not what the control is
+      if (!node.classList.contains('shell')) place.push(node.tagName + '.' + [...node.classList].sort().join('.'));
     const screen = document.querySelector('[data-screen]')?.dataset.screen;
     // one of its own (it has an id) may say another thing in another state: Skip, then Done
     return JSON.stringify([screen, el.id && el.id + label.replace(/[\d,.+-]+/g, '#'), state, place]);
@@ -250,12 +253,12 @@ export function pageTools() {
   };
 }
 
-/** Runs `work(page, item)` for every item, on up to WORKERS pages side by side. Page errors fail it. */
-async function onPages(browser, items, reducedMotion, work) {
+/** Runs `work(page, item)` for every item, on up to `workers` pages side by side. Page errors fail it. */
+async function onPages(browser, {items, workers, reducedMotion}, work) {
   const waiting = [...items],
     errors = [];
   await Promise.all(
-    Array.from({length: Math.min(WORKERS, waiting.length)}, async () => {
+    Array.from({length: Math.min(workers, waiting.length)}, async () => {
       const page = await newPhonePage(browser, {reducedMotion});
       await page.addInitScript(pageTools);
       await page.addInitScript(HOLD_STILL);
@@ -282,48 +285,73 @@ async function controlsOf(page, scene) {
  */
 export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
   const seenKinds = new Set();
+  const isNew = ({kind}) => !seenKinds.has(kind) && seenKinds.add(kind);
   let taps = 0;
-  for (const [scenes, webgl] of [
-    [SCENES, false],
-    [WEBGL_SCENES, true],
-  ]) {
+  /** a page of its own at the scene, with the control on it */
+  const openAt = async (page, scene, control) => {
+    await openForScene(page);
+    // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
+    const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
+    for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
+      assert.ok(
+        Date.now() < giveUpAt,
+        `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
+      );
+  };
+  const tap = async (page, scene, control) => {
+    const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
+    taps++;
+    if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
+    check({scene, label: control.label, result});
+  };
+  const crawl = async (webgl, work) => {
     const browser = await launch({webgl});
     try {
-      const found = new Map(),
-        openPages = new Set();
-      await onPages(browser, scenes, reducedMotion, async (page, scene) => {
-        // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
-        // must have the control too
-        if (!openPages.has(page)) await openForScene(page);
-        openPages.add(page);
-        const controls = await controlsOf(page, scene);
-        assert(controls.length, 'scene ' + scene + ' has nothing to tap');
-        found.set(scene, controls);
-      });
-      // in the scenes' own order, whichever page was done first: every run taps the same
-      const jobs = scenes.flatMap((scene) =>
-        found
-          .get(scene)
-          .filter(({kind}) => !seenKinds.has(kind) && seenKinds.add(kind))
-          .map((control) => ({scene, control})),
-      );
-      await onPages(browser, jobs, reducedMotion, async (page, {scene, control}) => {
-        await openForScene(page);
-        // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
-        const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
-        for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
-          assert.ok(
-            Date.now() < giveUpAt,
-            `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
-          );
-        const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
-        taps++;
-        if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
-        check({scene, label: control.label, result});
-      });
+      await work(browser);
     } finally {
       await browser.close();
     }
-  }
+  };
+
+  await crawl(false, async (browser) => {
+    const found = new Map(),
+      openPages = new Set();
+    await onPages(browser, {items: SCENES, workers: WORKERS, reducedMotion}, async (page, scene) => {
+      // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
+      // must have the control too
+      if (!openPages.has(page)) await openForScene(page);
+      openPages.add(page);
+      const controls = await controlsOf(page, scene);
+      assert(controls.length, 'scene ' + scene + ' has nothing to tap');
+      found.set(scene, controls);
+    });
+    // in the scenes' own order, whichever page was done first: every run taps the same
+    const jobs = SCENES.flatMap((scene) =>
+      found
+        .get(scene)
+        .filter(isNew)
+        .map((control) => ({scene, control})),
+    );
+    await onPages(browser, {items: jobs, workers: WORKERS, reducedMotion}, async (page, {scene, control}) => {
+      await openAt(page, scene, control);
+      await tap(page, scene, control);
+    });
+  });
+  // With reduced motion a scene of WebGL is a still, with nothing to skip or watch again. One page at a time: software 3D is
+  // one GPU for all pages, so side by side they take as long in all, and on a busy machine each waits so long for its frames
+  // that it seems never to settle
+  if (reducedMotion !== 'reduce' && WEBGL_SCENES.length)
+    await crawl(true, (browser) =>
+      onPages(browser, {items: WEBGL_SCENES, workers: 1, reducedMotion}, async (page, scene) => {
+        await openForScene(page);
+        const [first, ...others] = (await controlsOf(page, scene)).filter(isNew);
+        // the page just looked at is as fresh as another
+        if (first) await tap(page, scene, first);
+        for (const control of others) {
+          await openAt(page, scene, control);
+          await tap(page, scene, control);
+        }
+      }),
+    );
   return taps;
 }

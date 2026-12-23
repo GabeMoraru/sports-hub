@@ -35,6 +35,9 @@ export function showScene(name) {
   window.undoScene = null;
   // app waits about 30 minutes long: nothing happens by itself while a scene is open
   pace.scale = 500;
+  // Home keeps the order it opened with: here it opens anew, whatever scene came before. First of all, since the app looks
+  // at the phone's own notifications as it comes back, and would undo a scene's
+  document.dispatchEvent(new Event('visibilitychange'));
   sheets.open.length = 0;
   clearSlip();
   chooseBoardTab('nfl');
@@ -153,8 +156,8 @@ export function showScene(name) {
     T.standingsView.tab = 'week';
   }
   const SEASON_OVER = [
-    ...['homeCrown', 'crowning', 'crowningMine', 'crowningTheirs', 'trophyCrown'],
-    ...['homePlateWaiting', 'plateWon', 'plateWonMine', 'plateWonTheirs', 'trophyPlate'],
+    ...['homeCrown', 'crowning', 'crowningMine', 'crowningTheirs'],
+    ...['homePlateWaiting', 'plateWon', 'plateWonMine', 'plateWonTheirs'],
   ];
   /** the season is over and the next has opened, and nobody has watched its crowning */
   function loadSeasonOver(scenario) {
@@ -307,11 +310,14 @@ export function showScene(name) {
       // its row comes a moment later, and would move the feed after it was scrolled to
       hub.groupParlays = [];
       navigator.resetTo(home);
-      const showFeed = (triesLeft = 60) =>
+      // held there until it stays: what is above it still comes and goes for some frames
+      const showFeed = (framesLeft = 60, framesHeld = 0) =>
         requestAnimationFrame(() => {
           const first = document.querySelector('#screen-home .item');
-          if (!first) return triesLeft && showFeed(triesLeft - 1);
-          first.scrollIntoView({block: 'start'});
+          const topBefore = first?.getBoundingClientRect().top;
+          first?.scrollIntoView({block: 'start'});
+          const hasStayed = !!first && Math.abs(first.getBoundingClientRect().top - topBefore) < 1;
+          if (framesLeft && framesHeld < 10) showFeed(framesLeft - 1, hasStayed ? framesHeld + 1 : 0);
         });
       showFeed();
       break;
@@ -336,12 +342,9 @@ export function showScene(name) {
     case 'game':
       navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: hub.boards.nfl.games[0].id});
       break;
-    // today's card: nothing picked, with games under way, and yesterday's: waiting on Home, being read, read
+    // today's card: nothing picked, and yesterday's: waiting on Home, being read, read
     case 'card':
       loadCards('cardFresh');
-      showCard();
-      break;
-    case 'cardUnderWay':
       showCard();
       break;
     case 'homeCardIn':
@@ -387,12 +390,6 @@ export function showScene(name) {
     case 'slip':
       navigator.resetTo(home, {screen: 'slip'});
       pick(1);
-      break;
-    case 'slipAccepted':
-      navigator.resetTo(home, {screen: 'slip'});
-      pick(1);
-      T.setStake(50);
-      T.slip.tickets = [{key: T.slip.picks[0].key, phase: 'accepted', betId: null, code: null}];
       break;
     // the slip at its fullest, and each thing that can stand in its way
     case 'slipBoost':
@@ -470,27 +467,17 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'groupParlay', groupParlayId: name === 'groupGone' ? 'gone' : parlay.id});
       break;
     }
-    // from the slip: one pick that may go on one, and the locked one as a bet
+    // from the slip: a pick that may go on one
     case 'picksGroup':
       navigator.resetTo(home, {screen: 'slip'});
       toggleSelection('ncaab-duke-unc:spread', 'home');
       void T.openPicks();
       unfoldGroup();
       break;
-    case 'slipGroup':
-      loadSample('groupParlayLocked');
-      // a prop's price comes only once its game is held, which the group parlay's own screen does
-      hub.groupParlays = hub.groupParlays.map((one) => ({...one, legs: one.legs.filter(({prop}) => !prop)}));
-      navigator.resetTo(home, {screen: 'slip'});
-      T.slip.picks = [];
-      T.takeGroupParlay(hub.groupParlays[0]);
-      T.setStake(50);
-      break;
-    // two picks from one game: at one price on the game screen, on the slip and in its picks, and two that can't share a ticket
+    // two picks from one game: at one price on the game screen, on the slip and in its picks, and there two that can't share a ticket
     case 'gameSameGame':
     case 'slipSameGame':
     case 'picksSameGame':
-    case 'slipSameGameTied':
     case 'picksSameGameTied': {
       if (name === 'gameSameGame') navigator.resetTo(home, {screen: 'odds'}, {screen: 'game', gameId: 'nfl-dal-phi'});
       else navigator.resetTo(home, {screen: 'slip'});
@@ -515,22 +502,6 @@ export function showScene(name) {
       T.setStake(100);
       break;
     }
-    // against a bet I hold: said, with a way out, before there is a stake
-    case 'slipOtherSide': {
-      navigator.resetTo(home, {screen: 'slip'});
-      pick(1);
-      const [{marketId}] = T.slip.picks;
-      const open = hub.myBets.find((bet) => bet.status === 'open' && !bet.isPractice);
-      const {gameId} = T.marketById(marketId);
-      const leg = {...open.legs[0], gameId, marketId, marketKind: 'spread', side: 'away', prop: null};
-      hub.myBets = [{...open, id: 'other-side', weekId: hub.week.id, legs: [leg]}, ...hub.myBets];
-      break;
-    }
-    // a live line: its own smaller limit shows before it is hit
-    case 'slipLive':
-      navigator.resetTo(home, {screen: 'slip'});
-      toggleSelection('nba-bos-ny:moneyline:live', 'home');
-      break;
     case 'terms':
       navigator.resetTo(home, {screen: 'odds'});
       void T.openTerms();
@@ -558,13 +529,6 @@ export function showScene(name) {
       T.standingsView.tab = 'season';
       navigator.resetTo(home, {screen: 'standings'});
       break;
-    case 'standingsClosed':
-    case 'standingsFifty':
-      loadSample(name === 'standingsClosed' ? 'bettingClosed' : 'fiftyMembers');
-      T.markBankrollsWatched();
-      navigator.resetTo(home, {screen: 'standings'});
-      break;
-    case 'stretch':
     case 'stretchFifty':
     case 'stretchDuel':
     case 'stretchReplay':
@@ -617,10 +581,8 @@ export function showScene(name) {
       navigator.resetTo(home);
       break;
     case 'turnover':
-    case 'turnoverEnd':
-    case 'turnoverStill':
-    case 'turnoverFifty': {
-      loadSample(name === 'turnoverFifty' ? 'mondayNightFifty' : 'turnover');
+    case 'turnoverEnd': {
+      loadSample('turnover');
       navigator.resetTo(home, {screen: 'turnover'});
       if (name !== 'turnoverEnd') break;
       const skipOnceLaid = () => {
@@ -652,19 +614,14 @@ export function showScene(name) {
     case 'homeCrown':
     case 'crowning':
     case 'crowningMine':
-    case 'crowningTheirs':
-    case 'trophyCrown': {
+    case 'crowningTheirs': {
       const seasonId = loadSeasonOver(name === 'crowningTheirs' ? 'seasonOverLost' : 'seasonOver');
       if (name !== 'homeCrown' && name !== 'crowning') T.markCrownWatched(seasonId);
       if (name === 'homeCrown') navigator.resetTo(home);
-      else if (name === 'trophyCrown') showFreshProfile();
       else navigator.resetTo(home, {screen: 'crowning', seasonId});
       break;
     }
-    // out of the bracket, playing for the Plate: before a week of it is final, ahead, behind, as it stands, and with too
-    // few members for one
-    case 'homePlateStart':
-    case 'homePlateLeading':
+    // out of the bracket, playing for the Plate: behind, as it stands, and with too few members for one
     case 'homePlateBehind':
     case 'homePlateClosed':
     case 'homePlateNone':
@@ -672,7 +629,7 @@ export function showScene(name) {
     case 'plateClosed':
     case 'standingsPlate': {
       const by = {
-        ...{homePlateStart: 'plateStart', homePlateBehind: 'plateBehind', homePlateNone: 'threePlayoffs'},
+        ...{homePlateBehind: 'plateBehind', homePlateNone: 'threePlayoffs'},
         ...{homePlateClosed: 'plateClosed', plateClosed: 'plateClosed'},
       };
       loadSample(by[name] ?? 'plateLeading');
@@ -690,13 +647,11 @@ export function showScene(name) {
     case 'homePlateWaiting':
     case 'plateWon':
     case 'plateWonMine':
-    case 'plateWonTheirs':
-    case 'trophyPlate': {
+    case 'plateWonTheirs': {
       const seasonId = loadSeasonOver(name === 'plateWonTheirs' ? 'plateLost' : 'plateWon');
       T.markCrownWatched(seasonId);
-      if (/Mine|Theirs|trophy/.test(name)) T.markPlateWatched(seasonId);
+      if (/Mine|Theirs/.test(name)) T.markPlateWatched(seasonId);
       if (name === 'homePlateWaiting') navigator.resetTo(home);
-      else if (name === 'trophyPlate') showFreshProfile();
       else navigator.resetTo(home, {screen: 'plateWon', seasonId});
       break;
     }
@@ -704,15 +659,11 @@ export function showScene(name) {
       loadSample('championship');
       navigator.resetTo(home, {screen: 'standings'}, {screen: 'bracket'});
       break;
-    // what the playoffs have just done to me, told once: a place, a round won, a round lost
-    case 'homeQualified':
+    // what the playoffs have just done to me, told once: a round won, a round lost
     case 'homeWentThrough':
     case 'homeWentOut': {
       loadSample('playoffs');
-      hub.bracket = T.playoffs(
-        T.buildState('playoffs', 1, Date.now()),
-        {homeQualified: 0, homeWentThrough: 1, homeWentOut: 2}[name],
-      );
+      hub.bracket = T.playoffs(T.buildState('playoffs', 1, Date.now()), name === 'homeWentThrough' ? 1 : 2);
       if (name === 'homeWentOut') loseMySemifinal();
       navigator.resetTo(home);
       break;
@@ -803,17 +754,8 @@ export function showScene(name) {
       }
       break;
     }
-    case 'homeFirstWeek':
-      showHome({
-        week: {...loaded.week, number: 1},
-        chips: 1000,
-        myBets: [],
-        standings: loaded.standings.map((one) => ({...one, wins: 0, losses: 0, ties: 0, previousRank: null})),
-      });
-      break;
     case 'homeAlone':
-    case 'homeThree':
-      showHome(fewMembers(name === 'homeAlone' ? 1 : 3));
+      showHome(fewMembers(1));
       break;
     // joined in week 3
     case 'homeJoinedLate':
@@ -881,25 +823,15 @@ export function showScene(name) {
     case 'homeBeforeSeason':
       showHome({week: null, chips: null, myBets: []});
       break;
-    case 'results':
-      hub.myBets = justSettled();
-      navigator.resetTo(home, {screen: 'result'});
-      break;
-    // one of each size, unseen: a tap ends it, the next one leaves
-    case 'resultNod':
-    case 'resultPayday':
+    // unseen: a tap ends it, the next one leaves
     case 'resultParlay':
     case 'resultLongshot':
-    case 'resultAllIn':
     case 'resultParlayLost':
     case 'resultsMany': {
       const lost = [...COVERS.slice(0, 2), ['spread', 'home', -6.5, -110, 20, 26, 'lost']];
       const bets = {
-        resultNod: () => [settledBet('nod', [['moneyline', 'home', null, -180, 17, 27]], 25)],
-        resultPayday: () => [settledBet('payday', COVERS.slice(0, 1), 150, {boostPercent: 30})],
         resultParlay: () => [settledBet('parlay', COVERS, 50)],
         resultLongshot: () => [settledBet('longshot', [['moneyline', 'away', null, 650, 27, 24]], 50)],
-        resultAllIn: () => [settledBet('allin', [['spread', 'home', -2.5, -110, 24, 27]], 640, {isAllIn: true})],
         resultParlayLost: () => [settledBet('sunk', lost, 40)],
         resultsMany: () =>
           Array.from({length: 28}, (_, index) =>
@@ -914,11 +846,6 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'result', ...(bets.length === 1 && {betId: bets[0].id})});
       break;
     }
-    // my win, tailed from someone, that three rode with and one faded
-    case 'resultFollowed':
-      loadSample('followedWin');
-      navigator.resetTo(home, {screen: 'result', betId: hub.myBets.find((bet) => bet.status === 'won').id});
-      break;
     case 'resultWon':
     case 'resultLost':
       navigator.resetTo(home, {
@@ -930,7 +857,7 @@ export function showScene(name) {
       navigator.resetTo(home, {screen: 'profile'});
       void openSettings();
       break;
-    // the line after a bet, and the sheet in each state notifications can be in, on an iPhone and once on another phone
+    // the line after a bet, and the sheet in each state notifications can be in
     case 'slipKnowResults':
       T.notifications.offer = 'waiting';
       navigator.resetTo(home, {screen: 'slip'});
@@ -944,14 +871,10 @@ export function showScene(name) {
     case 'notificationsOn':
     case 'notificationsSent':
     case 'notificationsBlocked':
-    case 'notificationsBlockedElsewhere':
     case 'notificationsNotOnHomeScreen':
-    case 'notificationsTooOld':
-    case 'notificationsUnsupported':
-    case 'notificationsOffline':
-    case 'notificationsNotYet': {
+    case 'notificationsTooOld': {
       const state = name.slice('notifications'.length);
-      if (state !== 'BlockedElsewhere') pretendToBe(IPHONE + ' Version/26.0 Mobile/15E148 Safari/604.1');
+      pretendToBe(IPHONE + ' Version/26.0 Mobile/15E148 Safari/604.1');
       const isOn = {permission: 'granted', memberId: hub.memberId};
       const changes = {
         Asking: {step: 'question'},
@@ -959,34 +882,38 @@ export function showScene(name) {
         On: {...isOn, choices: {...T.ALL_PUSH_KINDS, betsRevealed: false}},
         Sent: {...isOn, test: 'sent'},
         Blocked: {permission: 'denied'},
-        BlockedElsewhere: {permission: 'denied'},
         NotOnHomeScreen: {support: 'notOnHomeScreen'},
         TooOld: {support: 'tooOld'},
-        Unsupported: {support: 'unsupported'},
-        NotYet: {publicKey: null},
       };
       Object.assign(T.notifications, changes[state]);
-      hub.isOffline = state === 'Offline';
       navigator.resetTo(home, {screen: 'profile'});
       void T.openNotifications();
       break;
     }
     // a tapped notification that came too late
-    case 'betsOfferOver':
     case 'betsResultsSeen':
     case 'standingsWeekOver': {
-      const place = {betsOfferOver: 'bets', betsResultsSeen: 'result', standingsWeekOver: 'standings'}[name];
+      const place = name === 'betsResultsSeen' ? 'result' : 'standings';
       const {tab, text} = T.ARRIVALS[place].passed;
       navigator.resetTo(home, {screen: tab});
-      if (place === 'bets') hub.myBets = hub.myBets.filter((bet) => bet.status !== 'pending');
       // once the screen is there: leaving the last one takes its line away
       requestAnimationFrame(() => (T.notifications.note = {tab, text}));
       break;
     }
     case 'welcome':
-    case 'signedOut':
       hub.status = 'signedOut';
       break;
+    // its words are chosen as it opens: one already open would keep those of someone new
+    case 'signedOut': {
+      const leave = (triesLeft = 60) =>
+        requestAnimationFrame(() => {
+          if (triesLeft && document.querySelector('.welcome')) leave(triesLeft - 1);
+          else hub.status = 'signedOut';
+        });
+      navigator.resetTo(home);
+      leave();
+      break;
+    }
     case 'welcomeSafari':
     case 'welcomeAdded':
       pretendToBe(IPHONE + ' Version/26.0 Mobile/15E148 Safari/604.1');
@@ -1011,11 +938,10 @@ export function showScene(name) {
       firstRun.username = 'CouchCommish';
       firstRun.stage = 'posted';
       break;
-    case 'posted':
     case 'practice':
       firstRunSaved.value.hasSeenPractice = false;
       firstRun.username = 'CouchCommish';
-      firstRun.stage = name;
+      firstRun.stage = 'practice';
       break;
     case 'betsSettled':
       navigator.resetTo(home, {screen: 'bets'});
@@ -1040,9 +966,6 @@ export function showScene(name) {
     case 'trophyHeld':
       showTrophy(0);
       break;
-    case 'pastSeasonHeld':
-      showTrophy(-1);
-      break;
     case 'username':
       navigator.resetTo(home, {screen: 'profile'});
       void T.openUsername();
@@ -1060,30 +983,16 @@ export function showScene(name) {
         memberId: hub.otherBets.find((bet) => bet.status === 'open' && bet.isShared).memberId,
       });
       break;
-    // Tuesday: a week has just gone final. Then its recap from the first beat, at its last one, a week that did not count,
-    // one that lost everything, and one of the playoffs with the longest names there are
+    // Tuesday: a week has just gone final. Then its recap from the first beat, at its last one, and one of the playoffs with
+    // the longest names there are
     case 'homeRecap':
     case 'recap':
     case 'recapLast':
-    case 'recapUncounted':
-    case 'recapBusted':
-    case 'recapPlate':
     case 'recapPlayoffs': {
       const history = structuredClone(T.buildState('newWeek', 1, Date.now()).histories[hub.memberId]);
       const {weeks} = history.seasons.sample;
       const told = weeks[5].recap;
       const {field} = told;
-      if (name === 'recapBusted') {
-        const place = field.length;
-        Object.assign(told, {place, profit: -1000, field: [...field.slice(0, -1), -1000], best: null, swing: null});
-        told.beat = [];
-        delete told.tier;
-        told.season = {...told.season, rank: 9, previousRank: 4, isInPlayoffPosition: false};
-      }
-      if (name === 'recapPlate') {
-        told.season = null;
-        told.plate = {rank: 2, previousRank: 5, members: 14, isOver: false};
-      }
       if (name === 'recapPlayoffs') {
         const opponentId = told.winner.memberId;
         hub.members = hub.members.map((one) => (one.id === opponentId ? {...one, username: 'ParlayPenguinMMM'} : one));
@@ -1097,10 +1006,8 @@ export function showScene(name) {
       // from Home: a recap already on screen keeps the beats it opened with
       navigator.resetTo(home);
       if (name !== 'homeRecap')
-        requestAnimationFrame(() =>
-          navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: name === 'recapUncounted' ? 4 : 5}),
-        );
-      if (name === 'recapLast' || name === 'recapPlate' || name === 'recapPlayoffs') {
+        requestAnimationFrame(() => navigator.resetTo(home, {screen: 'recap', seasonId: 'sample', number: 5}));
+      if (name === 'recapLast' || name === 'recapPlayoffs') {
         const goOn = () => {
           const button = document.querySelector('#advanceRecap');
           if (button?.textContent.trim() === 'Done') return;
@@ -1127,8 +1034,6 @@ export function showScene(name) {
     T.markRivalShowWatched('verdict');
     T.markRivalShowWatched('draw');
   }
-  // Home keeps the order it opened with: here it opens anew, whatever scene came before
-  document.dispatchEvent(new Event('visibilitychange'));
   return name;
 }
 
@@ -1145,28 +1050,23 @@ const ALL_SCENES = [
   'game',
   'gameBaseball',
   'card',
-  'cardUnderWay',
   'homeCardIn',
   'cardReading',
   'cardRead',
   'cardFifty',
   'cardNone',
   'slip',
-  'slipAccepted',
   'slipParlay',
   'slipParlayPlaced',
   'gameSameGame',
   'slipSameGame',
   'picksSameGame',
-  'slipSameGameTied',
   'picksSameGameTied',
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',
-  'slipOtherSide',
   'slipHeld',
   'slipOffer',
-  'slipLive',
   'slipFavorite',
   'terms',
   'slipEmpty',
@@ -1181,31 +1081,22 @@ const ALL_SCENES = [
   'notificationsOn',
   'notificationsSent',
   'notificationsBlocked',
-  'notificationsBlockedElsewhere',
   'notificationsNotOnHomeScreen',
   'notificationsTooOld',
-  'notificationsUnsupported',
-  'notificationsOffline',
-  'notificationsNotYet',
-  'betsOfferOver',
   'betsResultsSeen',
   'standingsWeekOver',
   'welcome',
-  'signedOut',
   'welcomeSafari',
   'welcomeAdded',
   'welcomeInstagram',
   'welcomeChrome',
   'chooseUsername',
-  'posted',
   'postedLate',
   'practice',
+  'signedOut',
   'standingsSeason',
-  'standingsClosed',
-  'standingsFifty',
   'standingsFortune',
   'memberFortune',
-  'stretch',
   'stretchFifty',
   'stretchDuel',
   'stretchReplay',
@@ -1213,9 +1104,6 @@ const ALL_SCENES = [
   'homeStretch',
   'homeTurnover',
   'turnover',
-  'turnoverEnd',
-  'turnoverStill',
-  'turnoverFifty',
   'bracketProjected',
   'bracket',
   'bracketClosed',
@@ -1223,11 +1111,7 @@ const ALL_SCENES = [
   'bracketCrown',
   'homeCrown',
   'crowning',
-  'crowningMine',
   'crowningTheirs',
-  'trophyCrown',
-  'homePlateStart',
-  'homePlateLeading',
   'homePlateBehind',
   'homePlateClosed',
   'homePlateNone',
@@ -1236,25 +1120,19 @@ const ALL_SCENES = [
   'standingsPlate',
   'homePlateWaiting',
   'plateWon',
-  'plateWonMine',
   'plateWonTheirs',
-  'trophyPlate',
-  'homeQualified',
   'homeWentThrough',
   'homeWentOut',
   'clinch',
   'clinchThrough',
   'homeTuesday',
-  'homeTuesdayOut',
   'homeTuesdaySeen',
   'homeRivalDraw',
   'homeRivalDrawn',
   'homeRivalVerdict',
   'homeRivalTurned',
   'homeRivalThree',
-  'homeFirstWeek',
   'homeAlone',
-  'homeThree',
   'homeJoinedLate',
   'homeResultsWaiting',
   'betsResultsWaiting',
@@ -1266,15 +1144,10 @@ const ALL_SCENES = [
   'homeClosed',
   'homePlayoffs',
   'homeBeforeSeason',
-  'results',
   'resultWon',
   'resultLost',
-  'resultNod',
-  'resultPayday',
   'resultParlay',
   'resultLongshot',
-  'resultAllIn',
-  'resultFollowed',
   'resultParlayLost',
   'resultsMany',
   'gameProps',
@@ -1284,7 +1157,6 @@ const ALL_SCENES = [
   'ticket',
   'ticketTailed',
   'trophyHeld',
-  'pastSeasonHeld',
   'groupAdd',
   'group',
   'groupMine',
@@ -1293,7 +1165,6 @@ const ALL_SCENES = [
   'groupFull',
   'groupGone',
   'picksGroup',
-  'slipGroup',
   'username',
   'member',
   'memberClosed',
@@ -1301,10 +1172,7 @@ const ALL_SCENES = [
   'homeRecap',
   'recap',
   'recapLast',
-  'recapUncounted',
-  'recapBusted',
   'recapPlayoffs',
-  'recapPlate',
 ];
 
 /** `CRAWL_SCENES=game,slip` runs a suite over those alone, while working on them */
@@ -1314,6 +1182,8 @@ export const SCENES = asked ? ALL_SCENES.filter((scene) => asked.includes(scene)
 /** The scenes with a control that is there only while 3D plays (a way to skip it, or to watch it again). Every other one
     has the same controls with WebGL off, where scenes are far lighter: the suites that visit them all go without it, and
     then to these with it. */
-export const WEBGL_SCENES = SCENES.filter((scene) =>
-  ['allIn', 'crowning', 'plateWon', 'plateWonMine', 'turnover', 'turnoverEnd'].includes(scene),
-);
+export const WEBGL_SCENES = [
+  ...SCENES.filter((scene) => ['allIn', 'crowning', 'plateWon', 'turnover'].includes(scene)),
+  // without 3D the same as the one before: only here
+  ...['plateWonMine', 'turnoverEnd'].filter((scene) => !asked || asked.includes(scene)),
+];

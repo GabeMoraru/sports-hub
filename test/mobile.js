@@ -199,11 +199,8 @@ try {
   await layOut(flat, phones, SCENES);
   // software 3D is slow: the narrowest phone with the largest text, the usual one and a desktop window
   const few = ['seZoomed large text', 'pro', 'desktop'];
-  await layOut(
-    withWebgl,
-    phones.filter(([name]) => few.includes(name)),
-    WEBGL_SCENES,
-  );
+  // one after another, as the crawler does (test/support/crawl.js)
+  for (const phone of phones.filter(([name]) => few.includes(name))) await layOut(withWebgl, [phone], WEBGL_SCENES);
   assert.deepEqual(problems, [], problems.length + ' layout problems');
   console.log(
     `Passed mobile: ${SCENES.length} scenes fit ${Object.keys(IPHONES).join(', ')}, a desktop window and large text`,

@@ -157,7 +157,9 @@ for a few scenes). Playwright files open the test build
 `test/support/app.js` (animations 10× fast; `setAnimationSpeed(page, 1)` where motion is measured) and reach every
 module's exports through `window.T` (`T.navigator`, `T.pace`). A suite that never looks at a 3D scene launches with
 `launch({webgl: false})` (stages show their fallback; much lighter on CI); the three above go without it too, but for the
-few `WEBGL_SCENES` with a control only 3D shows. Sign-in and sync run against
+few `WEBGL_SCENES` with a control only 3D shows, one page at a time: software 3D is one GPU for all pages. A scene costs
+nine page layouts and a look by two crawls: add one for a control, part or state no other scene shows, not for other
+words in the same parts. Sign-in and sync run against
 `test/support/firebase.js`, an in-memory Firebase with failure switches (refused or hanging writes, a slow server, a
 failing popup or sign-out). Wait on what the page shows, not a fixed time. A new test file goes in a group in
 `test/support/groups.js` (one in none fails CI); keep the jobs' times even. `test/docs.js` fails when a doc names a file or identifier that no longer exists: changing a path, name or rule
