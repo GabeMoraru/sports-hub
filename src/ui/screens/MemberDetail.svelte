@@ -3,10 +3,8 @@
      Stakes and their bankroll stay hidden until betting closes. -->
 <script lang="ts">
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
-  import {seasonNumber} from '../../app/crowning.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
-  import {meetingsWith, rivalIds} from '../../app/rival.svelte.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -25,8 +23,6 @@
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
   const weeksMet = $derived(record.wins + record.losses + record.ties);
-  const isRival = $derived(rivalIds().includes(memberId));
-  const meetings = $derived(meetingsWith(memberId));
   const isHeld = $derived(isMySeasonHeld());
   const standing = $derived(isMe && isHeld ? null : standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
@@ -113,24 +109,12 @@
       {/if}
     {/if}
 
-    {#if isRival || meetings.length}
-      <SectionHeading title="Rival of the week" />
-      <ul class="meetings">
-        {#if isRival}<li>
-            <strong>This week</strong>
-            <p>The higher profit takes it.</p>
-          </li>{/if}
-        {#each meetings as { seasonId, number, mine, theirs, outcome } (`${seasonId} ${number}`)}
-          <li>
-            <strong>{seasonId === hub.week?.seasonId ? '' : `Season ${seasonNumber(seasonId)}, `}Week {number}</strong>
-            <p>
-              {{won: 'You won', lost: `${member.username} won`, tied: 'Level'}[outcome]}: you {signed(mine.profit)},
-              them {signed(theirs.profit)}
-            </p>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    <!-- a chunk of its own: nobody waits for it, and without a connection it is only left out -->
+    {#await import('../parts/rival/RivalMeetings.svelte') then { default: RivalMeetings }}
+      <RivalMeetings {member} />
+    {:catch}
+      <!-- the rest of the page says enough -->
+    {/await}
 
     <dl>
       <div>
@@ -240,12 +224,10 @@
     font: var(--font-ticket-row);
     font-stretch: var(--width-figure);
   }
-  .meetings li,
   .past li {
     font: var(--font-callout);
     color: var(--color-text-muted);
   }
-  .meetings strong,
   .past strong {
     font: var(--font-headline);
     color: var(--color-text);

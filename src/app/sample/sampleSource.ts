@@ -1,7 +1,7 @@
 /* A made-up season behind HubSource, for design, tests and trying the app without Firebase. It behaves like the server:
    the model decides bets, holds and settlement. Time is paced (kit/pace.svelte.ts), so a test can hold it still. */
 import {afterPaced} from '../../kit/pace.svelte.ts';
-import {decideBet} from '../../model/betting.ts';
+import {decideBet, freshNumbers} from '../../model/betting.ts';
 import {WEEKLY_BANKROLL} from '../../model/limits.ts';
 import {feedItemsFor, sharedBetItem} from '../../model/feed.ts';
 import {answerOffer, decideHold, holdEndsAt} from '../../model/liveHold.ts';
@@ -11,7 +11,7 @@ import {ledgerFor, settleBet} from '../../model/settlement.ts';
 import {LEAGUES} from '../../model/types.ts';
 import type {Bet, Game, LedgerEntry, Member} from '../../model/types.ts';
 import {CallError} from '../hubSource.ts';
-import type {HubSource, PriceChange, Stop} from '../hubSource.ts';
+import type {HubSource, Stop} from '../hubSource.ts';
 import {chipsAfter} from './bets.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
@@ -229,10 +229,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
         followed: followed && {bet: followed, games: [...world.games.values()]},
       });
       if (!decision.ok) {
-        const fresh: PriceChange[] = input.legs.flatMap(({marketId, side}) => {
-          const selection = world.markets.get(marketId)?.selections.find((one) => one.side === side);
-          return selection ? [{marketId, side, line: selection.line, price: selection.price}] : [];
-        });
+        const fresh = freshNumbers(input, [...world.markets.values()]);
         throw new CallError(decision.code, {legs: decision.code === 'oddsChanged' ? fresh : []});
       }
       const before = state.myBets.find((bet) => bet.id === decision.bet.id);

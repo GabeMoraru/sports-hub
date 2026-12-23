@@ -138,6 +138,9 @@ How often someone was tailed is a count on their page. It is never a rank, a lab
 - **Odds changed** always offers the same two buttons, Decline and "Accept -118", with the new "to win" above them.
 - **A held live bet** is not a ticket yet: an open dashed frame, never paper, and always the words "Held, not placed yet"
   (`HeldBet.svelte`).
+- **A same game parlay** holds its two picks in a bracket, on the ticket and in the picks sheet, with one line on why it pays less.
+  On the dock its price is a flap that turns up as the second pick joins: the book posts one price for the pair. Two picks that
+  can't share a ticket stay single bets, and the slip says why and what to swap.
 - **Suspended** is a shutter over the flap with a padlock: the number is gone, because it is not on offer.
   Live prices the server has stopped reading are suspended too: the slip says it is waiting for them.
 - **Offline** is one line under the header with the time of the last prices; prices stay readable and are not bettable.
