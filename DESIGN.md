@@ -6,7 +6,8 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 **One rule decides what anything looks like.**
 
 - **Flaps** carry what the book posts: prices, lines, finals, places. Black, hinged, recessed in enamel.
-- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow.
+- **Lamps** count what is running: live scores, chips. Drawn dots, never a glow. A row of them under a live bet's status is lit
+  while it would win.
 - **Paper** is your bet: canary ticket stock with a perforation, a serial and a stamp.
 - **Foil** is what a season earned: trophies and the season ticket, in the trophy case on Profile, with one exception.
   This season stands on top; under it each past season is one piece, the hardest thing it won.
@@ -15,9 +16,14 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
 - **The Plate** is the best playoff record outside the final: a round silver plate, scalloped, with the username struck into
   a dark well. Pressed foil, not solid like the cup. Its winner's name stands on a strip of the same silver (`.nameplate`,
   dark letters) in the tables until the next Plate is won: the only foil outside the case, and never on anyone else.
-- **Pink stock** is the daily card: the paper evening sports finals were printed on, with one cut corner and a hole
-  punched for each side I take. It holds no chips, so it is never canary, never perforated, never has a serial, and nothing
-  else in the app is printed on it. Behind it stand lamps: a hole shows an unlit one, a right pick a lit one.
+- **Plain stock** (`--color-paper-plain`) is paper that is not my bet: a longshot that came in, in the feed, with its corner torn
+  off, and the slips thrown at the rail, punched and torn, with one mark. Never canary, also when the longshot was mine: the feed
+  is what everyone sees.
+  The daily card is a sheet of it too, whole: no wave, no perforation, no serial, but one cut corner and a real hole punched for
+  each side I take. It holds no chips, so it is nobody's bet. Lamps stand behind it: a hole shows an unlit one, a right pick
+  a lit one.
+- A **face** (`Face.svelte`) is the photo a member chose to show, or their initial on a flap, square like the board. It stands beside
+  a name and never in place of one.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
 
 **Canary means yours**: a picked price, your slip and tickets, the one main action. At most two canary objects on a
@@ -38,8 +44,6 @@ to several teams' gold, so a team mark never stands on canary.
 - Paper: `--color-paper`, `--color-paper-spent` (lost), `--color-paper-ink`, `--color-paper-ink-soft`,
   `--color-paper-wave`, `--color-paper-perforation`, `--color-stamp`. Chips: `--color-chip-5`, `--color-chip-25`,
   `--color-chip-100`.
-- The daily card: `--color-race-card`, `--color-race-card-fold` (its edges), `--color-race-card-ink`,
-  `--color-race-card-ink-soft`.
 - Shape: `--radius-flap` for flaps, `--radius-small` to `--radius-large` for controls, `--radius-sheet`. Paper has
   punched edges, no radius. Depth: `--shadow-recess` (cut in), `--shadow-groove` (between rows), `--shadow-raised`.
 - Space: `--space-1` to `--space-8`, `--page-gutter`; tap targets at least `--tap-min`.
@@ -65,6 +69,13 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
+- The swing: a score carries my open bet across its line. On Home, My bets and the game the lamps under its status run up to the
+  number, the flap turns, the lamps flash twice and stay lit, with one haptic: about a second. The other way the flap turns once and
+  the lamps go out: no color flash, no haptic, no word beyond how it stands. A lead that changes hands again within two minutes
+  only turns.
+- The rail: a slip goes up from whoever threw it, shows its mark at the top, flutters down and stays on the ground before the
+  field. It flies over the field only, never over the score, a price or a button; at most twelve at once, and the newest
+  eighteen on the ground.
 - A loss takes about two seconds, with no replay and nothing that invites the next bet.
 - A final is a race to its line: a strip of lamps runs at the number, slows near it and stops where the game did.
 - Behind a result is a wall of lamps: the stamp sends a ring through it and the winnings run up in its bulbs. For a loss
@@ -103,6 +114,20 @@ for someone still in it with no bet this week and nothing waiting. The Home Scre
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
 a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
+
+## The feed
+
+A story, not a log (`src/model/feedStories.ts`): what belongs together is told once, several people on one pick, all the news of one
+bet, people who joined one after the other. Five weights:
+
+- A longshot that came in is a torn ticket; the corner comes off once, as it is first seen.
+- A shared bet has its pick in ticket type, the reason if there is one, and Tail.
+- A bad beat stands in a well of its own, in the same words and size as any line, with respect first among the reactions. It never moves.
+- An All In and an empty bankroll are plain lines.
+- A place taken and someone new are one quiet line, with nothing to tap but the person.
+
+Reactions name who gave them, me first. Mine lands like a stamp before the server has answered; refused, it comes off and says why.
+How often someone was tailed is a count on their page. It is never a rank, a label or a reason to tail them.
 
 ## Sheets, errors, waiting
 

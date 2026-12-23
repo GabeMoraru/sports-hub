@@ -2,7 +2,7 @@
 // window.dataStandIn before the app starts. Use: page.addInitScript(fakeData, seed).
 // seed: uid = signed in (null: signed out), docs = {path: data}, values = {path: realtime value}.
 // In the page: standIn.set(path, data) changes a document, standIn.setValue(path, value) a realtime value, standIn.calls lists callable requests,
-// standIn.present lists the realtime paths held, sessionStorage 'standInOffline' = '1' makes the next launch hear
+// standIn.present lists the realtime paths held, standIn.written the realtime values set (standIn.refusesValues = true: refused), sessionStorage 'standInOffline' = '1' makes the next launch hear
 // nothing back. standIn.fromCache = true: documents come from this device's copy (seed.fromCache: from the start), and
 // standIn.tellAgain() says everything once more. standIn.fail(path, code) ends every watch of a path with an error;
 // standIn.watching(path) counts the ones running. seed.clockOffset: the server's clock less the phone's, in ms.
@@ -22,6 +22,7 @@ export default function fakeData(seed = {}) {
   };
   const calls = [];
   const present = new Set();
+  const written = [];
   const answers = {};
   const values = structuredClone(seed.values ?? {});
   window.standIn = {
@@ -40,6 +41,7 @@ export default function fakeData(seed = {}) {
     },
     calls,
     present,
+    written,
     answers,
     set(path, data) {
       if (data === null) delete docs[path];
@@ -85,6 +87,11 @@ export default function fakeData(seed = {}) {
     setWhileConnected(path) {
       present.add(path);
       return () => present.delete(path);
+    },
+    async setValue(path, value) {
+      written.push({path, value});
+      if (window.standIn.refusesValues)
+        throw Object.assign(new Error('PERMISSION_DENIED'), {code: 'PERMISSION_DENIED'});
     },
   };
 }

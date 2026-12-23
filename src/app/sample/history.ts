@@ -2,7 +2,7 @@
    people.ts. Only what a finished ticket shows; their games are long gone from the slate. */
 import {payoutOf} from '../../model/odds.ts';
 import type {Bet, BetLeg, League, MarketKind, SelectionSide} from '../../model/types.ts';
-import {betIdOf, ME} from './people.ts';
+import {betIdOf, idOf, ME} from './people.ts';
 import {MINUTE, onTheHalfHour} from './world.ts';
 
 const DAY = 86_400_000;
@@ -48,6 +48,11 @@ const ROWS: BetRow[] = [
   [5, 500, 'won', [['nfl', 'moneyline', 'home', null, 110, 'Bills to win', 'MIA @ BUF']], 'allIn'],
 ];
 
+/** whose picks some of them followed, by their place in ROWS */
+const TAILED: Record<number, string> = {2: 'ParlayPenguin', 7: 'ParlayPenguin', 13: 'moose', 16: 'ParlayPenguin'};
+const FADED: Record<number, string> = {4: 'ParlayPenguin', 17: 'zed'};
+const followed = (username: string | undefined) => (username ? betIdOf(idOf(username), 'past') : null);
+
 /** newest first, like the rest of my bets */
 export const earlierBets = (now: number, currentWeek: number): Bet[] =>
   ROWS.map(([week, stake, status, legRows, extra], index): Bet => {
@@ -74,8 +79,8 @@ export const earlierBets = (now: number, currentWeek: number): Bet[] =>
       offeredPrice: null,
       offer: null,
       isShared: false,
-      tailedBetId: null,
-      fadedBetId: null,
+      tailedBetId: followed(TAILED[index]),
+      fadedBetId: followed(FADED[index]),
       placedAt: at,
       acceptedAt: at,
       settledAt: at + 4 * 3_600_000,

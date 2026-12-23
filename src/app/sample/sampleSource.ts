@@ -17,6 +17,7 @@ import {chipsAfter} from './bets.ts';
 import {buildCards, followSampleCards, sampleCardTable} from './cards.ts';
 import {boxScore, newRunning, playTick} from './games.ts';
 import {ME} from './people.ts';
+import {joinSampleRail} from './rail.ts';
 import {buildState, SCENARIOS} from './state.ts';
 import type {SampleState, Scenario} from './state.ts';
 
@@ -215,6 +216,8 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     watchClock: () => () => {},
     watchPushKey: (next) => watch(() => (parameters.get('push') === 'notYet' ? null : 'sample'), next),
     watching: () => () => {},
+    joinRail: (gameId, next) =>
+      joinSampleRail(gameId, next, {members: state.members, gameOf: () => world.games.get(gameId)}),
     openGame: async () => {},
 
     async placeBet(input) {

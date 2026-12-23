@@ -1,4 +1,4 @@
-<!-- One day's card, printed on pink stock with a cut corner. With a `reading`, its games are told one after another. -->
+<!-- One day's card, printed on plain stock with a cut corner. With a `reading`, its games are told one after another. -->
 <script lang="ts">
   import {animate, DURATION, EASE} from '../../../kit/motion.ts';
   import {isCleanCard, type DailyCard} from '../../../model/dailyCard.ts';
@@ -64,12 +64,12 @@
   .raceCard {
     position: relative;
     padding: var(--space-3) var(--space-4) var(--space-1);
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
   .stock {
     position: absolute;
     inset: 0;
-    background: var(--color-race-card);
+    background: var(--color-paper-plain);
     /* the cut corner every punched card has, so that a stack of them lies one way */
     clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
   }
@@ -90,7 +90,7 @@
     flex: none;
     font: var(--font-callout);
     font-stretch: var(--width-figure);
-    color: var(--color-race-card-ink-soft);
+    color: var(--color-paper-plain-ink-soft);
   }
   .stamp {
     flex: none;

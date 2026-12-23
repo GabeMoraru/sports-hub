@@ -6,7 +6,8 @@ import {drawEngraving, type CupWords} from './cupEngraving.ts';
 import {createCupMaterial, setEngraving} from './cupMetal.ts';
 import {FOOT_Y} from './cupShape.ts';
 import {settle, spring, type Spring} from './springs.ts';
-import {HELD, OUTLINES, type Place} from './trophyShapes.ts';
+import {HELD, type Place} from './caseLayout.ts';
+import {OUTLINES} from './trophyShapes.ts';
 
 /** the cup leans to whoever looks, as much as it stood in the crowning: its mouth shows */
 const PITCH = 0.13;

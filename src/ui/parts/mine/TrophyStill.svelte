@@ -2,7 +2,8 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {drawTrophy, loadTrophyFonts, type TrophyPiece} from '../../scenes/trophyArt.ts';
-  import {HELD, layoutCase, OUTLINES, type CaseCounts, type Place} from '../../scenes/trophyShapes.ts';
+  import {HELD, layoutCase, type CaseCounts, type Place} from '../../scenes/caseLayout.ts';
+  import {OUTLINES} from '../../scenes/trophyShapes.ts';
   import type {CasePiece} from '../../scenes/trophyCase.ts';
 
   let {

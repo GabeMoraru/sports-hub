@@ -5,6 +5,7 @@ import type {BoardNow} from '../model/board.ts';
 import type {CardSide, CardTable, DailyCard} from '../model/dailyCard.ts';
 import type {PlateRow} from '../model/plate.ts';
 import type {MemberHistory} from '../model/honours.ts';
+import type {RailEntry} from '../model/rail.ts';
 import type {
   Bet,
   FeedItem,
@@ -13,6 +14,7 @@ import type {
   League,
   Market,
   Member,
+  PickReason,
   PlayerStats,
   PlayoffMatch,
   Reaction,
@@ -88,6 +90,7 @@ export interface PlaceBetInput {
   useBoost: boolean;
   isAllIn: boolean;
   isShared: boolean;
+  pickReason?: PickReason | null;
   tailedBetId?: string;
   fadedBetId?: string;
 }
@@ -147,6 +150,13 @@ export class CallError extends Error {
   }
 }
 
+/** my own place at a game's rail, for as long as its screen is in front */
+export interface RailPlace {
+  /** one of the four, for everyone there to see; rejects when it was not taken */
+  throwSlip(reaction: Reaction): Promise<void>;
+  leave: Stop;
+}
+
 export interface HubSource {
   readonly isSample: boolean;
   watchSession: Watch<Session>;
@@ -185,6 +195,8 @@ export interface HubSource {
 
   /** says a live board is on screen (the server then reads that game's prices); returns the release */
   watching(gameId: string): Stop;
+  /** Shows me to everyone who is at this game's rail, and them to me. `next`: all of them, me included */
+  joinRail(gameId: string, next: (rail: RailEntry[]) => void): RailPlace;
 
   /** these reject with a CallError */
   /** says a game's screen opened: the server refreshes its props if they are old */

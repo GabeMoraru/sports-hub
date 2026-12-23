@@ -40,18 +40,18 @@
     padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
     border: 0;
     background: none;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
     text-align: left;
   }
   .stock {
     position: absolute;
     inset: 0;
-    background: var(--color-race-card);
+    background: var(--color-paper-plain);
     clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
     view-transition-name: daily-card;
   }
   .link:active .stock {
-    background: var(--color-race-card-fold);
+    background: var(--color-paper-plain-wave);
   }
   .words {
     position: relative;
@@ -59,12 +59,12 @@
     gap: 1px;
     min-width: 0;
     font: var(--font-callout);
-    color: var(--color-race-card-ink-soft);
+    color: var(--color-paper-plain-ink-soft);
   }
   strong {
     font: var(--font-title);
     font-stretch: var(--width-poster);
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
   .places {
     position: relative;
@@ -75,15 +75,20 @@
   i {
     width: 13px;
     height: 13px;
-    border: 1.5px dashed var(--color-race-card-ink-soft);
+    border: 1.5px dashed var(--color-paper-plain-ink-soft);
     border-radius: 50%;
   }
   .punched {
     border: 0;
     background: var(--color-seam);
-    box-shadow: inset 0 1px 1px var(--color-race-card-fold);
+    box-shadow: inset 0 1px 1px var(--color-paper-plain-wave);
   }
   .lit {
-    background: radial-gradient(circle, var(--color-text) 0 24%, var(--color-lamp) 50%);
+    background: radial-gradient(
+      circle,
+      var(--color-lamp) 0 22%,
+      color-mix(in srgb, var(--color-lamp) 35%, var(--color-warm)) 46%,
+      var(--color-seam) 54%
+    );
   }
 </style>

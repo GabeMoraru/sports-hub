@@ -2,7 +2,6 @@
    that swung it, what it did to their season, who won, and the pick everyone shared. The server works it out once, as it
    writes the results, and keeps it in the member's history: the phone reads nothing more to show it. Only what every
    member may see by then is in it. src/model/recapWords.ts says it. */
-import type {SeasonEnd} from './honours.ts';
 import {countedOn, WEEKLY_BANKROLL} from './limits.ts';
 import {parlayPrice} from './odds.ts';
 import {scoringUnit, statNoun} from './labels.ts';
@@ -346,29 +345,4 @@ export function weekRecaps(inputs: RecapInputs): Map<string, WeekRecap> {
       return [memberId, recap];
     }),
   );
-}
-
-// ---- finding them again
-
-type SeasonsWithWeeks = Record<
-  string,
-  {weeks: Record<string, {number: number; recap?: WeekRecap}>; end: SeasonEnd | null}
->;
-export interface KeptRecap {
-  seasonId: string;
-  number: number;
-  recap: WeekRecap;
-}
-const seasonNumber = (seasonId: string) => Number(seasonId.replace(/\D/g, '')) || 0;
-
-/** the newest final week a history tells of, if it has a recap. `currentSeasonId` stands after any other. */
-export function newestRecap(seasons: SeasonsWithWeeks, currentSeasonId: string): KeptRecap | null {
-  const byAge = (seasonId: string) => (seasonId === currentSeasonId ? Infinity : seasonNumber(seasonId));
-  const [newest] = Object.entries(seasons)
-    .flatMap(([seasonId, {weeks}]) => Object.values(weeks).map((week) => ({seasonId, week})))
-    .sort((a, b) =>
-      a.seasonId === b.seasonId ? b.week.number - a.week.number : byAge(b.seasonId) - byAge(a.seasonId),
-    );
-  if (!newest?.week.recap) return null;
-  return {seasonId: newest.seasonId, number: newest.week.number, recap: newest.week.recap};
 }

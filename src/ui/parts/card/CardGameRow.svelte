@@ -106,7 +106,7 @@
   li {
     position: relative;
     padding: var(--space-2) 0 var(--space-3);
-    border-top: 1.5px solid var(--color-race-card-ink);
+    border-top: 1.5px solid var(--color-paper-ink);
   }
   .top {
     display: flex;
@@ -114,13 +114,13 @@
     gap: var(--space-3);
     font: var(--font-caption);
     font-stretch: var(--width-figure);
-    color: var(--color-race-card-ink-soft);
+    color: var(--color-paper-plain-ink-soft);
   }
   .top strong {
     display: inline-block;
     min-width: 1.1em;
     font-weight: 850;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
   .status {
     display: flex;
@@ -134,7 +134,7 @@
   }
   .right {
     font-weight: 800;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
   .sides {
     display: grid;
@@ -150,7 +150,7 @@
     padding: var(--space-1) 0;
     border: 0;
     background: none;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
     text-align: left;
   }
   .side:disabled {
@@ -182,16 +182,16 @@
     font-weight: 850;
   }
   .other .words {
-    color: var(--color-race-card-ink-soft);
+    color: var(--color-paper-plain-ink-soft);
   }
   .score {
     margin-right: var(--space-1);
     font-weight: 800;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
   .refused {
     font: var(--font-caption);
     font-weight: 750;
-    color: var(--color-race-card-ink);
+    color: var(--color-paper-ink);
   }
 </style>

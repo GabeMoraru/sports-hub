@@ -7,6 +7,8 @@
   import {navigator} from '../../../app/navigation.ts';
   import {rise} from '../../../kit/transitions.ts';
   import {formatPrice, parlayPrice} from '../../../model/odds.ts';
+  import FollowLink from '../FollowLink.svelte';
+  import ReasonBadge from '../ReasonBadge.svelte';
   import LegLine from './LegLine.svelte';
 
   let {bet}: {bet: PublicBet} = $props();
@@ -45,6 +47,12 @@
     <span>{bet.isAllIn ? 'All In. ' : ''}{money}</span>
     {#if outcome}<strong class={bet.status}>{outcome}</strong>{/if}
   </p>
+  {#if bet.pickReason || bet.tailedBetId || bet.fadedBetId}
+    <div class="why">
+      {#if bet.pickReason}<ReasonBadge reason={bet.pickReason} />{/if}
+      <FollowLink {bet} />
+    </div>
+  {/if}
   <div class="legs">
     {#each bet.legs as leg (leg.marketId)}<LegLine {leg} isAlone={!isParlay} />{/each}
   </div>
@@ -87,6 +95,13 @@
   }
   .won {
     color: var(--color-success);
+  }
+  .why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding-top: var(--space-1);
   }
   .legs {
     margin-top: 3px;

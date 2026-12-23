@@ -173,6 +173,9 @@ export interface BetLeg {
   isPastPosted?: true;
 }
 
+/** why the bettor likes a pick they shared (pickReasons.ts has the words) */
+export type PickReason = 'gutFeel' | 'didTheMath' | 'myTeam' | 'longShot' | 'fadingThePublic';
+
 export interface BetOffer {
   legs: {line: number | null; price: AmericanPrice}[];
   /** walking away without an answer: the stake goes back */
@@ -199,6 +202,8 @@ export interface Bet {
   offer: BetOffer | null;
   /** everyone sees it before the game starts because the bettor chose to */
   isShared: boolean;
+  /** only on a shared bet; bets from before there were reasons have none */
+  pickReason?: PickReason | null;
   tailedBetId: string | null;
   fadedBetId: string | null;
   placedAt: number;

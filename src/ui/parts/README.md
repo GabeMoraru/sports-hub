@@ -7,6 +7,7 @@ materials mean is in DESIGN.md.
 
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
+- `StatusFlap`: how my open live bet stands, over a row of lamps; it marks the moment a score carries it across its line.
 - `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
@@ -26,7 +27,8 @@ materials mean is in DESIGN.md.
 - `TicketLine`: the line both of them and the bigger tickets start with: pick, odds, money, each in its place.
 - `HeldBet`: a live bet not placed yet, and its answer; an open frame, not paper. `heldBets.ts` says which state it is in.
 - `unfold.ts`: an attachment for a ticket whose words change its length: the paper runs out or back in one motion.
-- `Paper`: the bare ticket stock, to print something else on.
+- `Paper`: the bare ticket stock, to print something else on; `plain` for somebody else's.
+- `followWords.ts`: "Tailing moose" on a ticket, a bet as a list prints it (`rowPrintOf`), and how my tails of someone went.
 - `ticketPrint.ts`: turns a bet into what a ticket says (`printOfBet`).
 - `ChipStacks`: chips as 100s, 25s and 5s, seen from the side (`chipStacksFor`).
 
@@ -37,6 +39,8 @@ materials mean is in DESIGN.md.
 
 **Everything else**
 
+- `Face`: a member's photo, or their initial on a flap, in three sizes. `names.ts` says "You and 2 others".
+- `FollowLink`: whose pick a bet follows, and the way to them. `ReasonBadge`: why someone likes the pick they shared.
 - `invite/`: `InviteFriends`, Home's board with flaps held for the next friend; `InviteResult`, what came of a tap;
   `inviteWords.ts`, what a season of one, two or three is like.
 - `notifications/KnowResults`: the one line after a bet that offers notifications.
@@ -75,6 +79,9 @@ has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` 
 `CardTable` is the week's table, `RunLamps` a run of five or more beside a name, `MemberCard` a member's runs on their page.
 `cardWords.ts` holds the sentences.
 
+**`rail/`: who else is watching a live game now.** `Rail` stands under the arena with their names and four slips to throw; what is
+thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen reader, one sentence every few seconds.
+
 **`share/`: a picture for the group chat.** `SharePictureButton` takes a `subject` (a won ticket, a week, a trophy);
 `sharePicture.ts` draws it and `ticketArt.ts` its ticket, both loaded once the button shows.
 
@@ -82,7 +89,9 @@ has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` 
 
 - `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
   over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
-- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
+- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed (`Feed` loads `FeedList`; a `FeedStory` is one story at its weight, with `Reactions` at its foot and
+  a `WinningTicket` for a longshot).
+- `mine/`: also the head of a member's page (`MemberHead`) and how I did on their picks (`FollowTally`).
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each
   beat's pictures, `StillWall` shows the last of them without WebGL or motion. The wall is `src/ui/scenes/recapWall.ts`.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,

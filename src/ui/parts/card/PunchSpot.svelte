@@ -23,7 +23,7 @@
     flex: none;
     width: calc(26 * var(--pt));
     height: calc(26 * var(--pt));
-    border: 1.5px dashed var(--color-race-card-ink-soft);
+    border: 1.5px dashed var(--color-paper-plain-ink-soft);
     border-radius: 50%;
   }
   .punched,
@@ -49,8 +49,8 @@
     background: var(--color-seam);
     box-shadow:
       inset 0 3px 3px var(--color-flap),
-      inset 0 1px 0 var(--color-race-card-fold),
-      0 1px 0 var(--color-race-card-fold);
+      inset 0 1px 0 var(--color-paper-plain-wave),
+      0 1px 0 var(--color-paper-plain-wave);
   }
   .punched .hole,
   .plugged .plug {
@@ -63,10 +63,15 @@
   .lamp::after {
     content: '';
     position: absolute;
-    /* lit, it fills the hole */
-    inset: -32%;
+    /* lit, it nearly fills the hole: the dark rim is what sets it off from the paper */
+    inset: -16%;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--color-text) 0 26%, var(--color-lamp) 52%);
+    background: radial-gradient(
+      circle,
+      var(--color-text) 0 18%,
+      var(--color-lamp) 36%,
+      color-mix(in srgb, var(--color-lamp) 35%, var(--color-warm)) 72%
+    );
     opacity: 0;
     /* a filament: it heats at once and cools slowly */
     transition: opacity 95ms linear;
@@ -77,16 +82,16 @@
   }
   .plug,
   .chad {
-    background: var(--color-race-card);
+    background: var(--color-paper-plain);
     box-shadow:
-      inset 0 0 0 1px var(--color-race-card-fold),
-      inset 0 -2px 2px var(--color-race-card-fold);
+      inset 0 0 0 1px var(--color-paper-plain-wave),
+      inset 0 -2px 2px var(--color-paper-plain-wave);
   }
   .chad {
-    background: color-mix(in srgb, var(--color-race-card) 55%, white);
+    background: color-mix(in srgb, var(--color-paper-plain) 55%, white);
     box-shadow:
-      inset 0 0 0 1px var(--color-race-card-fold),
-      0 5px 7px -1px color-mix(in srgb, var(--color-race-card-ink) 45%, transparent);
+      inset 0 0 0 1px var(--color-paper-plain-wave),
+      0 5px 7px -1px color-mix(in srgb, var(--color-paper-ink) 45%, transparent);
   }
   .flash {
     background: radial-gradient(circle, var(--color-text) 0 18%, var(--color-lamp) 38%, transparent 70%);
@@ -104,6 +109,6 @@
     pointer-events: none;
   }
   .die {
-    border: 3px solid var(--color-race-card-ink);
+    border: 3px solid var(--color-paper-ink);
   }
 </style>
