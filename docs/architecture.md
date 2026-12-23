@@ -288,11 +288,17 @@ amount. Nobody out of chips is offered a bet meanwhile.
 - A week with no bets is a 40% record. One with some but too few settled (under five, or under 600 chips that count) gets 40% or what
   its profit earned, whichever is worse, so quitting while behind gains nothing. Weeks that do not count are nobody's
   opponent.
-- The 600 is simulated, among 12 members with a fair title share of 8.3%. When whole stakes counted, 750 of them, five bets
-  a week on favorites at -5000 won 18% of the titles; counting only what they would win, they win under 10%. Five flat
-  bets at -110 win 17% either way: that is steadiness at a real risk. How real members bet is not known: look again after
-  a season.
+- The 600 and the rest are simulated game by game, winnings bet again, among 12 members with a fair title share of 8.3%.
+  Doing no more than a week needs, without any eye for a line, one member wins 13% of the titles on favorites (250 each),
+  18% on coin flips at -110. The strongest plan found wins 30%: coin flips with the three boosts, stakes raised while
+  behind, a late All In, and nothing more once the week counts and is 200 up. It is steadiness against members who bet
+  whatever happens, and it wears off as others learn it: 18% each with four on it, 9% with eleven.
+- No simple rule was found that rewards an eye for a line over stopping ahead. Fewer boosts, no All In or only an early
+  one, eight bets, or a head start for the higher seed leave the plan at 28 to 31% and the best steady bettor where they
+  were. 900 chips or more make both win over 35% and leave half as many casual weeks counted, or fewer. So the rules stay.
+  How real members bet is not known: look again after a season.
 - Standings average the weekly win shares. Four counted weeks of the seven are needed for the playoffs, and only members who
   have played set the bracket's size, so late or empty accounts neither take nor add a seat.
 - In the playoffs a week that counts beats one that does not; a tie goes to the higher seed.
-- `node scripts/simulate-season.js` plays 2,000 seasons on these rules.
+- `node scripts/simulate-season.js` plays 2,000 seasons on these rules, and fails when one of those plans wins more than it
+  did or hardly ever makes a week count.

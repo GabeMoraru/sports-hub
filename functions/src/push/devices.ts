@@ -29,7 +29,6 @@ export interface FoundDevice {
 export const devicesOf = (server: Server, memberId: string) =>
   server.firestore.collection(`pushDevices/${memberId}/devices`);
 
-
 function isPublicKey(value: unknown): value is string {
   if (typeof value !== 'string' || !/^[\w-]{87}$/.test(value)) return false;
   try {
