@@ -8,7 +8,7 @@
 
   let {game}: {game: CardGame} = $props();
 
-  const SHOWN = 6;
+  const SHOWN = 8;
   let isWhole = $state(false);
   const namesOf = (side: CardSide) =>
     (game.takers?.[side] ?? [])
