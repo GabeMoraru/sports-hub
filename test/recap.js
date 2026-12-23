@@ -33,7 +33,12 @@ async function toTheEnd(page) {
 
 try {
   await tuesday(async (page) => {
-    await page.click('#seeRecap');
+    // my rival comes first, the verdict and then the draw, and both stay where they were told
+    await page.click('#skipRival');
+    assert.equal(await page.locator('#seeRecap').count(), 0, 'the draw is still to come');
+    await page.click('#seeDraw');
+    await page.click('#skipRival');
+    await page.click('.stage ~ * #seeRecap, .stage ~ #seeRecap');
     const said = await toTheEnd(page);
     assert.equal(said.length, 6);
     assert.match(said[0], /7 of 11 had the Chiefs/);
@@ -59,8 +64,6 @@ try {
     await page.click('#advanceRecap');
     await page.locator('#screen-home').waitFor();
     assert.equal(await page.locator('#seeRecap').count(), 0, 'offered once');
-    // my rival's verdict, which reads the same history
-    await page.evaluate(() => T.markRivalShowWatched('verdict'));
     await page.reload();
     await page.waitForFunction(() => window.T?.hub?.standings);
     await page.waitForTimeout(400);
@@ -83,6 +86,7 @@ try {
 
   // results of the week wait: they come first, and nothing gives them away
   await tuesday(async (page) => {
+    await page.evaluate(() => ['verdict', 'draw'].forEach(T.markRivalShowWatched));
     await page.locator('#seeRecap').waitFor();
     await page.evaluate(() => {
       T.sampleHold.isHeld = true;

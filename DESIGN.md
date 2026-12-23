@@ -70,10 +70,11 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 - A pick on a group parlay is printed while everyone looks: the machine says that one is coming, the paper is pulled up in three
   jerks, so the pick shows before whose it is, and only then does the flap riffle to the new price. Locked, the ticket is torn
   off and stamped, a copy for everyone on it fans out by name and goes, and mine stays with me. A tap ends it.
-- Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, never on a digit.
+- Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, or on a line of its own where there
+  is no room, never on a digit.
 - A bet is taken as big as it is (`placedSizeOf`, by what it risks or would win). Small: the stamp, at once. More: the paper lifts to
-  meet the stamp and gives under it. A parlay with something at stake prints its legs below the ticket first, one by one, and is
-  stamped last: just over a second for six. The button works from the start. All In has its own show.
+  meet the stamp and gives under it. A parlay with something at stake prints its legs below the ticket first, one by one (they
+  leave the ticket itself), and is stamped last: just over a second for six. The button works from the start. All In has its own show.
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.
@@ -132,7 +133,8 @@ This is the one source of the order, and `src/model/homeOrder.ts` the one rule t
 each phase of the week). `Home.svelte` gathers the facts and draws the parts; no part decides its own place.
 
 1. **What waits to be watched**, one thing at a time, each once the one before is seen: results, then what the playoffs did to me, then a
-   crowning, or the Plate's winner, or last week's recap. The Home Screen guide never opens over any of it.
+   crowning, or the Plate's winner, then my rival (last week's verdict, this week's draw), then last week's recap. My rival keeps that
+   place until Home is left. The Home Screen guide never opens over any of it.
 2. **The week's clock**, and under it what the hour is about: everyone's bets, face down, once betting has closed, then the way to the
    home stretch.
 3. **Whom I play, my bets, what is on today and my place**, in the order the phase asks for:
@@ -149,7 +151,7 @@ each phase of the week). `Home.svelte` gathers the facts and draws the parts; no
 4. **What can wait**: what the week needs to count, the boosted game, an invite while few are in, the news.
 
 - All of 3 fits the first screen of a base iPhone on an ordinary day. So each part is a line or two: two tickets at most, live
-  ones without what their score already says, then "All 5 open bets, 3 live"; the rival is two flaps and one line; my place is one line.
+  ones without what their score already says, with "All 5, 3 live" beside their heading; the rival is two flaps and one line; my place is one line.
 - **Today** is one compact row each: the daily card, then the newest open group parlay, for whoever can still bet.
 - "See the odds" is canary only for someone still in it with no bet this week and nothing waiting. With the week's bets settled it
   is a plain button beside "Nothing riding right now".
