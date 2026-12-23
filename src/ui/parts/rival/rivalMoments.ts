@@ -1,0 +1,47 @@
+/* The timing of the draw and the verdict, each step in milliseconds after the one before it. */
+
+/** a flap at full speed takes 104 ms a name (FlapCard.svelte) */
+const FAST_NAME_MS = 104;
+const FAST_NAMES = 9;
+export const DRAW = {
+  myName: 350,
+  beforeTheRun: 550,
+  fastNames: FAST_NAMES,
+  fastRun: FAST_NAMES * FAST_NAME_MS + 60,
+  /** each name stands longer than the last */
+  slowingDown: [220, 300, 410, 560],
+  lastName: 760,
+  /** nobody's name, before the one that stays */
+  heldBlank: 720,
+  /** the flap is down: the two lock */
+  nameLands: 230,
+  series: 420,
+  rest: 520,
+};
+
+export const VERDICT = {
+  /** a loss, or level: both at once, and done */
+  brief: {mine: 250, theirs: 0, drop: 560, series: 260, rest: 420},
+  won: {mine: 350, theirs: 950, drop: 720, series: 480, rest: 620},
+  /** the series steps forward: this week put me ahead */
+  lead: 520,
+};
+
+/** steps one after another; `moments` says when each comes, counted from the start */
+export function planOf() {
+  let after = 0;
+  const moments: {after: number; run: () => void}[] = [];
+  const plan = {
+    moments,
+    wait(milliseconds: number) {
+      after += milliseconds;
+      return plan;
+    },
+    then(milliseconds: number, run: () => void) {
+      after += milliseconds;
+      moments.push({after, run});
+      return plan;
+    },
+  };
+  return plan;
+}

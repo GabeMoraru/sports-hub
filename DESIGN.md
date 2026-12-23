@@ -76,13 +76,19 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
+- The draw for a rival is two flaps turned to each other: the other one runs through real members' names, slower and slower,
+  goes blank, and turns to the one that stays as both swing round and lock. Six seconds, skipped by a tap.
+- A rival's verdict drops the loser's flap a notch, where it hangs by one pin, and moves the series on. A loss is over in a
+  second and a half; a win turns their profit last; one that puts me ahead brings the series forward, my figure in canary.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
 ## What Home says first
 
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
-won the Plate, or what the playoffs did to me with the recap of that week under it. Then my open bets while one is live, else
+won the Plate, or what the playoffs did to me with the recap of that week under it. Then, right under the week's clock, my
+rival: how last week between us came out, then this week's draw, each once and one at a time, and the two of us side by side
+from then on. It is told only when nothing above it is still to be told. Then my open bets while one is live, else
 where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
@@ -121,7 +127,8 @@ a live price would reorder the rows under a thumb. The rows are the board's own,
 - Chips worth 5, 25 and 100 draw the stake; the exact number is always written out beside them.
 - Profit is one number everywhere: chips riding on an open bet are neither won nor lost (`profitAsItStands`). A bankroll
   shows in the bar and on a member's page; tables, places and matches go by profit.
-- The home stretch alone also says what the profit would be if the games ended now. It stays apart from what is settled:
+- The home stretch also says what the profit would be if the games ended now, and so does my rival on Home, headed "Live, if
+  the games ended now". It stays apart from what is settled:
   the rail runs to the settled profit, lit lamps from there are what open bets would add, dark rings what they would take,
   and the number under each profit says "live". A play only asked about is headed "What if".
 - Progress to a counted week shows both conditions (settled bets, and chips that count) with their real numbers, and what

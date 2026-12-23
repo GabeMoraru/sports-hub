@@ -63,6 +63,10 @@
           `${GAME_LIMIT} chips on any one game, ${LIVE_GAME_LIMIT} of them live. An All In can pass the ${GAME_LIMIT}.`,
         ],
         [
+          'Rival of the week',
+          'A neighbour in the standings, drawn on Tuesday. The higher profit that week wins, and a counted week beats one that isn’t. For pride only.',
+        ],
+        [
           'Counted week',
           `${BETS_FOR_A_COUNTED_WEEK} settled bets and ${CHIPS_FOR_A_COUNTED_WEEK} chips that count. ${COUNTING_WORDS} ${LATE_VOID_WORDS}`,
         ],

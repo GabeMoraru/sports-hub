@@ -545,6 +545,41 @@ export function showScene(name) {
       navigator.resetTo(home);
       break;
     }
+    // my rival: the draw before its first name, and once it has locked; last week's verdict before a figure is up, and
+    // when it put me ahead, with the draw behind it; and a group of three
+    case 'homeRivalDraw':
+    case 'homeRivalDrawn':
+    case 'homeRivalVerdict':
+    case 'homeRivalTurned':
+    case 'homeRivalThree': {
+      const isVerdict = /Verdict|Turned/.test(name);
+      // a week for each scene, so that two in a row are two draws
+      const week = {...loaded.week, id: 'sample-w6-' + name};
+      if (isVerdict) {
+        const {histories} = T.buildState('midSeason', 1, Date.now());
+        T.sampleHold.histories = histories;
+        hub.history = histories;
+        week.opensAt = Date.now() - 3 * 3_600_000;
+        const [{memberId}] = histories[hub.memberId].seasons.sample.weeks[5].rivals;
+        hub.headToHead = hub.headToHead.map((one) =>
+          one.opponentId === memberId ? {...one, wins: 3, losses: 2, ties: 0} : one,
+        );
+      }
+      if (name === 'homeRivalThree') {
+        const others = loaded.standings.map((one) => one.memberId).filter((id) => id !== hub.memberId);
+        week.pairings = [{memberIds: [hub.memberId, others[2], others[3]]}];
+      }
+      showHome({week});
+      if (/Drawn|Turned/.test(name)) {
+        const skip = () => {
+          const button = document.querySelector('#skipRival');
+          if (button) button.click();
+          else requestAnimationFrame(skip);
+        };
+        requestAnimationFrame(skip);
+      }
+      break;
+    }
     case 'homeFirstWeek':
       showHome({
         week: {...loaded.week, number: 1},
@@ -843,6 +878,11 @@ export function showScene(name) {
     default:
       throw new Error('unknown scene ' + name);
   }
+  // my rival's verdict and draw play in their own scenes; everywhere else they have been watched
+  if (!/^homeRival(Draw|Verdict|Turned)/.test(name)) {
+    T.markRivalShowWatched('verdict');
+    T.markRivalShowWatched('draw');
+  }
   // Home keeps the order it opened with: here it opens anew, whatever scene came before
   document.dispatchEvent(new Event('visibilitychange'));
   return name;
@@ -940,6 +980,11 @@ const ALL_SCENES = [
   'homeTuesday',
   'homeTuesdayOut',
   'homeTuesdaySeen',
+  'homeRivalDraw',
+  'homeRivalDrawn',
+  'homeRivalVerdict',
+  'homeRivalTurned',
+  'homeRivalThree',
   'homeFirstWeek',
   'homeAlone',
   'homeThree',

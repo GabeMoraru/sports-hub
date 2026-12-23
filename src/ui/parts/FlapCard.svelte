@@ -1,6 +1,6 @@
 <!-- One flap, not a control: turns to `face` whenever it changes, through `riffle` on the way, and lands with one
      bounce. A blank face is a flap with nothing posted. `size`: 'price' (46 px, line over price), 'final' (54 px, one
-     big figure) or 'row' (as tall as its parent). `postDelay`: starts blank and turns to its face that many ms after it
+     big figure), 'row' (as tall as its parent) or 'name' (the same for a username, set smaller before it is cut). `postDelay`: starts blank and turns to its face that many ms after it
      shows (a board being posted). Off screen, or with reduced motion, it changes without turning. -->
 <script lang="ts">
   import {untrack} from 'svelte';
@@ -15,13 +15,16 @@
   }: {
     face: FlapFace;
     riffle?: (from: FlapFace, to: FlapFace) => FlapFace[];
-    size?: 'price' | 'final' | 'row';
+    size?: 'price' | 'final' | 'row' | 'name';
     postDelay?: number;
   } = $props();
 
   /** a long figure steps down a size rather than lose its end: "+999,000", "1,000,000" */
-  const fitOf = ({upper, lower}: FlapFace) =>
-    upper === null && (lower.length > 7 ? 'longest' : lower.length > (size === 'final' ? 5 : 6) && 'long');
+  const LONG_NAME = 10;
+  const fitOf = ({upper, lower}: FlapFace) => {
+    if (size === 'name') return lower.length > LONG_NAME && 'longName';
+    return upper === null && (lower.length > 7 ? 'longest' : lower.length > (size === 'final' ? 5 : 6) && 'long');
+  };
 
   let card = $state<HTMLElement>();
   let shown = $state.raw<FlapFace>(untrack(() => (postDelay === undefined ? face : BLANK_FACE)));
@@ -110,7 +113,8 @@
   .final {
     height: calc(54 * var(--pt));
   }
-  .row {
+  .row,
+  .name {
     height: 100%;
   }
   .face,
@@ -233,6 +237,15 @@
     font: var(--font-flap-final);
     font-size: min(2.125em, 150cqi / var(--letters));
     font-stretch: var(--width-figure);
+  }
+  .name .single .lower {
+    font: var(--font-flap-final);
+    font-size: min(var(--most-name-size, 1.375em), 155cqi / var(--letters));
+    font-stretch: var(--width-condensed);
+  }
+  .name .longName .lower {
+    font-size: min(var(--most-name-size, 1.375em), 190cqi / var(--letters));
+    font-stretch: var(--width-tight);
   }
   .long.single .lower {
     font: var(--font-flap-price);

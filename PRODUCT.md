@@ -41,6 +41,8 @@ winning never makes the next win easier.
   that is less, so safe favorites alone do not make a week.
 - Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
+- Each week has a rival: a neighbour in the standings, drawn on Tuesday among those who play. The higher profit wins, for
+  pride only.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

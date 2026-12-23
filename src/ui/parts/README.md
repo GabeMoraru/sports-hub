@@ -7,7 +7,7 @@ materials mean is in DESIGN.md.
 
 - `Flap`: a price you can bet, with its picked, moved and suspended states.
 - `FlapPair`: both sides of a market, wired to the bet slip, under one shutter when suspended.
-- `FlapCard`: one flap that isn't a control: a final score, a rank, a hidden number (blank).
+- `FlapCard`: one flap that isn't a control: a final score, a rank, a username, a hidden number (blank).
 - `Shutter`: the slats and lock over anything not on offer.
 - `flapFaces.ts`: what a selection reads on a flap, and the prices between two prices.
 
@@ -76,7 +76,10 @@ and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
 - `stretch/`: the home stretch. `show.svelte.ts` decides what is on stage and when, `stretchWords.ts` says it, `Field` lies
   over the 3D track (`src/ui/scenes/stretch.ts`) for taps and VoiceOver; `StretchLink` is the way in.
-- `home/`: the week's clock, the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
+- `rival/`: my rival of the week on Home. `RivalOfTheWeek` decides which: `RivalStage` plays last week's verdict and this
+  week's draw, once each (`rivalMoments.ts` is their timing), `RivalBoard` is the two of us the rest of the time.
+  `rivalWords.ts` holds the sentences.
+- `home/`: the week's clock (`ClockFlaps` is its flaps, on Standings too), the line for someone who joined late (`joiningWords.ts`, on the welcome screen too), the three-row board, my tickets with live scores, the feed.
 - `recap/`: the finished week on a wall of flaps. `flapGrid.ts` paints on a grid of flaps, `beatPictures.ts` draws each
   beat's pictures, `StillWall` shows the last of them without WebGL or motion. The wall is `src/ui/scenes/recapWall.ts`.
 - `results/`: the reveal. `revealMoments.ts` is its timing, `lampWall.ts` the wall of bulbs a win lights up,

@@ -25,6 +25,8 @@
    SHOWING A MEMBER. `$effect(() => showHistory(memberId))` fills `hub.history[memberId]`: final weeks and past seasons, one
    read. Screens read it through mySeason.ts.
 
+   MY RIVAL OF THE WEEK. rival.svelte.ts, never `hub.week.pairings`: it can tell how my last week went.
+
    A SEASON GONE BY. `showSeason(seasonId)` fills `hub.finishedSeasons[seasonId]` the same way; its champion, how they got
    there and whether the crowning still waits to be watched are in crowning.ts.
 

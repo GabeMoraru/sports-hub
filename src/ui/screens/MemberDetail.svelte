@@ -2,9 +2,11 @@
      Stakes and their bankroll stay hidden until betting closes. -->
 <script lang="ts">
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
+  import {seasonNumber} from '../../app/crowning.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
   import {plateHolderId} from '../../app/plate.ts';
+  import {meetingsWith, rivalIds} from '../../app/rival.svelte.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
@@ -21,7 +23,9 @@
   const hasPlate = $derived(plateHolderId() === memberId);
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
-  const meetings = $derived(record.wins + record.losses + record.ties);
+  const weeksMet = $derived(record.wins + record.losses + record.ties);
+  const isRival = $derived(rivalIds().includes(memberId));
+  const meetings = $derived(meetingsWith(memberId));
   const isHeld = $derived(isMySeasonHeld());
   const standing = $derived(isMe && isHeld ? null : standingOf(memberId));
   const hasPlayed = $derived(!!standing && standing.wins + standing.losses + standing.ties > 0);
@@ -42,13 +46,13 @@
   const verdict = $derived(
     isHeld
       ? 'Shows after your results.'
-      : !meetings
+      : !weeksMet
         ? 'You haven’t both counted the same week yet.'
         : record.wins > record.losses
-          ? `You lead after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
+          ? `You lead after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`
           : record.wins < record.losses
-            ? `You trail after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`
-            : `Even after ${meetings} ${meetings === 1 ? 'week' : 'weeks'}.`,
+            ? `You trail after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`
+            : `Even after ${weeksMet} ${weeksMet === 1 ? 'week' : 'weeks'}.`,
   );
   const figure = (lower: string) => ({upper: null, lower});
 </script>
@@ -87,6 +91,25 @@
           <span class="who">Them</span>
         </div>
       </section>
+    {/if}
+
+    {#if isRival || meetings.length}
+      <SectionHeading title="Rival of the week" />
+      <ul class="meetings">
+        {#if isRival}<li>
+            <strong>This week</strong>
+            <p>The higher profit takes it.</p>
+          </li>{/if}
+        {#each meetings as { seasonId, number, mine, theirs, outcome } (`${seasonId} ${number}`)}
+          <li>
+            <strong>{seasonId === hub.week?.seasonId ? '' : `Season ${seasonNumber(seasonId)}, `}Week {number}</strong>
+            <p>
+              {{won: 'You won', lost: `${member.username} won`, tied: 'Level'}[outcome]}: you {signed(mine.profit)},
+              them {signed(theirs.profit)}
+            </p>
+          </li>
+        {/each}
+      </ul>
     {/if}
 
     <dl>
@@ -219,10 +242,12 @@
     font: var(--font-callout);
     text-align: right;
   }
+  .meetings li,
   .past li {
     font: var(--font-callout);
     color: var(--color-text-muted);
   }
+  .meetings strong,
   .past strong {
     font: var(--font-headline);
     color: var(--color-text);

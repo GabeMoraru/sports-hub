@@ -184,6 +184,44 @@ try {
     assert.equal(await says(), before);
   });
 
+  // ---- my rival: the verdict, then the draw, once each, after my results; and nothing of their chips before the closing
+  await scenario('newWeek', async (page) => {
+    const rival = () => page.evaluate(() => T.rivalIds());
+    const results = await page.evaluate(() => {
+      T.pace.scale = 1000;
+      const settled = T.hub.myBets.filter((bet) => bet.settledAt).slice(0, 2);
+      const waiting = settled.map((bet, index) => ({...bet, id: 'late-' + index, settledAt: Date.now()}));
+      T.hub.myBets = [...waiting, ...T.hub.myBets];
+      return waiting.length;
+    });
+    assert.equal(await waiting(page), results);
+    await page.locator('#seeResults').waitFor();
+    assert.equal(await page.locator('.stage, #rivalHeading').count(), 0, 'my results come first');
+    assert.deepEqual(await rival(), [], 'and no table names my rival meanwhile');
+    await page.evaluate(() => T.markAllSeen());
+    await page.getByText('Week 5, you against moose').waitFor();
+    await page.click('#skipRival');
+    await page.getByText('You beat moose').waitFor();
+    assert.deepEqual(await rival(), [], 'the draw is still to come');
+    await page.click('#seeDraw');
+    await page.getByText('The draw for week 6').waitFor();
+    await page.evaluate(() => (T.pace.scale = 0.02));
+    await page.getByText(/is your rival this week/).waitFor();
+    const [drawn] = await rival();
+    await page.reload();
+    await page.waitForFunction(() => window.T?.hub?.myBets && T.hub.standings);
+    await page.locator('#rivalHeading').waitFor();
+    assert.equal(await page.locator('.stage').count(), 0, 'told once');
+
+    // however it got there, a number of theirs is not shown before betting closes
+    await page.evaluate((id) => (T.hub.bankrolls = {...T.hub.bankrolls, [id]: 1777}), drawn);
+    const board = await page.evaluate(() => T.rivalBoard());
+    assert.deepEqual([board.me.profit, board.rivals[0].profit, board.isLive], [null, null, false]);
+    assert.doesNotMatch(await page.locator('#screen-home').innerText(), /777/);
+    await page.evaluate(() => (T.hub.week = {...T.hub.week, status: 'bettingClosed'}));
+    await page.locator('section:has(#rivalHeading)').getByText('+777').first().waitFor();
+  });
+
   // the Home Screen guide waits for a visit with no news in it
   for (const [name, isOffered] of [
     ['bigWinWaiting', false],
@@ -196,6 +234,8 @@ try {
     });
     await page.goto(`${await appUrl()}?scenario=${name}`);
     await page.waitForFunction(() => window.T?.hub?.myBets);
+    // my rival's draw would play first
+    await page.evaluate(() => T.markRivalShowWatched('draw'));
     await page.waitForTimeout(3500);
     assert.equal(await page.locator('[role=dialog]').count(), Number(isOffered), `the guide in ${name}`);
     await page.context().close();
