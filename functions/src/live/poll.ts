@@ -1,6 +1,7 @@
 /* The one live poller. A run every minute leaves at once when nobody is watching and no live bet is out; otherwise it
    reads every such game about every 10 seconds, writes what changed to the Realtime Database, ends the holds that are
    over and follows an NBA game's fouls (bonus.ts) and the players bet on (propProgress.ts), until the next run takes over. */
+import {isDeepStrictEqual} from 'node:util';
 import {wholeMarket} from '../../../src/model/board.ts';
 import type {Game, League, Market} from '../../../src/model/types.ts';
 import {isCalledOff, isOver, settlementDue} from '../bets/settlementDue.ts';
@@ -95,7 +96,8 @@ export function changedFields(path: string, before: Game, now: Game): Record<str
   const fields = [...new Set([...Object.keys(before), ...Object.keys(now)])] as (keyof Game)[];
   return Object.fromEntries(
     fields
-      .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(now[field]))
+      // never by their text: a database gives the fields back in an order of its own
+      .filter((field) => !isDeepStrictEqual(before[field], now[field]))
       .map((field) => [`${path}/${field}`, now[field] ?? null]),
   );
 }
