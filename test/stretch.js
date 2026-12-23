@@ -90,6 +90,8 @@ async function openNight(scenario, pace, options) {
   await page.addInitScript((scale) => (globalThis.paceScaleAtLoad = scale), pace);
   await page.goto(`${url}?scenario=${scenario}`);
   await page.waitForFunction(() => window.T?.hub.status === 'ready');
+  // everyone's bets have been turned over: until then Home leads there first
+  await page.evaluate(() => T.markWatched('turnover ' + T.hub.week.id));
   return page;
 }
 const headline = (page, words) =>
@@ -98,7 +100,6 @@ const headline = (page, words) =>
   });
 
 const page = await openNight('mondayNight', 500);
-await page.evaluate(() => T.markWatched('turnover ' + T.hub.week.id));
 const link = page.locator('#openStretch');
 assert.doesNotMatch(await link.textContent(), /[+-]\d/, 'the way in never says how it stands');
 await link.click();
