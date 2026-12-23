@@ -54,7 +54,7 @@
 {/if}
 
 <div {...view.canParlay ? tabPanel('picks', view.mode) : {}}>
-  <ul class="picks">
+  <ul class={['picks', view.isSameGame && 'sameGame']}>
     {#each view.picks as pick (pick.key)}
       <li animate:reorder out:fold>
         <div class="words">
@@ -99,6 +99,15 @@
       </li>
     {/each}
   </ul>
+
+  {#if view.isSameGame && view.parlayPrice !== null}
+    <p class="together" transition:fold>
+      <strong>Same game parlay {formatPrice(view.parlayPrice)}</strong>
+      <span class="detail">{view.words}</span>
+    </p>
+  {:else if view.apartBecause}
+    <p class="detail apart" role="status" transition:fold>{view.apartBecause}</p>
+  {/if}
 
   {#if !hasSeveralStakes}
     <label class="stake whole" transition:fold>
@@ -158,6 +167,30 @@
   }
   li + li {
     box-shadow: var(--shadow-groove);
+  }
+  /* one bracket holds the picks of one game together */
+  .sameGame {
+    position: relative;
+    margin-bottom: var(--space-2);
+    padding-left: var(--space-4);
+  }
+  .sameGame::before {
+    content: '';
+    position: absolute;
+    inset: 24px auto 24px 0;
+    width: 9px;
+    border: 2px solid var(--color-text-muted);
+    border-right: 0;
+  }
+  .together,
+  .apart {
+    display: grid;
+    margin-bottom: var(--space-4);
+    text-wrap: pretty;
+  }
+  .together strong {
+    font: var(--font-headline);
+    font-stretch: var(--width-figure);
   }
   .words {
     flex: 1;

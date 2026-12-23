@@ -7,7 +7,7 @@
   import {formatPrice} from '../../model/odds.ts';
   import type {Market, Selection} from '../../model/types.ts';
   import FlapCard from './FlapCard.svelte';
-  import {BLANK_FACE, faceOfSelection, pricesBetween, type FlapFace} from './flapFaces.ts';
+  import {BLANK_FACE, faceOfSelection, riffleFigures} from './flapFaces.ts';
   import Shutter from './Shutter.svelte';
 
   let {
@@ -36,12 +36,6 @@
   const face = $derived(market && selection ? {...faceOfSelection(market, selection), isPicked} : BLANK_FACE);
   const isSuspended = $derived(!!selection && market?.status !== 'open');
 
-  function riffle(from: FlapFace, to: FlapFace): FlapFace[] {
-    const [before, after] = [Number(from.lower), Number(to.lower)];
-    if (!before || !after) return [];
-    return pricesBetween(before, after).map((price) => ({...to, isPicked: from.isPicked, lower: formatPrice(price)}));
-  }
-
   let moved = $state<'up' | 'down' | null>(null);
   let lastPrice: number | undefined;
   $effect(() => {
@@ -63,7 +57,7 @@
   disabled={!selection || isSuspended || (isDisabled && !isPicked)}
   {onclick}
 >
-  <FlapCard {face} {riffle} {postDelay} />
+  <FlapCard {face} riffle={riffleFigures} {postDelay} />
   {#if moved && !isSuspended}
     <svg
       class={['mark', moved, isPicked && 'onPicked', face.upper === null && 'centered']}

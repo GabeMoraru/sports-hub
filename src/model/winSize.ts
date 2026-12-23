@@ -1,7 +1,7 @@
 /* How big a win is, and so how much is made of it: a short favorite gets a nod, a good win a payday, and one the whole
    room should hear about an event. An All In that hits is always one; so is a long price with real chips on it. */
 import {BIG_WIN_PRICE, BIG_WIN_PROFIT} from './feed.ts';
-import {formatPrice, parlayPrice, payoutOf} from './odds.ts';
+import {formatPrice, payoutOf, priceOf, pricesOf} from './odds.ts';
 import type {Bet} from './types.ts';
 
 export type WinSize = 'nod' | 'payday' | 'event';
@@ -16,9 +16,9 @@ export function betProfit({status, payout, stake}: Pick<Bet, 'status' | 'payout'
 
 const wonLegs = (bet: Pick<Bet, 'legs'>) => bet.legs.filter((leg) => leg.result === 'won');
 /** the price that came in: a pushed or voided leg drops out of it, and the boost is left aside */
-export const wonPrice = (bet: Pick<Bet, 'legs'>) => parlayPrice(wonLegs(bet).map((leg) => leg.price));
+export const wonPrice = (bet: Pick<Bet, 'legs' | 'sameGamePrice'>) => priceOf(bet, wonLegs(bet));
 
-type SizedBet = Pick<Bet, 'status' | 'payout' | 'stake' | 'isAllIn' | 'isPractice' | 'legs'>;
+type SizedBet = Pick<Bet, 'status' | 'payout' | 'stake' | 'isAllIn' | 'isPractice' | 'legs' | 'sameGamePrice'>;
 /** null unless it won. Practice never counts, so it is never more than a nod. */
 export function winSizeOf(bet: SizedBet): WinSize | null {
   if (bet.status !== 'won') return null;
@@ -30,7 +30,9 @@ export function winSizeOf(bet: SizedBet): WinSize | null {
 }
 
 /** an event in two short lines, as the big board posts it: what makes it one, then how it went */
-export function eventWords(bet: Pick<Bet, 'legs' | 'isAllIn' | 'payout'>): [headline: string, under: string] {
+export function eventWords(
+  bet: Pick<Bet, 'legs' | 'sameGamePrice' | 'isAllIn' | 'payout'>,
+): [headline: string, under: string] {
   const won = wonLegs(bet).length;
   if (bet.isAllIn) return ['ALL IN', 'HIT'];
   if (won > 1) return [`${won} FOR ${won}`, formatPrice(wonPrice(bet))];
@@ -39,11 +41,7 @@ export function eventWords(bet: Pick<Bet, 'legs' | 'isAllIn' | 'payout'>): [head
 }
 
 /** what a parlay's first `legs` legs have made of the stake: what rides on the next one */
-export function ridingAfter(bet: Pick<Bet, 'legs' | 'stake' | 'boostPercent'>, legs: number): number {
-  const prices = bet.legs.slice(0, legs).filter((leg) => leg.result === 'won');
-  return payoutOf(
-    bet.stake,
-    prices.map((leg) => leg.price),
-    bet.boostPercent,
-  );
+export function ridingAfter(bet: Pick<Bet, 'legs' | 'sameGamePrice' | 'stake' | 'boostPercent'>, legs: number): number {
+  const won = bet.legs.slice(0, legs).filter((leg) => leg.result === 'won');
+  return payoutOf(bet.stake, pricesOf(bet, won), bet.boostPercent);
 }
