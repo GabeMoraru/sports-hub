@@ -256,6 +256,10 @@ week opens. A `betsRevealed` notification keeps its place, `standings`: the phon
 unwatched. A beat about a rival belongs in `turnoverOf` before the places, with a picture in
 `src/ui/parts/turnover/pictures.ts`.
 
+Public is not yet seen. Until a member has watched everyone's profits turn over (in the turnover, on the table or in the home
+stretch), no other screen says anything of the others' chips: `areEveryonesProfitsOut` in `src/app/table.svelte.ts` is the
+one rule, and `shownProfitIn`, `shownOtherBets` and the feed (`feedBeforeCrowning`) go by it.
+
 Who tailed or faded a settled bet of mine (`followersOf` in `src/model/follows.ts`) comes from this week's public bets alone.
 
 ## The rail

@@ -2,7 +2,6 @@
      at a time. What anyone throws flies over the field for everyone there (scenes/railSlips.ts). It says plainly that others
      can see me here. Give it a new one for each game. -->
 <script lang="ts">
-  import {memberById} from '../../../app/hub.svelte.ts';
   import {standAtRail} from '../../../app/rail.svelte.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {animate, DURATION} from '../../../kit/motion.ts';
@@ -14,6 +13,7 @@
   import type {Reaction} from '../../../model/types.ts';
   import type {RailSlipsLink} from '../../scenes/railSlips.ts';
   import Icon from '../Icon.svelte';
+  import {usernameOrSomeone} from '../names.ts';
   import {thrownWords} from './railWords.ts';
 
   let {gameId}: {gameId: string} = $props();
@@ -25,7 +25,6 @@
   const loadScene = () =>
     import('../../scenes/railSlips.ts').then(({railSlipsScene}) => ({default: railSlipsScene(link)}));
 
-  const nameOf = (memberId: string) => memberById(memberId)?.username ?? 'Someone';
   // one game's for good: the screen makes another for the next
   // svelte-ignore state_referenced_locally
   const rail = standAtRail(gameId, (thrown) => {
@@ -62,7 +61,7 @@
   function speak(thrown: RailThrow[]) {
     unspoken.push(...thrown);
     cancelSpeaking ??= afterPaced(SPOKEN_EVERY_MS, () => {
-      spoken = thrownWords(unspoken, nameOf);
+      spoken = thrownWords(unspoken, usernameOrSomeone);
       unspoken = [];
       cancelSpeaking = null;
     });
@@ -101,7 +100,9 @@
       {:else if others.length}
         <p class="names">
           {#each named as memberId, index (memberId)}
-            <span class="name" data-member={memberId} in:rise={{y: 8}}>{nameOf(memberId)}</span>{between(index)}
+            <span class="name" data-member={memberId} in:rise={{y: 8}}>{usernameOrSomeone(memberId)}</span>{between(
+              index,
+            )}
           {/each}
           {#if restCount}<span>and {restCount} more</span>{/if}
         </p>

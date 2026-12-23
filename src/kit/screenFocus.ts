@@ -1,6 +1,8 @@
 /* Where the focus goes when the screen changes, so a screen reader or a keyboard is never left on nothing: the new screen's
    heading, and on the way back whatever opened the screen that closed. Used by navigation.svelte.ts and Sheet.svelte. */
 
+import {tick} from 'svelte';
+
 /** how to find a control again on a screen that was built anew */
 export interface ControlLocator {
   id: string;
@@ -45,6 +47,13 @@ export function locate(control: Element | null): ControlLocator | null {
 
 /** a keyboard needs to see where it is; a finger must not have the page scroll by itself */
 const focusOn = (element: HTMLElement) => element.focus({preventScroll: !isKeyboardUsed});
+
+/** after a control that took itself away: the focus goes on to what `selector` finds, instead of being lost */
+export async function focusNext(selector: string) {
+  await tick();
+  const next = document.querySelector<HTMLElement>(selector);
+  if (next) focusOn(next);
+}
 
 /** the screen's name is said and reading starts at its top */
 export function focusHeading() {

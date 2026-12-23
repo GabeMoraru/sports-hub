@@ -1,6 +1,7 @@
 <!-- In the slip's picks, under sharing: one row that unfolds to put a pick on a group parlay that has room for it, or on a
      new one. The pick then leaves the slip, and the ticket opens. Nothing at all while the slip holds nothing one takes. -->
 <script lang="ts">
+  import {onDestroy} from 'svelte';
   import {removePick, slip} from '../../../app/betSlip.svelte.ts';
   import {
     addToGroupParlay,
@@ -39,6 +40,8 @@
   const showAll = ({currentTarget}: {currentTarget: HTMLElement}) =>
     currentTarget.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
 
+  let hasLeft = false;
+  onDestroy(() => (hasLeft = true));
   let isWaiting = $state(false);
   let problem = $state('');
   async function put(pick: GroupCandidate, groupParlayId: string | null) {
@@ -47,8 +50,11 @@
     haptic();
     try {
       const parlay = await addToGroupParlay(groupParlayId, pick);
-      close();
+      // on the ticket either way, but someone who has gone on meanwhile is not taken to it
+      const isStillHere = !hasLeft;
+      if (isStillHere) close();
       removePick(`${pick.marketId}:${pick.side}`);
+      if (!isStillHere) return;
       const route = {screen: 'groupParlay', groupParlayId: parlay!.id} as const;
       // an empty slip is nothing to come back to
       if (!slip.picks.length && navigator.current.screen === 'slip') replaceScreen(route);

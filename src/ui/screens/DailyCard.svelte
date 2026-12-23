@@ -5,6 +5,7 @@
   import {markCardRead, sideOn, todaysCard, unreadCard} from '../../app/dailyCard.svelte.ts';
   import {hub, showCardTable} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
+  import {focusNext} from '../../kit/screenFocus.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import {fold} from '../../kit/transitions.ts';
   import CardTable from '../parts/card/CardTable.svelte';
@@ -25,6 +26,15 @@
     ? createReading(waiting, hub.memberId ?? '', () => markCardRead(waiting.id))
     : null;
   $effect(() => untrack(() => reading?.start()));
+
+  function readAgain() {
+    reading?.start();
+    void focusNext('#skipReading');
+  }
+  function skip() {
+    reading?.skip();
+    void focusNext('#readAgain');
+  }
 
   const today = $derived(todaysCard(clock.now));
   const cards = $derived.by(() => {
@@ -65,11 +75,11 @@
         {#if reading && card.id === waiting?.id}
           {#if !reading.isOver}
             <!-- anywhere on the card ends the reading -->
-            <button class="skip" id="skipReading" aria-label="Skip to the end" onclick={reading.skip}></button>
+            <button class="skip" id="skipReading" aria-label="Skip to the end" onclick={skip}></button>
           {:else}
             <div class="after" in:fold>
               <p role="status">{readWords}</p>
-              <button class="again" id="readAgain" onclick={reading.start}>Read it again</button>
+              <button class="again" id="readAgain" onclick={readAgain}>Read it again</button>
             </div>
           {/if}
         {/if}

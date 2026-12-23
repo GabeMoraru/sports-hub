@@ -27,9 +27,46 @@ try {
   /** what Home says of the week: what my place is in, and my rival's profit */
   const told = () => page.evaluate(() => [T.myPlace().in, T.rivalBoard().rivals[0].profit]);
   assert.deepEqual(await told(), ['season', null], 'Home does not get ahead of it');
+  // nor does a member's page, the feed or a game: nobody else's chips before they have turned over
+  const chipsShown = () =>
+    page.evaluate(() => ({
+      stakes: T.shownOtherBets().filter(({stake, payout, isAllIn}) => stake !== null || payout !== null || isAllIn)
+        .length,
+      news: T.feedUntold().filter(({id}) => id.startsWith('late:')).length,
+    }));
+  await page.evaluate(() => {
+    const {id: memberId} = T.hub.members.find(({username}) => username === 'moose');
+    const news = ['allIn', 'bust', 'weeklyWinner', 'rankChange'].map((kind) => ({
+      ...{id: 'late:' + kind, kind, memberId, betId: null, text: 'is news', at: Date.now(), reactions: {}},
+    }));
+    T.hub.feed = [...news, ...T.hub.feed];
+    T.navigator.push({screen: 'member', memberId});
+  });
+  await page.locator('#screen-member .bankroll').waitFor();
+  assert.equal((await page.locator('#screen-member .bankroll').innerText()).trim(), '', 'no bankroll');
+  assert.doesNotMatch((await page.locator('#screen-member .money').allInnerTexts()).join(), /\d|All In/);
+  assert.deepEqual(await chipsShown(), {stakes: 0, news: 0});
+  await page.evaluate(() => T.navigator.pop());
+  await page.locator('#screen-home').waitFor();
+  // while the bankrolls are still on their way nothing says they are out, and no show starts on half of the stakes
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const {bankrolls, otherBets} = T.hub;
+      T.hub.bankrolls = {};
+      const areOut = T.areEveryonesProfitsOut();
+      T.hub.bankrolls = bankrolls;
+      T.hub.otherBets = otherBets.map((bet) => ({...bet, stake: null}));
+      const isOffered = T.isTurnoverWaiting();
+      T.hub.otherBets = otherBets;
+      return [areOut, isOffered];
+    }),
+    [false, false],
+  );
   await page.click('#seeTurnover');
   await page.locator('#leaveTurnover').waitFor({timeout: 30000});
   assert.equal(await page.evaluate(() => T.areBankrollsWaiting()), false, 'the table need not turn over again');
+  const shown = await chipsShown();
+  assert.ok(shown.stakes > 0 && shown.news === 4, 'and now everything about their chips is there');
   await page.click('#leaveTurnover');
   await page.locator('#screen-stretch').waitFor();
   assert.equal(await screens(page), 'home stretch', 'back leads home, not into the show');
@@ -40,6 +77,24 @@ try {
   await page.evaluate(() => T.openTab('standings'));
   await page.click('#openTurnover');
   await page.locator('#skipTurnover, #leaveTurnover').first().waitFor();
+  await done(page);
+
+  // ended early by a keyboard: the focus goes on to what comes next
+  page = await openWeek('turnover');
+  await page.click('#seeTurnover');
+  await page.locator('#skipTurnover').press('Enter');
+  await page.waitForFunction(() => document.activeElement.id === 'leaveTurnover');
+  await done(page);
+
+  // nothing but bets called off: there is nothing to turn over, and nothing breaks
+  page = await openWeek('turnoverQuiet');
+  await page.evaluate(() => {
+    const off = (bet) => ({...bet, status: 'void'});
+    Object.assign(T.hub, {otherBets: T.hub.otherBets.map(off), myBets: T.hub.myBets.map(off)});
+    T.navigator.push({screen: 'turnover'});
+  });
+  await page.getByText('Nothing to turn over yet').waitFor();
+  assert.equal(await page.evaluate(() => T.isTurnoverWaiting()), false);
   await done(page);
 
   // left before anything has turned: it still waits. The table first: its own small reveal, and the show after it

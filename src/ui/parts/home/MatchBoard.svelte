@@ -4,12 +4,11 @@
   import type {MyMatch} from '../../../app/homeWeek.ts';
   import {navigator} from '../../../app/navigation.ts';
   import FlapCard from '../FlapCard.svelte';
-  import {BLANK_FACE} from '../flapFaces.ts';
+  import {figureFace} from '../flapFaces.ts';
   import {signed} from '../figures.ts';
 
   let {match, isPosting}: {match: MyMatch; isPosting: boolean} = $props();
 
-  const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
   const profitOf = (player: MyMatch['players'][number]) => (player.profit === null ? null : signed(player.profit));
   const delayOf = (index: number) => (isPosting ? 260 + index * 140 : undefined);
 </script>
@@ -25,7 +24,7 @@
     <div class="player">
       <span class="seed">
         <span class="srOnly">{player.seed ? `Seed ${player.seed}` : ''}</span>
-        <FlapCard size="final" face={face(player.seed ? String(player.seed) : null)} postDelay={delayOf(index)} />
+        <FlapCard size="final" face={figureFace(player.seed ? String(player.seed) : null)} postDelay={delayOf(index)} />
       </span>
       <span class="who">
         <span class={['name', player.isMe && 'mine']}>{player.username ?? 'To be decided'}</span>
@@ -35,7 +34,7 @@
       </span>
       <span class="week">
         <span class="srOnly">{profitOf(player) ?? 'Hidden'} this week</span>
-        <FlapCard size="final" face={face(profitOf(player))} postDelay={delayOf(index + 1)} />
+        <FlapCard size="final" face={figureFace(profitOf(player))} postDelay={delayOf(index + 1)} />
       </span>
     </div>
   {/each}

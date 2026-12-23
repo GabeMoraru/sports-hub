@@ -10,6 +10,8 @@ export interface FlapFace {
   isPicked?: boolean;
 }
 export const BLANK_FACE: FlapFace = {upper: null, lower: ''};
+/** one figure or word by itself; null: blank */
+export const figureFace = (text: string | null): FlapFace => (text === null ? BLANK_FACE : {upper: null, lower: text});
 export const isSameFace = (a: FlapFace, b: FlapFace) =>
   a.prefix === b.prefix && a.upper === b.upper && a.lower === b.lower && !!a.isPicked === !!b.isPicked;
 

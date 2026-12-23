@@ -153,6 +153,7 @@ try {
     assert.equal(await page.evaluate(() => T.isClinchWaiting()), false);
     await page.evaluate(() => T.unseenResults().forEach((bet) => T.markSeen(bet.id)));
     assert.equal(await page.evaluate(() => T.isClinchWaiting()), true);
+    assert.equal(await page.evaluate(() => T.isNewsWaiting()), true, 'nothing else may talk over it');
     // Tuesday in the playoffs, everything at once: one thing asks for a tap, and nothing gives another away
     await page.evaluate(showScene, 'homeTuesdayOut');
     await page.locator('#seeResults').waitFor();
@@ -170,6 +171,16 @@ try {
     await page.locator('#screen-home').waitFor();
     const [, stays] = (await page.getByText(/^Out in the/).innerText()).match(round);
     assert.equal(stays, told);
+  });
+
+  // a round won goes up on the bracket by itself, but never before the place a tapped notification still leads to
+  await scenario('playoffs', async (page) => {
+    await page.evaluate(() => {
+      T.navigator.resetTo({screen: 'home'});
+      T.notifications.asked = 'result';
+    });
+    await page.waitForTimeout(900);
+    assert.deepEqual(await page.evaluate(() => [T.isClinchWaiting(), T.navigator.current.screen]), [true, 'home']);
   });
 
   // a live price is still there on the slip of someone with no bet on that game: the board has let go of it by then
@@ -231,18 +242,34 @@ try {
     assert.deepEqual(await rival(), [], 'and no table names my rival meanwhile');
     await page.evaluate(() => T.unseenResults().forEach((one) => T.markSeen(one.id)));
     await page.getByText('Week 5, you against moose').waitFor();
-    await page.click('#skipRival');
+    await page.locator('#skipRival').press('Enter');
+    await page.waitForFunction(() => document.activeElement.matches('.stage h2'));
     await page.getByText('You beat moose').waitFor();
     assert.deepEqual(await rival(), [], 'the draw is still to come');
-    await page.click('#seeDraw');
-    await page.getByText('The draw for week 6').waitFor();
     await page.evaluate(() => (T.pace.scale = 0.02));
+    await page.click('#seeDraw');
     await page.getByText(/^Your rival: /).waitFor();
     const [drawn] = await rival();
     await page.reload();
     await page.waitForFunction(() => window.T?.hub?.myBets && T.hub.standings);
     await page.locator('#rivalHeading').waitFor();
     assert.equal(await page.locator('.stage').count(), 0, 'told once');
+
+    // a copy of my history from before last week was final settles nothing: the server's is on its way
+    const isKnown = await page.evaluate(() => {
+      T.watchedReveals.value.ids = [];
+      const mine = T.hub.history[T.hub.memberId];
+      const whole = {...mine.seasons.sample.weeks};
+      delete mine.seasons.sample.weeks[5];
+      const waiting = T.rivalShowWaiting();
+      T.settleVerdict();
+      const isSettled = T.hasWatched('verdict ' + T.hub.week.id);
+      mine.seasons.sample.weeks = whole;
+      T.markRivalShowWatched('draw');
+      T.markRivalShowWatched('verdict');
+      return waiting !== undefined || isSettled;
+    });
+    assert.equal(isKnown, false);
 
     // however it got there, a number of theirs is not shown before betting closes
     await page.evaluate((id) => (T.hub.bankrolls = {...T.hub.bankrolls, [id]: 1777}), drawn);
