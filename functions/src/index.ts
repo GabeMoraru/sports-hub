@@ -9,6 +9,7 @@ import {defineInt, defineSecret, projectID} from 'firebase-functions/params';
 import {onMessagePublished} from 'firebase-functions/pubsub';
 import {onSchedule, type ScheduleOptions} from 'firebase-functions/scheduler';
 import {answerOddsChange as answer, placeBet as place, shareBet as share} from './bets/placeBet.ts';
+import {addToGroupParlay, lockGroupParlay, takeBackGroupPick} from './bets/groupParlay.ts';
 import {googleBilling, handleBudget, type BudgetNotification} from './billing.ts';
 import {allowed, answerCalls, holdBackFloods} from './calls.ts';
 import {createBoardMemory, refreshBoards as refresh} from './lines/boards.ts';
@@ -56,6 +57,9 @@ const CALLS = {
   placeBet: allowed(20, 300, place),
   answerOddsChange: allowed(20, 200, answer),
   shareBet: allowed(20, 100, share),
+  addToGroupParlay: allowed(10, 60, addToGroupParlay),
+  takeBackGroupPick: allowed(10, 60, takeBackGroupPick),
+  lockGroupParlay: allowed(10, 40, lockGroupParlay),
   react: allowed(40, 500, reactTo),
   openGame: allowed(30, 500, open),
   createProfile: allowed(5, 50, (hub, uid, input, request) => {

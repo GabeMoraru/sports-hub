@@ -51,6 +51,11 @@ service cloud.firestore {
       allow read: if isMember();
     }
 
+    // the tickets members build together, a week's in one document: no stake is in it
+    match /groupParlays/{weekId} {
+      allow get: if isMember();
+    }
+
     match /weeks/{weekId} {
       allow read: if isMember();
       match /bankrolls/{memberId} {

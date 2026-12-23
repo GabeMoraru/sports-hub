@@ -2,6 +2,7 @@
    functions/scripts/remove-account.js, never by the app. Finished weeks keep the results others earned against them. */
 import type {Auth} from 'firebase-admin/auth';
 import type {Member} from '../../../src/model/types.ts';
+import {withoutMember, type WeekOfGroupParlays} from '../../../src/model/groupParlay.ts';
 import {usernameKey} from '../../../src/model/username.ts';
 import {devicesOf} from '../push/devices.ts';
 import {queueOf} from '../push/queue.ts';
@@ -38,6 +39,12 @@ export async function removeAccount(
     transaction.delete(found.ref);
     transaction.set(counted.ref, {count: Math.max(0, ((counted.data()?.count as number | undefined) ?? 1) - 1)});
   });
+  for (const ref of await firestore.collection('groupParlays').listDocuments())
+    await firestore.runTransaction(async (transaction) => {
+      const stored = (await transaction.get(ref)).data() as WeekOfGroupParlays | undefined;
+      if (stored?.parlays.some(({legs}) => legs.some((leg) => leg.memberId === memberId)))
+        transaction.update(ref, {parlays: withoutMember(stored.parlays, memberId)});
+    });
   const own = ['bets', 'publicBets', 'ledger', 'feed', 'identities'].map((name) =>
     firestore.collection(name).where('memberId', '==', memberId).select().get(),
   );

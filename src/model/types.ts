@@ -208,6 +208,8 @@ export interface Bet {
   pickReason?: PickReason | null;
   tailedBetId: string | null;
   fadedBetId: string | null;
+  /** the group parlay it is (groupParlay.ts), and whose pick each leg was, in order; '' for someone who has left */
+  groupParlay?: {id: string; pickedBy: string[]};
   placedAt: number;
   acceptedAt: number | null;
   settledAt: number | null;

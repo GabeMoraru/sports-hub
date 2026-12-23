@@ -111,6 +111,7 @@ const SHARED_DOCUMENTS = [
   'history/bob',
   'publicBets/b1',
   'config/push',
+  'groupParlays/open',
   'weeks/open',
 ];
 for (const path of SHARED_DOCUMENTS.slice(0, -1)) await write('server', path, {text: 'x'});

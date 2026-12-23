@@ -45,7 +45,10 @@ const pickOf = (bet: Pick<Bet, 'legs'>) =>
     .sort()
     .join('+');
 
-function groupOf({id, kind, text}: FeedItem, bet: Pick<Bet, 'legs'> | null): string {
+type ToldBet = Pick<Bet, 'legs' | 'groupParlay'>;
+function groupOf({id, kind, text}: FeedItem, bet: ToldBet | null): string {
+  // one ticket, at whatever price each of them took it: what became of it is told once
+  if (bet?.groupParlay && kind !== 'allIn' && kind !== 'bust') return `${kind} group ${bet.groupParlay.id}`;
   if (kind === 'badBeat') return `${kind} ${text}`;
   return bet && (kind === 'sharedBet' || kind === 'bigWin') ? `${kind} ${pickOf(bet)}` : id;
 }
@@ -59,10 +62,7 @@ function reactionsTo(items: readonly FeedItem[]): FeedItem['reactions'] {
 }
 
 /** `items`: newest first, as the feed comes */
-export function feedStories(
-  items: readonly FeedItem[],
-  betOf: (item: FeedItem) => Pick<Bet, 'legs'> | null,
-): FeedStory[] {
+export function feedStories(items: readonly FeedItem[], betOf: (item: FeedItem) => ToldBet | null): FeedStory[] {
   const groups = new Map<string, FeedItem[]>();
   const newsOfBet = Map.groupBy(
     items.filter(({betId, kind}) => betId && RESULTS.includes(kind)),
