@@ -6,7 +6,7 @@ import {closeOutBet, summarizeWeek} from '../../../src/model/settlement.ts';
 import type {CardRow} from '../../../src/model/dailyCard.ts';
 import type {Game, LedgerEntry, Member, WeekResult} from '../../../src/model/types.ts';
 import {changeBet} from '../bets/changeBet.ts';
-import {forEachBet, HOUR, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
+import {forEachBet, HOUR, MINUTE, readAll, readGames, type Server, type StoredBet, type StoredWeek} from '../server.ts';
 import {bestEyeNews, closeCards} from '../cards/followCards.ts';
 import {queuePlayoffs} from '../push/queue.ts';
 import {OVERDUE_AFTER} from '../bets/settle.ts';
@@ -24,6 +24,8 @@ import {
 
 /** how long results wait for games that ended but could not be graded (a feed that is down) */
 const GRACE = 6 * HOUR;
+/** and for cards that cannot be closed */
+const CARDS_GRACE = 15 * MINUTE;
 /** everyone's next tier, one step toward what the season was worth */
 function seasonTiers(season: StoredSeason, members: readonly Member[], results: readonly WeekResult[]) {
   const champion = championOf(season.bracket);
@@ -70,7 +72,8 @@ export async function finalizeWeek(server: Server, weekId: string): Promise<bool
   );
 
   const cardRows = await closeCards(server, weekId).catch((error: unknown): CardRow[] => {
-    // a game for pride: whatever is wrong with it, the results do not wait
+    // a passing failure is over by the next run. After that the results do not wait: the card is for pride only
+    if (server.now() < week.finalizesAt + CARDS_GRACE) throw error;
     console.error(`Closing the cards of ${weekId} failed`, error);
     return [];
   });

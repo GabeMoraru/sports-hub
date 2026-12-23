@@ -3,6 +3,7 @@
 import type {BetSlip, SlipLeg} from '../../src/model/betting.ts';
 import type {DailyCard} from '../../src/model/dailyCard.ts';
 import type {Bet, Market, SelectionSide} from '../../src/model/types.ts';
+import {addToGroupParlay, lockGroupParlay, takeBackGroupPick} from '../src/bets/groupParlay.ts';
 import {answerOddsChange, placeBet, shareBet} from '../src/bets/placeBet.ts';
 import {pickCardSide} from '../src/cards/pickCardSide.ts';
 import {openGame} from '../src/lines/props.ts';
@@ -254,6 +255,44 @@ export function createCrowd(world: World, hub: Hub, random: Random) {
     },
   });
 
-  return {heard, join, playCard, plan, sameWeek, plainWeek, badWeek, bet, look};
+  /** four build one ticket, all at once where they can, and bet it; one follows, one has no part in it, one is too late */
+  function groupParlay(games: readonly ScriptedGame[]): Moment[] {
+    const [first, ...others] = ['ana', 'ben', 'cleo', 'eli'];
+    const theirs = games.slice(2, 6);
+    let groupParlayId: string | null = null;
+    const add = (memberId: string, {id}: ScriptedGame) =>
+      ask(() => addToGroupParlay(server, memberId, {groupParlayId, marketId: id + ':moneyline', side: 'home'}));
+    const take = async (memberId: string, change: Partial<BetSlip> = {groupParlayId}) =>
+      bet(memberId, await Promise.all(theirs.map(({id}) => look(id, 'moneyline', 'home'))), 25, change);
+    return [
+      {
+        // the feed lists a day's basketball that day
+        at: theirs[0].startsAt - 3 * HOUR,
+        act: async () => {
+          groupParlayId = (await add(first, theirs[0]))!.id;
+          await Promise.all(others.map((id, index) => add(id, theirs[index + 1])));
+          await take(first);
+          await ask(() => takeBackGroupPick(server, 'eli', {groupParlayId}));
+          await add('eli', theirs[3]);
+          await ask(() => lockGroupParlay(server, first, {groupParlayId}));
+          for (const id of [first, ...others]) {
+            const placed = await take(id);
+            if (!placed) continue;
+            note('group parlay bet');
+            if (await take('june', {tailedBetId: placed.id})) note('group parlay tailed');
+          }
+          await take('hana');
+        },
+      },
+      {
+        at: theirs[0].startsAt + 3 * MINUTE,
+        act: async () => {
+          if (await take(first)) throw new Error('a group parlay was bet after its first game had started');
+        },
+      },
+    ];
+  }
+
+  return {heard, join, playCard, groupParlay, plan, sameWeek, plainWeek, badWeek, bet, look};
 }
 export type Crowd = ReturnType<typeof createCrowd>;

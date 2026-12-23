@@ -115,8 +115,8 @@ Expected: nothing. For 30 people, a month (time billed = runs × seconds; CPU = 
 - The usage breaker: about 180,000 of 1 million free Cloud Monitoring reads.
 - Calls: about 140,000 of 2 million. Schedules: 3, all free.
 - Firestore, counted by `npm run rehearse:cost` with five openings a person a day (what arrives while the app stays open is
-  not in it): 12 people read 15,000 on an ordinary Wednesday and 20,000 on a big Sunday; 50 people 51,000 and 99,000, of 50,000
-  free. Writes stay under 3,000 of 20,000. The server's own checks are 12,000 to 17,000 of the reads; the rest is people opening the
+  not in it): 12 people read 17,000 on an ordinary Wednesday and 21,000 on a big Sunday; 50 people 54,000 and 102,000, of 50,000
+  free. Writes stay under 3,000 of 20,000. The server's own checks are 13,000 to 18,000 of the reads; the rest is people opening the
   app: 60 to 110 reads each time with 12 people, 150 to 320 with 50, since each opening reads everyone's bets of the week.
   Over the allowance costs about $0.03 for each extra 100,000 reads. Weeks and trophies add one read each time someone opens a profile, and one write a member on
   Tuesday.

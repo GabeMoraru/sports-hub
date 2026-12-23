@@ -123,7 +123,8 @@ Firestore sends a changed document whole, and a college Saturday's board is 200 
 since: `{since, checkedAt, games, markets}`, of a game only the changed fields. `since` is the document's `writtenAt`:
 changes that name another copy are left alone, so the two may arrive in any order. `withChanges` (`src/model/board.ts`)
 puts them together, on the phone and on a server that starts cold. The document is written again when a game comes or
-goes, or when the changes pass a quarter of its size. A Saturday of 132 games, simulated: 6.7 MB an hour for each open
+goes, when the changes pass a quarter of its size, or when the changes stored are not its own (a run cut off between the two
+databases, two instances for a moment). A Saturday of 132 games, simulated: 6.7 MB an hour for each open
 phone before, 0.4 after.
 
 ## What the phone can ask
@@ -233,7 +234,7 @@ the standings, nothing to push.
   run goes by the order games start in, over any number of days; a day not played leaves it alone. The first card of a
   week carries the runs over (`carried`), so an old week is never read again.
 - **Closed** by `finalizeWeek` (`closeCards`): what never finished is off, the best eye goes into the feed (nobody when more than three
-  tie) and each member's `history` (`card`). `correctWeek` leaves the cards alone.
+  tie) and each member's `history` (`card`). When that keeps failing, the week goes final without them after 15 minutes. `correctWeek` leaves the cards alone.
 - **On the phone** (`src/app/dailyCard.svelte.ts`): the two newest cards and my picks are always watched, the table only while a
   screen shows it. A graded pick does not wait for results not seen yet: it says no more than the game's score, which is never hidden.
 
@@ -363,7 +364,7 @@ mixed ticket two kinds of price.
   players. `sameGameTied`: a side twice, one player twice, the same market twice, or a pair whose price would be no longer than
   one of its picks alone. `sameGameUnpriced`: a leg priced one way (no second side to take the margin out by, so no
   touchdowns or home runs), a college player (no feed keeps the lines they had), or a side that is laying or getting more than
-  20.5 or is likelier than 90% either way. `sameGameParlay`: more picks, another game, or a live line.
+  20.5 or is likelier than 90% either way, or two picks longer together than any price a bet may have (+100000). `sameGameParlay`: more picks, another game, or a live line.
 - **The price.** Each leg's fair chance from both its sides' prices; the chance of both on a bell surface with the pair's
   correlation; both legs' margins on top. Never longer than the two prices multiplied, so a pair that works against itself pays
   like any parlay. The correlations are upper bounds in the bettor's favor, by league, statistic and direction (`TOGETHER`).

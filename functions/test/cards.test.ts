@@ -229,10 +229,12 @@ test('the week closes its cards, the best eye is told, and runs go on into the n
   assert.deepEqual((await card('2026-10-15')).runsBefore, {ann: 2});
 });
 
-test('a card that cannot be read never keeps a week from its results', async () => {
+test('a card that cannot be read keeps a week from its results for a quarter of an hour at most', async () => {
   await setUp();
   await server.firestore.doc('cards/' + FRIDAY).set({id: FRIDAY, weekId: WEEK_ID});
   setClock(NEXT_TUESDAY);
+  await assert.rejects(finalizeWeek(server, WEEK_ID), 'it may be over in a minute');
+  passTime(15 * MINUTE);
   assert.ok(await finalizeWeek(server, WEEK_ID));
   assert.equal((await read<StoredWeek>('weeks/' + WEEK_ID))?.status, 'final');
 });
