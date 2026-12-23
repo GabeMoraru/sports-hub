@@ -1,5 +1,5 @@
-<!-- In the slip's picks, beside sharing: this pick on a group parlay that has room for it, or a new one with it. The pick then
-     leaves the slip, and the ticket opens. Nothing at all while the slip holds nothing a group parlay takes. -->
+<!-- In the slip's picks, under sharing: one row that unfolds to put a pick on a group parlay that has room for it, or on a
+     new one. The pick then leaves the slip, and the ticket opens. Nothing at all while the slip holds nothing one takes. -->
 <script lang="ts">
   import {removePick, slip} from '../../../app/betSlip.svelte.ts';
   import {
@@ -12,8 +12,10 @@
   import {callMessage, hub} from '../../../app/hub.svelte.ts';
   import {navigator, replaceScreen} from '../../../app/navigation.ts';
   import {haptic} from '../../../kit/haptics.ts';
+  import {reducedMotion} from '../../../kit/motion.ts';
   import {fold} from '../../../kit/transitions.ts';
   import {MIN_GROUP_LEGS} from '../../../model/groupParlay.ts';
+  import Icon from '../Icon.svelte';
   import {nameOf} from '../names.ts';
   import {createTicker} from '../ticker.svelte.ts';
 
@@ -28,7 +30,14 @@
       .filter((view) => !view.myLeg && canTakePick(view, pick))
       .sort((a, b) => b.legs.length - a.legs.length)
       .at(0);
-  const canAdd = $derived(picks.some((pick) => !isBuilding || roomFor(pick)));
+  const usable = $derived(picks.filter((pick) => !isBuilding || roomFor(pick)));
+  let isOpen = $state(false);
+  let chosenId = $state('');
+  const chosen = $derived(usable.find(({marketId}) => marketId === chosenId) ?? usable.at(0));
+  const parlay = $derived(chosen && roomFor(chosen));
+
+  const showAll = ({currentTarget}: {currentTarget: HTMLElement}) =>
+    currentTarget.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
 
   let isWaiting = $state(false);
   let problem = $state('');
@@ -51,66 +60,112 @@
   }
 </script>
 
-{#if canAdd}
-  <section aria-labelledby="groupTitle" transition:fold>
-    <h3 id="groupTitle">Group parlay</h3>
-    <p>
-      One ticket built together, a pick each. With {MIN_GROUP_LEGS} or more it’s locked, and everyone on it can bet it.
-    </p>
-    {#each picks as pick (pick.marketId)}
-      {const parlay = $derived(roomFor(pick))}
-      <div class="pick">
-        {#if picks.length > 1 && (parlay || !isBuilding)}<strong>{pick.label}</strong>{/if}
-        <div class="ways">
+{#if chosen}
+  <section transition:fold>
+    <button class="row" id="useInGroup" aria-expanded={isOpen} onclick={() => (isOpen = !isOpen)}>
+      Use a pick in a group parlay
+      <span class={['way', isOpen && 'open']}><Icon name="chevron" /></span>
+    </button>
+    {#if isOpen}
+      <div class="unfolded" transition:fold onintroend={showAll}>
+        <p>
+          One ticket built together, a pick each. With {MIN_GROUP_LEGS} or more it’s locked, and everyone on it can bet it.
+        </p>
+        {#if usable.length > 1}
+          <div class="buttons" role="group" aria-label="The pick to use">
+            {#each usable as pick (pick.marketId)}
+              <button
+                class={['button toggle', pick === chosen && 'on']}
+                aria-pressed={pick === chosen}
+                onclick={() => (chosenId = pick.marketId)}
+              >
+                {pick.label}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <div class="buttons ways">
           {#if parlay}
-            <button class="button" disabled={isWaiting || hub.isOffline} onclick={() => put(pick, parlay.id)}>
+            <button class="button" disabled={isWaiting || hub.isOffline} onclick={() => put(chosen, parlay.id)}>
               Add to {nameOf(parlay.starterId)}’s
             </button>
           {/if}
           {#if !isBuilding}
-            <button class="button" disabled={isWaiting || hub.isOffline} onclick={() => put(pick, null)}>
+            <button class="button" disabled={isWaiting || hub.isOffline} onclick={() => put(chosen, null)}>
               Start one
             </button>
           {/if}
         </div>
+        {#if problem}<p class="problem" role="alert" transition:fold>{problem}</p>{/if}
       </div>
-    {/each}
-    {#if problem}<p class="problem" role="alert" transition:fold>{problem}</p>{/if}
+    {/if}
   </section>
 {/if}
 
 <style>
-  section {
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--font-headline);
+    text-align: left;
+  }
+  .row:active {
+    color: var(--color-text-muted);
+  }
+  .way {
+    flex: none;
+    rotate: 90deg;
+    color: var(--color-text-muted);
+    transition: rotate var(--duration-base) var(--ease-out);
+  }
+  .way.open {
+    rotate: -90deg;
+  }
+  .way :global(svg) {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  .unfolded {
     display: grid;
     gap: var(--space-3);
-    margin-bottom: var(--space-5);
-  }
-  h3 {
-    font: var(--font-headline);
+    padding-bottom: var(--space-2);
+    /* clear of Done, which stands over the foot */
+    scroll-margin-bottom: calc(80 * var(--pt));
   }
   p {
-    margin-top: calc(var(--space-2) * -1);
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;
   }
-  .pick {
-    display: grid;
-    gap: var(--space-2);
-    font: var(--font-callout);
-  }
-  .ways {
+  .buttons {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .ways .button {
-    flex: 1 1 8em;
+  .button {
     min-height: var(--tap-min);
     overflow-wrap: anywhere;
   }
+  .toggle {
+    padding: 0 var(--space-3);
+    font: var(--font-team);
+  }
+  .toggle.on {
+    background: var(--color-text);
+    color: var(--color-on-accent);
+  }
+  .ways .button {
+    flex: 1 1 8em;
+  }
   .problem {
-    margin: 0;
     font-weight: 600;
     color: var(--color-warm);
   }
