@@ -285,51 +285,73 @@ async function controlsOf(page, scene) {
  */
 export async function crawlEveryTap({reducedMotion = 'no-preference', check}) {
   const seenKinds = new Set();
+  const isNew = ({kind}) => !seenKinds.has(kind) && seenKinds.add(kind);
   let taps = 0;
-  // with reduced motion a scene of WebGL is a still, with nothing to skip or watch again
-  const rounds = reducedMotion === 'reduce' ? [SCENES] : [SCENES, WEBGL_SCENES];
-  for (const scenes of rounds) {
-    const webgl = scenes === WEBGL_SCENES;
-    // One 3D page at a time: software 3D is one GPU for all pages, so side by side they take as long in all, and on a busy
-    // machine each waits so long for its frames that it seems never to settle
-    const how = {reducedMotion, workers: webgl ? 1 : WORKERS};
+  /** a page of its own at the scene, with the control on it */
+  const openAt = async (page, scene, control) => {
+    await openForScene(page);
+    // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
+    const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
+    for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
+      assert.ok(
+        Date.now() < giveUpAt,
+        `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
+      );
+  };
+  const tap = async (page, scene, control) => {
+    const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
+    taps++;
+    if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
+    check({scene, label: control.label, result});
+  };
+  const crawl = async (webgl, work) => {
     const browser = await launch({webgl});
     try {
-      const found = new Map(),
-        openPages = new Set();
-      await onPages(browser, {...how, items: scenes}, async (page, scene) => {
-        // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
-        // must have the control too
-        if (!openPages.has(page)) await openForScene(page);
-        openPages.add(page);
-        const controls = await controlsOf(page, scene);
-        assert(controls.length, 'scene ' + scene + ' has nothing to tap');
-        found.set(scene, controls);
-      });
-      // in the scenes' own order, whichever page was done first: every run taps the same
-      const jobs = scenes.flatMap((scene) =>
-        found
-          .get(scene)
-          .filter(({kind}) => !seenKinds.has(kind) && seenKinds.add(kind))
-          .map((control) => ({scene, control})),
-      );
-      await onPages(browser, {...how, items: jobs}, async (page, {scene, control}) => {
-        await openForScene(page);
-        // a part whose code only now loads (the line after a bet) may come after the page first looked at rest
-        const isThere = (controls) => controls.some((c) => c.index === control.index && c.label === control.label);
-        for (const giveUpAt = Date.now() + 5000; !isThere(await controlsOf(page, scene));)
-          assert.ok(
-            Date.now() < giveUpAt,
-            `${scene}: control "${control.label}" is not there on a fresh copy of the scene`,
-          );
-        const result = await page.evaluate((i) => window.__taps.tap(i), control.index);
-        taps++;
-        if (verbose) console.log(`${scene} :: ${control.label} → ${JSON.stringify(result)}`);
-        check({scene, label: control.label, result});
-      });
+      await work(browser);
     } finally {
       await browser.close();
     }
-  }
+  };
+
+  await crawl(false, async (browser) => {
+    const found = new Map(),
+      openPages = new Set();
+    await onPages(browser, {items: SCENES, workers: WORKERS, reducedMotion}, async (page, scene) => {
+      // only looked at: one page after another scene shows the same controls. Each tap below gets a fresh page, which
+      // must have the control too
+      if (!openPages.has(page)) await openForScene(page);
+      openPages.add(page);
+      const controls = await controlsOf(page, scene);
+      assert(controls.length, 'scene ' + scene + ' has nothing to tap');
+      found.set(scene, controls);
+    });
+    // in the scenes' own order, whichever page was done first: every run taps the same
+    const jobs = SCENES.flatMap((scene) =>
+      found
+        .get(scene)
+        .filter(isNew)
+        .map((control) => ({scene, control})),
+    );
+    await onPages(browser, {items: jobs, workers: WORKERS, reducedMotion}, async (page, {scene, control}) => {
+      await openAt(page, scene, control);
+      await tap(page, scene, control);
+    });
+  });
+  // With reduced motion a scene of WebGL is a still, with nothing to skip or watch again. One page at a time: software 3D is
+  // one GPU for all pages, so side by side they take as long in all, and on a busy machine each waits so long for its frames
+  // that it seems never to settle
+  if (reducedMotion !== 'reduce' && WEBGL_SCENES.length)
+    await crawl(true, (browser) =>
+      onPages(browser, {items: WEBGL_SCENES, workers: 1, reducedMotion}, async (page, scene) => {
+        await openForScene(page);
+        const [first, ...others] = (await controlsOf(page, scene)).filter(isNew);
+        // the page just looked at is as fresh as another
+        if (first) await tap(page, scene, first);
+        for (const control of others) {
+          await openAt(page, scene, control);
+          await tap(page, scene, control);
+        }
+      }),
+    );
   return taps;
 }
