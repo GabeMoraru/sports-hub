@@ -296,7 +296,17 @@ export interface HeadToHead {
 }
 
 export type FeedKind =
-  'bigWin' | 'bust' | 'allIn' | 'rankChange' | 'badBeat' | 'sharedBet' | 'weeklyWinner' | 'memberJoined';
+  | 'bigWin'
+  | 'bust'
+  | 'allIn'
+  | 'rankChange'
+  | 'badBeat'
+  | 'sharedBet'
+  | 'weeklyWinner'
+  | 'memberJoined'
+  /** today's card (dailyCard.ts): every game on it right, and the most right in a final week */
+  | 'cleanCard'
+  | 'bestEye';
 export type Reaction = 'fire' | 'laugh' | 'skull' | 'respect';
 
 export interface FeedItem {

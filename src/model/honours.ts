@@ -97,6 +97,8 @@ export interface WeekRecord {
   kept: KeptBet[];
   /** the week told to them (recap.ts); weeks from before recaps were kept have none */
   recap?: WeekRecap;
+  /** their picks on the week's cards (dailyCard.ts); left out when none was decided */
+  card?: {right: number; wrong: number; isBestEye: boolean};
   /** their settled bets on others' picks, and how often theirs were tailed (follows.ts); older weeks have neither */
   follows?: FollowRecord[];
   timesTailed?: number;

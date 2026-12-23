@@ -45,6 +45,9 @@ winning never makes the next win easier.
   of four reactions that all of them see at once. No text, no history, and a bet never puts anyone there.
 - Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
+- The daily card: up to five of the day's closest games, the same for everyone, one side to pick in each until it starts. It
+  counts right picks and runs of them, never chips, standings or whether a week counts, so someone who is broke still plays.
+  Skipping a day costs nothing: no reminder, no countdown, no broken streak.
 - Going broke ends the week; practice bets do not count.
 - Words bettors already know: bankroll, bet slip, open and settled bets, to win, push, void, suspended, odds changed, bad beat.
 - The interface must work offline for what was last loaded, and without WebGL.

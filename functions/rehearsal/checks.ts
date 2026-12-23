@@ -1,6 +1,7 @@
 /* What must hold whatever happens. Each check does its own sums from the script, the bets and the ledger, never with the
    code it checks. */
 import assert from 'node:assert/strict';
+import type {CardPicks, CardSide, CardTable, DailyCard} from '../../src/model/dailyCard.ts';
 import type {LedgerEntry, Member, Standing, WeekResult} from '../../src/model/types.ts';
 import {weekTable} from '../../src/model/table.ts';
 import type {PublicBet} from '../../src/model/visibility.ts';
@@ -146,6 +147,42 @@ export function checkGrades(world: World, bets: readonly StoredBet[], gradedAt: 
     assert.equal(bet.status, isLost ? 'lost' : 'won', `${bet.id}'s status`);
   }
   return pastPosted;
+}
+
+/** The week's cards graded from the script, and its table counted by hand; how many cards there were. */
+export async function checkCards(world: World, week: StoredWeek, gradedAt: number): Promise<number> {
+  const cards = await readAll<DailyCard>(ofWeek('cards', week.id));
+  if (!cards.length) return 0;
+  const {isFinal, rows, carried} = (await firestore.doc('cardTables/' + week.id).get()).data() as CardTable;
+  assert.ok(isFinal, `${week.id}'s cards are closed`);
+  const picks = await readAll<CardPicks>(firestore.collection(`weeks/${week.id}/cardPicks`));
+  const runs = new Map(carried.map(({memberId, run}) => [memberId, run]));
+  const right = new Map<string, number>();
+  for (const {id, games} of cards)
+    for (const {gameId, homeLine, result, takers} of games) {
+      const game = world.games.get(gameId)!;
+      const {home, away} = world.scoreOf(game, gradedAt);
+      const margin = home - away + (homeLine ?? 0);
+      const byHand =
+        game.trouble && game.trouble.until > gradedAt ? 'off' : ['away', 'off', 'home'][Math.sign(margin) + 1];
+      assert.equal(result, byHand, `${gameId} on the card of ${id}`);
+      if (!takers) continue;
+      for (const {memberId, sides} of picks) {
+        const shown: CardSide[] = (['home', 'away'] as const).filter((side) => takers[side].includes(memberId));
+        assert.deepEqual(shown, sides[gameId] ? [sides[gameId]] : [], `${memberId}'s side of ${gameId}`);
+        if (byHand === 'off' || !shown.length) continue;
+        const isRight = shown[0] === byHand;
+        runs.set(memberId, isRight ? (runs.get(memberId) ?? 0) + 1 : 0);
+        right.set(memberId, (right.get(memberId) ?? 0) + Number(isRight));
+      }
+    }
+  for (const {memberId, run, right: counted} of rows)
+    assert.deepEqual(
+      [run, counted],
+      [runs.get(memberId), right.get(memberId) ?? 0],
+      `${memberId}'s cards in ${week.id}`,
+    );
+  return cards.length;
 }
 
 /** what a bet adds to the 600 chips a week needs: its stake, or what it would have won at the prices it took if less */

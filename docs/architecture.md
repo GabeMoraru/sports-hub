@@ -53,6 +53,9 @@ same season. Firestore, readable by members only (signed in, with a member docum
 | `weeks/{weekId}/bankrolls/{memberId}` | chips left                                                                                                                    | that member; everyone once betting closes |
 | `bets/{betId}`                        | `Bet`                                                                                                                         | the bettor                                |
 | `publicBets/{betId}`                  | the copy of a bet others may see: once shared, once every leg's game has started, or once betting closes (whole only then)    | members                                   |
+| `weeks/{weekId}/cardPicks/{memberId}` | `CardPicks`: a member's sides on that week's daily cards                                                                      | that member                               |
+| `cards/{day}`                         | `DailyCard`: a day's games, their lines and results, and who took which side of each game that has started                    | members                                   |
+| `cardTables/{weekId}`                 | `CardTable`: everyone's right picks of the week, and their runs                                                               | members                                   |
 | `ledger/{entryId}`                    | `LedgerEntry`                                                                                                                 | that member                               |
 | `seasons/{seasonId}`                  | standings, head-to-head records, playoff bracket, the Plate's table and who holds it                                          | members                                   |
 | `history/{memberId}`                  | `MemberHistory`: their final weeks (profit, record, the winners worth a trophy, the recap) and how each finished season ended | members                                   |
@@ -136,13 +139,14 @@ flood fills one small instance. Each returns a value or throws a code the interf
 | `openGame`         | `gameId`                                                                                                                                                                     | nothing; refreshes that game's props when they are over 10 minutes old |
 | `react`            | `feedItemId`, `reaction` or null                                                                                                                                             | nothing                                                                |
 | `shareBet`         | `betId`                                                                                                                                                                      | nothing                                                                |
+| `pickCardSide`     | `cardId`, `gameId`, `side`                                                                                                                                                   | nothing                                                                |
 | `savePushDevice`   | a `PushDevice`                                                                                                                                                               | nothing; sent at every launch, and free of writes when nothing changed |
 | `removePushDevice` | `deviceId`                                                                                                                                                                   | nothing                                                                |
 | `sendTestPush`     | `deviceId`                                                                                                                                                                   | nothing; "Notifications are on", to that device only                   |
 
 Codes: `marketSuspended`, `marketClosed`, `oddsChanged`, `notEnoughChips`, `stakeTooSmall`, `gameLimit`, `liveGameLimit`,
 `bothSides`, `sameGameParlay`, `sameGameTied`, `sameGameUnpriced` (below, "Same game parlays"), `tooManyLegs`, `noBoostsLeft`, `allInUsed`, `bettingClosed`, `notAMember`, `noOtherSide` (the
-prop is priced one way only, so it cannot be faded), `usernameTaken`, `usernameNotAllowed`,
+prop is priced one way only, so it cannot be faded), `pickLocked` (that game of the daily card has started or is off it), `usernameTaken`, `usernameNotAllowed`,
 `usernameChangedRecently` (one change every 7 days; `details.retryAt` says when the next may be), `signUpsFull` (100 members),
 `alreadySignedUp` (this Google account is or was a member under another sign-in; the owner can let it back in), `tooManyRequests` (a limit a minute and a day, and 200 bets a week).
 Every refusal carries its code in `details.code`. A pregame `oddsChanged` also carries `details.legs`, the fresh
@@ -204,6 +208,30 @@ iOS 18.4 on shows by itself and whose tap opens the site's address with `?open=`
   off in between says it never. A failed send is tried once more, a dead device (404, 410) is deleted.
 - **Beside the work, never in its way.** Results and news are queued in the transaction or batch they belong to, and sent by
   `runSeason` last of all. The poller goes on while changed odds are sent. Without the key the server writes and sends nothing.
+
+## The daily card
+
+`src/model/dailyCard.ts` says what it is, `dailyCardRules.ts` how it works; `functions/src/cards/` runs it. No chips, no part in
+the standings, nothing to push.
+
+- **Posted** once a sports day (6:00 to 6:00 in New York), from 8:00 on, as soon as three games at least an hour away have a line
+  (`chooseCardGames`). Each league's closest game first, then the closest of the rest, up to five; half-point spreads before
+  whole ones. Closeness is the spread against how far that league's results usually land from it; a baseball game, or one without a
+  spread, goes by the moneyline and is just who wins. The line is frozen on the card. With fewer than three there is no card.
+- **Picked** through `pickCardSide`, changed until the game starts by the server's clock, `games/{gameId}` and the card. Sides are
+  kept in `weeks/{weekId}/cardPicks/{memberId}`, which only their owner reads.
+- **Shown** as the game starts, in one write to the card. That transaction reads the picks, and a pick's transaction reads the
+  card, so a pick made in the same moment is either shown or refused. Shown is locked for good.
+- **Graded** by `runSeason` from `games/{gameId}`: every minute while a card's game is on, every ten before, hourly once decided, for
+  a corrected score. A push, a called-off game or one moved to another day is off the card. Five hours after a start without a final, the
+  feed is asked itself.
+- **Counted** anew from the week's cards each time something changes (`playCards`): rows, runs and the clean cards in the feed. A
+  run goes by the order games start in, over any number of days; a day not played leaves it alone. The first card of a
+  week carries the runs over (`carried`), so an old week is never read again.
+- **Closed** by `finalizeWeek` (`closeCards`): what never finished is off, the best eye goes into the feed (nobody when more than three
+  tie) and each member's `history` (`card`). `correctWeek` leaves the cards alone.
+- **On the phone** (`src/app/dailyCard.svelte.ts`): the two newest cards and my picks are always watched, the table only while a
+  screen shows it. A graded pick does not wait for results not seen yet: it says no more than the game's score, which is never hidden.
 
 ## Before betting closes
 

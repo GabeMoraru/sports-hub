@@ -74,6 +74,12 @@ stands beside the bracket's card on Standings, and `PlateTable` is the screen `P
 never by whom; it leads to the screen `PlateWon.svelte`, whose scene is `src/ui/scenes/plateSpin.ts`, with `PlateStory` under it
 and `FlatPlate` where there is no WebGL. `plateWords.ts` holds the sentences.
 
+**`card/`: the daily card.** `CardLink` is the way in from Home and Odds; the screen is `DailyCard.svelte`. `RaceCard` is one day's
+card, `CardGameRow` a game on it, `PunchSpot` a place to punch, which `punch.ts` moves; `Takers` says who took what once the game
+has started. `reading.svelte.ts` is the timing of a card being read, `shine.ts` a clean card's moment. `RunBoard` counts my run,
+`CardTable` is the week's table, `RunLamps` a run of five or more beside a name, `MemberCard` a member's runs on their page.
+`cardWords.ts` holds the sentences.
+
 **`rail/`: who else is watching a live game now.** `Rail` stands under the arena with their names and four slips to throw; what is
 thrown flies in `src/ui/scenes/railSlips.ts`. `railWords.ts` says it to a screen reader, one sentence every few seconds.
 

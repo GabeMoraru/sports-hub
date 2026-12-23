@@ -7,6 +7,8 @@ import {
   rankStandings,
   REGULAR_WEEKS,
 } from '../../../src/model/season.ts';
+import type {CardRow} from '../../../src/model/dailyCard.ts';
+import {bestEyes} from '../../../src/model/dailyCardRules.ts';
 import {followRecords, timesTailedIn} from '../../../src/model/follows.ts';
 import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
 import {isPlayoffWeek, plateStandings, plateWinnerOf, type PlateRow} from '../../../src/model/plate.ts';
@@ -165,6 +167,7 @@ export function writeHistory(
     members,
     endOf,
     recaps,
+    cardRows = [],
   }: {
     week: StoredWeek;
     bets: readonly StoredBet[];
@@ -172,10 +175,13 @@ export function writeHistory(
     members: readonly Member[];
     endOf: (memberId: string) => SeasonEnd | null;
     recaps: ReadonlyMap<string, WeekRecap>;
+    /** left out when a week is corrected: what it says of the cards stays */
+    cardRows?: readonly CardRow[];
   },
 ): void {
   const betsOf = Map.groupBy(bets, ({memberId}) => memberId);
   const isHere = new Set(members.map(({id}) => id));
+  const best = new Set(bestEyes(cardRows).map(({memberId}) => memberId));
   for (const result of results) {
     const {memberId} = result;
     if (!isHere.has(memberId)) continue;
@@ -183,7 +189,9 @@ export function writeHistory(
     const record = weekRecord(week.number, result, own);
     const follows = followRecords(own);
     const timesTailed = timesTailedIn(bets, memberId);
-    const weeks = {[week.number]: {...record, recap: recaps.get(memberId), follows, timesTailed}};
+    const {right = 0, wrong = 0} = cardRows.find((row) => row.memberId === memberId) ?? {};
+    const card = right + wrong > 0 ? {card: {right, wrong, isBestEye: best.has(memberId)}} : {};
+    const weeks = {[week.number]: {...record, recap: recaps.get(memberId), follows, timesTailed, ...card}};
     const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
     batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
   }

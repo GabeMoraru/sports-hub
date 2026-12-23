@@ -19,6 +19,7 @@
     extrasLeft,
   } from '../../app/oddsBoard.svelte.ts';
   import {reorder, reveal} from '../../kit/transitions.ts';
+  import {later} from '../laterScreens.svelte.ts';
   import BoardGame from '../parts/BoardGame.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import ErrorState from '../parts/ErrorState.svelte';
@@ -100,6 +101,7 @@
             />
           {/if}
         {/each}
+        {#if isFeatured && later.screens}<later.screens.CardLink />{/if}
       {/if}
     </div>
   {/key}

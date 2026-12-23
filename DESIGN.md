@@ -20,6 +20,9 @@ price columns, a slip at the foot); the board supplies the surfaces, the numeral
   off, the slips thrown at the rail, punched and torn, with one mark, and everyone else's bets once betting has closed. A slip
   face down shows its back, the same stock with its two colors changed over; mine is canary on both sides. In the
   feed never canary, also when the longshot was mine: it is what everyone sees.
+  The daily card is a sheet of it too, whole: no wave, no perforation, no serial, but one cut corner and a real hole punched for
+  each side I take. It holds no chips, so it is nobody's bet. Lamps stand behind it: a hole shows an unlit one, a right pick
+  a lit one.
 - A **face** (`Face.svelte`) is the photo a member chose to show, or their initial on a flap, square like the board. It stands beside
   a name and never in place of one.
 - Everything else is plain Archivo on enamel. If a thing is none of these, it gets no material.
@@ -98,6 +101,12 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   watched it, no screen says who won. A round won or lost before that is one line and a run of lamps on Home, once.
 - The Plate is won after the crowning, and is smaller on purpose: a blank silver plate rings down on the counter like a
   dropped one, and a press strikes the name into it. Under three seconds, skipped by a tap; no paper, no dark, no engraver.
+- The daily card's punch (`src/ui/parts/card/punch.ts`): the die comes down, the card bends around it, light flashes through and the
+  chad drops, in under half a second and never in the way of the next tap. A changed mind sends the chad across to plug the
+  old hole, and its seam stays to be seen.
+- A card that is over is read once (`reading.svelte.ts`): a lamp behind each right hole, the run counting along in lamps. A miss
+  stays dark and takes half as long; the wait before the last game is the same either way. On a clean card the lamps throw
+  their light up through the holes and the stamp comes down. A tap ends it; it can be read again.
 - Reduced motion: the end state, by a fade of `--duration-fast` at most.
 - `--ease-out` settles, `--ease-in` leaves, `--ease-spring` pops, `--ease-sheet` and `--ease-screen` are iOS's.
 
@@ -106,14 +115,15 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
 One thing at a time, in this order, and each only once the one before is seen: results that wait, then a crowning, then who
 won the Plate, or what the playoffs did to me with the recap of that week under it. Then everyone's bets, face down, once betting has closed; after them the
 way to the home stretch takes that place. Then my open bets while one is live, else
-where I stand and my bets below; out of the bracket, that is where I stand for the Plate. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
+where I stand and my bets below; out of the bracket, that is where I stand for the Plate. Then the daily card (`CardLink`),
+once no results wait: the one thing on Home for someone out of chips. What the week needs to count, the boosted game, an invite and the news come after. "See the odds" is canary only
 for someone still in it with no bet this week and nothing waiting. The Home Screen guide never opens over any of it.
 
 ## What Odds opens on
 
 Featured, until a league is chosen (then that one): what is left to use this week in one plain line, the boosted game, then up to
 five games nearest to even in the next two days, in the order they start (`src/model/featured.ts`). Only games not started:
-a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card.
+a live price would reorder the rows under a thumb. The rows are the board's own, with their league and day; no banner, no card. The way to the daily card stands under them.
 
 ## The feed
 
