@@ -89,7 +89,7 @@ export const crowning = (options: CrowningOptions): SceneModule => ({
 async function createCrowning(context: SceneContext, options: CrowningOptions) {
   const {words, isMine, slowness, placeAt} = options;
   await loadEngravingFonts();
-  const {renderer, fit, dispose: disposeRenderer} = createThreeRenderer(context);
+  const {renderer, fit, dispose: disposeRenderer} = await createThreeRenderer(context);
   const engraving = drawEngraving(words, ENGRAVING_PIXELS);
   const {letters} = engraving;
   const cutSeconds = clamp(letters * 0.2, 1.3, 2.7);

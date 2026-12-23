@@ -131,7 +131,7 @@ const glowOf = (color: string) => new Color(mixed(color, cssColor('--color-text'
 export const arenaScene =
   (link: ArenaLink): SceneFactory =>
   async (context: SceneContext) => {
-    const three = createThreeRenderer(context, {transparent: false});
+    const three = await createThreeRenderer(context, {transparent: false});
     await loadBoardFont();
     let {view} = link.update;
     const sport = sportOf(view.league);
@@ -196,8 +196,9 @@ export const arenaScene =
       const place = crowdGeometry.getAttribute('position');
       const neutral = new Color(cssColor('--color-text-muted'));
       const team = new Color();
+      const [away, home] = [litTeamColor(view.away), litTeamColor(view.home)];
       for (let head = 0; head < CROWD; head++) {
-        team.set(litTeamColor(place.getX(head) < 0 ? view.away : view.home));
+        team.set(place.getX(head) < 0 ? away : home);
         if (head % 3 === 0) team.lerp(neutral, 0.8);
         color.setXYZ(head, team.r, team.g, team.b);
       }
@@ -319,6 +320,8 @@ export const arenaScene =
       return {surge, zoom: isBig ? surge : surge * 0.3, side: sign};
     }
 
+    // the shaders are compiled beside the page, not in the first frame
+    await three.renderer.compileAsync(scene, camera);
     return {
       resize(latest) {
         three.fit(latest);

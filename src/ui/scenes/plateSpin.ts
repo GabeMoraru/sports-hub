@@ -66,7 +66,7 @@ export const plateSpin = (options: PlateSpinOptions): SceneModule => ({
 async function createPlateSpin(context: SceneContext, options: PlateSpinOptions) {
   const {piece, slowness, placeAt} = options;
   await loadTrophyFonts();
-  const {renderer, fit, dispose: disposeRenderer} = createThreeRenderer(context);
+  const {renderer, fit, dispose: disposeRenderer} = await createThreeRenderer(context);
   const outline = OUTLINES[piece.shape];
   const scene = new ThreeScene();
   const camera = new PerspectiveCamera(30, 1, 200, 1800);

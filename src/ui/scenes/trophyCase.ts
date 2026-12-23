@@ -4,7 +4,7 @@
    case first shows, or a piece picked up. Reduced motion: the finished pieces under a light that stays put. */
 import {Group, Mesh, PerspectiveCamera, PlaneGeometry, Scene as ThreeScene, Vector2} from 'three';
 import type {SceneContext, SceneModule} from '../../kit/stage/scene.ts';
-import {createThreeRenderer} from '../../kit/stage/three.ts';
+import {createThreeRenderer, nextTask} from '../../kit/stage/three.ts';
 import {createCaseCup, type CaseCup} from './caseCup.ts';
 import {loadEngravingFonts, type CupWords} from './cupEngraving.ts';
 import {createCupGeometry, SHELF_DETAIL} from './cupShape.ts';
@@ -74,7 +74,7 @@ async function createCase(
   counts: CaseCounts,
   connect: (controls: CaseControls) => void,
 ) {
-  const {renderer, fit, dispose: disposeRenderer} = createThreeRenderer(context);
+  const {renderer, fit, dispose: disposeRenderer} = await createThreeRenderer(context);
   const scene = new ThreeScene();
   const camera = new PerspectiveCamera(30, 1, 300, 1700);
   camera.position.z = CAMERA_Z;
@@ -99,6 +99,7 @@ async function createCase(
 
   await Promise.all([loadTrophyFonts(), cupGeometry && loadEngravingFonts()]);
   const shards = shardTexture(drawShards());
+  await nextTask();
 
   function stand(piece: CasePiece, index: number) {
     if (piece.cup && cupGeometry) {
@@ -186,6 +187,8 @@ async function createCase(
       if (isDisposed) return;
       stand(piece, index);
       hold(heldId);
+      // the first of them brings the shaders: compiled beside the page, not in its first frame
+      if (index === 0) await renderer.compileAsync(scene, camera);
       context.invalidate();
       await new Promise(requestAnimationFrame);
     }
