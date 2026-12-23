@@ -188,8 +188,9 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
   for (const person of PEOPLE) if (!joinsLate(person.id)) await crowd.join(person);
 
   await t.test('two weeks', async () => {
-    await playWeek(0);
-    await playWeek(1);
+    // the first loses two of its games: one postponed, one canceled
+    await playWeek(0, crowd.groupParlay(first));
+    await playWeek(1, crowd.groupParlay(second));
   });
   await t.test('someone joins in the third, in the middle of the week', async () => {
     await playWeek(2, [{at: slates[2][2].startsAt, act: () => crowd.join(PEOPLE[10])}], isTheirOwnWay);
@@ -262,7 +263,8 @@ test('a season of seven weeks, playoffs and the next season', async (t) => {
 
   await t.test('all of it happened', () => {
     const {heard} = crowd;
-    for (const what of ['accepted', 'live open', 'live rejected', 'offer accept', 'late bets turned away'])
+    const together = ['group parlay bet', 'group parlay tailed', 'groupParlayGone', 'groupNotOn'];
+    for (const what of [...together, 'accepted', 'live open', 'live rejected', 'offer accept', 'late bets turned away'])
       assert.ok(heard[what], `nobody heard "${what}"`);
     assert.ok(!heard['live left hanging'], 'a live bet was never decided');
     assert.ok(cardsPlayed >= 8, `${cardsPlayed} cards were played`);
