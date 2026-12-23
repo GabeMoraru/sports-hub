@@ -63,6 +63,9 @@ Headings are sentence case at `--font-title` or `--font-headline`. No small uppe
   a time: when a whole board changes at once, only what is on screen turns.
 - Lamps heat in 28 ms and cool in 95.
 - Paper is printed, stamped, punched, torn. It never fades away. A stamp lands between the two figures, never on a digit.
+- A bet is taken as big as it is (`placedSizeOf`, by what it risks or would win). Small: the stamp, at once. More: the paper lifts to
+  meet the stamp and gives under it. A parlay with something at stake prints its legs below the ticket first, one by one, and is
+  stamped last: just over a second for six. The button works from the start. All In has its own show.
 - A win is as big as it was (`winSizeOf`): a nod is over in three seconds, a payday pours chips over the ticket, and an
   event (all in, a longshot, a big parlay) turns the whole screen into the wall of flaps that all in began on, which
   posts what hit and throws the chips back. Every win can be skipped, and watched again when asked.

@@ -105,7 +105,9 @@
   {:else}
     <div class="whole" {@attach unfoldOnResize}>{@render printed()}</div>
     {#if stamp}
-      <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
+      {#key stamp}
+        <TicketStamp words={stamp} isWon={print.state === 'won'} isSmall={words !== undefined} {press} />
+      {/key}
     {/if}
   {/if}
 </div>

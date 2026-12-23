@@ -351,7 +351,9 @@ export function showScene(name) {
       break;
     }
     // six legs: the slip at its longest
-    case 'slipParlay': {
+    // and the same once it is taken, its legs printed below it
+    case 'slipParlay':
+    case 'slipParlayPlaced': {
       navigator.resetTo(home, {screen: 'slip'});
       const isUpcoming = ({gameId}) => hub.games[gameId]?.state === 'scheduled';
       Object.values(hub.boards)
@@ -361,6 +363,15 @@ export function showScene(name) {
         .forEach((market) => toggleSelection(market.id, 'home'));
       T.slip.mode = 'parlay';
       T.setStake(100);
+      if (name === 'slipParlayPlaced') {
+        const {picks, totalStake: stake} = T.slipView();
+        const [leg] = hub.myBets.find((bet) => bet.status === 'open').legs;
+        const legs = picks.map((pick) => ({...leg, ...pick, marketKind: 'spread', result: 'pending'}));
+        const payout = T.payoutOf(stake, picks.map(({price}) => price)); // prettier-ignore
+        const made = {id: 'placed-parlay', stake, payout, legs, status: 'open', isPractice: false, isAllIn: false};
+        hub.myBets = [{...hub.myBets[0], ...made}, ...hub.myBets];
+        T.slip.tickets = [{key: 'parlay', phase: 'accepted', betId: made.id, code: null}];
+      }
       break;
     }
     // a heavy favorite on a fresh week: the slip says how little of it counts
@@ -932,6 +943,7 @@ const ALL_SCENES = [
   'slip',
   'slipAccepted',
   'slipParlay',
+  'slipParlayPlaced',
   'slipBoost',
   'slipOddsChanged',
   'slipLineClosed',

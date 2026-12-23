@@ -1,5 +1,6 @@
 <!-- One practice bet, learned by placing it: a price on a flap, a stake, what it wins, then the game in lamps and the
-     ticket stamped and torn. Four steps, three taps, about 20 seconds. All of it is made up on this phone
+     ticket stamped and torn. The bet slip's own ticket and counter: the chips wait there from the start, and cross the line
+     when there is something to bet on. Four steps, three taps, about 20 seconds. All of it is made up on this phone
      (app/practiceTicket.ts): no chips move. -->
 <script lang="ts">
   import {finishFirstRun} from '../../../app/firstRun.svelte.ts';
@@ -15,6 +16,7 @@
     practiceSelection,
     type PracticeSide,
   } from '../../../app/practiceTicket.ts';
+  import {MIN_STAKE, WEEKLY_BANKROLL} from '../../../model/limits.ts';
   import {haptic} from '../../../kit/haptics.ts';
   import {arrive} from '../../../kit/motion.ts';
   import {afterPaced} from '../../../kit/pace.svelte.ts';
@@ -22,6 +24,7 @@
   import {formatPrice} from '../../../model/odds.ts';
   import Flap from '../Flap.svelte';
   import LampDigits from '../LampDigits.svelte';
+  import StakeLane from '../StakeLane.svelte';
   import Ticket from '../Ticket.svelte';
   import type {TicketPrint} from '../ticketPrint.ts';
   import {takeFocus} from './takeFocus.ts';
@@ -52,6 +55,7 @@
       figure: isOver ? practicePayout(picked, stake) : practiceProfit(picked, stake),
       figureLabel: isOver ? 'Paid' : 'To win',
       state: isOver ? 'won' : isPlaced ? 'open' : 'draft',
+      stamp: isPlaced && !isOver ? 'PLACED' : undefined,
     };
   });
   const title = $derived(
@@ -124,12 +128,22 @@
   <div class="slot">
     <div class="mouth" aria-hidden="true"></div>
     {#if print}
-      <div class="feed"><div {@attach feed}><Ticket {print} /></div></div>
+      <div class="feed"><div {@attach feed}><Ticket {print} words="" /></div></div>
     {:else}
       <p class="note">
         Tap a price and your ticket prints here. The game is made up, and no chips leave your bankroll.
       </p>
     {/if}
+  </div>
+
+  <!-- the chips cross the line with the pick, and the stake comes back with the win -->
+  <div class="counter">
+    <StakeLane
+      bankroll={WEEKLY_BANKROLL}
+      stake={picked && !isOver ? stake : 0}
+      isLocked={!picked || isPlaced}
+      onstake={(chips) => (stake = Math.max(MIN_STAKE, chips))}
+    />
   </div>
 
   <div class="actions">
@@ -200,8 +214,15 @@
   }
   .slot {
     position: relative;
-    flex: 1;
-    min-height: calc(238 * var(--pt));
+    /* the ticket's room, there from the start: the counter under it keeps its size */
+    min-height: calc(170 * var(--pt));
+  }
+  .counter {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 130px;
+    margin-inline: calc(var(--page-gutter) * -1);
   }
   .mouth {
     height: 8px;
@@ -240,5 +261,19 @@
     font: var(--font-callout);
     color: var(--color-text-muted);
     text-wrap: pretty;
+  }
+  /* a short phone: the buttons stay on it. On the shortest there is no room to push chips, and the ticket says it alone */
+  @media (max-height: 700px) {
+    .practice {
+      gap: var(--space-2);
+    }
+    .counter {
+      min-height: 112px;
+    }
+  }
+  @media (max-height: 600px) {
+    .counter {
+      display: none;
+    }
   }
 </style>

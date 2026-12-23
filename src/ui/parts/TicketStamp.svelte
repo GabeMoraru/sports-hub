@@ -78,7 +78,7 @@
   }
   /* the animation runs once, when the ending happens: the class is added by press() */
   .stamp:global(.pressing) {
-    animation: press 210ms var(--ease-flap) both;
+    animation: press 210ms var(--ease-flap) var(--press-delay, 0ms) both;
   }
   @keyframes press {
     from {
