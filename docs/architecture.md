@@ -101,7 +101,8 @@ no bracket, there is no Plate.
 A week's `recap` (`WeekRecap`, `src/model/recap.ts`, about 1.3 KB) is worked out by the server as the week goes final,
 because it draws on bets and games the phone does not hold. It names others only by member id and only with what is public
 by then. `recapWords.ts` turns it into at most six beats on the phone; `src/app/recap.svelte.ts` offers the newest on Home
-once, for three days, after my own results are seen.
+once, for three days, after my own results are seen and my rival has been told. Whoever watched that week's turnover does not
+get the beat about what everyone was on again.
 
 Realtime Database: `live/{gameId}` holds `{gameId, game, markets, checkedAt, followedSince, players}`, `playing/{league}/{gameId}` is true
 while a game is on (the server's own: it looks for watchers on these games only), `members/{memberId}` is true for each member

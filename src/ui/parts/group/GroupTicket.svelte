@@ -99,9 +99,10 @@
     shown = {...withLegs(next, next.legs.filter(isOut)), isLocked: false};
     await tick();
     scrollToFoot('instant');
-    const {paper: top, machine: lip, line} = placesNow();
+    const {paper: top, machine: lip, line, under} = placesNow();
     follow(machine, placesBefore.machine - lip);
     follow(blanks?.parentElement ?? undefined, placesBefore.machine - lip);
+    follow(stage?.nextElementSibling ?? undefined, placesBefore.under - under);
     // from where the paper stood, or for the very first line from inside the machine
     await ended(feedUp(paper, placesBefore.paper === null ? line : placesBefore.paper - top!));
     haptic();
@@ -118,6 +119,8 @@
   const placesNow = () => ({
     paper: paper?.firstElementChild ? paper.getBoundingClientRect().top : null,
     machine: machine?.getBoundingClientRect().top ?? 0,
+    /** what the screen has under the ticket */
+    under: stage?.nextElementSibling?.getBoundingClientRect().top ?? 0,
     line: paper?.lastElementChild?.getBoundingClientRect().height ?? 0,
   });
 
@@ -131,6 +134,7 @@
     await tick();
     const after = placesNow();
     follow(machine, before.machine - after.machine);
+    follow(stage?.nextElementSibling ?? undefined, before.under - after.under);
     await ended(feedUp(paper, before.paper! - after.paper!));
     await ended(tearOff(paper));
     stamp = 'pressed';

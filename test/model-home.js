@@ -8,6 +8,8 @@ const QUIET = {
   isCrowningWaiting: false,
   isPlateWinnerWaiting: false,
   isRecapWaiting: false,
+  isRivalShowWaiting: false,
+  isRivalShowUp: false,
   isBettingOpen: true,
   isTurnoverWaiting: false,
   isStretchOn: false,
@@ -39,6 +41,16 @@ for (const [phase, facts, expected] of [
   ],
   ['Tuesday, results unseen', {...FRESH, areResultsWaiting: true}, 'results clock rival place boostedGame feed'],
   ['Tuesday, results seen', {...FRESH, isRecapWaiting: true}, 'recap clock rival nextBet today place boostedGame feed'],
+  [
+    'Tuesday, my rival first',
+    {...FRESH, isRecapWaiting: true, isRivalShowWaiting: true, isRivalShowUp: true},
+    'rival clock nextBet today place boostedGame feed',
+  ],
+  [
+    'Tuesday, my rival told: nothing changes places',
+    {...FRESH, isRecapWaiting: true, isRivalShowUp: true},
+    'rival recap clock nextBet today place boostedGame feed',
+  ],
   ['broke', {openBets: 'none', isOutOfChips: true}, 'clock outOfChips today rival place countedWeek feed'],
   [
     'in the playoffs, games on',

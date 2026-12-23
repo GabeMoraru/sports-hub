@@ -111,7 +111,7 @@
     void focusNext('#screen-home .stage h2');
   }
 
-  /** it is worth watching only once it is in sight */
+  /** it is worth watching only once it is in sight, which it is not behind the tab bar */
   const playInSight = (stage: HTMLElement) => {
     if (reducedMotion.matches) return void untrack(finish);
     const observer = new IntersectionObserver(
@@ -121,7 +121,7 @@
         const plan = verdict ? planVerdict(verdict) : planDraw();
         stops = plan.moments.map(({after, run}) => afterPaced(after, run));
       },
-      {threshold: 0.5},
+      {threshold: 0.5, rootMargin: `0px 0px -${document.querySelector<HTMLElement>('.foot')?.offsetHeight ?? 0}px`},
     );
     observer.observe(stage);
     return () => observer.disconnect();
@@ -219,7 +219,7 @@
 <style>
   .stage {
     position: relative;
-    margin-top: var(--space-4);
+    margin-block: var(--space-4);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-medium);
     background: var(--color-surface);

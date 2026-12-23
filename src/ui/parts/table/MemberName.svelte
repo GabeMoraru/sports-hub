@@ -16,8 +16,7 @@
       <span class={['name', hasPlate && 'nameplate']}>{username}</span>
       {#if mark || note}
         <span class="note">
-          {#if mark}<span class="mark">{mark}</span>{/if}
-          {note}
+          {[mark, note].filter(Boolean).join('. ')}
         </span>
       {/if}
     </span>
@@ -62,12 +61,5 @@
     font: var(--font-caption);
     font-stretch: var(--width-figure);
     color: var(--color-text-muted);
-  }
-  .mark {
-    margin-right: 2px;
-    padding: 0 5px;
-    border-radius: var(--radius-flap);
-    background: var(--color-flap);
-    color: var(--color-text);
   }
 </style>

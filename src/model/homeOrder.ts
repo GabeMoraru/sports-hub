@@ -31,6 +31,10 @@ export interface HomeFacts {
   isCrowningWaiting: boolean;
   isPlateWinnerWaiting: boolean;
   isRecapWaiting: boolean;
+  /** last week's verdict or this week's draw is still to be told, or it is not known yet */
+  isRivalShowWaiting: boolean;
+  /** one of them has gone up since Home opened: it keeps its place */
+  isRivalShowUp: boolean;
   isBettingOpen: boolean;
   isTurnoverWaiting: boolean;
   isStretchOn: boolean;
@@ -59,7 +63,11 @@ export function homeOrder(facts: HomeFacts): HomePart[] {
     // one ending at a time
     ['crowning', facts.isCrowningWaiting],
     ['plateWinner', !facts.isCrowningWaiting && facts.isPlateWinnerWaiting],
-    ['recap', !facts.isCrowningWaiting && !facts.isPlateWinnerWaiting && facts.isRecapWaiting],
+    ['rival', facts.isRivalShowUp],
+    [
+      'recap',
+      !facts.isCrowningWaiting && !facts.isPlateWinnerWaiting && !facts.isRivalShowWaiting && facts.isRecapWaiting,
+    ],
   ];
   const head: Rule[] = [
     ['clock', true],
@@ -69,7 +77,7 @@ export function homeOrder(facts: HomeFacts): HomePart[] {
   ];
   const against: Rule[] = [
     ['match', playoffs === 'playing'],
-    ['rival', true],
+    ['rival', !facts.isRivalShowUp],
   ];
   const bets: Rule[] = [
     ['openBets', openBets !== 'none'],

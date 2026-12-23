@@ -19,26 +19,38 @@
 </script>
 
 <span class="shutter" in:pull out:pull>
-  <Icon name="lock" />
-  {#if word}{word}{/if}
+  <span class="plate">
+    <Icon name="lock" />
+    {#if word}{word}{/if}
+  </span>
 </span>
 
 <style>
   .shutter {
+    container-type: inline-size;
     position: absolute;
     inset: 0;
     z-index: 1;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
     border-radius: var(--radius-flap);
     /* slats */
     background: repeating-linear-gradient(var(--color-line) 0 1px, transparent 1px 12px), var(--color-shutter);
     font: var(--font-caption);
     font-stretch: var(--width-figure);
     color: var(--color-text-muted);
+  }
+  /* across the slats, so none runs through the word */
+  .plate {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding-block: 6px;
+    background: var(--color-shutter);
+    /* large text: the word stays on its own flap */
+    font-size: min(1em, 20cqi);
+    text-align: center;
   }
   .shutter :global(svg) {
     width: 18px;

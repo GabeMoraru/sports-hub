@@ -194,13 +194,16 @@
           <!-- as tall as the longest of them, so the table never moves -->
           {#each words as one, at (at)}
             <div class="words sizer" aria-hidden="true" inert>
-              <span class="lead">{one.lead}</span>{@render said(one)}
+              {@render said(one)}
             </div>
           {/each}
           {#key showing}
             <div class="words" role="status">
-              <span class="lead" in:rise={{y: 8}}>{words[index].lead}</span>
-              {#if isTold}<div in:rise|global={{y: 14}}>{@render said(words[index])}</div>{/if}
+              {#if isTold}
+                <div in:rise|global={{y: 14}}>{@render said(words[index])}</div>
+              {:else}
+                <span class="lead" in:rise|global={{y: 8}}>{words[index].lead}</span>
+              {/if}
             </div>
           {/key}
         </div>
@@ -315,8 +318,6 @@
     visibility: hidden;
   }
   .lead {
-    display: block;
-    margin-bottom: var(--space-1);
     font: var(--font-callout);
     color: var(--color-text-muted);
   }

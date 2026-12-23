@@ -32,6 +32,10 @@
     gap: var(--space-3);
     min-height: 46px;
   }
+  /* under something told first */
+  .clock:not(:first-child) {
+    margin-top: var(--space-5);
+  }
   h2 {
     font: var(--font-title);
     font-stretch: var(--width-figure);

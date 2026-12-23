@@ -158,13 +158,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    /* the machine stands at the foot, so its paper has somewhere to rise to; a long ticket scrolls */
-    min-height: calc(var(--screen) - var(--top-clear) - 52px - var(--bottom-clear) - var(--space-6));
   }
   .words {
     display: grid;
     gap: var(--space-1);
-    margin-bottom: auto;
     padding-top: var(--space-2);
     text-wrap: pretty;
   }
@@ -186,6 +183,10 @@
     margin-top: calc(var(--space-4) * -1);
     padding-top: var(--space-4);
     background: linear-gradient(transparent, var(--color-background) var(--space-4));
+  }
+  /* nothing to do: nothing over the ticket's foot */
+  .actions:not(:has(*)) {
+    display: none;
   }
   /* nothing shows through between them and the foot */
   .actions::after {

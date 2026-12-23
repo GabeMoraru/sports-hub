@@ -7,7 +7,6 @@
   import {fold, reorder} from '../../../kit/transitions.ts';
   import type {Bet, BetLeg} from '../../../model/types.ts';
   import {rowPrintOf} from '../followWords.ts';
-  import Icon from '../Icon.svelte';
   import SectionHeading from '../SectionHeading.svelte';
   import TicketRow from '../TicketRow.svelte';
   import LiveLeg from './LiveLeg.svelte';
@@ -43,7 +42,20 @@
   });
 </script>
 
-<SectionHeading title={bets.length === 1 ? 'Your open bet' : 'Your open bets'} />
+{#snippet all()}
+  <button
+    class="headingLink"
+    id="allOpenBets"
+    aria-label="All {bets.length} open bets{liveCount ? `, ${liveCount} live` : ''}"
+    onclick={() => openTab('bets')}
+  >
+    All {bets.length}{liveCount ? `, ${liveCount} live` : ''}
+  </button>
+{/snippet}
+<SectionHeading
+  title={bets.length === 1 ? 'Your open bet' : 'Your open bets'}
+  aside={bets.length > shown.length ? all : undefined}
+/>
 <div class="tickets">
   {#each shown as bet (bet.id)}
     <div class="ticket" animate:reorder out:fold>
@@ -57,11 +69,6 @@
     </div>
   {/each}
 </div>
-{#if bets.length > shown.length}
-  <button class="all" id="allOpenBets" onclick={() => openTab('bets')}>
-    All {bets.length} open bets{liveCount ? `, ${liveCount} live` : ''}<Icon name="chevron" />
-  </button>
-{/if}
 
 <style>
   .tickets {
@@ -73,26 +80,5 @@
   }
   .problem {
     padding: var(--space-2) 0;
-  }
-  .all {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--tap-min);
-    padding: 0;
-    border: 0;
-    background: none;
-    font: var(--font-callout);
-    font-weight: 600;
-    color: var(--color-text-muted);
-    transition: color var(--duration-fast) var(--ease-out);
-  }
-  .all:active {
-    color: var(--color-text);
-  }
-  .all :global(svg) {
-    width: 18px;
-    height: 18px;
   }
 </style>

@@ -201,6 +201,10 @@ export function pageTools() {
       const animated = log
         .filter((e) => !pressPulse(e))
         .flatMap((e) => (e.target.isConnected ? [e.target] : [e.target, e.parent].filter(Boolean)));
+      // a height that folds open or closed slides everything under it, however deep that is nested
+      const isFolding = log.some(
+        (e) => e.kind === 'waapi' && Array.isArray(e.detail.frames) && e.detail.frames.some((k) => 'height' in k),
+      );
       const changed = [];
       for (const el of document.body.querySelectorAll('*')) {
         if (!visible(el) || inLoop(el) || isCanvas(el)) continue;
@@ -210,6 +214,7 @@ export function pageTools() {
         const onlyMoved = !!was && was.look === now.look;
         const covered =
           viewTransition ||
+          (onlyMoved && isFolding) ||
           animated.some(
             (a) =>
               a === el ||

@@ -75,6 +75,16 @@ export const slideOnResize = (panel: HTMLElement) => {
   return () => observer.disconnect();
 };
 
+/** Makes a change that moves these elements (rows that make room, a scroll), then slides each from where it was. */
+export async function slideAfter(elements: Iterable<Element>, change: () => void | Promise<void>) {
+  const places = [...elements].map((element) => ({element, before: element.getBoundingClientRect().top}));
+  await change();
+  for (const {element, before} of places) {
+    const moved = before - element.getBoundingClientRect().top;
+    if (moved) animate(element, [{transform: `translateY(${moved}px)`}, {transform: 'none'}]);
+  }
+}
+
 /** Press feedback for every button: a quick squeeze and settle, also for taps too quick to paint :active and for
     keyboard activation. Installed once by main.ts; test/support/crawl.js knows this pulse is no answer to a tap. */
 export function installPressFeedback() {

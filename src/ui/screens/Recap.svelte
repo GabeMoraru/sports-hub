@@ -6,6 +6,7 @@
   import {hub, me, showHistory} from '../../app/hub.svelte.ts';
   import {navigator} from '../../app/navigation.ts';
   import {markRecapSeen, nameInRecap, recapOf, recapWaiting} from '../../app/recap.svelte.ts';
+  import {hasWatchedTurnoverOf} from '../../app/turnover.svelte.ts';
   import {haptic} from '../../kit/haptics.ts';
   import {afterPaced} from '../../kit/pace.svelte.ts';
   import Stage from '../../kit/stage/Stage.svelte';
@@ -36,7 +37,8 @@
     if (!found) return;
     untrack(() => {
       if (shown) return;
-      shown = {kept: found, beats: recapBeats(found.recap, nameInRecap)};
+      const hasSeenStory = hasWatchedTurnoverOf(`${found.seasonId}-w${found.number}`);
+      shown = {kept: found, beats: recapBeats(found.recap, nameInRecap, hasSeenStory)};
       if (found.number === recapWaiting()?.number) markRecapSeen();
     });
   });
@@ -132,13 +134,16 @@
             <!-- as tall as the longest of them, so the wall never moves -->
             {#each beats as said (said.kind)}
               <div class="words sizer" aria-hidden="true" inert>
-                <span class="lead">{said.lead}</span>{@render words(said)}
+                {@render words(said)}
               </div>
             {/each}
             {#key index}
               <div class="words" role="status">
-                <span class="lead" in:rise={{y: 8}}>{beat.lead}</span>
-                {#if isTold}<div class="told" in:rise={{y: 14}}>{@render words(beat)}</div>{/if}
+                {#if isTold}
+                  <div class="told" in:rise={{y: 14}}>{@render words(beat)}</div>
+                {:else}
+                  <span class="lead" in:rise|global={{y: 8}}>{beat.lead}</span>
+                {/if}
               </div>
             {/key}
           </div>
@@ -240,8 +245,6 @@
     visibility: hidden;
   }
   .lead {
-    display: block;
-    margin-bottom: var(--space-1);
     font: var(--font-callout);
     color: var(--color-text-muted);
   }

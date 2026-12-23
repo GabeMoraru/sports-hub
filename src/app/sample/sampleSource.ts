@@ -216,7 +216,7 @@ export function createSampleSource(parameters: URLSearchParams): HubSource {
     watchCards: (next) => watch(() => state.cards.cards.slice(-2).reverse(), next),
     watchMyCardPicks: (_, next) => watch(() => state.cards.sides[ME] ?? {}, next),
     watchCardTable: (next) =>
-      watch(() => (state.cards.cards.length ? sampleCardTable(state.cards, state.week) : null), next),
+      watch(() => (state.cards.cards.length ? sampleCardTable(state.cards, state.week) : null), next, true),
     watchClock: () => () => {},
     watchPushKey: (next) => watch(() => (parameters.get('push') === 'notYet' ? null : 'sample'), next),
     watching: () => () => {},
