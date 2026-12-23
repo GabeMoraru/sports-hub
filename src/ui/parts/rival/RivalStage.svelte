@@ -18,7 +18,7 @@
   import {DRAW, planOf, VERDICT} from './rivalMoments.ts';
   import {drawText, drawTitle, verdictText, verdictTitle} from './rivalWords.ts';
 
-  let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: (event: MouseEvent) => void} = $props();
+  let {show, onover, onnext}: {show: RivalShow; onover: () => void; onnext?: () => void} = $props();
 
   const told = untrack(() => show);
   const verdict = told.kind === 'verdict' ? told : null;

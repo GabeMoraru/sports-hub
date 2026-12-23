@@ -9,7 +9,7 @@
     watchForVerdict,
     type RivalShow,
   } from '../../../app/rival.svelte.ts';
-  import {glide} from '../../../kit/motion.ts';
+  import {viewTransition} from '../../../kit/motion.ts';
   import RivalBoard from './RivalBoard.svelte';
   import RivalStage from './RivalStage.svelte';
 
@@ -30,12 +30,8 @@
   $effect(() => {
     if (!show && waiting && !isHeldBack) tellNext();
   });
-  /** from the verdict to the draw: what is under the shorter board slides up to it */
-  const goOn = (event: MouseEvent) => {
-    const stage = (event.currentTarget as HTMLElement).closest('section')!;
-    const home = stage.parentElement!;
-    void glide(() => [...home.children].filter((one) => one !== stage), tellNext);
-  };
+  /** from the verdict to the draw: a shorter board, so what is under it moves too */
+  const goOn = () => void viewTransition('fade', tellNext);
   const board = $derived(waiting === null ? rivalBoard() : null);
 </script>
 

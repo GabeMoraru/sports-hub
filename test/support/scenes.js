@@ -4,8 +4,16 @@
 // screen, sheet or state worth tapping through gets a scene, or the crawlers never see it.
 
 /** an init script: the sample holds still from the first moment. One tick before a scene is up changes its prices (so its
-    controls' names) and leaves a flap turning */
-export const HOLD_STILL = 'globalThis.paceScaleAtLoad = 500';
+    controls' names) and leaves a flap turning. The rival's draw, which plays on the first Home there is and stays up until
+    Home is left, has been watched */
+export const HOLD_STILL = `
+  globalThis.paceScaleAtLoad = 500;
+  if (location.protocol.startsWith('http'))
+    localStorage.setItem(
+      'sports-hub.watchedReveals.v1',
+      JSON.stringify({updatedAt: 0, value: {ids: ['sample-couchcommish|draw sample-w6']}}),
+    );
+`;
 
 /** Runs in the page: builds and shows scene `name`. Returns a short description. */
 export function showScene(name) {

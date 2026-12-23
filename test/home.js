@@ -198,7 +198,7 @@ try {
     await page.locator('#seeResults').waitFor();
     assert.equal(await page.locator('.stage, #rivalHeading').count(), 0, 'my results come first');
     assert.deepEqual(await rival(), [], 'and no table names my rival meanwhile');
-    await page.evaluate(() => T.markAllSeen());
+    await page.evaluate(() => T.unseenResults().forEach((one) => T.markSeen(one.id)));
     await page.getByText('Week 5, you against moose').waitFor();
     await page.click('#skipRival');
     await page.getByText('You beat moose').waitFor();
