@@ -20,6 +20,7 @@ import {plateHidden} from './plate.ts';
 import {OFFERED_FOR_MS} from './recap.svelte.ts';
 import {isStretchOn, stretchRunners} from './stretch.svelte.ts';
 import {hasWatched, isBettingClosed, markWatched, profitIn, weekRows} from './table.svelte.ts';
+import {isTurnoverWaiting} from './turnover.svelte.ts';
 import {isMySeasonHeld, isMyWeekHeld, unseenResults} from './unseenResults.svelte.ts';
 
 type Series = Pick<HeadToHead, 'wins' | 'losses' | 'ties'>;
@@ -146,6 +147,8 @@ export function rivalBoard(): RivalBoard | null {
   const {memberId, week} = hub;
   const ids = rivalIds();
   if (!ids.length || !memberId || !week) return null;
+  // everyone's bets turn over first, and tell it
+  const areProfitsOut = isBettingClosed() && !isTurnoverWaiting();
   const rows = weekRows();
   const runners = isStretchOn() ? stretchRunners() : [];
   const nowOf = (id: string) => runners.find((one) => one.memberId === id);
@@ -153,7 +156,7 @@ export function rivalBoard(): RivalBoard | null {
     const {won = 0, lost = 0, pushed = 0} = rows.find((row) => row.memberId === id) ?? {};
     const isHeld = id === memberId && isMyWeekHeld();
     // the same for me and for them: before betting closes neither week is told here
-    const profit = !isBettingClosed() || isHeld ? null : (nowOf(id)?.now ?? profitIn(rows, id));
+    const profit = !areProfitsOut || isHeld ? null : (nowOf(id)?.now ?? profitIn(rows, id));
     return {memberId: id, username: memberById(id)?.username ?? 'Someone', won, lost, pushed, profit};
   };
   return {
@@ -170,7 +173,7 @@ export function rivalBoard(): RivalBoard | null {
           : newest.legs[0].label;
       return {...sideOf(id), series: recordAgainst(id), pick, morePicks: Math.max(0, open.length - 1)};
     }),
-    isLive: [memberId, ...ids].some((id) => !!nowOf(id)?.bets.length),
+    isLive: areProfitsOut && [memberId, ...ids].some((id) => !!nowOf(id)?.bets.length),
   };
 }
 

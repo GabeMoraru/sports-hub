@@ -35,7 +35,8 @@ winning never makes the next win easier.
 ## Capabilities and Constraints
 
 - Every bet is accepted by the server at a price it has just checked. A live bet waits out a hold first.
-- Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week.
+- Open bet amounts and remaining bankrolls stay hidden from others until betting closes for the week. Then they all turn
+  over at once, in a show of under half a minute.
 - Everyone gets the same three profit boosts and the same boosted game,
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
 - A week counts with five settled bets and 600 chips that count: a bet adds the chips put on it, or what it would win if

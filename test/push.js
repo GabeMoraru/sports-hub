@@ -287,7 +287,7 @@ try {
   await isAt('home standings bracket');
   await done(page, 'the bracket');
   await arrive('?scenario=bettingClosed&open=standings');
-  await isAt('home standings');
+  await isAt('home standings turnover');
   assert.equal(await page.evaluate(() => T.notifications.note), null);
   await done(page, 'everyone’s bets');
   await arrive('?open=' + encodeURIComponent('https://example.com'));

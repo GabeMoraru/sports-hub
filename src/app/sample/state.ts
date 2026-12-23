@@ -15,6 +15,7 @@ import {drawRivals} from './rivals.ts';
 import {seededRandom} from './random.ts';
 import type {Random} from './random.ts';
 import {closeBetting, decideSeason, keepFinal, openNextSeason, playoffs, resizeTable} from './table.ts';
+import {followed, turnover, turnoverQuiet} from './turnover.ts';
 import {buildWorld, MINUTE} from './world.ts';
 import type {SampleWorld} from './world.ts';
 
@@ -50,6 +51,10 @@ export const SCENARIOS = [
   'mondayNightTwo',
   'mondayNightFifty',
   'mondayNightPlayoffs',
+  'turnover',
+  'turnoverQuiet',
+  'followedWin',
+  'followedLoss',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -246,6 +251,10 @@ const SHAPES: Partial<Record<Scenario, (state: SampleState) => void>> = {
     state.bracket = playoffs(state, 1);
     mondayNight(state);
   },
+  turnover,
+  turnoverQuiet,
+  followedWin: (state) => followed(state, 'won'),
+  followedLoss: (state) => followed(state, 'lost'),
   signedOut(state) {
     state.session = {state: 'signedOut', memberId: null, isOffline: false};
   },

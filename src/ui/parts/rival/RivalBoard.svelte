@@ -20,7 +20,7 @@
   const isOpen = $derived(hub.week?.status === 'open');
   const isTurning = $derived(!isOpen && untrack(() => turnedWeekId) !== hub.week?.id);
   $effect(() => {
-    if (!isOpen && hub.week) turnedWeekId = hub.week.id;
+    if (board.rivals.some(({profit}) => profit !== null) && hub.week) turnedWeekId = hub.week.id;
   });
 
   const face = (text: string | null) => (text === null ? BLANK_FACE : {upper: null, lower: text});
