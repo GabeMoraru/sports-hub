@@ -4,7 +4,7 @@
    `$effect(watchForRecap)`. */
 import {persisted} from '../kit/persisted.svelte.ts';
 import type {SeasonWeek} from '../model/honours.ts';
-import {newestRecap, type KeptRecap} from '../model/recap.ts';
+import {newestRecap, type KeptRecap} from '../model/keptRecap.ts';
 import {serverNow} from './clock.svelte.ts';
 import {hub, memberById, showHistory} from './hub.svelte.ts';
 import {isMySeasonHeld} from './unseenResults.svelte.ts';

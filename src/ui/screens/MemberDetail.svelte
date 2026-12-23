@@ -1,26 +1,27 @@
-<!-- Another member through my eyes: our head-to-head, their season and the ones before it, and the bets I may see, to tail if I like one.
+<!-- Another member through my eyes, in the order of what I want to know: who they are, what they have won, how we stand,
+     what they are on now (to tail, if I like it), then their numbers, week by week and season by season.
      Stakes and their bankroll stay hidden until betting closes. -->
 <script lang="ts">
   import {hub, memberById, recordAgainst, showHistory} from '../../app/hub.svelte.ts';
   import {seasonNumber} from '../../app/crowning.ts';
   import {seasonOf, standingOf} from '../../app/mySeason.ts';
   import {navigator, openTab} from '../../app/navigation.ts';
-  import {plateHolderId} from '../../app/plate.ts';
   import {meetingsWith, rivalIds} from '../../app/rival.svelte.ts';
   import {isMySeasonHeld, shownChips} from '../../app/unseenResults.svelte.ts';
   import Screen from '../../kit/ui/Screen.svelte';
   import EmptyState from '../parts/EmptyState.svelte';
   import FlapCard from '../parts/FlapCard.svelte';
+  import FollowTally from '../parts/mine/FollowTally.svelte';
+  import MemberHead from '../parts/mine/MemberHead.svelte';
   import SeenBet from '../parts/mine/SeenBet.svelte';
-  import {finishWords, honourList, TIER_NAMES, trophyPlaces} from '../parts/mine/trophies.ts';
+  import {finishWords, honourList, trophyPlaces} from '../parts/mine/trophies.ts';
   import WeekBars from '../parts/mine/WeekBars.svelte';
   import OfflineLine from '../parts/OfflineLine.svelte';
   import SectionHeading from '../parts/SectionHeading.svelte';
-  import {ordinal, recordWords, signed} from '../parts/figures.ts';
+  import {signed} from '../parts/figures.ts';
 
   let {memberId}: {memberId: string} = $props();
   const member = $derived(memberById(memberId));
-  const hasPlate = $derived(plateHolderId() === memberId);
   const isMe = $derived(memberId === hub.memberId);
   const record = $derived(recordAgainst(memberId));
   const weeksMet = $derived(record.wins + record.losses + record.ties);
@@ -38,6 +39,8 @@
   const nameOf = (id: string) => (id === hub.memberId ? 'You' : (memberById(id)?.username ?? null));
   const isOpenWeek = $derived(hub.week?.status === 'open');
   const bets = $derived(hub.otherBets?.filter((bet) => bet.memberId === memberId) ?? null);
+  const openBets = $derived(bets?.filter((bet) => bet.status === 'open') ?? null);
+  const settledBets = $derived(bets?.filter((bet) => bet.status !== 'open') ?? []);
   const closes = $derived(
     hub.week
       ? new Date(hub.week.bettingClosesAt).toLocaleString([], {weekday: 'long', hour: 'numeric', minute: '2-digit'})
@@ -62,14 +65,13 @@
   {#if hub.members && !member}
     <EmptyState title="Member not found" text="They may have left Sports Hub." />
   {:else if member}
-    <header>
-      <p>
-        {#if hasPlate}<span class="nameplate">Plate winner</span>{/if}
-        {TIER_NAMES[member.tier]} tier{hasPlayed && standing
-          ? `, ${ordinal(standing.rank)} of ${hub.standings?.length}`
-          : ''}{standing?.isInPlayoffPosition ? ', in playoff position' : ''}
-      </p>
-    </header>
+    <MemberHead {member} standing={hasPlayed ? standing : null} />
+
+    {#if hasWeeks && earned.length}
+      <ul class="trophies" aria-label="Won this season">
+        {#each earned as { id, title, note } (id)}<li><strong>{title}</strong>{note}</li>{/each}
+      </ul>
+    {/if}
 
     {#if isMe}
       <button class="button" onclick={() => openTab('profile')}>This is you. Open your profile</button>
@@ -91,6 +93,24 @@
           <span class="who">Them</span>
         </div>
       </section>
+      <FollowTally {member} />
+
+      <SectionHeading title="Open bets" />
+      {#if openBets === null}
+        <div class="blank" aria-busy="true" aria-label="Loading bets"></div>
+      {:else}
+        <ul>
+          {#each openBets as bet (bet.id)}
+            <li><SeenBet {bet} /></li>
+          {:else}
+            <li class="none">
+              {isOpenWeek
+                ? 'Nothing to see right now. A bet shows here once it is shared, or once its games have started.'
+                : 'None left this week.'}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
 
     {#if isRival || meetings.length}
@@ -114,10 +134,6 @@
 
     <dl>
       <div>
-        <dt>Season record</dt>
-        <dd>{hasPlayed && standing ? recordWords(standing) : 'None yet'}</dd>
-      </div>
-      <div>
         <dt>Season profit</dt>
         <dd>{hasPlayed && standing ? signed(standing.totalProfit) : 'None yet'}</dd>
       </div>
@@ -132,16 +148,6 @@
     {#if season && hasWeeks}
       <SectionHeading title="Profit by week" />
       <WeekBars weeks={season.weeks} />
-      {#if earned.length}
-        <dl>
-          {#each earned as { id, title, note } (id)}
-            <div>
-              <dt>{title}</dt>
-              <dd class="small">{note}</dd>
-            </div>
-          {/each}
-        </dl>
-      {/if}
     {/if}
     {#if season?.past.length}
       <SectionHeading title="Past seasons" />
@@ -156,23 +162,11 @@
       </ul>
     {/if}
 
-    {#if !isMe}
-      <SectionHeading title="Bets this week" />
-      {#if bets === null}
-        <div class="blank" aria-busy="true" aria-label="Loading bets"></div>
-      {:else}
-        <ul>
-          {#each bets as bet (bet.id)}
-            <li><SeenBet {bet} /></li>
-          {:else}
-            <li class="none">
-              {isOpenWeek
-                ? 'Nothing to see yet. A bet shows here once it is shared, or once its games have started.'
-                : 'No bets this week.'}
-            </li>
-          {/each}
-        </ul>
-      {/if}
+    {#if settledBets.length}
+      <SectionHeading title="Settled this week" />
+      <ul>
+        {#each settledBets as bet (bet.id)}<li><SeenBet {bet} /></li>{/each}
+      </ul>
     {/if}
   {:else}
     <div class="blank" aria-busy="true" aria-label="Loading"></div>
@@ -180,9 +174,17 @@
 </Screen>
 
 <style>
-  header p {
-    margin-top: calc(var(--space-3) * -1);
+  .trophies {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-5);
+    font: var(--font-callout);
     color: var(--color-text-muted);
+  }
+  .trophies strong {
+    display: block;
+    font: var(--font-team);
+    color: var(--color-text);
   }
   .duel {
     display: grid;
@@ -210,7 +212,7 @@
     font: var(--font-caption);
     color: var(--color-text-muted);
   }
-  header + .button {
+  .button {
     width: 100%;
     margin-top: var(--space-4);
   }
@@ -237,10 +239,6 @@
     margin: 0;
     font: var(--font-ticket-row);
     font-stretch: var(--width-figure);
-  }
-  .small {
-    font: var(--font-callout);
-    text-align: right;
   }
   .meetings li,
   .past li {

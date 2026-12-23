@@ -11,7 +11,8 @@ import {createCupGeometry, SHELF_DETAIL} from './cupShape.ts';
 import {settle as settleSpring, spring, type Spring} from './springs.ts';
 import {drawShards, drawTrophy, loadTrophyFonts, type TrophyPiece} from './trophyArt.ts';
 import {CAMERA_Z, createFoil, SHADOW_SPREAD, shardTexture, type Foil} from './trophyFoil.ts';
-import {HELD, layoutCase, OUTLINES, type CaseCounts, type Place} from './trophyShapes.ts';
+import {HELD, layoutCase, type CaseCounts, type Place} from './caseLayout.ts';
+import {OUTLINES} from './trophyShapes.ts';
 
 /** what the page around the case tells it */
 export interface CaseControls {

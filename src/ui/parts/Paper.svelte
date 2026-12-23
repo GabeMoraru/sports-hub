@@ -1,11 +1,16 @@
 <!-- Canary ticket stock: punched edges and the wave a ticket machine prints under everything. It fills its parent, which
-     lays the print on top. `edges`: which sides are punched; `spent`: a lost ticket's gray. -->
+     lays the print on top. `edges`: which sides are punched; `spent`: a lost ticket's gray; `plain`: the
+     stock of a ticket that is somebody else's. -->
 <script lang="ts">
-  let {edges = 'both', spent = false}: {edges?: 'both' | 'top' | 'left'; spent?: boolean} = $props();
+  let {
+    edges = 'both',
+    spent = false,
+    plain = false,
+  }: {edges?: 'both' | 'top' | 'left'; spent?: boolean; plain?: boolean} = $props();
   const patternId = $props.id();
 </script>
 
-<span class={['paper', edges, spent && 'spent']} aria-hidden="true">
+<span class={['paper', edges, spent && 'spent', plain && 'plain']} aria-hidden="true">
   <svg width="100%" height="100%">
     <defs>
       <pattern id={patternId} width="26" height="9" patternUnits="userSpaceOnUse">
@@ -44,6 +49,12 @@
     fill: none;
     stroke: var(--color-paper-wave);
     stroke-width: 0.8;
+  }
+  .plain {
+    background: var(--color-paper-plain);
+  }
+  .plain path {
+    stroke: var(--color-paper-plain-wave);
   }
   .spent path {
     stroke: color-mix(in srgb, var(--color-paper-spent) 86%, black);

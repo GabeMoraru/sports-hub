@@ -1,7 +1,8 @@
 // The week's recap: what is worked out from the bets and results, and the words of each beat, in plain Node.
 import assert from 'node:assert/strict';
 import {settledWeek} from '../src/model/honours.ts';
-import {newestRecap, weekRecaps} from '../src/model/recap.ts';
+import {newestRecap} from '../src/model/keptRecap.ts';
+import {weekRecaps} from '../src/model/recap.ts';
 import {MOST_BEATS, recapBeats, weekInALine} from '../src/model/recapWords.ts';
 import {payoutOf} from '../src/model/odds.ts';
 import {playWeek, rankStandings} from '../src/model/season.ts';

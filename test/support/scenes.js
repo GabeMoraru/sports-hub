@@ -255,7 +255,39 @@ export function showScene(name) {
       if (trophy) trophy.click();
       else if (triesLeft) pickUp(index, triesLeft - 1);
     });
+  /** two photos as Google serves them (one that never comes), and everyone else with none */
+  const withPhotos = () => {
+    const portrait =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path fill="#8aa" d="M0 0h8v8H0z"/><path fill="#532" d="M2 2h4v3H2zM1 6h6v2H1z"/></svg>';
+    const photos = {ParlayPenguin: 'data:image/svg+xml,' + encodeURIComponent(portrait), zed: 'data:image/png,none'};
+    hub.members = hub.members.map((one) => ({...one, photoUrl: photos[one.username] ?? ''}));
+  };
   switch (name) {
+    // every weight a story of the feed can have, from its head
+    case 'homeFeed': {
+      const idOf = (username) => hub.members.find((one) => one.username === username).id;
+      const news = (kind, username, text, betId = null) => ({
+        ...{id: `${kind}-${username}`, kind, memberId: idOf(username), betId, text, at: Date.now() - 60_000},
+        reactions: {},
+      });
+      hub.feed = [
+        news('allIn', 'over_enjoyer', 'went all in on Packers +3 at -110 and lost', 'gone'),
+        news('bust', 'over_enjoyer', 'is out of chips for the week', 'gone'),
+        news('memberJoined', 'HalftimeHero', 'joined Sports Hub'),
+        news('memberJoined', 'NanaTakesUnder', 'joined Sports Hub'),
+        ...hub.feed,
+      ];
+      withPhotos();
+      navigator.resetTo(home);
+      const showFeed = (triesLeft = 60) =>
+        requestAnimationFrame(() => {
+          const first = document.querySelector('#screen-home .item');
+          if (!first) return triesLeft && showFeed(triesLeft - 1);
+          first.scrollIntoView({block: 'start'});
+        });
+      showFeed();
+      break;
+    }
     case 'home':
       navigator.resetTo(home);
       break;
@@ -377,6 +409,14 @@ export function showScene(name) {
     case 'picks':
       navigator.resetTo(home, {screen: 'slip'});
       pick(2);
+      void T.openPicks();
+      break;
+    // shared, so it takes a reason
+    case 'picksShared':
+      navigator.resetTo(home, {screen: 'slip'});
+      pick(1);
+      T.setShared(true);
+      T.setPickReason('didTheMath');
       void T.openPicks();
       break;
     case 'allIn':
@@ -821,6 +861,12 @@ export function showScene(name) {
       showBetsTab(0);
       void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && !bet.isShared).id);
       break;
+    // on somebody else's pick
+    case 'ticketTailed':
+      navigator.resetTo(home, {screen: 'bets'});
+      showBetsTab(0);
+      void T.openTicket(hub.myBets.find((bet) => bet.status === 'open' && bet.tailedBetId).id);
+      break;
     case 'trophyHeld':
       showTrophy(0);
       break;
@@ -832,7 +878,8 @@ export function showScene(name) {
       void T.openUsername();
       break;
     case 'member':
-      // someone with a bet to tail
+      // someone with a bet to tail, a photo, and picks I have followed
+      withPhotos();
       navigator.resetTo(home, {
         screen: 'member',
         memberId: hub.otherBets.find((bet) => bet.status === 'open' && bet.isShared).memberId,
@@ -910,6 +957,7 @@ export function showScene(name) {
 /** every scene the crawlers and the fit test visit */
 const ALL_SCENES = [
   'home',
+  'homeFeed',
   'odds',
   'oddsFeatured',
   'oddsPicked',
@@ -932,6 +980,7 @@ const ALL_SCENES = [
   'terms',
   'slipEmpty',
   'picks',
+  'picksShared',
   'allIn',
   'settings',
   'slipKnowResults',
@@ -1034,6 +1083,7 @@ const ALL_SCENES = [
   'betsSettled',
   'betsOffer',
   'ticket',
+  'ticketTailed',
   'trophyHeld',
   'pastSeasonHeld',
   'username',

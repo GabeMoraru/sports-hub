@@ -2,7 +2,7 @@
    The sheet draws `slipView()` (use it in `$derived`): picks with their current price, `change` (the old line and price)
    when it moved, `problem` when suspended or closed, to-win amounts, `message` (one sentence, or null) and `canPlace`.
      setStake(chips, key?)   the slip's stake; with a pick's key, that single's own
-     setMode('singles' | 'parlay'), setBoost(on, key?), setAllIn(on), setShared(on), removePick(key), clearSlip()
+     setMode('singles' | 'parlay'), setBoost(on, key?), setAllIn(on), setShared(on), setPickReason(reason), removePick(key), clearSlip()
      acceptChanges()         agrees to the new numbers (then Place again); declineChanges() takes those picks off
      placeSlip()             sends it. `slipView().phase`: 'placing' → 'accepted' | 'pending' (live hold) |
                              'oddsChanged' | 'rejected'. `slip.tickets` says how each single went.
@@ -19,7 +19,7 @@ import {CallError} from './hubSource.ts';
 import {hub, loadedSource, marketById, showLive} from './hub.svelte.ts';
 import {marketForLeg} from './following.ts';
 import {gameIdOf, isLiveMarket} from './marketIds.ts';
-import type {Bet, Market, SelectionSide} from '../model/types.ts';
+import type {Bet, Market, PickReason, SelectionSide} from '../model/types.ts';
 import type {Slip, SlipPick, SlipView, Ticket} from './slipTypes.ts';
 import {currentNumbers, inputFor, unitsOf, viewOf, type Unit} from './slipView.ts';
 
@@ -32,6 +32,7 @@ const emptySlip = (): Slip => ({
   boostOn: null,
   isAllIn: false,
   isShared: false,
+  pickReason: null,
   tailedBetId: null,
   fadedBetId: null,
   tickets: [],
@@ -181,6 +182,14 @@ export function setShared(on: boolean) {
   if (!editing()) return;
   haptic();
   slip.isShared = on;
+  if (!on) slip.pickReason = null;
+}
+
+/** null: none, as at first */
+export function setPickReason(reason: PickReason | null) {
+  if (!editing()) return;
+  haptic();
+  slip.pickReason = reason;
 }
 
 export function acceptChanges() {

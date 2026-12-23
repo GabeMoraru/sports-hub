@@ -11,7 +11,7 @@ import {
   type RivalMeeting,
   type RivalOutcome,
 } from '../model/rival.ts';
-import {newestWeek} from '../model/recap.ts';
+import {newestWeek} from '../model/keptRecap.ts';
 import type {HeadToHead} from '../model/types.ts';
 import {serverNow} from './clock.svelte.ts';
 import {crownHidden} from './crowning.ts';

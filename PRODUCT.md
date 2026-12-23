@@ -39,6 +39,8 @@ winning never makes the next win easier.
   which takes one more. Tiers (Bronze to Diamond) unlock looks, never odds.
 - A week counts with five settled bets and 600 chips that count: a bet adds the chips put on it, or what it would win if
   that is less, so safe favorites alone do not make a week.
+- A live game has a rail: whoever has its screen open is seen by the others there, and says so on the screen. They can throw one
+  of four reactions that all of them see at once. No text, no history, and a bet never puts anyone there.
 - Seven regular weeks, then playoffs of 2, 4 or 8. Everyone but the two finalists plays for the Plate: the best record over
   the playoff weeks wins it. It earns a trophy and a silver nameplate until the next one is won, never chips or odds.
 - Each week has a rival: a neighbour in the standings, drawn on Tuesday among those who play. The higher profit wins, for
@@ -49,7 +51,7 @@ winning never makes the next win easier.
 
 ## Brand Commitments
 
-- Name: Sports Hub. Members show a username and, if they like, their photo. Real team logos and colors.
+- Name: Sports Hub. Members show a username and, if they like, their Google photo beside it. Real team logos and colors.
 - The background stays dark (the iPhone status bar's text is white).
 - Not green casino felt, and not the neon-on-black of real sportsbooks.
 - Not noisy: the app makes no sound. The owner decided against it.

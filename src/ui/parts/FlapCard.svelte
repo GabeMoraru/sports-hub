@@ -142,39 +142,13 @@
     --turn: 52ms;
   }
   .falling {
-    animation: fall var(--turn) var(--ease-flap) var(--turn-delay) both;
+    animation: flapFall var(--turn) var(--ease-flap) var(--turn-delay) both;
   }
   .landing {
-    animation: swing var(--turn) linear calc(var(--turn-delay) + var(--turn)) both;
+    animation: flapSwing var(--turn) linear calc(var(--turn-delay) + var(--turn)) both;
   }
   .last .landing {
-    animation: land 170ms var(--ease-flap) calc(var(--turn-delay) + var(--turn)) both;
-  }
-  @keyframes fall {
-    to {
-      transform: rotateX(-90deg);
-    }
-  }
-  @keyframes swing {
-    from {
-      transform: rotateX(90deg);
-    }
-  }
-  @keyframes land {
-    0% {
-      transform: rotateX(90deg);
-    }
-    55% {
-      transform: none;
-      animation-timing-function: var(--ease-out);
-    }
-    76% {
-      transform: rotateX(13deg);
-      animation-timing-function: var(--ease-in);
-    }
-    100% {
-      transform: none;
-    }
+    animation: flapLand 170ms var(--ease-flap) calc(var(--turn-delay) + var(--turn)) both;
   }
   .face {
     background: linear-gradient(var(--color-flap-top) 50%, var(--color-flap) 50%);

@@ -11,11 +11,23 @@
   import type {IconName} from '../icons.ts';
   import LampDigits from '../LampDigits.svelte';
   import PropCount from '../PropCount.svelte';
+  import StatusFlap from '../StatusFlap.svelte';
   import TeamShield from '../TeamShield.svelte';
   import LegGauge from './LegGauge.svelte';
   import {gameWords, gaugeOf, progressWords} from './progressWords.ts';
 
-  let {leg, isAlone = false, withPrice = false}: {leg: BetLeg; isAlone?: boolean; withPrice?: boolean} = $props();
+  let {
+    leg,
+    isAlone = false,
+    withPrice = false,
+    isMineOpen = false,
+  }: {
+    leg: BetLeg;
+    isAlone?: boolean;
+    withPrice?: boolean;
+    /** on my open ticket: while its game runs, how it stands is on a flap */
+    isMineOpen?: boolean;
+  } = $props();
 
   const game = $derived(gameById(leg.gameId));
   const progress = $derived(legProgress(leg, game, statsOf(leg)));
@@ -58,7 +70,11 @@
       <span class="count"><PropCount progress={prop} look={isRunning ? 'row' : 'printed'} /></span>
     {/if}
     {#if gauge}<LegGauge {...gauge} tone={said.tone} />{/if}
-    {#if said.words}<span class={['words', said.tone]}>{said.words}</span>{/if}
+    {#if isMineOpen && isRunning && progress.margin !== null}
+      <StatusFlap {leg} {...said} align="end" />
+    {:else if said.words}
+      <span class={['words', said.tone]}>{said.words}</span>
+    {/if}
   </div>
 </div>
 

@@ -45,6 +45,12 @@ function badBeatText(bet: Bet, facts: readonly GameFacts[]): string | null {
   return `lost ${leg.label} by ${-margin === 0.5 ? 'half a point' : -margin}`;
 }
 
+/** the pick and its price in the words of a shared bet or a win ("is on Chiefs -3.5 at -110"), to set apart; null in any other */
+export function pickInNews(text: string): {pick: string; price: string} | null {
+  const [, pick, price] = /^(?:is on|hit) (?:a )?(.+) at (\S+)$/.exec(text) ?? [];
+  return pick ? {pick, price} : null;
+}
+
 export interface FeedContext {
   /** the games the bet touches, with their final facts where known */
   facts: readonly GameFacts[];

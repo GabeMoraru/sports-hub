@@ -7,6 +7,7 @@ import {
   rankStandings,
   REGULAR_WEEKS,
 } from '../../../src/model/season.ts';
+import {followRecords, timesTailedIn} from '../../../src/model/follows.ts';
 import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
 import {isPlayoffWeek, plateStandings, plateWinnerOf, type PlateRow} from '../../../src/model/plate.ts';
 import {rivalRecords} from '../../../src/model/rival.ts';
@@ -179,9 +180,13 @@ export function writeHistory(
   for (const result of results) {
     const {memberId} = result;
     if (!isHere.has(memberId)) continue;
-    const record = weekRecord(week.number, result, betsOf.get(memberId) ?? []);
+    const own = betsOf.get(memberId) ?? [];
+    const record = weekRecord(week.number, result, own);
+    const follows = followRecords(own);
+    const timesTailed = timesTailedIn(bets, memberId);
     const rivals = rivalRecords(week, memberId, results);
-    const weeks = {[week.number]: {...record, recap: recaps.get(memberId), ...(rivals.length ? {rivals} : {})}};
+    const kept = {...record, recap: recaps.get(memberId), follows, timesTailed, ...(rivals.length ? {rivals} : {})};
+    const weeks = {[week.number]: kept};
     const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
     batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
   }
