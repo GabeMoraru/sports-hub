@@ -33,6 +33,7 @@ const GROUPS = [
     'test/model-results.js',
     'test/model-season.js',
     'test/model-plate.js',
+    'test/model-rival.js',
     'test/model-progress.js',
     'test/model-adversary.js',
     'test/feeds.js',

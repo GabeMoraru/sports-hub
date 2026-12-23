@@ -102,6 +102,7 @@ async function playWeek(index: number, extra: Moment[] = [], isPlaying = (_id: s
   assert.equal(week.opensAt, bounds[index].opensAt, 'the week opened on Tuesday at 6:00');
   assert.equal(new Date(week.opensAt).toLocaleTimeString('en-US', {timeZone: 'America/New_York'}), '6:00:00 AM');
   const here = new Set((await members()).map(({id}) => id));
+  check.checkPairings(week, (await seasonOf(week.seasonId)).bracket, here);
   const moments = [
     ...ticksOf(index).map((at) => ({at, act: () => hub.minute()})),
     ...extra,
@@ -152,6 +153,7 @@ async function checkFinal(week: StoredWeek, index: number) {
     const history = await phoneOf('ana').document<MemberHistory>('history/' + result.memberId);
     const kept = history!.seasons[week.seasonId].weeks[week.number];
     assert.equal(kept.profit, result.profit, `${result.memberId}'s history of ${week.id}`);
+    check.checkRivals(week, result.memberId, kept.rivals ?? []);
   }
 }
 

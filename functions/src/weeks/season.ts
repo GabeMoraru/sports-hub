@@ -9,6 +9,7 @@ import {
 } from '../../../src/model/season.ts';
 import {seasonEnd, weekRecord, type SeasonEnd} from '../../../src/model/honours.ts';
 import {isPlayoffWeek, plateStandings, plateWinnerOf, type PlateRow} from '../../../src/model/plate.ts';
+import {rivalRecords} from '../../../src/model/rival.ts';
 import {weekRecaps, type RecapInputs, type WeekRecap} from '../../../src/model/recap.ts';
 import type {
   FeedItem,
@@ -179,7 +180,8 @@ export function writeHistory(
     const {memberId} = result;
     if (!isHere.has(memberId)) continue;
     const record = weekRecord(week.number, result, betsOf.get(memberId) ?? []);
-    const weeks = {[week.number]: {...record, recap: recaps.get(memberId)}};
+    const rivals = rivalRecords(week, memberId, results);
+    const weeks = {[week.number]: {...record, recap: recaps.get(memberId), ...(rivals.length ? {rivals} : {})}};
     const seasons = {[week.seasonId]: {weeks, end: endOf(memberId)}};
     batch.set(historyOf(server, memberId), {memberId, seasons}, {merge: true});
   }

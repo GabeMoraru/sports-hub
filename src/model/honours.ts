@@ -7,6 +7,7 @@ import {plateWinnerOf, type PlateRow} from './plate.ts';
 import {championOf, isCountedWeek, REGULAR_WEEKS} from './season.ts';
 import {ledgerFor, summarizeWeek, type WeekSummary} from './settlement.ts';
 import type {WeekRecap} from './recap.ts';
+import type {RivalRecord} from './rival.ts';
 import type {AmericanPrice, Bet, PlayoffMatch, Week, WeekResult} from './types.ts';
 
 /** a win at this price or longer is a longshot */
@@ -96,6 +97,8 @@ export interface WeekRecord {
   kept: KeptBet[];
   /** the week told to them (recap.ts); weeks from before recaps were kept have none */
   recap?: WeekRecap;
+  /** whoever they were drawn against, and how that one's week went (rival.ts); missing without one */
+  rivals?: RivalRecord[];
 }
 /** how a finished season went for one member */
 export interface SeasonEnd {

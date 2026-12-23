@@ -241,6 +241,13 @@ export interface Week {
   finalizesAt: number;
   boostedGameId: string | null;
   status: 'open' | 'bettingClosed' | 'final';
+  /** the rivals of the week, drawn as it opened (rival.ts). Weeks from before there were any have none */
+  pairings?: Pairing[];
+}
+
+/** two members, or three when the count is odd */
+export interface Pairing {
+  memberIds: string[];
 }
 
 export interface WeekResult {
