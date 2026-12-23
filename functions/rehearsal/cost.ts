@@ -55,9 +55,10 @@ async function openApp(uid: string, weekId: string, seasonId: string) {
   await phone.list('feed', {orderBy: 'at', limit: 50});
   await phone.list('cards', {orderBy: 'postedAt', limit: 2});
   await phone.document(`weeks/${weekId}/cardPicks/${uid}`);
+  await phone.document('groupParlays/' + weekId);
   const games = new Set(own.flatMap(({legs}) => legs.map(({gameId}) => gameId)));
   for (const id of games) await phone.document('games/' + id);
-  const listeners = 15 + games.size;
+  const listeners = 16 + games.size;
   return phone.reads + listeners;
 }
 

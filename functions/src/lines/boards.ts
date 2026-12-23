@@ -1,6 +1,7 @@
 /* boards/{league}: today's games and their pregame lines, one document per league, looked at every minute. A run reads a
    league only when something could have changed, and writes only what did: mostly to boardChanges/{league}
    (src/model/board.ts), for every phone downloads a document whole each time it is written. */
+import {isDeepStrictEqual} from 'node:util';
 import {withChanges, type BoardChanges} from '../../../src/model/board.ts';
 import {LEAGUES, type Game, type League, type Market} from '../../../src/model/types.ts';
 import {carryOver} from '../feeds/index.ts';
@@ -87,10 +88,8 @@ async function readDueOdds(server: Server, games: readonly Game[], memory: Board
   return read;
 }
 
-const withoutTimes = ({games, markets}: StoredBoard) =>
-  JSON.stringify({games, markets: markets.map((market) => ({...market, checkedAt: 0}))});
-
-const withoutTime = (market: Market | undefined) => JSON.stringify({...market, checkedAt: 0});
+const withoutTime = (market: Market | undefined) => ({...market, checkedAt: 0});
+const withoutTimes = ({games, markets}: StoredBoard) => ({games, markets: markets.map(withoutTime)});
 
 /** What sets `board` apart from the stored document, by path. Null when the document has to be written again: other games
     are on it, a field went away (a null cannot be sent), or the changes have grown too large. */
@@ -107,7 +106,8 @@ function changesSince(stored: StoredBoard, board: StoredBoard): Record<string, u
     if (!marketsNow.has(old.id)) changes['markets/' + old.id] = {...old, status: 'closed'};
   const marketsThen = new Map(stored.markets.map((market) => [market.id, market]));
   for (const market of board.markets)
-    if (withoutTime(market) !== withoutTime(marketsThen.get(market.id))) changes['markets/' + market.id] = market;
+    if (!isDeepStrictEqual(withoutTime(market), withoutTime(marketsThen.get(market.id))))
+      changes['markets/' + market.id] = market;
   return JSON.stringify(changes).length > JSON.stringify(stored).length * LARGEST_CHANGES ? null : changes;
 }
 
@@ -125,7 +125,7 @@ async function sendChanges(server: Server, board: StoredBoard, before: KnownBoar
   const update: Record<string, unknown> = {checkedAt: board.checkedAt};
   for (const path of Object.keys(before.sent)) if (!(path in changes)) update[path] = null;
   for (const [path, value] of Object.entries(changes))
-    if (JSON.stringify(value) !== JSON.stringify(before.sent[path])) update[path] = value;
+    if (!isDeepStrictEqual(value, before.sent[path])) update[path] = value;
   await server.realtime.ref('boardChanges/' + board.league).update(update);
 }
 
@@ -156,7 +156,7 @@ export async function refreshBoard(server: Server, league: League, memory: Board
         : previous;
     });
   const board: StoredBoard = {league, games, markets, checkedAt: isScoreboardDue ? now : before.checkedAt};
-  if (known && withoutTimes(board) === withoutTimes(before)) {
+  if (known && isDeepStrictEqual(withoutTimes(board), withoutTimes(before))) {
     memory.boards.set(league, {...known, board});
     return;
   }
@@ -166,7 +166,11 @@ export async function refreshBoard(server: Server, league: League, memory: Board
   if (!known || playing(games).join() !== playing(before.games).join())
     await server.realtime.ref('playing/' + league).set(Object.fromEntries(playing(games).map((id) => [id, true])));
 
-  const changes = known && changesSince(known.stored, board);
+  const changesReference = server.realtime.ref('boardChanges/' + league);
+  // A run cut off between the two databases, or another instance, may have left changes of another document there:
+  // phones would leave ours alone, so the document is written again.
+  const isInStep = known && (await changesReference.child('since').get()).val() === known.stored.writtenAt;
+  const changes = isInStep ? changesSince(known.stored, board) : null;
   const batch = server.firestore.batch();
   if (!changes) batch.set(reference, {...board, writtenAt: now});
   const gamesBefore = new Map(before.games.map((game) => [game.id, game]));
@@ -181,7 +185,7 @@ export async function refreshBoard(server: Server, league: League, memory: Board
   }
   await batch.commit();
   if (known && changes) await sendChanges(server, board, known, changes);
-  else await server.realtime.ref('boardChanges/' + league).set({since: now, checkedAt: board.checkedAt});
+  else await changesReference.set({since: now, checkedAt: board.checkedAt});
   // remembered only once stored: a failed write is found again by the next run
   const stored = known && changes ? known.stored : {...board, writtenAt: now};
   memory.boards.set(league, {stored, board, sent: changes ?? {}});

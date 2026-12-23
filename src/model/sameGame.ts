@@ -185,6 +185,8 @@ export function priceSameGame(picks: readonly SameGamePick[], game: Game): SameG
   const together = togetherOf(a, b, game);
   if (together === null) return refuse('sameGameUnpriced');
   const apart = parlayPrice([a.price, b.price]);
+  // longer than any price a bet may have
+  if (!isValidPrice(apart)) return refuse('sameGameUnpriced');
   const charged = chanceOfBoth(fair[0], fair[1], together) * cut;
   if (charged >= 1) return refuse('sameGameTied');
   const priced = toAmerican(1 / charged);

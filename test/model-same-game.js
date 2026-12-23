@@ -88,8 +88,25 @@ const stranger = {...mate, id: 'g1:stranger', prop: {...mate.prop, teamId: 'SEA'
 const oneWay = makeMarket('g1', 'playerProp', 30.5, {over: -115}, {stat: 'rushingYards'});
 oneWay.prop = {...oneWay.prop, playerId: 'p3'};
 const touchdown = makeMarket('g1', 'playerProp', null, {yes: 140}, {stat: 'anytimeTouchdown'});
+const longshot = (playerId) => {
+  const market = makeMarket('g1', 'playerProp', 9.5, {over: 5000, under: -20000}, {stat: 'receptions'});
+  return {...market, id: `g1:${playerId}`, prop: {...market.prop, playerId}};
+};
 const elsewhere = makeMarket('g2', 'spread', -3, {home: -110, away: -110});
-const markets = [spread, winner, total, passing, rushing, mate, stranger, oneWay, touchdown, elsewhere];
+const markets = [
+  spread,
+  winner,
+  total,
+  passing,
+  rushing,
+  mate,
+  stranger,
+  oneWay,
+  touchdown,
+  elsewhere,
+  longshot('a'),
+  longshot('b'),
+];
 const base = makeContext({markets, games: [g1, g2]});
 const ANY_PRICE = {seenSameGamePrice: -100_000};
 const codeOf = (picks, more = ANY_PRICE, context = base) => {
@@ -184,6 +201,14 @@ for (const [expected, picks, what] of [
       [stranger, 'over'],
     ],
     'a player of neither team',
+  ],
+  [
+    'sameGameUnpriced',
+    [
+      [longshot('a'), 'over'],
+      [longshot('b'), 'over'],
+    ],
+    'longer together than any price a bet may have',
   ],
   [
     'sameGameParlay',

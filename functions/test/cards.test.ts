@@ -8,7 +8,7 @@ import {createCardMemory, runCards} from '../src/cards/followCards.ts';
 import {pickCardSide} from '../src/cards/pickCardSide.ts';
 import {createBoardMemory, refreshBoards} from '../src/lines/boards.ts';
 import {removeAccount} from '../src/members/removeAccount.ts';
-import {DAY, HOUR, MINUTE} from '../src/server.ts';
+import {DAY, HOUR, MINUTE, type StoredWeek} from '../src/server.ts';
 import {finalizeWeek} from '../src/weeks/finalizeWeek.ts';
 import {atOnce} from './support/crowding.ts';
 import {
@@ -227,6 +227,16 @@ test('the week closes its cards, the best eye is told, and runs go on into the n
   const after = (await table('s1-w2')).rows.find(({memberId}) => memberId === 'ann');
   assert.deepEqual(after, {memberId: 'ann', right: 1, wrong: 2, run: 0, bestRun: 3});
   assert.deepEqual((await card('2026-10-15')).runsBefore, {ann: 2});
+});
+
+test('a card that cannot be read keeps a week from its results for a quarter of an hour at most', async () => {
+  await setUp();
+  await server.firestore.doc('cards/' + FRIDAY).set({id: FRIDAY, weekId: WEEK_ID});
+  setClock(NEXT_TUESDAY);
+  await assert.rejects(finalizeWeek(server, WEEK_ID), 'it may be over in a minute');
+  passTime(15 * MINUTE);
+  assert.ok(await finalizeWeek(server, WEEK_ID));
+  assert.equal((await read<StoredWeek>('weeks/' + WEEK_ID))?.status, 'final');
 });
 
 test('someone who is removed leaves every card and table', async () => {
