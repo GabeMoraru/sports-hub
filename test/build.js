@@ -61,6 +61,7 @@ for (const file of precacheFiles) assert.ok(existsSync(join(currentDir, file)), 
       scripts.add('assets/' + name);
   const styles = [...page.matchAll(/href="\.\/(assets\/[^"]+\.css)"/g)].map(([, file]) => file);
   const kilobytesOf = (files) => [...files].reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
+  assert.ok(![...scripts, ...styles].some((file) => /WelcomeSteps/.test(file)), 'a member never fetches the way in');
   const later = precacheFiles.filter((file) => /^assets\/later-.+\.js$/.test(file));
   assert.equal(later.length, 1, 'the later screens are one chunk');
   assert.ok(!scripts.has(later[0]), 'the later screens wait for the first one');
@@ -131,7 +132,8 @@ const TYPES = {
 let servedDir = currentDir,
   isServerDown = false,
   pageDelayMs = 0,
-  delayedPagesInFlight = 0;
+  delayedPagesInFlight = 0,
+  delayedPagesLanded = 0;
 const server = createServer(async (request, response) => {
   if (isServerDown) return response.writeHead(503, {'content-type': 'text/html'}).end('Service unavailable');
   let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
@@ -142,6 +144,7 @@ const server = createServer(async (request, response) => {
     delayedPagesInFlight++;
     await new Promise((resolve) => setTimeout(resolve, pageDelayMs));
     delayedPagesInFlight--;
+    delayedPagesLanded++;
   }
   const file = join(servedDir, path);
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
@@ -208,16 +211,20 @@ try {
   await page.click('#back');
   await page.click('#tab-home');
   await page.waitForSelector(HOME, {timeout: 15000});
+  // and the way in, which this member's launch never fetched
+  await page.goto(appUrl + '?scenario=signedOut');
+  await page.waitForSelector('#signInWithGoogle', {timeout: 15000});
+  await page.goto(appUrl);
+  await page.waitForSelector(HOME, {timeout: 15000});
   assert.deepEqual(errors, []);
-  console.log('Passed offline launch opens the lazy 3D bet slip');
+  console.log('Passed offline launch opens the lazy 3D bet slip and the way in');
 
   // a weak signal: the page answers late, so the launch shows the cached copy
   await page.context().setOffline(false);
-  pageDelayMs = 10_000;
-  const launchStartedAt = Date.now();
+  pageDelayMs = 5000;
   await page.reload({waitUntil: 'commit'});
-  await page.waitForSelector(HOME, {timeout: 8000});
-  assert.ok(Date.now() - launchStartedAt < 8000, 'a slow network launches from the cache');
+  await page.waitForSelector(HOME, {timeout: 15000});
+  assert.equal(delayedPagesLanded, 0, 'a slow network launches from the cache');
   pageDelayMs = 0;
   // the late page still lands (and refreshes the cached copy); the next load of that page waits for it
   await eventually(() => delayedPagesInFlight === 0, 'the late page lands');
